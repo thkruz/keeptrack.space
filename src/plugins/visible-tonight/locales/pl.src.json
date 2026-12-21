@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Sprawdź, które satelity zobaczysz ze swojego miejsca – bez teleskopu.",
         "locating": "Ustalanie lokalizacji…",
+        "unavailable": "Nie udało się ustalić lokalizacji. Spróbuj ponownie lub wpisz ją ręcznie.",
         "denied": "Dostęp do lokalizacji jest wyłączony. Zezwól na niego w przeglądarce lub wpisz lokalizację.",
         "searching": "Szukanie jasnych przelotów…",
         "noCatalog": "Katalog satelitów wciąż się wczytuje. Spróbuj ponownie za chwilę.",

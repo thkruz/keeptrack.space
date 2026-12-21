@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Sieh nach, welche Satelliten du von deinem Standort aus ohne Teleskop sehen kannst.",
         "locating": "Standort wird ermittelt…",
+        "unavailable": "Standort konnte nicht ermittelt werden. Versuche es erneut oder gib ihn manuell ein.",
         "denied": "Der Standortzugriff ist aus. Erlaube ihn im Browser oder gib stattdessen einen Ort ein.",
         "searching": "Suche nach hellen Überflügen…",
         "noCatalog": "Der Satellitenkatalog lädt noch. Versuche es gleich noch einmal.",

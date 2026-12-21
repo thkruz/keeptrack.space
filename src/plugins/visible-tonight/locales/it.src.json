@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Scopri quali satelliti puoi vedere da dove ti trovi, senza telescopio.",
         "locating": "Ricerca della posizione…",
+        "unavailable": "Posizione non disponibile. Riprova o inseriscila manualmente.",
         "denied": "L’accesso alla posizione è disattivato. Consentilo nel browser oppure inserisci un luogo.",
         "searching": "Ricerca dei passaggi luminosi…",
         "noCatalog": "Il catalogo dei satelliti è ancora in caricamento. Riprova tra un momento.",

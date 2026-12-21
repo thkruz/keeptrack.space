@@ -142,6 +142,14 @@ describe('VisibleTonight_flow', () => {
     expect((getEl('visible-tonight-locate-btn') as HTMLButtonElement).hidden).toBe(false);
   });
 
+  it.each([2, 3])('offers a retry for location error %i without claiming permission was denied', (code) => {
+    mockGeolocation((_ok, fail) => fail({ code } as GeolocationPositionError));
+    getEl('visible-tonight-locate-btn')?.click();
+
+    expect(getEl('visible-tonight-status')?.dataset.status).toBe('unavailable');
+    expect((getEl('visible-tonight-locate-btn') as HTMLButtonElement).hidden).toBe(false);
+  });
+
   it('searches once the location arrives', () => {
     const search = vi.spyOn(internals(plugin), 'search_').mockImplementation(() => Promise.resolve());
 
@@ -205,6 +213,7 @@ describe('VisibleTonight_flow', () => {
     const button = document.querySelector<HTMLButtonElement>('#visible-tonight-list .visible-tonight-row');
 
     expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toContain(dayLabel(START, Date.now()));
     button?.click();
 
     expect(changeSimulationTime).toHaveBeenCalledWith(START + 3 * 60_000);
@@ -378,6 +387,15 @@ describe('VisibleTonight shared rules (#1468)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('requests the remaining interval when a pass is already underway', () => {
+    const now = Date.now();
+    const sensor = statics.observerSensor_({ lat: 40, lon: -74, altKm: 0 });
+
+    vi.mocked(findPassesForSat).mockReturnValue({ passes: [], truncated: false });
+    statics.target_(satWithEpochAge(2), sensor, 72, vi.fn()).passes(now, now + DAY);
+    expect(vi.mocked(findPassesForSat).mock.calls[0][3].includeClippedPasses).toBe(true);
   });
 
   it('drops passes whose element set is stale at the pass start (gp-age, 72 h by default)', () => {

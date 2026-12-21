@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Zjistěte, které satelity uvidíte ze svého místa – bez dalekohledu.",
         "locating": "Zjišťování polohy…",
+        "unavailable": "Polohu se nepodařilo zjistit. Zkuste to znovu nebo ji zadejte ručně.",
         "denied": "Přístup k poloze je vypnutý. Povolte ho v prohlížeči nebo zadejte místo ručně.",
         "searching": "Hledání jasných průletů…",
         "noCatalog": "Katalog satelitů se stále načítá. Zkuste to za chvíli znovu.",

@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Découvrez quels satellites vous pouvez voir depuis chez vous, sans télescope.",
         "locating": "Recherche de votre position…",
+        "unavailable": "Position indisponible. Réessayez ou saisissez votre position manuellement.",
         "denied": "L’accès à la position est désactivé. Autorisez-le dans votre navigateur ou saisissez un lieu.",
         "searching": "Recherche de passages brillants…",
         "noCatalog": "Le catalogue de satellites est encore en cours de chargement. Réessayez dans un instant.",

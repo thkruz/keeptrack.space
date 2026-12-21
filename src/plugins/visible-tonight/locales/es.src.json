@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "Descubre qué satélites puedes ver desde donde estás, sin necesidad de telescopio.",
         "locating": "Buscando tu ubicación…",
+        "unavailable": "No se pudo obtener tu ubicación. Inténtalo de nuevo o introdúcela manualmente.",
         "denied": "El acceso a la ubicación está desactivado. Permítelo en el navegador o introduce una ubicación.",
         "searching": "Buscando pases brillantes…",
         "noCatalog": "El catálogo de satélites todavía se está cargando. Vuelve a intentarlo en un momento.",

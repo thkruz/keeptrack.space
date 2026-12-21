@@ -81,7 +81,7 @@ const PASS_SEARCH_STEP_SEC = 30;
 /** Reminder offset written into the calendar event. */
 const ALARM_MINUTES_BEFORE = 10;
 
-export type VisibleTonightStatus = 'needLocation' | 'locating' | 'denied' | 'searching' | 'ready' | 'noCatalog' | 'staleCatalog';
+export type VisibleTonightStatus = 'needLocation' | 'locating' | 'denied' | 'unavailable' | 'searching' | 'ready' | 'noCatalog' | 'staleCatalog';
 
 interface Observer {
   lat: number;
@@ -325,7 +325,7 @@ export class VisibleTonight extends KeepTrackPlugin {
   /** Asks the browser once. The position stays in memory: it is never stored or sent anywhere. */
   protected locate_(): void {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.setStatus_('denied');
+      this.setStatus_('unavailable');
 
       return;
     }
@@ -344,7 +344,7 @@ export class VisibleTonight extends KeepTrackPlugin {
       (err) => {
         // Console only: errorManagerInstance.log toasts on localhost, and the status line already explains it.
         console.warn(`VisibleTonight: location unavailable (${err.code})`);
-        this.setStatus_('denied');
+        this.setStatus_(err.code === 1 ? 'denied' : 'unavailable');
       },
       { maximumAge: 10 * 60_000, timeout: 20_000 }
     );
@@ -537,7 +537,7 @@ export class VisibleTonight extends KeepTrackPlugin {
           sat.sccNum,
           satrec,
           sensor,
-          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC },
+          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC, includeClippedPasses: true },
           {
             baseTimeMs: fromMs,
             getRae: (date, rec, obs) => SatMath.getRae(date, rec, obs, true),
@@ -649,7 +649,7 @@ export class VisibleTonight extends KeepTrackPlugin {
 
   /** A position is known and the browser has not since refused it. */
   private hasUsableLocation_(): boolean {
-    return this.observer_ !== null && this.status_ !== 'denied';
+    return this.observer_ !== null && this.status_ !== 'denied' && this.status_ !== 'unavailable';
   }
 
   /** Redraws the whole menu from the current state: status, location line or form, main button and rows. */
@@ -711,6 +711,8 @@ export class VisibleTonight extends KeepTrackPlugin {
         return tr('status.needLocation');
       case 'locating':
         return tr('status.locating');
+      case 'unavailable':
+        return tr('status.unavailable');
       case 'denied':
         return tr('status.denied');
       case 'searching':
@@ -744,8 +746,10 @@ export class VisibleTonight extends KeepTrackPlugin {
 
     const when = document.createElement('span');
 
+    const day = dayLabel(pass.startMs, Date.now());
+
     when.className = 'visible-tonight-when';
-    when.textContent = `${dayLabel(pass.startMs, Date.now())} · ${formatClock(pass.startMs)}`;
+    when.textContent = `${day} · ${formatClock(pass.startMs)}`;
 
     const path = document.createElement('span');
 
@@ -762,7 +766,7 @@ export class VisibleTonight extends KeepTrackPlugin {
     meta.textContent = `${tr(`brightness.${pass.level}`)} · ${tr('minutes', { minutes: Math.max(1, Math.round((pass.endMs - pass.startMs) / 60_000)) })}`;
 
     row.append(name, when, path, meta);
-    row.setAttribute('aria-label', `${pass.name}. ${this.describePass_(pass)}`);
+    row.setAttribute('aria-label', `${pass.name}. ${day}. ${this.describePass_(pass)}`);
 
     const calendar = document.createElement('button');
 
@@ -770,7 +774,7 @@ export class VisibleTonight extends KeepTrackPlugin {
     calendar.className = 'visible-tonight-calendar';
     calendar.dataset.index = String(index);
     calendar.textContent = tr('addToCalendar');
-    calendar.setAttribute('aria-label', `${tr('addToCalendar')}: ${pass.name}, ${dayLabel(pass.startMs, Date.now())} ${formatClock(pass.startMs)}`);
+    calendar.setAttribute('aria-label', `${tr('addToCalendar')}: ${pass.name}, ${day} ${formatClock(pass.startMs)}`);
 
     item.append(row, calendar);
 

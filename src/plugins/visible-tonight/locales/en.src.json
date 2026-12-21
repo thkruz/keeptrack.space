@@ -14,6 +14,7 @@
       "status": {
         "needLocation": "See which satellites you can spot from where you are, with no telescope needed.",
         "locating": "Finding your location…",
+        "unavailable": "Could not get your location. Try again or enter it manually.",
         "denied": "Location access is off. Allow it in your browser, or enter a location instead.",
         "searching": "Looking for bright passes…",
         "noCatalog": "The satellite catalog is still loading. Try again in a moment.",

@@ -3299,6 +3299,14 @@ body.search-results-open #search-results {
   z-index: 5;
 }
 
+/* A query typed over a full-width plot must remain reachable above both plot panels
+   (10001/10002). Keep the list above them through pointer release when the input blurs. */
+body.kt-search-focused.search-results-open #search-results,
+body.search-results-open #search-results:active,
+body.search-results-open #search-results:focus-within {
+  z-index: 10003;
+}
+
 
 /* ========== Modals and Dialogs ========== */
 

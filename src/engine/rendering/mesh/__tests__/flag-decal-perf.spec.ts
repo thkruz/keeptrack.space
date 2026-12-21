@@ -36,8 +36,11 @@ const SAMPLE_MS = 10_000;
 const AMPLIFY = 50;
 const AMPLIFIED_SAMPLE_MS = 5_000;
 
+// Preserve the runner's browser executable when overriding the GPU flags.
 test.use({
-  launchOptions: { args: ['--enable-webgl', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] },
+  launchOptions: async ({ launchOptions }, use) => {
+    await use({ ...launchOptions, args: ['--enable-webgl', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+  },
 });
 
 const percentile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];

@@ -47,7 +47,6 @@ const LATIN_SCRIPT_LANGUAGES = new Set(['de', 'es', 'fr', 'it', 'pl', 'cs']);
 const LATIN_SCRIPT_NEUTRAL_KEYS = new Set([
   'plugins.LinkBudgetPlugin.labels.downlinkMhz',
   'plugins.LinkBudgetPlugin.labels.uplinkMhz',
-  'plugins.Screenshot.caption.norad',
   'plugins.MissileSimulatorPlugin.attackers.dombarovskiy',
   'plugins.MissileSimulatorPlugin.attackers.krasnoyarsk',
   'plugins.MissileSimulatorPlugin.attackers.nizhniyTagil',
@@ -108,7 +107,6 @@ const SCRIPT_NEUTRAL_KEYS = new Set([
   'plugins.TransponderChannelData.table.SRFEC',
   'plugins.ReportsPro.report.burn.single',
   'plugins.OemReaderPlugin.satLabelNorad',
-  'plugins.Screenshot.caption.norad',
   'plugins.RicPlotPro.chart.encounterYAxis',
   'plugins.ReentriesPro.export.noradAlpha5',
   'plugins.SatConstellations.constellations.ast-spaceobile',

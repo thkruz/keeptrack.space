@@ -410,7 +410,34 @@ jobs:
           fetch-depth: 0
 
       - name: Run TruffleHog
-        uses: trufflesecurity/trufflehog@0328a19a9d3877c9f04d0dbee5717aabff5b575d # v3.82.6
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          # Scan the full PR history, including removed lines. Manual runs use all history.
+          range=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            range=(--since-commit "${BASE:?}" --branch "${HEAD_SHA:?}")
+          fi
+          # Only this immutable test line used synthetic URI userinfo.
+          # Keep raw JSON out of logs. Fail on scanner errors or any other finding.
+          docker run --rm -v "$PWD:/tmp" -w /tmp \
+            ghcr.io/trufflesecurity/trufflehog:3.100.2 \
+            git file:///tmp/ "${range[@]}" --no-update --json |
+            jq -se '
+              map(select((
+                .DetectorName == "URI" and .Verified == false and
+                (.SourceMetadata.Data.Git |
+                  .commit == "7ef91311dda53015e2dcc3e9f2c81c6e6eecc078" and
+                  .file == "src/plugin-api/__tests__/hostile-api-key.test.ts" and
+                  .line == 52)
+              ) | not)) |
+              if length == 0 then true
+              else map({DetectorName, Verified, location:
+                (.SourceMetadata.Data.Git | {commit, file, line})}) | error
+              end
+            '
 
   pipeline-complete:
     if: always()

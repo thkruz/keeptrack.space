@@ -179,9 +179,9 @@ describe('deps', () => {
   });
 
   it('takes an output directory so a gate run need not write into the tree', () => {
-    expect(parseGateArgs(['--all', '--out', 'tmp-out']).out).toMatch(/tmp-out$/u);
-    expect(parseGateArgs(['--out=tmp-out2']).out).toMatch(/tmp-out2$/u);
-    expect(parseGateArgs(['--all']).out).toBeUndefined();
+    expect(parseGateArgs(['--base', 'HEAD', '--all', '--out', 'tmp-out']).out).toMatch(/tmp-out$/u);
+    expect(parseGateArgs(['--base', 'HEAD', '--out=tmp-out2']).out).toMatch(/tmp-out2$/u);
+    expect(parseGateArgs(['--base', 'HEAD', '--all']).out).toBeUndefined();
   });
 
   it('keeps every rule confirmed, every exception reasoned and every tracked edge exact', () => {

@@ -4,7 +4,7 @@
  * a community plugin under the owner's id, a hand-made scope, a Proxy or prototype copy of the owner's scope and a
  * disposed scope all change nothing. Gate: the table is pinned here, and only the owners' folders import each command.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { Tooltips as HostTooltips } from '@app/app/ui/tooltips';
@@ -253,7 +253,11 @@ describe('owner-bound first-party commands', () => {
       clearAllSimulations: ['src/plugins/simulation-cleaners/clear-all-simulations.ts'],
     };
 
-    it('only the owners folders call each command', () => {
+    const proDir = resolve(__dirname, '../../../src/plugins-pro');
+    const hasPro = existsSync(proDir) && readdirSync(proDir).length > 0;
+    const proOnly = new Set(['DebugMenuPlugin', 'HistoricCatalogPlugin', 'NotificationHistory']);
+
+    it.each(hasPro ? ['OSS', 'Pro'] : ['OSS'])('only owners call each command in %s', (edition) => {
       const root = resolve(__dirname, '../../..');
       const files: string[] = [];
       const walk = (dir: string): void => {
@@ -270,8 +274,9 @@ describe('owner-bound first-party commands', () => {
         }
       };
 
-      for (const dir of ['src/plugins', 'src/plugins-pro']) {
-        walk(join(root, dir));
+      walk(join(root, 'src/plugins'));
+      if (edition === 'Pro') {
+        walk(proDir);
       }
       const sources = files.map((path) => ({ rel: relative(root, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }));
       const folderOf = (id: string): string[] => sources.filter((s) => s.text.includes(`readonly id = '${id}'`)).map((s) => s.rel.slice(0, s.rel.lastIndexOf('/') + 1));
@@ -281,7 +286,11 @@ describe('owner-bound first-party commands', () => {
         const callers = sources.filter((s) => new RegExp(`\\b${command}\\(`, 'u').test(s.text) && /@keeptrack\/plugin-api/u.test(s.text)).map((s) => s.rel);
         const strays = callers.filter((rel) => !ownerFolders.some((f) => rel.startsWith(f)) && !(FORWARDERS[command] ?? []).includes(rel));
 
-        expect(ownerFolders.length, `${command}: no owner folder found`).toBeGreaterThan(0);
+        for (const id of COMMAND_OWNER_TABLE[command]) {
+          if (edition === 'Pro' || !proOnly.has(id)) {
+            expect(folderOf(id).length, `${command}: no owner folder found for ${id}`).toBeGreaterThan(0);
+          }
+        }
         expect(strays, `${command} is called outside its owners' folders`).toEqual([]);
       }
     });

@@ -1,4 +1,4 @@
-# closure files: 549 (facade 43, ootk 259, app 247); third-party exceptions: 2
+# closure files: 552 (facade 47, ootk 259, app 246); third-party exceptions: 2
 # App modules and third-party packages still in the public type closure. This list can only shrink.
 # Regenerate after removing one: UPDATE_API_CLOSURE=1 npx vitest run scripts/plugin/__tests__/api-closure.test.ts
 src/app/analysis/best-pass-calculator.d.ts
@@ -122,7 +122,6 @@ src/engine/rendering/body-glyph.d.ts
 src/engine/rendering/buffer-attribute.d.ts
 src/engine/rendering/buffer-geometry.d.ts
 src/engine/rendering/color-scheme-addons.d.ts
-src/engine/rendering/color-schemes/celestrak-color-scheme.d.ts
 src/engine/rendering/color-schemes/color-scheme.d.ts
 src/engine/rendering/color-schemes/confidence-color-scheme.d.ts
 src/engine/rendering/color-schemes/country-color-scheme.d.ts

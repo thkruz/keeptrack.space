@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
+import { gitExecutable } from '../../scripts/gates/lib/process-tools';
 
 /** Runs `git config --get <key>` and returns stdout ('' when the key is unset). Injectable for tests. */
 export type GitConfigReader = (key: string) => string;
 
 const readGitConfig: GitConfigReader = (key) => {
-  const res = spawnSync('git', ['config', '--get', key], { encoding: 'utf8' });
+  const res = spawnSync(gitExecutable(), ['config', '--get', key], { encoding: 'utf8' });
 
   return res.status === 0 ? res.stdout : '';
 };

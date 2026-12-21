@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.1.0](https://github.com/thkruz/keeptrack.space/compare/v14.0.0...v14.1.0)
+
+- feat(santa): open the announcement link directly in flight [`f68798d`](https://github.com/thkruz/keeptrack.space/commit/f68798d3afc2e29ba7ea6cc80d32cdb8789d6a3c)
+
 #### [v14.0.0](https://github.com/thkruz/keeptrack.space/compare/v13.17.0...v14.0.0)
 
 - Release v14.0.0 – High-resolution Earth, improved tracking, Plugin API 2.0 and Santa Tracker [`#1575`](https://github.com/thkruz/keeptrack.space/pull/1575)

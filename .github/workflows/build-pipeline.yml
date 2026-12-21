@@ -61,6 +61,10 @@ jobs:
             shard: 1
           - task: unit-test
             shard: 2
+          - task: unit-test
+            shard: 3
+          - task: unit-test
+            shard: 4
     steps:
       - uses: actions/checkout@v6
 
@@ -102,7 +106,8 @@ jobs:
         if: matrix.task == 'unit-test'
         run: |
           pnpm run generate-t7e
-          pnpm exec vitest run --coverage --shard=${{ matrix.shard }}/2 --reporter=default --reporter=blob \
+          pnpm exec vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob \
+            --reporter=./scripts/test/unit-timings.mjs \
             --outputFile.blob=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
             --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 \
             --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
@@ -116,6 +121,16 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 1
+
+      - name: Upload unit test timings
+        if: "!cancelled() && matrix.task == 'unit-test'"
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unit-timings-pro-${{ matrix.shard }}
+          path: test-results/unit-timings.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
 
       - name: Run Type Check
         if: matrix.task == 'typecheck'
@@ -167,6 +182,8 @@ jobs:
         run: |
           test -s shard-results/shard-1.json
           test -s shard-results/shard-2.json
+          test -s shard-results/shard-3.json
+          test -s shard-results/shard-4.json
           pnpm run generate-t7e
           pnpm exec vitest --merge-reports=shard-results --coverage
 
@@ -188,7 +205,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, unit-test, typecheck]
+        task: [lint, typecheck]
+        include:
+          - task: unit-test
+            shard: 1
+          - task: unit-test
+            shard: 2
+          - task: unit-test
+            shard: 3
     steps:
       - uses: actions/checkout@v6
 
@@ -237,8 +261,18 @@ jobs:
           echo "Creating translation files..."
           pnpm run generate-t7e
           echo "Running Unit Tests (OSS)..."
-          pnpm test
+          pnpm test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=./scripts/test/unit-timings.mjs
           echo '### Unit Tests (OSS) Passed' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload unit test timings
+        if: "!cancelled() && matrix.task == 'unit-test'"
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unit-timings-oss-${{ matrix.shard }}
+          path: test-results/unit-timings.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
 
       - name: Run Type Check
         if: matrix.task == 'typecheck'
@@ -252,8 +286,8 @@ jobs:
           pnpm run typecheck:plugin-api
           echo '### Type Check (OSS) Passed' >> $GITHUB_STEP_SUMMARY
   build:
-    needs: [lint-and-test, lint-and-test-oss, unit-coverage]
-    if: always() && needs.lint-and-test-oss.result == 'success' && ((needs.lint-and-test.result == 'success' && needs.unit-coverage.result == 'success') || needs.lint-and-test.result == 'skipped')
+    # Build alongside the tests. pipeline-complete still requires both matrices and merged coverage.
+    needs: compliance
     name: Build (${{ matrix.profile }})
     runs-on: ubuntu-latest
     permissions:

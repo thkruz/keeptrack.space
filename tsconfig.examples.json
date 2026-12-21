@@ -5,5 +5,29 @@
 {
   "extends": "./tsconfig.build.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["src/**/*.ts", "src/**/*.png", "docs/examples/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.png", "docs/examples/**/*.ts"],
+  // The example tests import the vitest-based test kit, which the build config also excludes.
+  "exclude": [
+    "node_modules/**/*",
+    "dist/**/*",
+    "src/admin/**/*",
+    "embed/**/*",
+    "lib/**/*",
+    "coverage/**/*",
+    "tsconfig.json",
+    "src/tools/**/*",
+    "src/plugins-pro/docs/**/*",
+    "test/**/*",
+    "src/engine/ootk/examples/**/*",
+    "src/engine/ootk/scripts/**/*",
+    "src/engine/ootk/test/**/*",
+    // Scratch harnesses from SGP4 experiments; never part of the build.
+    "src/engine/ootk/sgp4-test/**/*",
+    "src/engine/ootk/**/__tests__/**/*",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/plugins-external/**/__tests__/**/*",
+    // Plugin test kit: re-exports the vitest-global helpers under test/.
+    "src/plugin-api/testing.ts", "docs/examples/**/__tests__/**"
+  ]
 }

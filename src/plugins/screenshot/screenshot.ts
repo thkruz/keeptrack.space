@@ -30,15 +30,20 @@ import {
   errorManagerInstance,
   formatCatalogSourceName,
   getContainerRoot,
+  getSensors,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
+  isSquareScreenshotRequested,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
+  settingsManager,
   t7e,
+  updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
 type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
@@ -133,16 +138,16 @@ export class Screenshot extends KeepTrackPlugin {
   saveHiResPhoto = (resolution: string) => {
     switch (resolution) {
       case 'hd':
-        settingsManager.hiResWidth = 1920;
-        settingsManager.hiResHeight = 1080;
+        updateGraphicsSettings({ hiResWidth: 1920 });
+        updateGraphicsSettings({ hiResHeight: 1080 });
         break;
       case '4k':
-        settingsManager.hiResWidth = 3840;
-        settingsManager.hiResHeight = 2160;
+        updateGraphicsSettings({ hiResWidth: 3840 });
+        updateGraphicsSettings({ hiResHeight: 2160 });
         break;
       case '8k':
-        settingsManager.hiResWidth = 7680;
-        settingsManager.hiResHeight = 4320;
+        updateGraphicsSettings({ hiResWidth: 7680 });
+        updateGraphicsSettings({ hiResHeight: 4320 });
         break;
       default:
         break;
@@ -181,11 +186,11 @@ export class Screenshot extends KeepTrackPlugin {
     link.click();
     this.queuedScreenshot_ = false;
     // Briefing step: a view was captured (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private watermarkedDataUrl_() {
-    const canvas = keepTrackApi.getRenderer().domElement;
+    const canvas = requireMainCanvas();
 
     // Stage 1: Composite WebGL + plugin overlays onto a source canvas
     const srcCanvas = document.createElement('canvas');
@@ -206,7 +211,7 @@ export class Screenshot extends KeepTrackPlugin {
     EventBus.getInstance().emit(EventBusEvent.screenshotComposite, srcCtx, srcCanvas.width, srcCanvas.height);
 
     // Stage 2: Optionally crop to 1:1 square
-    const shouldCrop = EventBus.getInstance().methods.screenshotShouldCropSquare();
+    const shouldCrop = isSquareScreenshotRequested();
     let outCanvas: HTMLCanvasElement;
     let outCtx: CanvasRenderingContext2D;
 
@@ -323,7 +328,7 @@ export class Screenshot extends KeepTrackPlugin {
   }
 
   private pushSiteLine_(lines: string[]): void {
-    const sensor = keepTrackApi.getSensorManager().getSensor() as { uiName?: string; name?: string } | null;
+    const sensor = getSensors().getSensor() as { uiName?: string; name?: string } | null;
     const site = sensor?.uiName || sensor?.name;
 
     if (site) {

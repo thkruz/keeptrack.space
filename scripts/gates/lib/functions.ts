@@ -4,6 +4,7 @@
  * constructor, arrow, function expression). Nested callbacks count toward the
  * enclosing entry, as in crapper's TypeScript rules.
  */
+import { compareStrings } from './compare-strings';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -108,7 +109,7 @@ export function listSourceFiles(root = REPO_ROOT): string[] {
     walk(path.join(root, 'src'), 'src');
   }
 
-  return out.sort();
+  return out.sort(compareStrings);
 }
 
 type FnNode = ts.FunctionDeclaration | ts.MethodDeclaration | ts.ConstructorDeclaration |

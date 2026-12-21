@@ -19,6 +19,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { SolarBody } from '@app/engine/core/interfaces';
 
 /**
@@ -56,8 +57,17 @@ const PLANET_SYSTEM_MOONS_: Partial<Record<SolarBody, readonly SolarBody[]>> = {
  * Idempotent per parent by replacement, so re-registering a system during a hot reload or a
  * test reset does not produce duplicates.
  */
-export function registerPlanetSystem(parent: SolarBody, moons: readonly SolarBody[]): void {
-  PLANET_SYSTEM_MOONS_[parent] = [...moons];
+export function registerPlanetSystem(parent: SolarBody, moons: readonly SolarBody[]): Disposable {
+  const entry = [...moons];
+
+  PLANET_SYSTEM_MOONS_[parent] = entry;
+
+  // Removes the system only while it is still this registration (a later call for the same parent replaced it).
+  return toDisposable(() => {
+    if (PLANET_SYSTEM_MOONS_[parent] === entry) {
+      delete PLANET_SYSTEM_MOONS_[parent];
+    }
+  });
 }
 
 /** Drop the whole roster. Test-support only - nothing in the app should need this. */

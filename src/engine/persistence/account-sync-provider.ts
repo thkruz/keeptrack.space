@@ -7,6 +7,12 @@ import type { StorageKey } from './storage-key';
 export interface AccountKvEntry {
   v: string | null;
   t: number;
+  /**
+   * True when the provider synthesised the entry from an older storage format (a whole-snapshot field that cannot
+   * tell a chosen value from a default) instead of reading a per-key write. A seeded entry only fills a key that has
+   * no local value (a local value, or a local removal, always wins) and is never uploaded itself.
+   */
+  seeded?: boolean;
 }
 
 /**
@@ -20,6 +26,11 @@ export interface AccountSyncProvider {
   pull(): Promise<Map<StorageKey, AccountKvEntry>>;
   /** Persist the given entries remotely (partial update: only these keys change). */
   push(entries: Map<StorageKey, AccountKvEntry>): Promise<void>;
+  /**
+   * Optional: an upload failed before `push` ran (its download first failed). Tell the user as a failed push does; the
+   * bundled provider shares one notice between both, at most once every 60 seconds.
+   */
+  notifyUploadFailed?(error: unknown): void;
   /** Optional cleanup on detach (logout). */
   dispose?(): Promise<void>;
 }

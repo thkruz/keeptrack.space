@@ -21,14 +21,17 @@ import {
   showAsyncIndicator,
   ToastMsgType,
   t7e,
+  updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
-import { apiFetch, CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@keeptrack/plugin-api/catalog';
+import { apiFetch, canonicalSccKey, isTleText, type JsSat, type KeepTrackTLEFile, parseTleText, replaceCatalog } from '@keeptrack/plugin-api/catalog';
+
 import satelliteAltPng from '@public/img/icons/satellite-alt.png';
 import { Satellite } from 'ootk';
 import { CatalogBrowserData, CatalogEntry } from './catalog-browser-data';
 import type { CatalogBrowserConfiguration } from './catalog-browser-settings';
 import { CelesTrakNoDataError } from './celestrak-no-data-error';
 import './catalog-browser.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -221,6 +224,12 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
     toggle?.addEventListener('change', () => {
       this.orbitalDataOnly_ = toggle.checked;
+      // Whole-catalog sources do not support the GP/SupGP metadata merge.
+      const fullSource = getEl('cb-catalog-list', true)?.querySelector('[data-query="DEFAULT"]')?.closest('section');
+
+      if (fullSource) {
+        fullSource.hidden = toggle.checked;
+      }
       if (modeDesc) {
         modeDesc.textContent = toggle.checked
           ? t7e('plugins.CatalogBrowserPlugin.labels.orbitalOnlyDesc' as T7eKey)
@@ -304,16 +313,16 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       if (vimpelData) {
         // Route through the JSC Vimpel pipeline (not raw-TLE reload) so altIds,
         // labels, and object types match the initial-boot processing.
-        await CatalogLoader.reloadVimpelCatalog(vimpelData);
+        await replaceCatalog(this.scope_, { kind: 'vimpel', vimpel: vimpelData });
       } else if (mode === 'CELESTRAK_ONLY') {
-        settingsManager.isEnableJscCatalog = false;
+        updateBehaviorSettings({ isEnableJscCatalog: false });
         try {
-          await CatalogLoader.load();
+          await replaceCatalog(this.scope_, { kind: 'default' });
         } finally {
-          settingsManager.isEnableJscCatalog = true;
+          updateBehaviorSettings({ isEnableJscCatalog: true });
         }
       } else {
-        await CatalogLoader.load();
+        await replaceCatalog(this.scope_, { kind: 'default' });
       }
       await readyWait.ready;
 
@@ -369,7 +378,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
         throw new Error('Empty response from CelesTrak');
       }
 
-      if (!CatalogLoader.isTleContent(tleContent)) {
+      if (!isTleText(tleContent)) {
         throw new CelesTrakNoDataError(tleContent);
       }
 
@@ -379,12 +388,12 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
 
         this.prepareForSwap_();
         readyWait = this.waitForCatalogReloaded_();
-        await CatalogLoader.reloadCatalogFromData(merged);
+        await replaceCatalog(this.scope_, { kind: 'records', records: merged });
       } else {
         this.cachedCatalog_ = null;
         this.prepareForSwap_();
         readyWait = this.waitForCatalogReloaded_();
-        await CatalogLoader.reloadCatalog(tleContent);
+        await replaceCatalog(this.scope_, { kind: 'tle', text: tleContent });
       }
 
       // The swap resolves before the propagation worker has positions for the new
@@ -485,7 +494,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
   /** Deselecting during a swap can close side menus; reopen this one if it was open before. */
   private restoreMenu_(wasMenuOpen: boolean): void {
     if (wasMenuOpen && !this.isMenuButtonActive && this.bottomIconElementName) {
-      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, this.bottomIconElementName);
+      keepTrackApi.getUiManager().bottomIconPress({ id: this.bottomIconElementName });
     }
   }
 
@@ -579,7 +588,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       return;
     }
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
 
     this.cachedCatalog_ = [];
 
@@ -632,7 +641,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
    * Incoming satellites not in the cache are added with minimal metadata.
    */
   private mergeWithCache_(tleContent: string): KeepTrackTLEFile[] {
-    const asciiCatalog = CatalogLoader.parseTceContent(tleContent);
+    const asciiCatalog = parseTleText(tleContent);
     const incomingMap = new Map<string, { TLE1: string; TLE2: string; ON?: string }>();
 
     for (const entry of asciiCatalog) {
@@ -641,7 +650,7 @@ export class CatalogBrowserPlugin extends KeepTrackPlugin implements ICommandPal
       // and returns null for malformed SCCs (Satnogs-style corruption) or IDs
       // beyond TLE alpha-5 capacity instead of throwing - skip those rather
       // than crashing the whole merge.
-      const scc6 = CatalogLoader.canonicalSccKey(entry.SCC);
+      const scc6 = canonicalSccKey(entry.SCC);
 
       if (scc6 === null) {
         continue;

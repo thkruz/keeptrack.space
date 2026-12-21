@@ -16,8 +16,11 @@ import {
   keepTrackApi,
   MenuMode,
   ModalConfirm,
+  type PluginScope,
+  replaceCatalogObject,
   SatSelection,
   type SideMenuTabDef,
+  seedCatalogPositions,
   selectSideMenuTab,
   ToastMsgType,
   t7e,
@@ -46,6 +49,7 @@ import {
 } from './create-sat-validation';
 import { parseWalkerInputs, planWalker, walkerErrorMessage } from './create-sat-walker';
 import './create-sat.css';
+import { getCatalog, sendSatEdit } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -100,8 +104,12 @@ export class CreateSat extends KeepTrackPlugin {
   private static readonly EARTH_RADIUS_KM_ = 6378.137;
   private static readonly EARTH_MU_ = 398600.4418; // km³/s²
 
+  /** The live instance's scope, so the static submit paths report the action as this plugin. */
+  private static reporter_: Pick<PluginScope, 'reportAction'> | null = null;
+
   constructor() {
     super();
+    CreateSat.reporter_ = this.scope_;
   }
 
   dragOptions: ClickDragOptions = {
@@ -730,7 +738,7 @@ export class CreateSat extends KeepTrackPlugin {
 
     if (created > 0) {
       keepTrackApi.getUiManager().doSearch(prefix);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat');
+      CreateSat.reporter_?.reportAction();
     }
     keepTrackApi.getUiManager().toast(
       t7e('plugins.CreateSat.walker.created' as T7eKey)
@@ -1078,7 +1086,7 @@ export class CreateSat extends KeepTrackPlugin {
    * and install the satellite in its analyst slot.
    */
   private static submitTle_(request: CreateRequest, confirmedObject?: Satellite): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const inputParams = request.params;
 
     try {
@@ -1142,13 +1150,13 @@ export class CreateSat extends KeepTrackPlugin {
       }
 
       // Add to catalog
-      catalogManagerInstance.objectCache[satId] = newSat;
+      replaceCatalogObject(satId, newSat, { sync: false });
 
       CreateSat.syncWorkerBuffers_(satId, tle1, tle2);
 
       // Seed the render buffers so the immediate search below does not read
       // the placeholder 0,0,0 position as "Decayed"
-      catalogManagerInstance.seedDotPosition(satId);
+      seedCatalogPositions([satId]);
 
       CreateSat.announceCreated_(request, satId);
     } catch (error) {
@@ -1200,7 +1208,7 @@ export class CreateSat extends KeepTrackPlugin {
       return false;
     }
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const inputParams = request.params;
 
     if (request.quiet) {
@@ -1292,12 +1300,11 @@ export class CreateSat extends KeepTrackPlugin {
   }
 
   private static syncWorkerBuffers_(satId: number, tle1: TleLine1, tle2: TleLine2): void {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
     const orbitManagerInstance = keepTrackApi.getOrbitManager();
 
     // Update satellite cruncher
     try {
-      catalogManagerInstance.satCruncherThread.sendSatEdit(satId, tle1, tle2, true);
+      sendSatEdit(satId, tle1, tle2, true);
     } catch (e) {
       errorManagerInstance.error(e as Error, 'create-sat.ts', t7e('plugins.CreateSat.errorMsgs.cruncherFailed' as T7eKey));
     }
@@ -1338,7 +1345,7 @@ export class CreateSat extends KeepTrackPlugin {
     const stop = /[.!。]$/u.test(createdText) ? '' : /[　-鿿＀-￯]$/u.test(createdText) ? '。' : '.';
 
     keepTrackApi.getUiManager().toast(note ? `${createdText}${stop} ${note}` : createdText, ToastMsgType.normal, true);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, 'CreateSat', { satId });
+    CreateSat.reporter_?.reportAction({ satId });
   }
 
   /**
@@ -1347,7 +1354,7 @@ export class CreateSat extends KeepTrackPlugin {
   private static exportTLE_(e: Event): void {
     e.preventDefault();
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     try {
       const scc = (getEl(`${CreateSat.elementPrefix}-scc`) as HTMLInputElement).value;

@@ -1,11 +1,11 @@
 import { CatalogLoader, JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 import { isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { BaseObject, Satellite, TleLine1, TleLine2 } from '@app/engine/ootk/src/main';
 import { CatalogManagementPlugin } from '@app/plugins/catalog-management/catalog-management';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { BaseObject, Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 /*

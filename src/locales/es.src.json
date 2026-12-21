@@ -62,10 +62,11 @@
     "downloadingScience": "Descargando ciencia...",
     "loadFailed": "No se pudieron cargar algunos componentes.",
     "resetAndReload": "Restablecer y recargar",
+    "resetConfirm": "Restablecer borra los ajustes guardados en este dispositivo (opciones de visualización, filtros y gráficos) y cierra la sesión en este dispositivo. Las listas de seguimiento, búsquedas guardadas, sensores personalizados, escenarios y demás cosas que creó como invitado permanecen en este dispositivo. Las listas y ajustes de su cuenta salen de este dispositivo hasta que vuelva a iniciar sesión; la cuenta conserva todo lo guardado en el servidor, y los cambios aún no enviados permanecen en este dispositivo y se envían en ese inicio de sesión, salvo que la cuenta tenga uno más reciente. ¿Continuar?",
+    "resetConfirmGuest": "Restablecer borra los ajustes guardados en este dispositivo (opciones de visualización, filtros y gráficos). Las listas de seguimiento, las búsquedas guardadas, los sensores personalizados, los escenarios y todo lo demás que haya creado se quedan en este dispositivo. ¿Continuar?",
     "edition": {
       "pro": "Profesional",
       "oss": "Código Abierto",
-      "celestrak": "CelesTrak",
       "embed": "Integrado",
       "offline": "Sin conexión",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "No se pudo procesar el satélite: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satélite(s) con sccNum extendido (7+ dígitos) en esta exportación. Las columnas 3-7 del formato TLE solo admiten 5 caracteres, por lo que al reimportar este archivo se perderá el ID canónico. Use la exportación CSV/OMM para conservar los ID extendidos.",
+      "extendedIdsInTle": "{count} satélite(s) con ID NORAD extendido (7+ dígitos) en esta exportación. Las columnas 3-7 del formato TLE solo admiten 5 caracteres, por lo que al reimportar este archivo se perderá el ID canónico. Use la exportación CSV/OMM para conservar los ID extendidos.",
       "noTleData": "No hay datos TLE para exportar"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Workers bloqueados; se recargará una vez con una caché de workers nueva para recuperarse."
     },
     "Persistence": {
+      "migrationPaused": "Algunos de sus ajustes guardados de la versión anterior aún no se pudieron trasladar al nuevo formato de almacenamiento. Permanecen en este dispositivo y el traslado se reintenta en el próximo inicio. Si este mensaje vuelve a aparecer, libere espacio de almacenamiento del navegador y vuelva a cargar la página.",
+      "accountWriteFailed": "No se pudo guardar un cambio en la configuración de tu cuenta porque el almacenamiento del navegador está lleno. No está guardado en este dispositivo y no se envió a tu cuenta. Libera espacio en el almacenamiento del navegador y vuelve a hacer el cambio.",
+      "writeFailed": "No se pudo guardar un cambio en tu configuración porque el almacenamiento del navegador está lleno. No se ha guardado en este dispositivo. Libera algo de espacio de almacenamiento del navegador y vuelve a hacer el cambio.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Discrepancia de versión: {saved} < {current}",
       "clearingStorage": "Borrando el almacenamiento local...",
       "subscriberError": "Error en un suscriptor del almacenamiento:",
@@ -431,5 +436,13 @@
     "message": "Estás sin conexión. Siguen funcionando: el catálogo cargado y la propagación orbital. No disponibles hasta que te vuelvas a conectar: actualización del catálogo, sincronización de la cuenta e inicio de sesión.",
     "catalogAge": "Datos del catálogo guardados {{age}}.",
     "catalogStale": "Datos del catálogo guardados {{age}}; pueden estar desactualizados."
+  },
+  "staleVersion": {
+    "message": "KeepTrack se ha actualizado y una parte de la aplicación no se pudo cargar. Recarga la página para obtener la nueva versión.",
+    "reload": "Recargar"
+  },
+  "pwaUpdate": {
+    "message": "Hay una nueva versión de KeepTrack lista. Recarga la página para usarla.",
+    "reload": "Recargar"
   }
 }

@@ -80,6 +80,8 @@ export class MobileManager {
     'ResetToStart',
     // Added 2026-11-15 (#1463): a ranked list that fits a narrow screen (44 px rows, no horizontal scroll at 320 px).
     'MostTracked',
+    // The tracker hides its own entry outside December.
+    'SantaTrackerPlugin',
   ];
 
   private static applyMobileCoreSettings_() {
@@ -217,7 +219,7 @@ export class MobileManager {
           MobileManager.applyMobileCoreSettings_();
           MobileManager.disableDesktopPlugins_();
 
-          settingsManager.defaultColorScheme = 'CelestrakColorScheme';
+          settingsManager.defaultColorScheme = 'ObjectTypeColorScheme';
           settingsManager.isDisablePlanets = true;
 
           MobileManager.applyMobileLogoSettings_();

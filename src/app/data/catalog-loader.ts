@@ -451,6 +451,11 @@ export class CatalogLoader {
       const satDataString = CatalogLoader.getSatDataString_(catalogManagerInstance.objectCache);
 
       /** Send satDataString to satCruncher to begin propagation loop */
+      if (settingsManager.isDisablePropagationWorkers) {
+        // Nothing to propagate and no worker to tell. KeepTrack.start() reports the cruncher ready after the UI's
+        // post-start pass, the point where a worker's first reply would have arrived.
+        return;
+      }
       catalogManagerInstance.satCruncherThread.sendCatalogData(satDataString, catalogManagerInstance.fieldOfViewSet.length, settingsManager.lowPerf);
     });
   }
@@ -483,6 +488,21 @@ export class CatalogLoader {
     CatalogLoader.sortByScc_(catalog);
 
     return catalog;
+  }
+
+  /**
+   * {@link parseTceContent} for user-supplied files: returns null instead of throwing when the
+   * text is not a usable TLE catalog (unrecognised layout, a parser fault on malformed lines, or
+   * no element sets at all). Nothing is modified, so a caller can refuse the file cleanly.
+   */
+  static tryParseTceContent(content: string): AsciiTleSat[] | null {
+    try {
+      const catalog = CatalogLoader.parseTceContent(content);
+
+      return catalog.length > 0 ? catalog : null;
+    } catch {
+      return null;
+    }
   }
 
   /**

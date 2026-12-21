@@ -13,9 +13,11 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   openColorbox,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   showEl,
   t7e,
+  updateDisplaySettings,
   writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 
@@ -27,6 +29,7 @@ import { BaseObject, PayloadStatus, pow2db, Satellite, SpaceObjectType } from 'o
 import { getObjectSummaryKey, getProvidedObjectSummary } from './object-summary';
 import { EL, SECTIONS } from './sat-info-box-object-html';
 import './sat-info-box-object.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** RCS (m^2) to dBsm; NaN for non-positive input (ootk throws). */
 const rcsToDbsm_ = (rcs: number): number => (rcs > 0 ? pow2db(rcs) : Number.NaN);
@@ -45,6 +48,8 @@ const PAYLOAD_STATUS_KEYS = {
 } as const;
 
 export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiContributor {
+  protected override readonly ownedElementIds_ = ['sat-summary', 'object-section', 'object-section-collapse'];
+
   readonly id = 'SatInfoBoxObject';
   dependencies_: string[] = ['SatInfoBox'];
   optionalDependencies_ = [];
@@ -76,8 +81,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
           quality: { minLevel: 'medium' },
           get: () => settingsManager.isDrawFlagDecals,
           set: (next) => {
-            settingsManager.isDrawFlagDecals = next;
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ isDrawFlagDecals: next });
+            saveSettings();
           },
         },
         {
@@ -93,8 +98,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
             if (!Number.isFinite(next)) {
               return;
             }
-            settingsManager.flagDecalScale = Math.min(Math.max(next, SatInfoBoxObject.FLAG_SCALE_MIN_), SatInfoBoxObject.FLAG_SCALE_MAX_);
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ flagDecalScale: Math.min(Math.max(next, SatInfoBoxObject.FLAG_SCALE_MIN_), SatInfoBoxObject.FLAG_SCALE_MAX_) });
+            saveSettings();
           },
         },
       ],
@@ -329,8 +334,8 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   private scheduleObjectData_(obj?: BaseObject): void {
     const revision = ++this.objectDataRevision_;
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
+      this.scope_.requestAnimationFrame(() => {
         if (revision !== this.objectDataRevision_ || !isCurrentSelection(obj)) {
           return;
         }
@@ -427,7 +432,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
       return;
     }
 
-    const sensorManager = keepTrackApi.getSensorManager();
+    const sensorManager = getSensors();
 
     if (!sensorManager.isSensorSelected()) {
       appMagRow.style.display = 'none';
@@ -700,7 +705,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
   private rcsStatsCache_: { objectCache: unknown; count: number; stats: ReturnType<typeof buildCatalogRcsStats> } | null = null;
 
   private getRcsStats_() {
-    const catalog = keepTrackApi.getCatalogManager();
+    const catalog = getCatalog();
     const cache = this.rcsStatsCache_;
 
     if (cache && cache.objectCache === catalog.objectCache && cache.count === catalog.numSatellites) {

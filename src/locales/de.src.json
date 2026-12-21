@@ -62,10 +62,11 @@
     "downloadingScience": "Wissenschaft wird heruntergeladen...",
     "loadFailed": "Einige Komponenten konnten nicht geladen werden.",
     "resetAndReload": "Zurücksetzen & Neu laden",
+    "resetConfirm": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen) und meldet dieses Gerät ab. Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie als Gast erstellt haben, bleiben auf diesem Gerät. Die Listen und Einstellungen Ihres Kontos verlassen dieses Gerät bis zur nächsten Anmeldung; das Konto behält alles, was auf dem Server gespeichert ist, und noch nicht gesendete Änderungen bleiben auf diesem Gerät und werden bei dieser Anmeldung gesendet, außer das Konto hat eine neuere. Fortfahren?",
+    "resetConfirmGuest": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen). Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie erstellt haben, bleiben auf diesem Gerät. Fortfahren?",
     "edition": {
       "pro": "Profi",
       "oss": "Open Source",
-      "celestrak": "CelesTrak",
       "embed": "Eingebettet",
       "offline": "Offline",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Satellit konnte nicht verarbeitet werden: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} Satellit(en) mit erweiterter sccNum (7+ Ziffern) in diesem Export. Die TLE-Spalten 3-7 fassen nur 5 Zeichen, daher geht beim erneuten Import dieser Datei die kanonische ID verloren. Verwenden Sie den CSV/OMM-Export, um erweiterte IDs zu erhalten.",
+      "extendedIdsInTle": "{count} Satellit(en) mit erweiterter NORAD-ID (7+ Ziffern) in diesem Export. Die TLE-Spalten 3-7 fassen nur 5 Zeichen, daher geht beim erneuten Import dieser Datei die kanonische ID verloren. Verwenden Sie den CSV/OMM-Export, um erweiterte IDs zu erhalten.",
       "noTleData": "Keine TLE-Daten zum Exportieren"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Worker hängen; die Seite wird zur Selbstheilung einmal mit frischem Worker-Cache neu geladen."
     },
     "Persistence": {
+      "migrationPaused": "Einige Ihrer gespeicherten Einstellungen aus der vorherigen Version konnten noch nicht in das neue Speicherformat übertragen werden. Sie bleiben auf diesem Gerät, und die Übertragung wird beim nächsten Start erneut versucht. Wenn diese Meldung wieder erscheint, geben Sie Browserspeicher frei und laden Sie die Seite neu.",
+      "accountWriteFailed": "Eine Änderung an Ihren Kontoeinstellungen konnte nicht gespeichert werden, weil der Browserspeicher voll ist. Sie ist auf diesem Gerät nicht gespeichert und wurde nicht an Ihr Konto gesendet. Geben Sie Browserspeicher frei und nehmen Sie die Änderung dann erneut vor.",
+      "writeFailed": "Eine Änderung Ihrer Einstellungen konnte nicht gespeichert werden, weil der Browserspeicher voll ist. Sie ist auf diesem Gerät nicht gespeichert. Geben Sie etwas Browserspeicher frei und nehmen Sie die Änderung erneut vor.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Versionskonflikt: {saved} < {current}",
       "clearingStorage": "Lokaler Speicher wird geleert...",
       "subscriberError": "Fehler in einem Speicher-Abonnenten:",
@@ -714,5 +719,13 @@
     "message": "Sie sind offline. Weiterhin verfügbar: der geladene Katalog und die Bahnpropagation. Erst nach dem Wiederverbinden verfügbar: Katalogaktualisierung, Kontosynchronisierung und Anmeldung.",
     "catalogAge": "Katalogdaten gespeichert {{age}}.",
     "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet."
+  },
+  "staleVersion": {
+    "message": "KeepTrack wurde aktualisiert und ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die neue Version zu erhalten.",
+    "reload": "Neu laden"
+  },
+  "pwaUpdate": {
+    "message": "Eine neue Version von KeepTrack ist bereit. Laden Sie die Seite neu, um sie zu verwenden.",
+    "reload": "Neu laden"
   }
 }

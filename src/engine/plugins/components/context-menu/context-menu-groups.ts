@@ -40,6 +40,7 @@
  *   </div>
  */
 
+import { type Disposable, NOOP_DISPOSABLE, toDisposable } from '@app/engine/core/disposable';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { getEl } from '@app/engine/utils/get-el';
 import { ContextMenuGroupId, RmbMenuContext } from '../../core/plugin-capabilities';
@@ -85,12 +86,13 @@ export const isContextMenuGroupMember = (item: ContextMenuGroupableItem): boolea
  * Adds the group's own top-level registration to the InputManager list once.
  * Its visibility is derived from its members in {@link applyContextMenuGroupVisibility}.
  */
-export function registerContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): void {
+export function registerContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): Disposable {
   if (items.some((item) => item.isGroup && item.group === groupId)) {
-    return;
+    // Another plugin already added the group header; it owns its removal.
+    return NOOP_DISPOSABLE;
   }
 
-  items.push({
+  const header: ContextMenuGroupableItem = {
     elementIdL1: contextMenuGroupL1Id(groupId),
     elementIdL2: contextMenuGroupL2Id(groupId),
     order: CONTEXT_MENU_GROUPS[groupId].order,
@@ -99,7 +101,29 @@ export function registerContextMenuGroup(items: ContextMenuGroupableItem[], grou
     isRmbOnSat: false,
     group: groupId,
     isGroup: true,
-  });
+  };
+
+  items.push(header);
+
+  // Removes the group header (and its DOM) once no member item of the group is left in `items`.
+  return toDisposable(() => releaseContextMenuGroup(items, groupId));
+}
+
+/**
+ * Removes the group's header item and its DOM when no member item is left in `items`, whichever plugin registered the
+ * header. A member that is destroyed last calls this, so the group does not outlive its members.
+ */
+export function releaseContextMenuGroup(items: ContextMenuGroupableItem[], groupId: ContextMenuGroupId): void {
+  if (items.some((item) => item.group === groupId && !item.isGroup)) {
+    return;
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i].isGroup && items[i].group === groupId) {
+      items.splice(i, 1);
+    }
+  }
+  getEl(contextMenuGroupL1Id(groupId), true)?.remove();
+  getEl(contextMenuGroupL2Id(groupId), true)?.remove();
 }
 
 /** Creates (once) the group's top-level entry in the level 1 list. */

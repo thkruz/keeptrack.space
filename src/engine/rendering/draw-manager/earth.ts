@@ -21,6 +21,7 @@
  */
 
 import { CameraType } from '@app/engine/camera/camera-type';
+import type { Disposable } from '@app/engine/core/disposable';
 import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
@@ -30,6 +31,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
+import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GLSL3 } from '@app/engine/rendering/material';
@@ -205,6 +207,7 @@ export const getEarthNightTextureBase = (style: string): string | null => {
 };
 
 export class Earth {
+  private isListeningForRemoteMap_ = false;
   private gl_: WebGL2RenderingContext;
   /** Plugin layers drawn over the surface mesh, before atmosphere and aurora (see earth-surface-layers.ts). */
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
@@ -440,6 +443,28 @@ export class Earth {
     gl.depthMask(true);
   }
 
+  /**
+   * An account sync replaced the saved map texture: switch to it now through changeEarthTextureStyle,
+   * gated like the start-up LAST_MAP restore. Registered once, on the first init with a context.
+   */
+  private listenForRemoteMap_(): void {
+    if (this.isListeningForRemoteMap_) {
+      return;
+    }
+    this.isListeningForRemoteMap_ = true;
+    registerAccountKeyApplier(StorageKey.LAST_MAP, (raw) => {
+      if (!settingsManager.isLoadLastMap || settingsManager.isDrawLess || settingsManager.disableUI) {
+        return;
+      }
+      // No saved map: the style the session booted with
+      const style = (raw ?? getAccountKeyDefault(StorageKey.LAST_MAP)) as EarthTextureStyle | null;
+
+      if (style && style !== settingsManager.earthTextureStyle && Object.values(EarthTextureStyle).includes(style)) {
+        this.changeEarthTextureStyle(style);
+      }
+    });
+  }
+
   changeEarthTextureStyle(style: EarthTextureStyle) {
     settingsManager.earthTextureStyle = style;
     // Reinit the current textures
@@ -505,6 +530,7 @@ export class Earth {
         throw new Error('No WebGL context found');
       }
       this.gl_ ??= gl!;
+      this.listenForRemoteMap_();
 
       this.applyDefaultTextureQualities_();
 
@@ -966,8 +992,8 @@ export class Earth {
   }
 
   /** Add (or replace, by id) a layer drawn over the Earth surface each frame. */
-  registerSurfaceOverlay(overlay: EarthSurfaceOverlay): void {
-    this.surfaceOverlays_.register(overlay);
+  registerSurfaceOverlay(overlay: EarthSurfaceOverlay): Disposable {
+    return this.surfaceOverlays_.register(overlay);
   }
 
   unregisterSurfaceOverlay(id: string): boolean {

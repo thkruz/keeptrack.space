@@ -13,7 +13,10 @@ import {
   MenuMode,
   overrideFromEvent,
   type RegisteredShortcut,
+  resetAllShortcutOverrides,
+  resetShortcutOverride,
   ShortcutOverrides,
+  setShortcutOverride,
   t7e,
 } from '@keeptrack/plugin-api';
 import keyboardPng from '@public/img/icons/key-visualizer.png';
@@ -63,6 +66,8 @@ export class ShortcutEditor extends KeepTrackPlugin {
   private query_ = '';
   private capturingId_: string | null = null;
   private message_ = '';
+  /** Set once the panel was first opened: a binding changed elsewhere (an account sync) refreshes the rows on screen. */
+  private unsubscribeOverrides_: (() => void) | null = null;
   private readonly onCaptureKey_ = (event: KeyboardEvent): void => this.handleCaptureKey(event);
 
   /** Window blur or a hidden tab ends a capture: the key would otherwise be swallowed on return. */
@@ -125,6 +130,7 @@ export class ShortcutEditor extends KeepTrackPlugin {
   }
 
   onSideMenuOpen(): void {
+    this.unsubscribeOverrides_ ??= ShortcutOverrides.onChange(() => this.refreshRows_());
     this.cancelCapture_();
     this.setMessage_('');
     this.render_();
@@ -201,7 +207,7 @@ export class ShortcutEditor extends KeepTrackPlugin {
       return false;
     }
 
-    ShortcutOverrides.set(id, override);
+    setShortcutOverride(this.scope_, id, override);
     this.cancelCapture_();
     this.setMessage_('');
     this.render_();
@@ -210,13 +216,13 @@ export class ShortcutEditor extends KeepTrackPlugin {
   }
 
   resetShortcut(id: string): void {
-    ShortcutOverrides.reset(id);
+    resetShortcutOverride(this.scope_, id);
     this.setMessage_('');
     this.render_();
   }
 
   resetAll(): void {
-    ShortcutOverrides.resetAll();
+    resetAllShortcutOverrides(this.scope_);
     this.setMessage_('');
     this.render_();
   }
@@ -277,6 +283,71 @@ export class ShortcutEditor extends KeepTrackPlugin {
     }
   }
 
+  /**
+   * Show the current bindings in the rows already on screen, without rebuilding them: the row being captured stays as
+   * it is, and focus stays where it was. Rebuilds the list when the rows on screen are not the current rows.
+   */
+  private refreshRows_(): void {
+    const list = getEl('shortcut-editor-list', true);
+
+    if (!list) {
+      return;
+    }
+    const rows = filterShortcuts(KeyboardShortcutRegistry.getAllForDisplay(), this.query_);
+    const shown = [...list.querySelectorAll<HTMLElement>('[data-se-row]')];
+
+    if (shown.length !== rows.length || shown.some((el, i) => el.dataset.seRow !== (rows[i].id ?? ''))) {
+      this.render_();
+
+      return;
+    }
+
+    rows.forEach((entry, i) => {
+      const controls = shown[i].querySelector<HTMLElement>('.se-controls');
+      const combo = controls?.querySelector<HTMLButtonElement>('.se-combo');
+
+      if (entry.id === this.capturingId_ || !controls || !combo) {
+        return;
+      }
+      const state = this.rowState_(entry);
+
+      combo.textContent = state.combo;
+      combo.title = state.title;
+      combo.className = state.classes;
+      const reset = controls.querySelector('.se-reset');
+
+      if (reset && !state.isChanged) {
+        reset.remove();
+      } else if (!reset && state.isChanged) {
+        const button = document.createElement('button');
+
+        button.className = 'se-reset';
+        button.type = 'button';
+        button.dataset.seAction = 'reset';
+        button.dataset.seId = entry.id ?? '';
+        button.textContent = l('reset');
+        controls.insertBefore(button, combo);
+      }
+    });
+  }
+
+  /** What a row shows for its shortcut: the combo (or the capture prompt), its classes and its tooltip. */
+  private rowState_(entry: RegisteredShortcut): { combo: string; classes: string; title: string; isChanged: boolean } {
+    const isChanged = entry.defaultShortcut !== undefined;
+    const isCapturing = this.capturingId_ === entry.id;
+    const combo = isCapturing ? l('capturing') : KeyboardShortcutRegistry.formatShortcut(entry.shortcut);
+    const classes = ['se-combo', isChanged ? 'se-changed' : '', isCapturing ? 'se-capturing' : ''].filter(Boolean).join(' ');
+    let title = l('rebindTooltip');
+
+    if (entry.isInfoOnly === true) {
+      title = l('fixedTooltip');
+    } else if (entry.defaultShortcut) {
+      title = l('changedTooltip', { default: KeyboardShortcutRegistry.formatShortcut(entry.defaultShortcut) });
+    }
+
+    return { combo, classes, title, isChanged };
+  }
+
   /** Rebuild the list. Runs on open and on user actions only, never per frame. */
   private render_(): void {
     const list = getEl('shortcut-editor-list', true);
@@ -303,17 +374,7 @@ export class ShortcutEditor extends KeepTrackPlugin {
   private rowHtml_(entry: RegisteredShortcut): string {
     const id = escapeHtml(entry.id ?? '');
     const isFixed = entry.isInfoOnly === true;
-    const isChanged = entry.defaultShortcut !== undefined;
-    const isCapturing = this.capturingId_ === entry.id;
-    const combo = isCapturing ? l('capturing') : KeyboardShortcutRegistry.formatShortcut(entry.shortcut);
-    const classes = ['se-combo', isChanged ? 'se-changed' : '', isCapturing ? 'se-capturing' : ''].filter(Boolean).join(' ');
-    let title = l('rebindTooltip');
-
-    if (isFixed) {
-      title = l('fixedTooltip');
-    } else if (entry.defaultShortcut) {
-      title = l('changedTooltip', { default: KeyboardShortcutRegistry.formatShortcut(entry.defaultShortcut) });
-    }
+    const { combo, classes, title, isChanged } = this.rowState_(entry);
     const resetBtn = isChanged ? `<button class="se-reset" type="button" data-se-action="reset" data-se-id="${id}">${escapeHtml(l('reset'))}</button>` : '';
 
     return `

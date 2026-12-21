@@ -5,7 +5,10 @@ name: Release
 # every push to main (i.e. after a release-worthy PR is merged) and:
 #   1. reads Conventional Commits since the last v* tag to pick the next version,
 #   2. bumps package.json (npmPublish is disabled; pnpm-lock.yaml carries no
-#      root version, so no lockfile bump is needed),
+#      root version, so no lockfile bump is needed). The pull request to main
+#      already carries that bump (npx tsx ./build/release-prep.ts, enforced by
+#      the Release Version Check workflow), so here it is a no-op and the commit
+#      only refreshes the changelog,
 #   3. regenerates docs/CHANGELOG.md from git tags via auto-changelog
 #      (the single source of truth) and syncs README / CITATION version refs,
 #   4. commits + tags on main and cuts the GitHub release.

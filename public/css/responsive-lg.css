@@ -121,7 +121,8 @@
     height: 25px;
   }
 
-  #sat-infobox {
+  /* body prefix: outranks the base #sat-infobox rule in sat-info-box.css wherever the two chunks land in the page */
+  body #sat-infobox {
     bottom: var(--bottom-menu-height);
     margin-top: 25px;
     right: 0px;
@@ -135,7 +136,8 @@
     display: block;
   }
 
-  .sat-info-value {
+  /* body prefix: outranks the base .sat-info-value rule in sat-info-box.css wherever the chunks land in the page */
+  body .sat-info-value {
     float: right;
     width: 220px;
     padding: 0px 25px;

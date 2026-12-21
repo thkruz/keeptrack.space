@@ -1,5 +1,5 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
-import type { OemObject } from '@app/engine/objects/oem-object';
+import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -24,6 +24,7 @@ import type { OemObject } from '@app/engine/objects/oem-object';
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
@@ -58,6 +59,7 @@ import { alt2zoom, lat2pitch, lon2yaw, normalizeAngle } from '../utils/transform
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
+import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
  * Interface for external camera mode implementations (e.g., Flat Map).
@@ -77,6 +79,11 @@ export interface ICameraModeDelegate {
   onEnter(camera: Camera): void;
   /** Called when leaving this camera mode. */
   onExit(camera: Camera): void;
+  /**
+   * Optional: called at the end of Camera.update() every frame while this camera is in the delegate's type, after the
+   * engine has integrated input (also for engine-drawn types such as PLANETARIUM, where update() is not called).
+   */
+  afterUpdate?(camera: Camera, dt: Milliseconds): void;
 }
 
 /**
@@ -128,6 +135,11 @@ export class Camera {
   private fovTarget_: Radians | null = null;
   private fovDefault_: Radians | null = null;
 
+  /** The field of view the camera is easing toward; equals {@link fov} once it has settled. */
+  get fovTarget(): Radians {
+    return this.fovTarget_ ?? this.fov;
+  }
+
   /**
    * Static factories for plugin camera modes. Each Camera instance lazily creates
    * its own delegate from the factory (delegates hold per-view pan/zoom state, so
@@ -135,16 +147,29 @@ export class Camera {
    */
   private static readonly modeDelegateFactories_ = new Map<CameraType, CameraModeDelegateFactory>();
 
-  static registerModeDelegateFactory(type: CameraType, factory: CameraModeDelegateFactory): void {
+  static registerModeDelegateFactory(type: CameraType, factory: CameraModeDelegateFactory): Disposable {
     Camera.modeDelegateFactories_.set(type, factory);
+
+    // Removes the factory while it is still the one registered for `type`; cameras already built keep their delegate.
+    return toDisposable(() => {
+      if (Camera.modeDelegateFactories_.get(type) === factory) {
+        Camera.modeDelegateFactories_.delete(type);
+      }
+    });
   }
 
   static unregisterModeDelegateFactory(type: CameraType): void {
     Camera.modeDelegateFactories_.delete(type);
   }
 
-  registerCameraModeDelegate(type: CameraType, delegate: ICameraModeDelegate): void {
+  registerCameraModeDelegate(type: CameraType, delegate: ICameraModeDelegate): Disposable {
     this.cameraModeDelegates_.set(type, delegate);
+
+    return toDisposable(() => {
+      if (this.cameraModeDelegates_.get(type) === delegate) {
+        this.cameraModeDelegates_.delete(type);
+      }
+    });
   }
 
   unregisterCameraModeDelegate(type: CameraType): void {
@@ -1061,7 +1086,7 @@ export class Camera {
     const lineManagerInstance = ServiceLocator.getLineManager();
 
     // Try with the pname
-    const satId = catalogManagerInstance.starName2Id(c.name, dotsManagerInstance.starIndex1, dotsManagerInstance.starIndex2);
+    const satId = starName2Id(catalogManagerInstance.objectCache, c.name, dotsManagerInstance.starIndex1, dotsManagerInstance.starIndex2);
     const sat = catalogManagerInstance.getObject(satId);
 
     if (sat === null) {
@@ -1251,8 +1276,8 @@ export class Camera {
         }
       }
 
-      // Only Zoom in Once on Mobile
-      if (settingsManager.isMobileModeEnabled) {
+      // Only the opt-in low-altitude flight needs continuous mobile follow.
+      if (settingsManager.isMobileModeEnabled && !(isOemObject(sat) && sat.followRenderedPosition)) {
         this.state.camZoomSnappedOnSat = false;
       }
     }
@@ -1310,6 +1335,7 @@ export class Camera {
     this.state.camYaw = <Radians>(((this.state.camYaw % TAU) + TAU) % TAU);
 
     this.syncEarthCenteredAngles_();
+    this.getModeDelegate_(this.cameraType)?.afterUpdate?.(this, dt);
   }
 
   private updateModeMovement_(dt: Milliseconds): void {
@@ -1618,13 +1644,17 @@ export class Camera {
 
     // Step 3: Compute eye position (satellite pos + worldShift - camForward * distance)
     // worldShift accounts for non-Earth center bodies (shaders add it to all vertices)
-    const satPos = target.position;
+    // Align an opted-in low-altitude flight with its ground-rotated dot. A worker tick
+    // can move the drawn position by more than the whole close-up field of view.
+    const followDot = isOemObject(target) && target.followRenderedPosition;
+    const rendered = followDot ? ServiceLocator.getDotsManager().getRenderedPositionArray(target.id) : null;
+    const satPos = rendered ? { x: rendered[0], y: rendered[1], z: rendered[2] } : target.position;
     const worldShift = Scene.getInstance().worldShift;
     const shiftedSatX = satPos.x + worldShift[0];
     const shiftedSatY = satPos.y + worldShift[1];
     const shiftedSatZ = satPos.z + worldShift[2];
     const targetDistance = Math.sqrt(satPos.x ** 2 + satPos.y ** 2 + satPos.z ** 2);
-    const camDistFromSat = this.calcDistanceBasedOnZoom() - targetDistance;
+    const camDistFromSat = followDot && this.state.camZoomSnappedOnSat ? this.state.camDistBuffer : this.calcDistanceBasedOnZoom() - targetDistance;
 
     const eyeX = shiftedSatX - cfX * camDistFromSat;
     const eyeY = shiftedSatY - cfY * camDistFromSat;
@@ -2217,6 +2247,12 @@ export class Camera {
   }
 
   private updatePan_(dt: number) {
+    // FPS View keeps its entry pose. A reset latched by the mode we came from (Astronomy and Planetarium call
+    // resetRotation() on exit, before cameraType is FPS) would otherwise glide fpsPos to the origin, inside the Earth.
+    if (this.cameraType === CameraType.FPS) {
+      this.state.isPanReset = false;
+    }
+
     if (this.state.isScreenPan || this.state.isWorldPan || this.state.isPanReset) {
       // If user is actively moving
       if (this.state.isScreenPan || this.state.isWorldPan) {

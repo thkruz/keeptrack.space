@@ -1,12 +1,26 @@
-import { errorManagerInstance, getEl, LogLevel, OfflineIconBehavior, SatSelection, ServiceLocator, settingsManager } from '@keeptrack/plugin-api';
-import { setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
+import { errorManagerInstance, getCatalog, getEl, LogLevel, OfflineIconBehavior } from '@keeptrack/plugin-api';
+import { setTestSettings, setupStandardEnvironment, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@keeptrack/plugin-api/testing';
 import { vi } from 'vitest';
 import { formatListAge, MOST_TRACKED_RETRY_MS, MOST_TRACKED_TIMEOUT_MS, MostTracked } from '../most-tracked';
 import { MOST_TRACKED_MAX_ROWS, parseMostTrackedList, parseMostTrackedResponse, relativePopularity } from '../most-tracked-data';
 
+const selection = vi.hoisted(() => ({ select: vi.fn<(id: number) => void>() }));
+
+// Row selection goes through the public `SatSelection` view; this mock lets a test check which catalog index a click selects.
+vi.mock('@keeptrack/plugin-api', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@keeptrack/plugin-api')>();
+
+  return {
+    ...original,
+    SatSelection: {
+      getInstance: () => Object.create(original.SatSelection.getInstance(), { select: { value: selection.select } }),
+    },
+  };
+});
+
 /** Replaces row selection with a spy, so a test can check which catalog index a click selects. */
 const mockSelection = ({ selectSat }: { selectSat: (id: number) => void }): void => {
-  vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(((...args: [number]) => selectSat(...args)) as never);
+  selection.select.mockImplementation(selectSat);
 };
 
 // The standard test catalog holds a single object, NORAD 00005 at index 0.
@@ -186,9 +200,8 @@ describe('MostTracked fetching and rendering', () => {
     plugin = new MostTracked();
     websiteInit(plugin);
     // The app indexes catalog numbers in canonical form (no leading zeros); the shared fixture still uses '00005'.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0 };
-    settingsManager.isEmbedMode = false;
-    settingsManager.offlineMode = false;
+    Object.assign(getCatalog().sccIndex, { 5: 0 });
+    setTestSettings({ isEmbedMode: false, offlineMode: false });
     fetchMock = vi.fn().mockResolvedValue(okResponse(payload));
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -221,7 +234,7 @@ describe('MostTracked fetching and rendering', () => {
 
   it('names attached station modules instead of showing a second host row (#459)', async () => {
     // 49044 (Nauka) is merged into the ISS (25544); map the ISS to the test object.
-    ServiceLocator.getCatalogManager().sccIndex = { 5: 0, 25544: 0 };
+    Object.assign(getCatalog().sccIndex, { 5: 0, 25544: 0 });
     fetchMock.mockResolvedValue(okResponse({ top: [{ rank: 1, norad_cat_id: '49044', count: 4, users: 2 }], trending: [] }));
     const selectSat = vi.fn();
 
@@ -251,16 +264,20 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('writes catalog text with textContent, never as HTML', async () => {
-    const catalogManager = ServiceLocator.getCatalogManager();
-    const original = catalogManager.getObject.bind(catalogManager);
+    // The public CatalogView is frozen, so rename the catalog objects for the render and restore them after.
+    const renamed = getCatalog().objectCache.filter((obj) => obj !== null && typeof obj === 'object' && 'name' in obj) as { name: string }[];
+    const names = renamed.map((obj) => obj.name);
 
-    vi.spyOn(catalogManager, 'getObject').mockImplementation((id) => {
-      const obj = original(id);
-
-      return obj ? ({ ...obj, name: '<img src=x onerror=alert(1)>' } as typeof obj) : obj;
+    renamed.forEach((obj) => {
+      obj.name = '<img src=x onerror=alert(1)>';
     });
-
-    await internals(plugin).fetchData_();
+    try {
+      await internals(plugin).fetchData_();
+    } finally {
+      renamed.forEach((obj, i) => {
+        obj.name = names[i];
+      });
+    }
 
     const list = getEl('most-tracked-top-list');
 
@@ -329,14 +346,16 @@ describe('MostTracked fetching and rendering', () => {
 
   it('makes the menu unavailable without a toast on 503, then recovers', async () => {
     vi.useFakeTimers();
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    // The UI service is a frozen object (it cannot be spied); in tests the host's toast logs 'Toast:' to console.warn.
+    const toastLog = vi.spyOn(console, 'warn');
+    const toasts = () => toastLog.mock.calls.filter((c) => c[0] === 'Toast:');
 
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({ error: 'Usage data unavailable' }) });
     await internals(plugin).fetchData_();
 
     expect(plugin.isIconDisabled).toBe(true);
     expect(plugin.getDisabledReason()).toBeTruthy();
-    expect(toast).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
 
     // While unavailable, opening again does not hammer the endpoint.
     await internals(plugin).fetchData_();
@@ -349,7 +368,9 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not toast a failure even with LOG output on (the localhost default)', async () => {
-    const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+    // The UI service is a frozen object (it cannot be spied); in tests the host's toast logs 'Toast:' to console.warn.
+    const toastLog = vi.spyOn(console, 'warn');
+    const toasts = () => toastLog.mock.calls.filter((c) => c[0] === 'Toast:');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     errorManagerInstance.setLogLevel(LogLevel.LOG);
@@ -361,16 +382,14 @@ describe('MostTracked fetching and rendering', () => {
     }
 
     expect(plugin.isIconDisabled).toBe(true);
-    expect(toast).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('MostTracked'));
   });
 
   it('re-enables the icon at retry expiry while offline under HIDE, so it works after reconnecting', async () => {
     vi.useFakeTimers();
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const originalBehavior = settingsManager.offlineIconBehavior;
-
-    settingsManager.offlineIconBehavior = OfflineIconBehavior.HIDE;
+    setTestSettings({ offlineIconBehavior: OfflineIconBehavior.HIDE });
     try {
       fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
       await internals(plugin).fetchData_();
@@ -379,7 +398,6 @@ describe('MostTracked fetching and rendering', () => {
       vi.advanceTimersByTime(MOST_TRACKED_RETRY_MS);
       expect(plugin.isIconDisabled).toBe(false);
     } finally {
-      settingsManager.offlineIconBehavior = originalBehavior;
       onLine.mockRestore();
       vi.useRealTimers();
     }
@@ -388,9 +406,7 @@ describe('MostTracked fetching and rendering', () => {
   it('leaves the icon disabled at retry expiry while offline under DISABLE (the base plugin re-enables it)', async () => {
     vi.useFakeTimers();
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const originalBehavior = settingsManager.offlineIconBehavior;
-
-    settingsManager.offlineIconBehavior = OfflineIconBehavior.DISABLE;
+    setTestSettings({ offlineIconBehavior: OfflineIconBehavior.DISABLE });
     try {
       fetchMock.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
       await internals(plugin).fetchData_();
@@ -398,7 +414,6 @@ describe('MostTracked fetching and rendering', () => {
       vi.advanceTimersByTime(MOST_TRACKED_RETRY_MS);
       expect(plugin.isIconDisabled).toBe(true);
     } finally {
-      settingsManager.offlineIconBehavior = originalBehavior;
       onLine.mockRestore();
       vi.useRealTimers();
     }
@@ -456,7 +471,7 @@ describe('MostTracked fetching and rendering', () => {
   });
 
   it('does not fetch in embed mode', async () => {
-    settingsManager.isEmbedMode = true;
+    setTestSettings({ isEmbedMode: true });
     await internals(plugin).fetchData_();
 
     expect(fetchMock).not.toHaveBeenCalled();

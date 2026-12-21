@@ -3,7 +3,9 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { enforceLoginGates, enforceLoginGatesAfterNextUpdate } from '@app/engine/plugins/core/login-gate-enforcer';
+import { installLoginGateHost, setLoginGateToken } from '@app/engine/plugins/login-gate-host';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // base-plugin reads the global settingsManager (not the module import), so drive that one.
@@ -27,7 +29,7 @@ const makeView = (id: string, opts: { gated?: boolean; active?: boolean } = {}):
   plugin.id = id;
   plugin.bottomIconElementName = `${id}-bottom-icon`;
   plugin.sideMenuElementName = '';
-  plugin.isLoginRequired = opts.gated ?? false;
+  setLoginRequiredForTest(plugin as never, opts.gated ?? false);
   plugin.isMenuButtonActive = opts.active ?? false;
   plugin.isRequireSatelliteSelected = false;
   plugin.isRequireSensorSelected = false;
@@ -51,17 +53,17 @@ describe('login-gate-enforcer', () => {
     EventBus.getInstance().unregisterAllEvents();
     globalSettings().isDisableLoginGate = false;
     token = null;
-    KeepTrackPlugin.loginGateTokenProvider = () => token;
+    installLoginGateHost({ tokenProvider: () => token });
     openModal = vi.fn();
-    KeepTrackPlugin.loginGateOpenModal = openModal;
+    installLoginGateHost({ openModal: openModal });
     warnSpy = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     PluginRegistry.unregisterAllPlugins();
     EventBus.getInstance().unregisterAllEvents();
-    KeepTrackPlugin.loginGateTokenProvider = null;
-    KeepTrackPlugin.loginGateOpenModal = null;
+    installLoginGateHost({ tokenProvider: null });
+    installLoginGateHost({ openModal: null });
     vi.restoreAllMocks();
   });
 
@@ -89,7 +91,7 @@ describe('login-gate-enforcer', () => {
     token = 'live-token';
     const flat = makeView('FlatMapView', { gated: true, active: true });
 
-    KeepTrackPlugin.setLoginGateToken(flat.plugin, token);
+    setLoginGateToken(flat.plugin, token);
 
     expect(enforceLoginGates({ isNotify: true })).toEqual([]);
     expect(flat.state.isViewOn).toBe(true);
@@ -126,7 +128,7 @@ describe('login-gate-enforcer', () => {
     plugin.id = 'Headless';
     plugin.bottomIconElementName = '';
     plugin.sideMenuElementName = '';
-    plugin.isLoginRequired = true;
+    setLoginRequiredForTest(plugin as never, true);
     plugin.isMenuButtonActive = true;
     PluginRegistry.addPlugin(plugin);
 

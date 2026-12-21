@@ -13,7 +13,7 @@ import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
-import { Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from '@ootk/src/main';
+import { Kilometers, Satellite, SpaceObjectType, TemeVec3, WGS84_A } from 'ootk';
 import { vi } from 'vitest';
 import { defaultSat, defaultSensor } from '../../../../test/environment/apiMocks';
 import { setupStandardEnvironment } from '../../../../test/environment/standard-env';

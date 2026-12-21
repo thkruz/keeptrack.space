@@ -6,12 +6,15 @@ import {
   type ICommandPaletteCommand,
   type IContextMenuConfig,
   KeepTrackPlugin,
-  keepTrackApi,
   type RmbMenuContext,
+  settingsManager,
   t7e,
+  updateDisplaySettings,
+  updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
+import { setEarthTextureStyle } from '@keeptrack/plugin-api/internal';
 import { AtmosphereSettings, EarthTextureStyle } from '@keeptrack/plugin-api/rendering';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 
 export type EarthPresetId = 'satellite' | 'nadir' | 'engineer' | 'opscenter' | '90sGraphics';
 
@@ -37,22 +40,28 @@ interface EarthPresetDef {
   apply: () => void;
 }
 
-const LOOK_FLAGS_ = ['isDrawCloudsMap', 'isDrawBumpMap', 'isDrawSpecMap', 'isEarthGrayScale', 'isDrawPoliticalMap', 'isDrawAtmosphere', 'isEarthAmbientLighting'] as const;
-
 function applyLook_(look: EarthPresetLook): void {
   // A texture that fails to start loading must not abort the rest of the switch (flags, night, saved id).
   try {
-    keepTrackApi.getScene().earth.changeEarthTextureStyle(look.texture);
+    setEarthTextureStyle(look.texture);
   } catch (e) {
     errorManagerInstance.log('EarthPresets: texture change failed, applying the rest of the look', e);
-    settingsManager.earthTextureStyle = look.texture;
-  }
-  for (const flag of LOOK_FLAGS_) {
-    (settingsManager as unknown as Record<string, unknown>)[flag] = look[flag];
+    updateGraphicsSettings({ earthTextureStyle: look.texture });
   }
   // The Night toggle (when loaded) hears earthLookApplied and brings its icon and the saved setting in step.
-  settingsManager.isDrawNightAsDay = look.isNight;
+  updateDisplaySettings({
+    isDrawCloudsMap: look.isDrawCloudsMap,
+    isDrawBumpMap: look.isDrawBumpMap,
+    isDrawSpecMap: look.isDrawSpecMap,
+    isEarthGrayScale: look.isEarthGrayScale,
+    isDrawPoliticalMap: look.isDrawPoliticalMap,
+    isDrawAtmosphere: look.isDrawAtmosphere,
+    isEarthAmbientLighting: look.isEarthAmbientLighting,
+    isDrawNightAsDay: look.isNight,
+  });
 }
+
+const LOOK_FLAGS_ = ['isDrawCloudsMap', 'isDrawBumpMap', 'isDrawSpecMap', 'isEarthGrayScale', 'isDrawPoliticalMap', 'isDrawAtmosphere', 'isEarthAmbientLighting'] as const;
 
 function isLookActive_(look: EarthPresetLook): boolean {
   return (
@@ -157,9 +166,32 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
   }
 
   /** Translated display label for a preset. */
+  /** Every earth style preset as id and localized label (the Pro graphics menu reads this through `getPlugin`). */
+  listPresets(): { readonly id: EarthPresetId; readonly label: string }[] {
+    return EarthPresetsPlugin.PRESETS.map((preset) => ({ id: preset.id, label: EarthPresetsPlugin.presetLabel(preset) }));
+  }
+
+  /** The preset in effect, or null for "Custom". */
+  getAppliedPresetId(): EarthPresetId | null {
+    return EarthPresetsPlugin.lastAppliedPresetId;
+  }
+
+  /** Apply a preset by id. Returns false for an unknown id and applies nothing. */
+  applyPreset(presetId: EarthPresetId): boolean {
+    if (!EarthPresetsPlugin.PRESETS.some((preset) => preset.id === presetId)) {
+      return false;
+    }
+    EarthPresetsPlugin.applyPreset(presetId);
+
+    return true;
+  }
+
   static presetLabel(preset: EarthPresetDef): string {
     return EarthPresetsPlugin.t_(`rmbMenu.${preset.labelKey}`);
   }
+
+  /** True once the app finished starting; earlier, the onKeepTrackReady handler restores the saved preset. */
+  private static isAppReady_ = false;
 
   /** Applies a preset by id. Shared by the RMB menu, palette, and graphics menu. */
   static applyPreset(presetId: EarthPresetId): void {
@@ -193,6 +225,30 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
     }
   }
 
+  /** The look flags as they were before any preset applied (the texture and the atmosphere and night flags have their own saved settings). */
+  private static defaultLookFlags_: Partial<Record<Exclude<(typeof LOOK_FLAGS_)[number], 'isDrawAtmosphere'>, boolean>> | null = null;
+
+  private static readLookFlags_(): Partial<Record<Exclude<(typeof LOOK_FLAGS_)[number], 'isDrawAtmosphere'>, boolean>> {
+    const flags: ReturnType<typeof EarthPresetsPlugin.readLookFlags_> = {};
+
+    for (const flag of LOOK_FLAGS_) {
+      if (flag !== 'isDrawAtmosphere') {
+        flags[flag] = (settingsManager as unknown as Record<string, boolean>)[flag];
+      }
+    }
+
+    return flags;
+  }
+
+  /** No preset saved: put back the flags a preset may have changed and forget the applied preset. */
+  private static restoreDefaultLook_(): void {
+    EarthPresetsPlugin.appliedPresetId_ = null;
+    if (EarthPresetsPlugin.defaultLookFlags_) {
+      updateDisplaySettings({ ...EarthPresetsPlugin.defaultLookFlags_ });
+    }
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+  }
+
   /** Forget the saved preset once a hand-made change means it is no longer in effect ("Custom"). */
   static forgetPresetIfChanged(): void {
     if (EarthPresetsPlugin.appliedPresetId_ && !EarthPresetsPlugin.lastAppliedPresetId) {
@@ -203,10 +259,26 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
   addJs(): void {
     super.addJs();
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => EarthPresetsPlugin.restoreSavedPreset());
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      EarthPresetsPlugin.isAppReady_ = true;
+      EarthPresetsPlugin.restoreSavedPreset();
+    });
+    // The look flags a preset writes and no other saved setting restores: what they hold before any preset applies is their default
+    EarthPresetsPlugin.defaultLookFlags_ = EarthPresetsPlugin.readLookFlags_();
+    // A profile switch or account sync replaced the saved preset: apply the whole look now (before start-up, the ready handler does it)
+    registerAccountKeyApplier(StorageKey.EARTH_PRESET, (raw) => {
+      if (!EarthPresetsPlugin.isAppReady_) {
+        return;
+      }
+      if (EarthPresetsPlugin.findPreset_(raw)) {
+        EarthPresetsPlugin.restoreSavedPreset();
+      } else {
+        EarthPresetsPlugin.restoreDefaultLook_();
+      }
+    });
     // Settings writes and page exit are the moments a hand-made change must clear the saved id.
     EventBus.getInstance().on(EventBusEvent.saveSettings, () => EarthPresetsPlugin.forgetPresetIfChanged());
-    window.addEventListener('pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
+    this.scope_.listen(window, 'pagehide', () => EarthPresetsPlugin.forgetPresetIfChanged());
   }
 
   getContextMenuConfig(): IContextMenuConfig {
@@ -228,7 +300,7 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
     if (preset) {
       EarthPresetsPlugin.applyPreset(preset.id);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     }
   }
 
@@ -241,8 +313,14 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
       category,
       callback: () => {
         EarthPresetsPlugin.applyPreset(preset.id);
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       },
     }));
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    EarthPresetsPlugin: EarthPresetsPlugin;
   }
 }

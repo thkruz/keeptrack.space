@@ -1,4 +1,4 @@
-import { type FilterPluginSettings, t7e } from '@keeptrack/plugin-api';
+import { type FilterPluginSettings, settingsManager, t7e } from '@keeptrack/plugin-api';
 import { StorageKey } from '@keeptrack/plugin-api/storage';
 
 /**

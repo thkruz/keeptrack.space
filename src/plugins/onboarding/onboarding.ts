@@ -1,5 +1,6 @@
+import type { AccountUserInfo } from '@keeptrack/plugin-api';
 import {
-  adviceManagerInstance,
+  closeDrawer,
   EventBus,
   EventBusEvent,
   getEl,
@@ -15,13 +16,14 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  setDrawerDefaultOpenGroups,
   settingsManager,
   ToastMsgType,
   toast,
   trackEvent,
+  updateBehaviorSettings,
 } from '@keeptrack/plugin-api';
 import checkCirclePng from '@public/img/icons/check-circle.png';
-import type { User } from '@supabase/supabase-js';
 import { buildBasicsRecapHtml } from './basics-recap';
 import { buildMissions, type ChecklistMission, MISSION_POWER_TOUR, sortMissionsForPersona, wireMissionAutoChecks } from './checklist';
 import { GetStartedCard } from './get-started-card';
@@ -39,6 +41,7 @@ import { areAllAvailableChaptersDone, buildHubStep, POWER_CHAPTERS } from './pow
 import { TourEngine, type TourStep } from './tour-engine';
 import { buildBasicsSteps, isPluginLocked, openDrawer, openDrawerWithoutOverlay } from './tour-steps';
 import './onboarding.css';
+import { showContextHelp } from '@keeptrack/plugin-api';
 
 const AUTO_START_DELAY_MS = 1500;
 const PERSONAS: OnboardingPersona[] = ['explorer', 'student', 'operator', 'developer'];
@@ -56,15 +59,23 @@ const PERSONAS: OnboardingPersona[] = ['explorer', 'student', 'operator', 'devel
  */
 export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPaletteCapable, ISettingsContributor {
   readonly id = 'OnboardingPlugin';
+  /** Offers the `persona` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly personaCapability_ = this.scope_.provideCapability('persona', {
+    getPersona: () => this.getPersona(),
+    setPersona: (persona: string | null) => void this.setPersona(persona as OnboardingPersona | null),
+  });
+
   dependencies_ = [];
   /** The Getting Started entry lives in the drawer's About group, not a mode group. */
   drawerGroupKey = 'about';
 
   private state_: OnboardingState = createDefaultOnboardingState();
+  /** True once `state_` holds the stored state (addJs, or the first setPersona call). */
+  private isStateLoaded_ = false;
   private engine_: TourEngine | null = null;
   private card_: GetStartedCard | null = null;
   private missions_: ChecklistMission[] = [];
-  private accountLoginCb_: ((user: User | null) => void) | null = null;
+  private accountLoginCb_: ((user: AccountUserInfo | null) => void) | null = null;
   /** Resumes a mission after the user signs in from its sign-in card. */
   private missionLoginCb_: (() => void) | null = null;
 
@@ -120,7 +131,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
         category,
         shortcutHint: 'Shift+F1',
         keywords: ['help', 'menu help', 'what does this do', 'documentation', 'guide'],
-        callback: () => adviceManagerInstance.showContextHelp(),
+        callback: () => showContextHelp(),
       },
     ];
   }
@@ -136,7 +147,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
           label: l('settings.showOnFirstRun'),
           get: () => !settingsManager.isDisableOnboarding,
           set: (next: boolean) => {
-            settingsManager.isDisableOnboarding = !next;
+            updateBehaviorSettings({ isDisableOnboarding: !next });
           },
         },
         {
@@ -157,6 +168,29 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     };
   }
 
+  /** The persona the user picked in the welcome step, or null. Read by other plugins (Pro layouts). */
+  getPersona(): OnboardingPersona | null {
+    return (this.isStateLoaded_ ? this.state_ : loadOnboardingState()).persona;
+  }
+
+  /**
+   * Store `persona` (or null to clear it), as the welcome step does. Returns false for a value that is not a known
+   * persona and changes nothing then (a saved layout from an older version may carry one).
+   */
+  setPersona(persona: OnboardingPersona | null): boolean {
+    if (persona !== null && !PERSONAS.includes(persona)) {
+      return false;
+    }
+    if (!this.isStateLoaded_) {
+      this.state_ = loadOnboardingState();
+      this.isStateLoaded_ = true;
+    }
+    this.state_.persona = persona;
+    this.saveState_();
+
+    return true;
+  }
+
   // =========================================================================
   // Lifecycle
   // =========================================================================
@@ -165,6 +199,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     super.addJs();
 
     this.state_ = loadOnboardingState();
+    this.isStateLoaded_ = true;
     this.missions_ = buildMissions(() => this.startPowerTour(true));
     this.card_ = new GetStartedCard({
       getMissions: () => sortMissionsForPersona(this.missions_, this.state_.persona),
@@ -337,7 +372,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
    * toggled themselves keep their state; clearing the role restores the app default.
    */
   private applyDrawerPreset_(): void {
-    keepTrackApi.getUiManager()?.pluginDrawer?.setDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
+    setDrawerDefaultOpenGroups(getPresetOpenGroups(this.state_.persona));
   }
 
   private startWelcome_(): void {
@@ -607,7 +642,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
   // =========================================================================
 
   private isAccountStepAvailable_(): boolean {
-    return typeof KeepTrackPlugin.loginGateOpenModal === 'function' && !document.body.classList.contains('user-logged-in');
+    return KeepTrackPlugin.isSignInAvailable() && !document.body.classList.contains('user-logged-in');
   }
 
   /**
@@ -656,7 +691,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       (buttonId: string) => {
         if (buttonId === 'create') {
           this.track_('onboarding_account_cta_clicked');
-          KeepTrackPlugin.loginGateOpenModal?.();
+          KeepTrackPlugin.requestSignIn();
         } else {
           close('later');
         }
@@ -803,6 +838,11 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     this.engine_.start();
   }
 
+  /** Plugin teardown (KeepTrackPlugin.destroy): stops a running tour engine. */
+  protected override onDestroy(): void {
+    this.teardownEngine_();
+  }
+
   private teardownEngine_(): void {
     this.engine_?.stop();
     this.engine_ = null;
@@ -859,7 +899,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
-    keepTrackApi.getUiManager()?.pluginDrawer?.close();
+    closeDrawer();
 
     if (this.needsMissionLogin_(mission)) {
       this.showMissionLogin_(mission);
@@ -928,7 +968,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       },
       (buttonId: string) => {
         if (buttonId === 'create') {
-          KeepTrackPlugin.loginGateOpenModal?.();
+          KeepTrackPlugin.requestSignIn();
         } else {
           this.clearMissionLoginCb_();
         }
@@ -1039,5 +1079,11 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
   private track_(event: string, params?: Record<string, unknown>): void {
     trackEvent(event, params);
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    OnboardingPlugin: OnboardingPlugin;
   }
 }

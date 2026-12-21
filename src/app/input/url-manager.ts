@@ -1,7 +1,8 @@
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { ToastMsgType } from '@app/engine/core/interfaces';
+import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DeepSpaceDesignatorEntry, DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -22,14 +23,50 @@ import { CatalogSource, DEG2RAD, Degrees, RAD2DEG, Radians, Satellite } from '@o
  * completes. doSearch hides the info box, so selecting first left the object selected with the
  * info box closed. Single-parameter links behave as before.
  */
+/** The parts of `window.location` that UrlManager reads. */
+export interface UrlLocationSource {
+  readonly search: string;
+  readonly hash: string;
+  readonly href: string;
+}
+
+/** The part of `window.history` that UrlManager writes through. */
+export interface UrlHistorySink {
+  replaceState(data: unknown, unused: string, url?: string | URL | null): void;
+}
+
 export abstract class UrlManager {
+  private static locationSource_: UrlLocationSource | null = null;
+  private static historySink_: UrlHistorySink | null = null;
+
+  /**
+   * Overrides where UrlManager reads the page URL from. Tests inject a fake so they do not touch
+   * the global; pass null to go back to `window.location`.
+   */
+  static setLocationSource(source: UrlLocationSource | null): void {
+    UrlManager.locationSource_ = source;
+  }
+
+  /** Overrides where UrlManager writes the URL bar. Pass null to go back to `window.history`. */
+  static setHistorySink(sink: UrlHistorySink | null): void {
+    UrlManager.historySink_ = sink;
+  }
+
+  private static getHistory_(): UrlHistorySink {
+    return UrlManager.historySink_ ?? window.history;
+  }
+
+  private static getLocation_(): UrlLocationSource {
+    return UrlManager.locationSource_ ?? window.location;
+  }
+
   private static selectedSat_: Satellite | null = null;
   private static searchString_: string = '';
   private static propRate_: number;
   private static readonly MAX_URL_LENGTH_ = 2000;
   private static readonly colorSchemeDefinitions_ = {
     type: 'ObjectTypeColorScheme',
-    celestrak: 'CelestrakColorScheme',
+    celestrak: 'ObjectTypeColorScheme',
     country: 'CountryColorScheme',
     rcs: 'RcsColorScheme',
     mission: 'MissionColorScheme',
@@ -51,10 +88,18 @@ export abstract class UrlManager {
    * Lets a plugin add one `key=value` slice (already URL-safe) to the share URL, for example the Best Passes search.
    * The provider returns null when it has nothing to share. Registering the same function twice is a no-op.
    */
-  static registerShareParamProvider(provider: () => string | null): void {
+  static registerShareParamProvider(provider: () => string | null): Disposable {
     if (!UrlManager.shareParamProviders_.includes(provider)) {
       UrlManager.shareParamProviders_.push(provider);
     }
+
+    return toDisposable(() => {
+      const index = UrlManager.shareParamProviders_.indexOf(provider);
+
+      if (index >= 0) {
+        UrlManager.shareParamProviders_.splice(index, 1);
+      }
+    });
   }
 
   static {
@@ -96,14 +141,24 @@ export abstract class UrlManager {
   }
 
   static getParams(): string[] {
-    let queryStr = window.location.search.substring(1);
+    const loc = UrlManager.getLocation_();
+    let queryStr = loc.search.substring(1);
 
     // if queryStr includes '#' it will break params, so we need to remove it and retry
-    const hashIndex = window.location.hash?.indexOf('#') ?? -1;
+    const hashIndex = loc.hash?.indexOf('#') ?? -1;
 
     if (hashIndex !== -1) {
-      queryStr = window.location.hash.split('#')[1]; // Get the part after the hash
+      queryStr = loc.hash.split('#')[1]; // Get the part after the hash
       queryStr = queryStr.split('?')[1]; // Remove any query string after the hash
+    }
+
+    // The settingsManagerOverride value is JSON, so its double quotes are part of the value, not quote
+    // delimiters. Take it out before the quote-aware encoding below, which would drop every %22, and put it
+    // back untouched (a browser encodes the JSON's quotes as %22 and Settings decodes the value).
+    const overrideMatch = /(?:^|&)(settingsManagerOverride=[^&]*)/u.exec(queryStr);
+
+    if (overrideMatch) {
+      queryStr = queryStr.replace(overrideMatch[0], '').replace(/^&/u, '');
     }
 
     // Normalize "smart"/curly quotes (U+2018/U+2019/U+201C/U+201D) to a straight
@@ -123,7 +178,12 @@ export abstract class UrlManager {
         return encodeURIComponent(item);
       })
       .join('')
-      .split('&');
+      .split('&')
+      .filter((param) => !overrideMatch || param !== '');
+
+    if (overrideMatch) {
+      params.push(overrideMatch[1]);
+    }
 
     return params;
   }
@@ -361,6 +421,15 @@ export abstract class UrlManager {
   /** @returns true when the key was handled. */
   private static applyViewReadyParam_(key: string, kv: Record<string, string>): boolean {
     switch (key) {
+      case 'body': {
+        const body = Object.values(SolarBody).find((value) => value === kv.body);
+
+        if (body && !kv.sat && !kv.intldes) {
+          EventBus.getInstance().emit(EventBusEvent.planetSelected, body);
+        }
+
+        return true;
+      }
       case 'pitch':
       case 'yaw':
         this.handlePitchYawParam_(kv);
@@ -407,7 +476,7 @@ export abstract class UrlManager {
     const timeManagerInstance = ServiceLocator.getTimeManager();
     const mainCamera = ServiceLocator.getMainCamera();
 
-    const arr = window.location.href.split('?');
+    const arr = UrlManager.getLocation_().href.split('?');
     let url = arr[0];
     const paramSlices = [] as string[];
 
@@ -423,7 +492,7 @@ export abstract class UrlManager {
     this.pushSelectionParams_(paramSlices, satParamValue);
     this.pushCameraParams_(paramSlices, mainCamera, satParamValue);
 
-    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(2)}`);
+    paramSlices.push(`zoom=${mainCamera.zoomLevel().toFixed(settingsManager.centerBody === SolarBody.Earth ? 2 : 6)}`);
 
     this.pushTleParams_(paramSlices, isMaxData);
 
@@ -481,6 +550,8 @@ export abstract class UrlManager {
 
       if (deepSpaceScc) {
         paramSlices.push(`sat=${deepSpaceScc}`);
+      } else if (settingsManager.centerBody !== SolarBody.Earth && Object.values(SolarBody).includes(settingsManager.centerBody)) {
+        paramSlices.push(`body=${encodeURIComponent(settingsManager.centerBody)}`);
       }
     }
 
@@ -531,7 +602,7 @@ export abstract class UrlManager {
       paramSlices.push(`camDistBuffer=${mainCamera.state.camDistBuffer}`);
     }
 
-    if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'CelestrakColorScheme') {
+    if (ServiceLocator.getColorSchemeManager().currentColorScheme.id !== 'ObjectTypeColorScheme') {
       const shorthandFromDefinition = Object.keys(UrlManager.colorSchemeDefinitions_).find(
         (key) => UrlManager.colorSchemeDefinitions_[key] === ServiceLocator.getColorSchemeManager().currentColorScheme.id
       );
@@ -610,11 +681,11 @@ export abstract class UrlManager {
       return;
     }
 
-    if (url !== window.location.href) {
+    if (url !== UrlManager.getLocation_().href) {
       setTimeout(() => {
         // Find any # in the URL and replace it with an empty string
         url = url.replace(/#/gu, '');
-        window.history.replaceState(null, '', url);
+        UrlManager.getHistory_().replaceState(null, '', url);
       }, 100);
     }
   }
@@ -917,7 +988,9 @@ export abstract class UrlManager {
       return;
     }
 
-    if (zoom < 0.06 || zoom > 1) {
+    const minZoom = settingsManager.centerBody && settingsManager.centerBody !== SolarBody.Earth ? 0 : 0.06;
+
+    if (zoom < minZoom || zoom > 1) {
       ServiceLocator.getUiManager().toast(t7e('urlManager.zoomOutOfBounds').replace('{val}', val), ToastMsgType.caution, true);
 
       return;

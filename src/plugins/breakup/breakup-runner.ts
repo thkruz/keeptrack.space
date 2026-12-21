@@ -28,9 +28,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { keepTrackApi } from '@keeptrack/plugin-api';
+import { ANALYST_START_ID, getCatalog, releaseAnalystSlots, replaceCatalogObject, settingsManager } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
-import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
 import { Satellite, SpaceObjectType, Tle, TleLine1, TleLine2 } from 'ootk';
 import {
   applyDeltaV,
@@ -161,7 +161,7 @@ export function runBreakup(sat: Satellite, params: BreakupVariationParams, epoch
 
   // Guard the analyst-slot range so pieces never overwrite real catalog satellites
   // (below the block) or unallocated slots (above it).
-  if (!isAnalystRangeValid(startNum, breakupCount, CatalogManager.ANALYST_START_ID, settingsManager.maxAnalystSats)) {
+  if (!isAnalystRangeValid(startNum, breakupCount, ANALYST_START_ID, settingsManager.maxAnalystSats)) {
     return noFragments('invalidSlotRange');
   }
 
@@ -204,8 +204,8 @@ const breakupPieces_ = new WeakSet<object>();
  * skipping reserved ids and active objects the caller did not create (`reusableIds`).
  */
 function pickWritableSlots_(startNum: number, count: number, requestedReusable: ReadonlySet<number>): number[] | null {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const blockEnd = CatalogManager.ANALYST_START_ID + settingsManager.maxAnalystSats;
+  const catalogManagerInstance = getCatalog();
+  const blockEnd = ANALYST_START_ID + settingsManager.maxAnalystSats;
   // A reusable id only counts while its slot still holds a piece a breakup made: if another tool
   // replaced the piece since, that object is protected like any other.
   const reusableIds = new Set([...requestedReusable].filter((id) => breakupPieces_.has(catalogManagerInstance.objectCache[id] as object)));
@@ -250,8 +250,7 @@ interface FragmentInput {
  * @param epoch - Breakup time (fragment TLE epoch).
  */
 function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInput, epoch: Date): number | 'reentered' | 'failed' {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const orbitManagerInstance = keepTrackApi.getOrbitManager();
+  const catalogManagerInstance = getCatalog();
   const a5Num = Tle.convert6DigitToA5(sccNum6.toString());
   const pieceSatId = catalogManagerInstance.sccNum2Id(a5Num);
 
@@ -294,13 +293,10 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
     return 'failed';
   }
 
-  catalogManagerInstance.objectCache[pieceSatId] = newSat;
   breakupPieces_.add(newSat);
-  catalogManagerInstance.satCruncherThread.sendSatEdit(pieceSatId, pieceTle1, pieceTle2, true);
-  orbitManagerInstance.changeOrbitBufferData(pieceSatId, pieceTle1, pieceTle2);
-  // Seed the render buffer synchronously (sendSatEdit is async) so a downstream
-  // search does not read the placeholder 0,0,0 position and filter as "Decayed".
-  catalogManagerInstance.seedDotPosition(pieceSatId);
+  // Updates the position worker and the orbit buffer, and seeds the render buffer synchronously (the worker is
+  // async) so a downstream search does not read the placeholder 0,0,0 position and filter as "Decayed".
+  replaceCatalogObject(pieceSatId, newSat, { active: true });
 
   return pieceSatId;
 }
@@ -313,21 +309,5 @@ function injectFragment_(sccNum6: number, pieceIndex: number, input: FragmentInp
  * @param pieceIds - Analyst catalog ids created by a prior {@link runBreakup}.
  */
 export function clearBreakupPieces(pieceIds: number[]): void {
-  const catalogManagerInstance = keepTrackApi.getCatalogManager();
-  const orbitManagerInstance = keepTrackApi.getOrbitManager();
-
-  for (const id of pieceIds) {
-    const obj = catalogManagerInstance.objectCache[id];
-
-    if (!(obj instanceof Satellite)) {
-      continue;
-    }
-
-    // Deactivate the slot and revert it to the reserved analyst PAYLOAD type.
-    const reset = new Satellite({ ...obj, id, active: false, type: SpaceObjectType.PAYLOAD });
-
-    catalogManagerInstance.objectCache[id] = reset;
-    catalogManagerInstance.satCruncherThread.sendSatEdit(id, obj.tle1, obj.tle2, false);
-    orbitManagerInstance.changeOrbitBufferData(id, obj.tle1, obj.tle2);
-  }
+  releaseAnalystSlots(pieceIds);
 }

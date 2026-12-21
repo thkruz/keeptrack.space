@@ -1,3 +1,4 @@
+import { WatchlistStore } from '@keeptrack/plugin-api/internal';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -22,7 +23,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import type { CatalogView } from '@keeptrack/plugin-api';
 import {
+  clearSearch,
   clickAndDragWidth,
   EventBus,
   EventBusEvent,
@@ -32,11 +35,13 @@ import {
   FocusTarget,
   formatGpAge,
   GetSatType,
+  getCapability,
   getEl,
   getStaleGpThresholdHours,
   gpAgeHours,
   gpEpochMs,
   hideEl,
+  highlightSearchGroup,
   html,
   type ICommandPaletteCapable,
   type ICommandPaletteCommand,
@@ -52,28 +57,30 @@ import {
   MAX_STALE_GP_HOURS,
   MenuMode,
   MIN_STALE_GP_HOURS,
-  PluginRegistry,
   type RmbMenuContext,
+  runSearch,
   SatLabelMode,
   SatSelection,
-  ServiceLocator,
   SoundNames,
   setStaleGpThresholdHours,
+  settingsManager,
   showEl,
   TOP_RIGHT_NAV_ID,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
   writeAttrIfChanged,
 } from '@keeptrack/plugin-api';
-import { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@keeptrack/plugin-api/catalog';
+import { type WatchlistDelegate, type WatchlistEntry } from '@keeptrack/plugin-api/catalog';
 import { SensorToSatLine } from '@keeptrack/plugin-api/rendering';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
 import bookmarksPng from '@public/img/icons/bookmarks.png';
 import saveAs from 'file-saver';
 import { BaseObject, CatalogSource, Satellite } from 'ootk';
 import './watchlist.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 /** Element id of the sat info box title name (owned by the sat-info-box plugin). */
 const SAT_INFO_TITLE_NAME_ID = 'sat-info-title-name';
@@ -84,9 +91,32 @@ export interface UpdateWatchlistParams {
 }
 
 export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContributor, ICommandPaletteCapable, WatchlistDelegate {
+  protected override readonly ownedElementIds_ = ['top-menu-watchlist-li', 'top-menu-watchlist-btn', 'top-menu-watchlist-btn-icon'];
+
   readonly id = 'WatchlistPlugin';
+  /** Offers the `watchlist` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly watchlistCapability_ = this.scope_.provideCapability('watchlist', {
+    addSat: (id: number) => this.addSat(WatchlistPlugin.requireSatId_('addSat', id)),
+    removeSat: (id: number) => this.removeSat(WatchlistPlugin.requireSatId_('removeSat', id)),
+    hasSat: (id: number) => this.isOnWatchlist(id),
+    getSatelliteIds: () => Object.freeze([...this.getSatellites()]),
+  });
+
+  private static requireSatId_(fn: string, id: unknown): number {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0) {
+      throw new RangeError(`watchlist.${fn}: id must be a non-negative integer catalog id (got ${String(id)})`);
+    }
+
+    return id;
+  }
+
+  /** The list was re-rendered: tell listeners. Pro subclasses call this after they swap the active list. */
+  protected emitWatchlistUpdated_(): void {
+    WatchlistStore.getInstance().emitUpdated();
+  }
+
   dependencies_ = [];
-  optionalDependencies_ = ['SatInfoBox'];
+  optionalDependencies_ = ['SatInfoBox', 'WatchlistFilterPlugin'];
 
   private static tRmb_(key: string): string {
     return t7e(`plugins.WatchlistPlugin.rmbMenu.${key}` as Parameters<typeof t7e>[0]);
@@ -159,6 +189,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     const l = (key: string) => t7e(`plugins.WatchlistPlugin.settings.satLabelMode.${key}` as Parameters<typeof t7e>[0]);
 
     return {
+      runsSignedOut: true,
       sectionId: this.id,
       sectionLabel: this.bottomIconLabel,
       controls: [
@@ -176,7 +207,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           set: (next) => {
             const parsed = parseInt(next, 10) as SatLabelMode;
 
-            settingsManager.satLabelMode = parsed;
+            updateDisplaySettings({ satLabelMode: parsed });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SAT_LABEL_MODE_V2, parsed.toString());
           },
         },
@@ -187,7 +218,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           helpText: t7e('plugins.WatchlistPlugin.settings.showSensorLabels.helpText'),
           get: () => settingsManager.isShowSensorLabels,
           set: (next: boolean) => {
-            settingsManager.isShowSensorLabels = next;
+            updateDisplaySettings({ isShowSensorLabels: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SHOW_SENSOR_LABELS, next.toString());
           },
         },
@@ -198,7 +229,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
           helpText: t7e('plugins.WatchlistPlugin.settings.showObjectLabels.helpText'),
           get: () => settingsManager.isShowObjectLabels,
           set: (next: boolean) => {
-            settingsManager.isShowObjectLabels = next;
+            updateDisplaySettings({ isShowObjectLabels: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_SHOW_OBJECT_LABELS, next.toString());
           },
         },
@@ -384,22 +415,19 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       hideOthersEl.checked = active;
     }
 
-    // Sync utility panel button (by element ID to avoid circular imports)
-    const filterIconEl = getEl('watchlist-filter-icon');
+    const filter = this.optionalPlugin_('WatchlistFilterPlugin');
 
-    if (filterIconEl) {
-      if (active) {
-        filterIconEl.classList.add('bmenu-item-selected');
-      } else {
-        filterIconEl.classList.remove('bmenu-item-selected');
-      }
+    if (active) {
+      filter?.setBottomIconToSelected();
+    } else {
+      filter?.setBottomIconToUnselected(false);
     }
 
     // Apply or clear filter
     if (active && this.watchlistList.length > 0) {
       this.applyWatchlistFilter_();
     } else if (!active) {
-      keepTrackApi.getUiManager().doSearch('');
+      clearSearch();
       keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
     }
   }
@@ -479,17 +507,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, this.selectSatData_.bind(this));
 
-    // Account sync applied a cloud-newer watchlist: reload it from persistence
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.WATCHLIST_LIST)) {
-        this.reloadFromPersistence_();
-      }
-    });
+    // A profile switch or account sync replaced the watchlist: reload it (none stored: empty)
+    registerAccountKeyApplier(StorageKey.WATCHLIST_LIST, (raw) => this.reloadFromPersistence_(raw));
   }
 
   /** Re-apply the persisted watchlist (used when cloud sync updates it post-boot). */
-  protected reloadFromPersistence_(): void {
-    const watchlistString = PersistenceManager.getInstance().getItem(StorageKey.WATCHLIST_LIST) ?? '[]';
+  protected reloadFromPersistence_(raw?: string | null): void {
+    const watchlistString = (raw === undefined ? PersistenceManager.getInstance().getItem(StorageKey.WATCHLIST_LIST) : raw) ?? '[]';
     const newWatchlist = this.createNewWatchlist(watchlistString);
 
     this.updateWatchlist({ updateWatchlistList: newWatchlist, isSkipSearch: true });
@@ -590,7 +614,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     let newWatchlist: { id: number; inView: boolean }[];
     // We save it as an array of sccNums
     const savedSatList: string[] = this.unserialize(watchlistString);
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     if (savedSatList.length > 0) {
       // We need to convert it to an array of objects
@@ -694,13 +718,13 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     this.syncLabelRadios_();
 
     getEl('watchlist-label-always')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.ALL;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.ALL });
     });
     getEl('watchlist-label-fov')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.FOV_ONLY;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.FOV_ONLY });
     });
     getEl('watchlist-label-off')?.addEventListener('change', () => {
-      settingsManager.satLabelMode = SatLabelMode.OFF;
+      updateDisplaySettings({ satLabelMode: SatLabelMode.OFF });
     });
   }
 
@@ -741,7 +765,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     getEl('watchlist-report')?.addEventListener('click', () => {
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
-      PluginRegistry.getPluginByName<KeepTrackPlugin & { openForBatch?: (source: 'watchlist') => void }>('ReportsPlugin')?.openForBatch?.('watchlist');
+      getCapability('batchReports')?.openForBatch('watchlist');
     });
 
     getEl('watchlist-clear')?.addEventListener('click', () => {
@@ -780,7 +804,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return;
     }
     this.markWatchlistChanged_();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     // Drop entries whose satellite is no longer in the catalog. Filtering up
     // front avoids splicing the array during the render loop, which skipped the
@@ -795,14 +819,14 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       watchlistElement.innerHTML = watchlistListHTML;
     }
 
-    EventBus.getInstance().emit(EventBusEvent.onWatchlistUpdated, this.watchlistList);
+    this.emitWatchlistUpdated_();
 
     const watchlistString = this.watchlistList.map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum ?? '').join(',');
 
     this.updateTopMenuEntry_();
 
     if (!isSkipSearch || this.isFilterActive) {
-      keepTrackApi.getUiManager().doSearch(watchlistString, true);
+      runSearch(watchlistString, { showResults: false });
     }
     const colorSchemeManager = keepTrackApi.getColorSchemeManager();
 
@@ -820,7 +844,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
   }
 
-  private renderWatchlistRows_(catalogManagerInstance: ReturnType<typeof ServiceLocator.getCatalogManager>): string {
+  private renderWatchlistRows_(catalogManagerInstance: CatalogView): string {
     let watchlistListHTML = '';
 
     const referenceMs = keepTrackApi.getTimeManager()?.simulationTimeObj?.getTime() ?? Date.now();
@@ -886,28 +910,27 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     keepTrackApi.getLineManager().lines.forEach((line) => {
       if (line instanceof SensorToSatLine && line.sat.id === id) {
-        line.isGarbage = true;
+        line.remove();
       }
     });
 
     this.updateWatchlist();
     WatchlistStore.getInstance().emitRemoved();
 
-    const uiManagerInstance = keepTrackApi.getUiManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (this.watchlistList.length <= 0) {
       if (this.isFilterActive) {
         this.setFilterActive(false);
       } else {
-        uiManagerInstance.doSearch('');
+        clearSearch();
         colorSchemeManagerInstance.calculateColorBuffers(true);
       }
     }
   }
 
   private static warnAlreadyInList_(id: number): void {
-    const sat = keepTrackApi.getCatalogManager().getSat(id);
+    const sat = getCatalog().getSat(id);
 
     if (sat?.sccNum) {
       errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.NoradAlreadyInList' as Parameters<typeof t7e>[0]).replace('{sccNum}', `${sat.sccNum}`));
@@ -929,8 +952,8 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     if (!isMultiAdd) {
       this.watchlistList.sort(({ id: a }, { id: b }) => {
-        const satA = keepTrackApi.getCatalogManager().getSat(a);
-        const satB = keepTrackApi.getCatalogManager().getSat(b);
+        const satA = getCatalog().getSat(a);
+        const satB = getCatalog().getSat(b);
 
         if (satA === null || satB === null) {
           return 0;
@@ -941,7 +964,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       this.updateWatchlist();
       WatchlistStore.getInstance().emitAdded();
       if (!isDuplicate) {
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: id });
+        this.scope_.reportAction({ satId: id });
       }
     }
   }
@@ -994,20 +1017,14 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       return;
     }
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const uiManagerInstance = keepTrackApi.getUiManager();
+    const catalogManagerInstance = getCatalog();
     const searchString = this.watchlistList
       .map(({ id }) => catalogManagerInstance.getSat(id, GetSatType.EXTRA_ONLY)?.sccNum)
       .filter(Boolean)
       .join(',');
 
-    uiManagerInstance.doSearch(searchString, true);
-
-    // doSearch(str, true) skips fillResultBox which normally sets isResultsOpen.
-    // Without it, getCurrentSearch() returns '' and preValidateColorScheme_
-    // clears isUseGroupColorScheme on every calculateColorBuffers call.
-    uiManagerInstance.searchManager.isResultsOpen = true;
-    keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
+    // Highlights the list as a held group (results marked open, colours recomputed) without opening the list.
+    highlightSearchGroup(searchString);
   }
 
   /**
@@ -1026,7 +1043,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       // (numeric, alpha-5 "T0001", 6-digit, extended) plus leading-zero
       // normalization. parseInt would turn "T0001" into NaN and silently
       // drop alpha-5 / extended watchlist entries.
-      const id = keepTrackApi.getCatalogManager().sccNum2Id(satNum.trim()) ?? -1;
+      const id = getCatalog().sccNum2Id(satNum.trim()) ?? -1;
 
       if (id === -1) {
         errorManagerInstance.warnToast(t7e('plugins.WatchlistPlugin.errorMsgs.SatNotFound' as Parameters<typeof t7e>[0]).replace('{id}', `${satNum}`));
@@ -1037,8 +1054,8 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     });
 
     this.watchlistList.sort(({ id: a }, { id: b }) => {
-      const satA = keepTrackApi.getCatalogManager().getSat(a);
-      const satB = keepTrackApi.getCatalogManager().getSat(b);
+      const satA = getCatalog().getSat(a);
+      const satB = getCatalog().getSat(b);
 
       if (satA === null || satB === null) {
         return 0;
@@ -1075,7 +1092,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
     keepTrackApi.getLineManager().lines.forEach((line) => {
       if (line instanceof SensorToSatLine) {
-        line.isGarbage = true;
+        line.remove();
       }
     });
 
@@ -1092,7 +1109,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 
       if (savedSatList.length > 0) {
         // We need to convert it to an array of objects
-        const catalogManagerInstance = keepTrackApi.getCatalogManager();
+        const catalogManagerInstance = getCatalog();
 
         newWatchlist = savedSatList.map((sccNum: string) => ({ id: String(catalogManagerInstance.sccNum2Id(sccNum) ?? '-1'), inView: false }));
       } else {
@@ -1143,7 +1160,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
     }
 
     this.watchlistList = [];
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     for (const obj of newWatchlist) {
       const sat = catalogManagerInstance.getObject(obj.id, GetSatType.EXTRA_ONLY);
@@ -1207,7 +1224,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     WatchlistPlugin: WatchlistPlugin;
   }

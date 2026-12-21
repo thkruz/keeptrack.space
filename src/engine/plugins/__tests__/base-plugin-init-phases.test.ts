@@ -5,6 +5,7 @@ import { ContextMenuComponent } from '@app/engine/plugins/components/context-men
 import { HelpComponent } from '@app/engine/plugins/components/help/help-component';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +16,12 @@ const makeBare = (extra: Record<string, unknown> = {}): AnyPlugin => {
   const plugin = Object.create(KeepTrackPlugin.prototype) as AnyPlugin;
 
   plugin.id = 'InitPhases';
-  Object.assign(plugin, extra);
+  const { isLoginRequired, ...rest } = extra;
+
+  Object.assign(plugin, rest);
+  if (isLoginRequired) {
+    setLoginRequiredForTest(plugin, true);
+  }
 
   return plugin;
 };
@@ -316,7 +322,7 @@ describe('KeepTrackPlugin init phases', () => {
       const plugin = makeBare({
         getKeyboardShortcuts: () => [{ key: 'q', description: 'd', callback: vi.fn() }],
         isLoginRequired: true,
-        isLoginGateValid_: () => false,
+        isGateOpen: () => false,
         shakeBottomIcon,
       });
 

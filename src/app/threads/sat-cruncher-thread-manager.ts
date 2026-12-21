@@ -51,6 +51,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1,
       tle2,
       active,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -62,6 +63,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       tle1s,
       tle2s,
       actives,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -69,6 +71,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     this.postMessage({
       typ: PosCruncherMsgType.NEW_MISSILE,
       ...data,
+      seqNum: this.currentSeqNum_,
     });
   }
 
@@ -99,6 +102,21 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       typ: PosCruncherMsgType.SATELLITE_SELECTED,
       satelliteSelected: ids,
     });
+  }
+
+  /** Quiet period after the last bad-TLE message before `satellitesDeactivated` is emitted, ms. */
+  private static readonly DEACTIVATED_DEBOUNCE_MS_ = 250;
+  private deactivatedTimer_: ReturnType<typeof setTimeout> | null = null;
+
+  /** One trailing event per burst of bad-TLE messages, never one per message. */
+  private scheduleDeactivatedEvent_(): void {
+    if (this.deactivatedTimer_ !== null) {
+      clearTimeout(this.deactivatedTimer_);
+    }
+    this.deactivatedTimer_ = setTimeout(() => {
+      this.deactivatedTimer_ = null;
+      EventBus.getInstance().emit(EventBusEvent.satellitesDeactivated);
+    }, SatCruncherThreadManager.DEACTIVATED_DEBOUNCE_MS_);
   }
 
   // ─── Incoming Message Handler ───────────────────────────────────────
@@ -134,6 +152,7 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
           }
 
           sat.active = false;
+          this.scheduleDeactivatedEvent_();
           /*
            * (<any>window).decayedSats = (<any>window).decayedSats || [];
            * (<any>window).decayedSats.push(this.satData[id].sccNum);
@@ -215,6 +234,13 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
     }
 
     return true;
+  }
+
+  /** Reports the position cruncher ready without a worker (builds with isDisablePropagationWorkers). */
+  markReadyWithoutWorker(): void {
+    if (!settingsManager.cruncherReady) {
+      this.onCruncherReady_();
+    }
   }
 
   private onCruncherReady_() {

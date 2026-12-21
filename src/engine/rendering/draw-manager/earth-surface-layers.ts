@@ -1,3 +1,4 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 
 /**
@@ -106,9 +107,16 @@ export class EarthSurfaceOverlayRegistry {
     return this.overlays_.map((overlay) => overlay.id);
   }
 
-  register(overlay: EarthSurfaceOverlay): void {
+  /** Adds (or replaces, by id) an overlay. Disposing removes it while it is still the overlay under that id. */
+  register(overlay: EarthSurfaceOverlay): Disposable {
     this.unregister(overlay.id);
     this.overlays_.push(overlay);
+
+    return toDisposable(() => {
+      if (this.overlays_.includes(overlay)) {
+        this.unregister(overlay.id);
+      }
+    });
   }
 
   unregister(id: string): boolean {

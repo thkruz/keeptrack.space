@@ -1,4 +1,4 @@
-import { errorManagerInstance, getContainerRoot } from '@keeptrack/plugin-api';
+import { errorManagerInstance, getContainerRoot, settingsManager } from '@keeptrack/plugin-api';
 import { createWatermarkedStream, WatermarkedStream } from './recording-watermark';
 import { injectWebmDuration } from './webm-duration';
 

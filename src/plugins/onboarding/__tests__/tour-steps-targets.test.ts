@@ -150,7 +150,7 @@ describe('tour-steps target and state helpers', () => {
       expect(b5.target?.()).toBe(box);
       box.style.display = 'none';
       expect(b5.target?.()).toBeNull();
-      vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getSats: () => [{ id: 1 }] } as never);
+      vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getSats: () => [{ id: 1 }], numSatellites: 1 } as never);
       mockSelection({ selectedSat: -1 });
       expect(b5.isAvailable?.()).toBe(false);
       mockSelection({ selectedSat: 2 });

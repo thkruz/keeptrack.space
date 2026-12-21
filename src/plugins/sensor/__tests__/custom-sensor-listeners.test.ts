@@ -56,7 +56,6 @@ describe('CustomSensorPlugin context menu, form reading and listeners', () => {
       plugin.onContextMenuAction('create-observer-rmb');
 
       expect(hideSideMenus).toHaveBeenCalledTimes(1);
-      expect(ServiceLocator.getSensorManager().isCustomSensorMenuOpen).toBe(true);
       expect(input('cs-telescope').checked).toBe(true);
       expect(input('cs-lat').value).toBe('12.5');
       expect(input('cs-lon').value).toBe('-45.25');

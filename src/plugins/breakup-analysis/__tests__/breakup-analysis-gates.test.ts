@@ -303,6 +303,32 @@ describe('BreakupAnalysis action gates', () => {
       expect(setOption).not.toHaveBeenCalled();
     });
 
+    it('a destroy before the frame fires cancels the deferred draw', () => {
+      ensure();
+      let pending: FrameRequestCallback | null = null;
+      const cancel = vi.fn(() => {
+        pending = null;
+      });
+
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        pending = cb;
+
+        return 7;
+      });
+      vi.stubGlobal('cancelAnimationFrame', cancel);
+      vi.spyOn(p(), 'buildGabbardOption_').mockReturnValue({ series: [] } as never);
+      p().selectedEventId_ = event.id;
+      p().debrisResults_ = [sat({ apogee: 900, perigee: 800, period: 100 })];
+
+      p().renderGabbard_();
+      expect(pending).not.toBeNull();
+      p().scope_.dispose();
+
+      expect(cancel).toHaveBeenCalledWith(7);
+      expect(pending).toBeNull();
+      expect(p().gabbardChart_).toBeNull();
+    });
+
     it('builds a localized option from the data', () => {
       const option = p().buildGabbardOption_({ apogee: [[100, 900]], perigee: [[100, 800]] });
 

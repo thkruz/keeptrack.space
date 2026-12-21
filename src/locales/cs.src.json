@@ -62,10 +62,11 @@
     "downloadingScience": "Stahování vědeckých dat...",
     "loadFailed": "Některé komponenty se nepodařilo načíst.",
     "resetAndReload": "Obnovit a načíst znovu",
+    "resetConfirm": "Obnovení vymaže nastavení uložená v tomto zařízení (možnosti zobrazení, filtrů a grafiky) a odhlásí toto zařízení. Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili jako host, zůstanou v tomto zařízení. Seznamy a nastavení vašeho účtu z tohoto zařízení zmizí do příštího přihlášení; účet si ponechá vše uložené na serveru a dosud neodeslané změny zůstanou v tomto zařízení a odešlou se při tomto přihlášení, pokud účet nemá novější. Pokračovat?",
+    "resetConfirmGuest": "Obnovení vymaže nastavení uložená v tomto zařízení (volby zobrazení, filtrů a grafiky). Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili, zůstanou v tomto zařízení. Pokračovat?",
     "edition": {
       "pro": "Profi",
       "oss": "Otevřený software",
-      "celestrak": "CelesTrak",
       "embed": "Vložené",
       "offline": "Offline",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Nepodařilo se zpracovat družici: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným sccNum (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
+      "extendedIdsInTle": "Tento export obsahuje {count} družic s rozšířeným NORAD ID (7+ číslic). Sloupce 3-7 formátu TLE pojmou jen 5 znaků, takže při opětovném importu tohoto souboru se kanonické ID ztratí. Pro zachování rozšířených ID použijte export CSV/OMM.",
       "noTleData": "Žádná data TLE k exportu"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Workery se zasekly; stránka se jednou znovu načte s čerstvou mezipamětí workerů."
     },
     "Persistence": {
+      "migrationPaused": "Některá nastavení uložená v předchozí verzi se zatím nepodařilo přesunout do nového formátu úložiště. Zůstávají v tomto zařízení a přesun se zopakuje při příštím spuštění. Pokud se tato zpráva vrátí, uvolněte místo v úložišti prohlížeče a stránku znovu načtěte.",
+      "accountWriteFailed": "Změnu nastavení účtu nebylo možné uložit, protože úložiště prohlížeče je plné. Není uložena v tomto zařízení a nebyla odeslána do vašeho účtu. Uvolněte místo v úložišti prohlížeče a změnu proveďte znovu.",
+      "writeFailed": "Změnu nastavení nebylo možné uložit, protože úložiště prohlížeče je plné. V tomto zařízení uložena není. Uvolněte část úložiště prohlížeče a změnu proveďte znovu.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Neshoda verzí: {saved} < {current}",
       "clearingStorage": "Mazání místního úložiště...",
       "subscriberError": "Chyba v odběrateli úložiště:",
@@ -431,5 +436,13 @@
     "message": "Jste offline. Stále fungují: načtený katalog a propagace drah. Nedostupné do opětovného připojení: obnovení katalogu, synchronizace účtu a přihlášení.",
     "catalogAge": "Data katalogu uložena {{age}}.",
     "catalogStale": "Data katalogu uložena {{age}}; mohou být zastaralá."
+  },
+  "staleVersion": {
+    "message": "KeepTrack byl aktualizován a část aplikace se nepodařilo načíst. Obnovte stránku a získáte novou verzi.",
+    "reload": "Obnovit"
+  },
+  "pwaUpdate": {
+    "message": "Je připravena nová verze KeepTrack. Obnovením stránky ji začnete používat.",
+    "reload": "Obnovit"
   }
 }

@@ -34,6 +34,7 @@ import {
   validateFrameInput,
 } from './calculator-core';
 import './calculator.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.Calculator.${key}` as Parameters<typeof t7e>[0]);
@@ -243,6 +244,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private bindVelocityToggleListener_(): void {
     getEl('calc-show-velocity')?.addEventListener('change', () => {
+      this.invalidateOutputs_();
       this.showVelocity_ = (getEl('calc-show-velocity') as HTMLInputElement).checked;
       const velFields = getEl('calc-velocity-fields', true);
 
@@ -253,6 +255,7 @@ export class Calculator extends KeepTrackPlugin {
   }
 
   private bindActionListeners_(): void {
+    getEl('calc-input-fields')?.addEventListener('input', () => this.invalidateOutputs_());
     getEl('calc-convert-btn')?.addEventListener('click', (e) => {
       e.preventDefault();
       this.convert_();
@@ -442,7 +445,7 @@ export class Calculator extends KeepTrackPlugin {
     const sensorInput = getEl('calc-in-sensor', true) as HTMLInputElement | null;
 
     if (sensorInput) {
-      const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+      const sensor = getSensors().currentSensors[0];
 
       sensorInput.value = sensor?.name ?? l('msgs.noSensorSelected');
     }
@@ -498,6 +501,11 @@ export class Calculator extends KeepTrackPlugin {
       })
       .join('');
 
+    const epoch = getEl('calc-epoch-readout', true);
+
+    if (epoch) {
+      epoch.textContent = '';
+    }
     // Reset post-conversion controls.
     this.setDisplay_('calc-draw-line-row', false);
     this.setDisplay_('calc-copy-btn', false);
@@ -560,7 +568,7 @@ export class Calculator extends KeepTrackPlugin {
 
   private buildContext_(epoch: EpochUTC): ConversionContext {
     const timeManager = keepTrackApi.getTimeManager();
-    const rawSensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const rawSensor = getSensors().currentSensors[0];
 
     return {
       epoch,
@@ -572,7 +580,15 @@ export class Calculator extends KeepTrackPlugin {
 
   // ── Conversion Engine ──
 
+  private invalidateOutputs_(): void {
+    if (this.lastOutputs_) {
+      this.lastOutputs_ = null;
+      this.rebuildOutputSections_();
+    }
+  }
+
   private convert_(): void {
+    this.invalidateOutputs_();
     try {
       const timeManager = keepTrackApi.getTimeManager();
       const epoch = EpochUTC.fromDateTime(timeManager.simulationTimeObj);
@@ -593,7 +609,7 @@ export class Calculator extends KeepTrackPlugin {
       this.updateEpochReadout_(timeManager.simulationTimeObj);
       this.setDisplay_('calc-copy-btn', true);
       this.persistSettings_();
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     } catch (err) {
       const message = (err as Error).message;
 
@@ -790,7 +806,7 @@ export class Calculator extends KeepTrackPlugin {
       return;
     }
 
-    const sat = keepTrackApi.getCatalogManager().getObject(FocusTarget.getInstance().primaryId);
+    const sat = getCatalog().getObject(FocusTarget.getInstance().primaryId);
 
     if (!sat || !sat.isSatellite()) {
       errorManagerInstance.warn(l('errorMsgs.notASatellite'));

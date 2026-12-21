@@ -27,7 +27,7 @@ import { ObjectTypeColorSchemeColorMap } from '@app/engine/rendering/color-schem
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 // Settings initialization can report localized persistence errors before the UI starts.
 import '@app/locales/locales';
-import { pluginManifest } from '@app/plugins/plugin-manifest';
+import { recordAccountKeyDefault } from '@app/engine/persistence/account-key-appliers';
 import { errorManagerInstance, LogLevel } from '../engine/utils/errorManager';
 import { isThisNode } from '../engine/utils/isThisNode';
 import { PersistenceManager, StorageKey } from '../engine/utils/persistence-manager';
@@ -40,7 +40,8 @@ import { defaultGraphicsSettings, GraphicsSettings } from './graphics-settings';
 import { defaultOrbitalSettings, OrbitalSettings } from './orbital-settings';
 import { parseGetVariables } from './parse-get-variables';
 import { defaultPerformanceSettings, PerformanceSettings } from './performance-settings';
-import { applyPersistedSetting, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { applyPersistedSetting, captureSettingDefaults, getSettingDefaultRaw, hasSettingDefaults, PERSISTED_SETTINGS_TABLE, serializeForSave } from './persisted-settings-table';
+import { getAlwaysEnabledPluginKeys } from './plugin-settings-registry';
 import { darkClouds } from './presets/darkClouds';
 import { SettingsPresets } from './presets/presets';
 import { defaultUiSettings, SatLabelMode, UiSettings } from './ui-settings';
@@ -294,6 +295,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isDisableControlSites: 'data',
   isDisableLaunchSites: 'data',
   isDisableSensors: 'data',
+  isDisablePropagationWorkers: 'data',
   staleGpThresholdHours: 'data',
   apiKey: 'data',
   apiServer: 'data',
@@ -491,12 +493,18 @@ export class SettingsManager {
 
   static armPersistence() {
     SettingsManager.isPersistenceArmed_ = true;
+    if (!hasSettingDefaults()) {
+      captureSettingDefaults(settingsManager);
+    }
   }
 
   /**
    * Persist the settings-menu-owned subset to local storage (always, for every
    * user; a logged-in account layers cloud sync on top of this base layer).
    * PersistenceManager's equality short-circuit makes redundant writes free.
+   * Only settings the user changed are written: a setting with a stored value is
+   * kept current, a setting without one is written once it differs from its value
+   * when persistence armed.
    *
    * Keys explicitly forced via URL params this session are skipped so a forced
    * value never overwrites the user's stored choice.
@@ -512,6 +520,10 @@ export class SettingsManager {
 
         const value = serializeForSave(entry, settingsManager);
 
+        if (value === (persistence.getItem(entry.key) ?? getSettingDefaultRaw(entry.key))) {
+          // Equal to what is stored, or untouched and never stored: no write, so the default is not taken for the user's choice
+          continue;
+        }
         if (value === null) {
           persistence.removeItem(entry.key);
         } else {
@@ -540,7 +552,7 @@ export class SettingsManager {
         continue;
       }
 
-      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key));
+      applyPersistedSetting(this, entry.key, persistence.getItem(entry.key), true);
     }
   }
 
@@ -587,6 +599,8 @@ export class SettingsManager {
 
     // Any persisted setting the overrides changed is treated as explicitly set
     this.recordUrlOverriddenSettings_(preOverrideSnapshot);
+
+    captureSettingDefaults(this);
 
     if (!settingsManager.isBlockPersistence) {
       /**
@@ -698,6 +712,9 @@ export class SettingsManager {
   private setColorSettings_() {
     this.selectedColorFallback = this.selectedColor;
 
+    // What a profile that stores no dot colours shows (the shared default object is mutated when colours are edited)
+    recordAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS, JSON.stringify(importedDefaultColorSettings));
+
     this.colors = {} as ColorSchemeColorMap & ObjectTypeColorSchemeColorMap;
     try {
       const jsonString = PersistenceManager.getInstance().getItem(StorageKey.SETTINGS_DOT_COLORS);
@@ -760,6 +777,8 @@ export class SettingsManager {
    * Load the previously saved map texture.
    */
   private loadLastMapTexture_() {
+    recordAccountKeyDefault(StorageKey.LAST_MAP, this.earthTextureStyle);
+
     if (this.disableUI) {
       this.isLoadLastMap = false;
     }
@@ -907,7 +926,7 @@ export class SettingsManager {
     // out if false, which would break every plugin that depends on them.
     if (this.isStrictPluginList && overrides.plugins) {
       const allowed = new Set(Object.keys(overrides.plugins));
-      const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+      const alwaysEnabled = getAlwaysEnabledPluginKeys();
 
       for (const key of Object.keys(this.plugins)) {
         if (!allowed.has(key) && !alwaysEnabled.has(key)) {
@@ -937,7 +956,7 @@ export class SettingsManager {
       return;
     }
 
-    const alwaysEnabled = new Set(pluginManifest.filter((d) => d.alwaysEnabled).map((d) => d.configKey));
+    const alwaysEnabled = getAlwaysEnabledPluginKeys();
     const plugins = this.plugins as unknown as Record<string, { enabled?: boolean } | undefined>;
 
     for (const [key, enabled] of Object.entries(overrides)) {

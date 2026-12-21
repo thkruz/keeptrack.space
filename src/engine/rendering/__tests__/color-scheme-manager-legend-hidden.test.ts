@@ -32,17 +32,17 @@ describe('ColorSchemeManager legend hidden flags', () => {
   it('persists a hidden class and keeps it hidden in every scheme that has it after a reset', () => {
     const csm = initManager();
 
-    csm.setLegendFlagHidden('debris', true);
+    csm.setLegendFlagHidden('celestrakDefaultDebris', true);
 
-    expect(JSON.parse(PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) ?? '[]')).toEqual(['debris']);
+    expect(JSON.parse(PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) ?? '[]')).toEqual(['celestrakDefaultDebris']);
 
     // A scheme switch rebuilds the legend, which resets every flag.
     csm.resetObjectTypeFlags();
 
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(false);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.payload).toBe(true);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(false);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultActivePayload).toBe(true);
     // Schemes without the class do not gain it.
-    expect(Object.hasOwn(csm.colorSchemeInstances.CountryColorScheme.objectTypeFlags, 'debris')).toBe(false);
+    expect(Object.hasOwn(csm.colorSchemeInstances.CountryColorScheme.objectTypeFlags, 'celestrakDefaultDebris')).toBe(false);
   });
 
   it('restores hidden classes from storage on init (reload)', () => {
@@ -60,19 +60,19 @@ describe('ColorSchemeManager legend hidden flags', () => {
 
     const csm = initManager();
 
-    expect(csm.isLegendFlagHidden('debris')).toBe(false);
+    expect(csm.isLegendFlagHidden('celestrakDefaultDebris')).toBe(false);
   });
 
   it('showing a class again clears it from storage and the reset restores it', () => {
     const csm = initManager();
 
-    csm.setLegendFlagHidden('debris', true);
-    csm.setLegendFlagHidden('debris', false);
+    csm.setLegendFlagHidden('celestrakDefaultDebris', true);
+    csm.setLegendFlagHidden('celestrakDefaultDebris', false);
     csm.resetObjectTypeFlags();
 
-    expect(csm.isLegendFlagHidden('debris')).toBe(false);
+    expect(csm.isLegendFlagHidden('celestrakDefaultDebris')).toBe(false);
     expect(JSON.parse(PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) ?? '[]')).toEqual([]);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(true);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(true);
   });
 
   it('a legend swatch click records the hide and the legend rebuild keeps it', () => {
@@ -80,24 +80,24 @@ describe('ColorSchemeManager legend hidden flags', () => {
 
     vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
     csm.currentColorScheme = csm.colorSchemeInstances.ObjectTypeColorScheme;
-    (csm.objectTypeFlags as Record<string, boolean>).debris = true;
+    (csm.objectTypeFlags as Record<string, boolean>).celestrakDefaultDebris = true;
 
     const layersManager = new LayersManager();
 
-    layersManager.layersHoverMenuClick('layers-debris-box');
+    layersManager.layersHoverMenuClick('layers-celestrakDefaultDebris-box');
 
-    expect(csm.isLegendFlagHidden('debris')).toBe(true);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(false);
+    expect(csm.isLegendFlagHidden('celestrakDefaultDebris')).toBe(true);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(false);
 
     // Rebuilding the legend (what a scheme switch does) must not bring the class back.
     LayersManager.layersColorsChange();
 
-    expect((csm.objectTypeFlags as Record<string, boolean>).debris).toBe(false);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(false);
+    expect((csm.objectTypeFlags as Record<string, boolean>).celestrakDefaultDebris).toBe(false);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(false);
 
-    layersManager.layersHoverMenuClick('layers-debris-box');
+    layersManager.layersHoverMenuClick('layers-celestrakDefaultDebris-box');
 
-    expect(csm.isLegendFlagHidden('debris')).toBe(false);
-    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.debris).toBe(true);
+    expect(csm.isLegendFlagHidden('celestrakDefaultDebris')).toBe(false);
+    expect(csm.colorSchemeInstances.ObjectTypeColorScheme.objectTypeFlags.celestrakDefaultDebris).toBe(true);
   });
 });

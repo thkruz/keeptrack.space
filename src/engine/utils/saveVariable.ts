@@ -51,6 +51,17 @@ export const saveVariable = <T>(variable: T, filename?: string): void => {
 };
 
 /**
+ * Saves a string as a UTF-8 text file download, unchanged (no JSON encoding).
+ * @param content The file text.
+ * @param filename The download file name.
+ */
+export const saveText = (content: string, filename: string): void => {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+
+  saveAs(blob, filename);
+};
+
+/**
  * Returns a replacer function that can be used with JSON.stringify to handle circular references.
  * @returns A replacer function that replaces circular references with null.
  */

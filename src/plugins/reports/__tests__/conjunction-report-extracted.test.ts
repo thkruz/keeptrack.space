@@ -1,7 +1,7 @@
 import type { ConjunctionAnalysisState, ManeuverOption } from '@app/engine/conjunction/analysis-state';
 import { AnalysisEnv, buildScreeningCompareState, findEncounter, maneuverReportFromState } from '@app/plugins/reports/conjunction-report-core';
 import { diffScreeningRuns } from '@app/plugins/reports/screening-diff';
-import { ConjunctionAssessment, Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { ConjunctionAssessment, Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const L8_TLE1 = '1 39084U 13008A   22221.78099992  .00000176  00000-0  49109-4 0  9999';

@@ -10,7 +10,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { TimeManager } from '@app/engine/core/time-manager';
 import { SatMath } from '@app/engine/math/sat-math';
 import { CreateSat } from '@app/plugins/create-sat/create-sat';
-import { FormatTle, Sgp4 } from '@ootk/src/main';
+import { FormatTle, Sgp4 } from 'ootk';
 
 describe('CreateSat', () => {
   // Creating a satellite with valid parameters should add it to the catalog

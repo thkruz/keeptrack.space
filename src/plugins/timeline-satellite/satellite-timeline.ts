@@ -8,13 +8,14 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   readPositiveNumberInput,
   SatSelection,
   shake,
-  type TimeManager,
+  type TimeView,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -23,6 +24,7 @@ import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 
 interface Pass {
   start: Date;
@@ -129,7 +131,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   getDisabledReason(): string | null {
     // The missing sensor is explained by the base plugin first
-    if (!keepTrackApi.getSensorManager().isSensorSelected() || this.hasSomethingToPlot_()) {
+    if (!getSensors().isSensorSelected() || this.hasSomethingToPlot_()) {
       return null;
     }
 
@@ -190,7 +192,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const link = document.createElement('a');
 
     link.href = image;
-    link.download = `sensor-${keepTrackApi.getSensorManager().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
+    link.download = `sensor-${getSensors().getSensor()?.uiName ?? 'unknown'}-timeline.png`;
     link.click();
   };
 
@@ -317,7 +319,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   updateTimeline(): void {
     try {
-      if (keepTrackApi.getSensorManager().isSensorSelected() === false) {
+      if (getSensors().isSensorSelected() === false) {
         return;
       }
       if (!this.isMenuButtonActive) {
@@ -342,7 +344,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
   }
 
   private findPasses_(satellite: Satellite, sensor: DetailedSensor, sensorPass: SatellitePasses): void {
-    // SensorManager.updateSensorUiStyling([sensor]);
+    // updateSensorUiStyling([sensor]);
     let offset = 0;
 
     const durationInSeconds = this.lengthOfLookAngles_ * 60 * 60;
@@ -388,7 +390,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
   private calculatePasses_(): SatellitePasses[] {
     const satellitePasses: SatellitePasses[] = [];
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
 
     if (!sensor) {
       return satellitePasses;
@@ -397,7 +399,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const satellites = SatelliteTimeline.getTimelineSatelliteIds_();
 
     for (const sat of satellites) {
-      const satellite = keepTrackApi.getCatalogManager().getSat(sat);
+      const satellite = getCatalog().getSat(sat);
 
       if (!satellite) {
         continue;
@@ -459,7 +461,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     this.drawEvents_ = {};
   }
 
-  private drawTimeAxis_(timeManager: TimeManager, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
+  private drawTimeAxis_(timeManager: TimeView, leftOffset: number, topOffset: number, width: number, height: number, xScale: number): void {
     // Draw time axis
     this.ctx_.strokeStyle = 'rgb(255, 255, 255)';
     this.ctx_.lineWidth = 5; // Increase line width to make it thicker
@@ -561,10 +563,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
 
       // If the mouse is over a pass change the sensor
       if (drawEvent(mouseX, mouseY)) {
-        const timeManagerInstance = keepTrackApi.getTimeManager();
-
-        timeManagerInstance.changeSimulationTime(new Date(passStart).getTime());
-        timeManagerInstance.calculateSimulationTime();
+        jumpToTime(new Date(passStart).getTime());
         SatSelection.getInstance().select(satellitePass.satellite.id);
       }
     });
@@ -703,8 +702,9 @@ export class SatelliteTimeline extends KeepTrackPlugin {
       this.canvas_.width = window.innerWidth;
       this.canvas_.height = window.innerHeight;
     } else {
-      settingsManager.mapWidth = settingsManager.mapHeight * 2;
-      timelineMenuDOM.style.width = `${settingsManager.mapWidth}px`;
+      // Match the portrait stereo map (height = window height - 100, width = twice that). The map used to publish its
+      // size through settingsManager.mapHeight; since Plugin API 2.0 it keeps it private, so derive it here.
+      timelineMenuDOM.style.width = `${Math.max(2, window.innerHeight - 100) * 2}px`;
 
       this.canvas_.width = window.innerWidth;
       this.canvas_.style.width = `${window.innerWidth}px`;

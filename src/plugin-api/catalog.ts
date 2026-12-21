@@ -8,11 +8,9 @@
  * @packageDocumentation
  */
 
-export { AnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
-export { apiFetch } from '@app/app/data/api-fetch';
+export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
-export { CatalogLoader, type JsSat, type KeepTrackTLEFile } from '@app/app/data/catalog-loader';
-export { CatalogManager } from '@app/app/data/catalog-manager';
+export type { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 export { CatalogSearch } from '@app/app/data/catalog-search';
 export {
@@ -30,16 +28,15 @@ export { ownerCodeMap } from '@app/app/data/catalogs/owner-codes';
 /** Unwrap an API detail reply. */
 export { unwrapApiDetail } from '@app/app/data/catalogs/sat-detail-service';
 /** Sensor group tables. */
-export { getSensorGroupHeader, getSensorGroupTopLinkName, type SensorGroup, sensorGroups } from '@app/app/data/catalogs/sensor-groups';
+export { fetchSensorGroups, getSensorGroupHeader, getSensorGroupTopLinkName, type SensorGroup, sensorGroups } from '@app/app/data/catalogs/sensor-groups';
 export { sensors } from '@app/app/data/catalogs/sensors';
 export { stars } from '@app/app/data/catalogs/stars';
 export { fetchJson } from '@app/app/data/fetch-json';
-export { GroupsManager } from '@app/app/data/groups-manager';
 export { GroupType, getCountryGroupValues } from '@app/app/data/object-group';
 export { operatorKey } from '@app/app/data/operators/operator-resolver';
-export { type ScenarioData, ScenarioWindow } from '@app/app/data/scenario-window';
+export { type ScenarioData } from '@app/app/data/scenario-window';
 export { hasRealSccNum, isSyntheticVimpel } from '@app/app/data/synthetic-vimpel';
-export { type WatchlistDelegate, type WatchlistEntry, WatchlistStore } from '@app/app/data/watchlist-store';
+export { type WatchlistDelegate, type WatchlistEntry } from '@app/app/data/watchlist-store';
 export { type OemCovarianceMatrix, type OemDataBlock, type OemHeader, type OemMetadata, OemSatellite, type ParsedOem } from '@app/app/objects/oem-satellite';
 export { OemSlotAllocator } from '@app/app/objects/oem-slot-allocator';
 export { type OrbitPhase, OrbitPhaseType, PhasedOrbitSatellite } from '@app/app/objects/phased-orbit-satellite';
@@ -86,10 +83,9 @@ export {
   getDisplayTimeZone,
   getDisplayZoneChoices,
   isUtcZone,
+  refreshDisplayTimeZone,
   setDisplayTimeZone,
 } from '@app/app/sensors/display-time-zone';
-/** Sensor manager class. */
-export { SensorManager } from '@app/app/sensors/sensorManager';
 export { formatInTimeZone, isValidTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@app/app/sensors/site-time-zone';
 /** Search result types. */
 export { type SearchResult, SearchResultType } from '@app/app/ui/search-manager';
@@ -97,8 +93,10 @@ export { type SearchResult, SearchResultType } from '@app/app/ui/search-manager'
 export { StringExtractor } from '@app/app/ui/string-extractor';
 /** Browser geolocation helper (use the browser position as the custom sensor). */
 export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
-export { DeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 export { CONFIDENCE_BAND_CSS_COLOR, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';
+/** Catalog loading: TLE parsers for every plugin, and whole-catalog replacement for first-party catalog sources. */
+export { type AsciiTleSat, type CatalogReplacement, canonicalSccKey, isTleText, parseTleText, replaceCatalog, tryParseTleText } from './catalog-loading';
+export { AnalystSlotReservations, DeepSpaceDesignators, ScenarioWindow, type ScenarioWindowView, WatchlistStore, type WatchlistStoreView } from './catalog-views';

@@ -136,3 +136,16 @@ export interface CoOutError {
 }
 
 export type CoWorkerOutMsg = CoOutVerified | CoOutTcaChunk | CoOutComplete | CoOutError;
+
+export interface CoSearchParams {
+  sats: CoSatelliteData[];
+  pairs: [number, number][];
+  searchRadiusKm: number;
+  minMissDistanceKm: number;
+  simEpochMs: number;
+  verifyOffsetMs: number;
+  tcaWindowMs: number;
+  coarseStepMs: number;
+  tolMs: number;
+  maxTcaPairs: number;
+}

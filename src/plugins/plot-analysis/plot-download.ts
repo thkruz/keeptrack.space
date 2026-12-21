@@ -6,7 +6,7 @@
  * time2lon and inc2lon; centralized here so the two stay in sync.
  */
 
-import { drawBrandUrl } from '@keeptrack/plugin-api';
+import { drawBrandUrl, settingsManager } from '@keeptrack/plugin-api';
 import type * as echarts from 'echarts';
 
 const PADDING_X = 40;

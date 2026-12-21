@@ -8,11 +8,11 @@ import { getEl } from '@app/engine/utils/get-el';
 import { saveXlsx } from '@app/engine/utils/saveVariable';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { compactUtcStamp, fileSafeName, LookAnglesPlugin, roundOrNull } from '@app/plugins/sensor/look-angles-plugin';
-import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardChangeTests, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers } from 'ootk';
 import { vi } from 'vitest';
 
 vi.mock('@app/engine/utils/saveVariable', () => ({
@@ -61,6 +61,15 @@ describe('LookAnglesPlugin look-angle computation', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('closes a contact visible for just one sample before processing another rise', () => {
+    const rise = { time: '2026-12-22 13:05:16', rng: 423, az: 271, el: 84, type: TearrType.RISE, inView: true };
+
+    vi.spyOn(SensorMath, 'getTearData').mockImplementation((_now, _satrec, _sensors, edges) => (edges ? rise : { time: '', inView: false }) as TearrData);
+    const rows = p().getLooksForSensor_(defaultSat, defaultSensor, false, 1, 1) as TearrData[];
+
+    expect(rows.map((row) => row.type)).toEqual([TearrType.RISE, TearrType.MAX_EL, TearrType.SET]);
   });
 
   it('getlookangles_ runs the propagation loop and populates the looks table', () => {
@@ -233,6 +242,16 @@ describe('LookAnglesPlugin look-angle computation', () => {
 
     plugin.downloadIconCb();
 
+    expect(saveXlsx).not.toHaveBeenCalled();
+  });
+
+  it('downloadIconCb exports nothing when the result is empty (satellite never visible)', () => {
+    p().lastlooksArray_ = [];
+    const refresh = vi.spyOn(plugin as unknown as { refreshSideMenuData_: () => void }, 'refreshSideMenuData_').mockImplementation(() => undefined);
+
+    plugin.downloadIconCb();
+
+    expect(refresh).not.toHaveBeenCalled();
     expect(saveXlsx).not.toHaveBeenCalled();
   });
 

@@ -115,34 +115,6 @@
         /* storage unavailable: keep the default theme */
       }
     </script>
-
-    <!-- Early SW update check: reload before the app bundle loads if a new version is waiting -->
-    <script>
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
-        (function () {
-          var hadController = !!navigator.serviceWorker.controller;
-
-          navigator.serviceWorker.addEventListener('controllerchange', function () {
-            if (hadController) {
-              location.reload();
-            }
-          });
-
-          navigator.serviceWorker
-            .getRegistration()
-            .then(function (reg) {
-              if (reg && reg.waiting) {
-                reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-              }
-            })
-            .catch(function () {
-              // Translation proxies (*.translate.goog) rewrite the document origin and the
-              // lookup rejects with a SecurityError. Not actionable; never let it surface as
-              // an unhandled rejection that the error trapper would auto-file (#1437).
-            });
-        })();
-      }
-    </script>
   </head>
 
   <body>

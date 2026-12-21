@@ -209,8 +209,9 @@ export class OemSatellite extends SpaceObject implements OemObject {
   epochCache_: Float64Array | null = null;
   /** Cached points for drawing the full orbit path */
   pointsForOrbitPath: [number, number, number][] | null = null;
-  orbitFullPathLine: OrbitPathLine | null = null;
-  orbitHistoryLine: OrbitPathLine | null = null;
+  /** Handle to the full orbit path line; the line manager draws it, so only the garbage flag is reachable from here. */
+  orbitFullPathLine: Pick<OrbitPathLine, 'isGarbage'> | null = null;
+  orbitHistoryLine: Pick<OrbitPathLine, 'isGarbage' | 'updateData'> | null = null;
   isDrawOrbitHistory = true;
   lagrangeInterpolator: StateInterpolator | null = null;
   pointsTeme: [number, number, number, number][] = [];

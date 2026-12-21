@@ -136,10 +136,20 @@ describe('SensorManager sensor selection helpers', () => {
       setBottomIconToDisabled: () => calls.push(`${name}:disabled`),
     });
 
-    vi.spyOn(PluginRegistry, 'getPluginByName').mockImplementation(((name: string) => fake(name)) as never);
-    vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue(undefined as never);
+    vi.spyOn(PluginRegistry, 'getPluginByName').mockImplementation(((name: string) => (name === 'SensorFov' ? null : fake(name))) as never);
     p().resetSensorPlugins_();
-    expect(calls).toEqual(['Planetarium:unselected', 'Planetarium:disabled', 'Astronomy:unselected', 'Astronomy:disabled']);
+    expect(calls).toEqual([
+      'SensorInfoPlugin:unselected',
+      'SensorInfoPlugin:disabled',
+      'SensorSurvFence:unselected',
+      'SensorSurvFence:disabled',
+      'LookAnglesPlugin:unselected',
+      'LookAnglesPlugin:disabled',
+      'Planetarium:unselected',
+      'Planetarium:disabled',
+      'Astronomy:unselected',
+      'Astronomy:disabled',
+    ]);
   });
 
   it('resetSensorSelected clears selections, schedules the colour reset and announces resetSensor', () => {

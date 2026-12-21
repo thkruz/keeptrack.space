@@ -78,6 +78,13 @@ class OrgDataService {
     const settingsManager = window.settingsManager;
     const url = settingsManager.dataSources.orgs;
 
+    // Offline builds never reach R2. The bundled static maps are the data source.
+    if (settingsManager.offlineMode) {
+      errorManagerInstance.debug('Offline mode: skipping org data fetch, using bundled fallback');
+
+      return;
+    }
+
     try {
       const response = await fetch(url);
 

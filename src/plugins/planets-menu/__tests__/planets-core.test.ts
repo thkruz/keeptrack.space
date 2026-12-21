@@ -1,6 +1,6 @@
 import { SolarBody } from '@app/engine/core/interfaces';
 import { getBodyViewConfig } from '@app/plugins/planets-menu/planets-core';
-import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from '@ootk/src/main';
+import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from 'ootk';
 
 describe('planets-core getBodyViewConfig', () => {
   it('keeps the camera near the surface for Earth and hides the dots', () => {

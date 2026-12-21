@@ -31,7 +31,7 @@ describe('ColorSchemeManager logic', () => {
   describe('scheme registry', () => {
     it('registers all built-in color schemes by id', () => {
       expect(csm.colorSchemeInstances.ObjectTypeColorScheme.id).toBe('ObjectTypeColorScheme');
-      expect(csm.colorSchemeInstances.CelestrakColorScheme.id).toBe('CelestrakColorScheme');
+      expect(Object.keys(csm.colorSchemeInstances)).not.toContain('CelestrakColorScheme');
       expect(Object.keys(csm.colorSchemeInstances).length).toBeGreaterThan(10);
     });
   });
@@ -106,7 +106,7 @@ describe('ColorSchemeManager logic', () => {
     it('restarts batching from 0 when the scheme changes', () => {
       // Distinct current vs last scheme -> full recolor and lastDotColored reset.
       csm.currentColorScheme = csm.colorSchemeInstances.ObjectTypeColorScheme;
-      csm.lastColorScheme = csm.colorSchemeInstances.CelestrakColorScheme;
+      csm.lastColorScheme = csm.colorSchemeInstances.CountryColorScheme;
 
       const { firstDotToColor, lastDotToColor } = csmAny.calcFirstAndLastDot_(false);
 

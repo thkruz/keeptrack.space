@@ -7,14 +7,17 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
+/** The map size and last redraw time live on the plugin (moved out of settingsManager), so tests set them there. */
+const mapState = StereoMap as unknown as { mapWidth_: number; mapHeight_: number; lastMapUpdateTime_: number };
+
 describe('StereoMap listener wiring and icon collection', () => {
   let plugin: StereoMap;
   const p = () => plugin as any;
 
   beforeEach(() => {
     setupStandardEnvironment([SelectSatManager]);
-    settingsManager.mapWidth = 1000;
-    settingsManager.mapHeight = 500;
+    mapState.mapWidth_ = 1000;
+    mapState.mapHeight_ = 500;
     plugin = new StereoMap();
     websiteInit(plugin);
     document.body.insertAdjacentHTML(
@@ -41,24 +44,24 @@ describe('StereoMap listener wiring and icon collection', () => {
       const updateMap = vi.spyOn(p(), 'updateMap').mockImplementation(() => undefined);
 
       p().isMenuButtonActive = true;
-      settingsManager.lastMapUpdateTime = 1000;
+      mapState.lastMapUpdateTime_ = 1000;
 
       call(40000);
       expect(updateMap).toHaveBeenCalledTimes(1);
-      expect(settingsManager.lastMapUpdateTime).toBe(40000);
+      expect(mapState.lastMapUpdateTime_).toBe(40000);
     });
 
     it('does nothing within 30 seconds or with the menu closed', () => {
       const updateMap = vi.spyOn(p(), 'updateMap').mockImplementation(() => undefined);
 
       p().isMenuButtonActive = true;
-      settingsManager.lastMapUpdateTime = 1000;
+      mapState.lastMapUpdateTime_ = 1000;
       call(20000);
-      expect(settingsManager.lastMapUpdateTime).toBe(1000);
+      expect(mapState.lastMapUpdateTime_).toBe(1000);
 
       p().isMenuButtonActive = false;
       call(90000);
-      expect(settingsManager.lastMapUpdateTime).toBe(1000);
+      expect(mapState.lastMapUpdateTime_).toBe(1000);
       expect(updateMap).not.toHaveBeenCalled();
     });
   });

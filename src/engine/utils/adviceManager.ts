@@ -25,6 +25,7 @@ import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { getContainerRoot } from '@engine/core/host';
 import { EventBus } from '../events/event-bus';
+import { registerAccountKeyApplier } from '../persistence/account-key-appliers';
 import { buildHelpHtml } from '../plugins/components/help/help-html';
 import { getGeneralHelpConfig } from '../ui/help/general-help';
 import { html } from './development/formatter';
@@ -163,11 +164,17 @@ export class AdviceManager {
     }
   }
 
+  private isInitialized_ = false;
+
   public init() {
-    // Advice only applies to things in the bottom menu
-    if (settingsManager.isDisableBottomMenu) {
+    // Advice only applies to things in the bottom menu; init is idempotent so the help panel is inserted once.
+    if (settingsManager.isDisableBottomMenu || this.isInitialized_) {
       return;
     }
+    this.isInitialized_ = true;
+
+    // A profile switch or account sync replaced the advice setting: follow it without writing it back (none stored: advice is on)
+    registerAccountKeyApplier(StorageKey.IS_ADVICE_ENABLED, (raw) => this.applyRemoteEnabled_(raw !== 'false'));
 
     getContainerRoot()?.insertAdjacentHTML(
       'beforeend',
@@ -236,6 +243,14 @@ export class AdviceManager {
 
   public isEnabled(): boolean {
     return this.isAdviceEnabled;
+  }
+
+  private applyRemoteEnabled_(isEnabled: boolean): void {
+    this.isAdviceEnabled = isEnabled;
+    if (!isEnabled) {
+      this.closeAdvice();
+    }
+    this.tutIconDOM?.classList.toggle('bmenu-item-selected', isEnabled);
   }
 
   public off() {

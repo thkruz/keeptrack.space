@@ -37,7 +37,7 @@ describe('SatelliteFov gates y2', () => {
     });
   });
 
-  describe('bindConeListEvents_', () => {
+  describe('coneListClickHandler_ (delegated on the list container)', () => {
     const play = vi.fn();
 
     beforeEach(() => {
@@ -55,7 +55,8 @@ describe('SatelliteFov gates y2', () => {
       );
     });
 
-    const bind = (removeFn: (id: number, targetId: number) => void) => SatelliteFov['bindConeListEvents_']('.y2-remove', '.y2-cone', removeFn);
+    const bind = (removeFn: (id: number, targetId: number) => void) =>
+      document.getElementById('gates-y2-list')!.addEventListener('click', SatelliteFov['coneListClickHandler_']('.y2-remove', '.y2-cone', removeFn));
 
     it('removes by id and target id and plays the toggle-off sound', () => {
       const removeFn = vi.fn();
@@ -67,13 +68,13 @@ describe('SatelliteFov gates y2', () => {
       expect(play).toHaveBeenCalledTimes(1);
     });
 
-    it('passes -1 when the icon carries no ids', () => {
+    it('ignores an icon that carries no source id (no cone has id -1)', () => {
       const removeFn = vi.fn();
 
       bind(removeFn);
       document.querySelectorAll('.y2-remove')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-      expect(removeFn).toHaveBeenCalledWith(-1, -1);
+      expect(removeFn).not.toHaveBeenCalled();
     });
 
     it('selects the row satellite when a nested element is clicked, including id 0', () => {

@@ -1,5 +1,5 @@
-import { FormatTle } from '@ootk/src/main';
 import fc from 'fast-check';
+import { FormatTle } from 'ootk';
 import { getTleChecksumMismatches } from '../create-sat-checksum';
 import { dateToEpochFields, epochFieldsToIso, epochYearToFull, isoToEpochFields } from '../create-sat-orbits';
 

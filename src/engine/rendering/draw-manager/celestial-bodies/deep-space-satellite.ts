@@ -60,7 +60,8 @@ export async function loadChebyshevJson(dataFile: string): Promise<ChebyshevCoef
   const primaryUrl = `https://r2.keeptrack.space/data/ephemeris/${dataFile}`;
   const fallbackUrl = `data/ephemeris/${dataFile}`;
 
-  let resp = await fetch(primaryUrl).catch(() => null);
+  // Offline builds never reach R2: go straight to the copy served with the app (public/data/ephemeris).
+  let resp = settingsManager.offlineMode ? null : await fetch(primaryUrl).catch(() => null);
 
   if (!resp?.ok) {
     resp = await fetch(fallbackUrl);

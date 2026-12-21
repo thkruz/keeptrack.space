@@ -11,22 +11,23 @@ import {
   getEl,
   html,
   type IHelpConfig,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  ServiceLocator,
   saveXlsx,
   showLoading,
-  TimeManager,
+  type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
 import { refinePassEdgeMs, refinePeakMs, SatMath, SensorMath, type TearrData, TearrType } from '@keeptrack/plugin-api/analysis';
 import { OemSatellite } from '@keeptrack/plugin-api/catalog';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from '@ootk/src/main';
 import tableChartPng from '@public/img/icons/table-chart.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
+import { getSensors } from '@keeptrack/plugin-api';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -39,12 +40,7 @@ type LookAngleData = TearrData & { sunlit?: boolean | null; opticalVisible?: boo
 const l = (key: string): string => t7e(`plugins.LookAnglesPlugin.${key}` as Parameters<typeof t7e>[0]);
 
 /** Seconds of look-angle search: to the OEM stop time, or the configured number of days. */
-export const lookSpanSeconds = (
-  sat: Satellite,
-  isOemSat: boolean,
-  timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>,
-  lengthOfLookAnglesDays: number
-): number =>
+export const lookSpanSeconds = (sat: Satellite, isOemSat: boolean, timeManagerInstance: TimeView, lengthOfLookAnglesDays: number): number =>
   isOemSat
     ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
     : lengthOfLookAnglesDays * 24 * 60 * 60;
@@ -166,13 +162,14 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     </section>`;
   downloadIconSrc = fileExcelPng;
   downloadIconCb = () => {
-    const sensor = keepTrackApi.getSensorManager().getSensor();
+    const sensor = getSensors().getSensor();
 
     if (!this.lastlooksArray_) {
       this.refreshSideMenuData_();
     }
 
-    if (!this.lastlooksArray_) {
+    // An empty result (satellite never visible) has nothing to export; a header-only workbook would mislead.
+    if (!this.lastlooksArray_ || this.lastlooksArray_.length === 0) {
       errorManagerInstance.warn(l('msgs.noLookAnglesToDownload'));
 
       return;
@@ -234,7 +231,12 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       return;
     }
-    const result = computeFraming(this.lastlooksArray_, input.startMs, input.lengthSec, this.isRiseSetOnly_ ? undefined : this.angleCalculationInterval_);
+    const result = computeFraming(
+      LookAnglesPlugin.firstSensorRows_(this.lastlooksArray_, LookAnglesPlugin.firstSelectedSensorName_()),
+      input.startMs,
+      input.lengthSec,
+      this.isRiseSetOnly_ ? undefined : this.angleCalculationInterval_
+    );
 
     out.textContent = describeFraming(result, {
       inFrame: l('framing.inFrame'),
@@ -242,6 +244,25 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       leaves: l('framing.leaves'),
       none: l('framing.none'),
     });
+  }
+
+  /**
+   * Framing is computed for the first selected sensor only: rows of several sensors interleave their rise and set
+   * edges, which would pair edges from different sensors. The first sensor is named by the selection, not by the rows:
+   * when it has no passes the result is empty instead of falling to the next sensor's rows. Without a selection the
+   * first row's sensor is used.
+   */
+  private static firstSensorRows_(looks: LookAngleData[], firstName?: string): LookAngleData[] {
+    const first = firstName ?? looks[0]?.objName;
+
+    return looks.filter((look) => look.objName === first);
+  }
+
+  /** objName of the first selected sensor, which is the name its rows carry. */
+  private static firstSelectedSensorName_(): string | undefined {
+    const first = getSensors().currentSensors?.[0];
+
+    return first?.objName;
   }
 
   /** Export rows. Numeric columns stay numbers (not toFixed strings) so the XLSX has number cells. */
@@ -259,14 +280,14 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       Azimuth: roundOrNull(look.az, 1),
       Elevation: roundOrNull(look.el, 1),
       Range: roundOrNull(look.rng, 1),
-      Sensor: sensorDisplayName,
+      Sensor: look.objName || sensorDisplayName,
       sunlit: look.sunlit ?? '',
       opticalVisible: look.opticalVisible ?? '',
       'Exposure length (s)': '',
     }));
 
     if (framing) {
-      const result = computeFraming(looks, framing.startMs, framing.lengthSec);
+      const result = computeFraming(LookAnglesPlugin.firstSensorRows_(looks, LookAnglesPlugin.firstSelectedSensorName_()), framing.startMs, framing.lengthSec);
 
       rows.push({
         Time: dateFormat(new Date(framing.startMs).toISOString(), 'isoDateTime', false),
@@ -406,7 +427,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   }
 
   private checkIfCanBeEnabled_(obj: BaseObject | null) {
-    if (obj?.isSatellite() && keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (obj?.isSatellite() && getSensors().isSensorSelected()) {
       this.setBottomIconToEnabled();
       if (this.isMenuButtonActive && obj) {
         this.getlookangles_(obj as Satellite);
@@ -437,7 +458,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return sensors;
     }
 
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     // Error Checking
     if (!sensorManagerInstance.isSensorSelected()) {
@@ -446,7 +467,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return null;
     }
 
-    return sensorManagerInstance.currentSensors;
+    return [...sensorManagerInstance.currentSensors];
   }
 
   private getTearrAt_(sat: Satellite, isOemSat: boolean, now: Date, sensors: DetailedSensor[], riseSetOnly: boolean, isMaxElFound: boolean): TearrData {
@@ -496,6 +517,48 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     }
   }
 
+  /** Look angle rows for one sensor, sorted by time. Rows carry the sensor's objName. */
+  private getLooksForSensor_(sat: Satellite, sensor: DetailedSensor, isOemSat: boolean, maxSeconds: number, lookanglesInterval: number): LookAngleData[] {
+    const timeManagerInstance = keepTrackApi.getTimeManager();
+    const looksArray = <LookAngleData[]>[];
+    let isMaxElFound = false;
+
+    for (let i = 0; i < maxSeconds; i += lookanglesInterval) {
+      const now = timeManagerInstance.getOffsetTimeObj(i * 1000); // Offset in seconds (msec * 1000)
+      const tearrData = this.getTearrAt_(sat, isOemSat, now, [sensor], this.isRiseSetOnly_, isMaxElFound);
+      const looksPass: LookAngleData = { ...tearrData };
+
+      if (looksPass.time !== '') {
+        LookAnglesPlugin.annotateLighting_(looksPass, sat, isOemSat, now, [sensor]);
+        // Update the table with looks for this 5 second chunk and then increase table counter by 1
+        isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, looksPass, isMaxElFound);
+        // The rise or peak can also be the last visible sample in a narrow fence.
+        // The event classifier gives these priority over set. Check the next sample
+        // only for those events so a short pass cannot run into the next day.
+        if (
+          this.isRiseSetOnly_ &&
+          (looksPass.type === TearrType.RISE || isMaxElFound) &&
+          !this.getTearrAt_(sat, isOemSat, new Date(now.getTime() + 1000), [sensor], false, false).inView
+        ) {
+          const type = isMaxElFound ? TearrType.SET : TearrType.MAX_EL_AND_SET;
+
+          isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, { ...looksPass, type, maskLimited: false }, isMaxElFound);
+        }
+      }
+      if (looksArray.length >= 1500) {
+        // Maximum of 1500 lines per sensor in the look angles table
+        break; // No more updates to the table (Prevent GEO object slowdown)
+      }
+    }
+
+    looksArray.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+    if (this.isRiseSetOnly_) {
+      this.addInProgressRow_(looksArray, sat, [sensor], isOemSat);
+    }
+
+    return looksArray;
+  }
+
   private getlookangles_(sat: Satellite, sensors?: DetailedSensor[]): TearrData[] {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
@@ -519,37 +582,19 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     // Cap loop to OEM ephemeris end time so we don't propagate beyond available data
     const maxSeconds = lookSpanSeconds(sat, isOemSat, timeManagerInstance, this.lengthOfLookAngles_);
 
+    // One block of rows per selected sensor (each sorted by time), in selection order
     const looksArray = <LookAngleData[]>[];
-    let offset = 0;
-    let isMaxElFound = false;
 
-    for (let i = 0; i < maxSeconds; i += lookanglesInterval) {
-      offset = i * 1000; // Offset in seconds (msec * 1000)
-      const now = timeManagerInstance.getOffsetTimeObj(offset);
-      const tearrData = this.getTearrAt_(sat, isOemSat, now, sensors, this.isRiseSetOnly_, isMaxElFound);
-      const looksPass: LookAngleData = { ...tearrData };
-
-      if (looksPass.time !== '') {
-        LookAnglesPlugin.annotateLighting_(looksPass, sat, isOemSat, now, sensors);
-        // Update the table with looks for this 5 second chunk and then increase table counter by 1
-        isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, looksPass, isMaxElFound);
-      }
-      if (looksArray.length >= 1500) {
-        // Maximum of 1500 lines in the look angles table
-        break; // No more updates to the table (Prevent GEO object slowdown)
-      }
+    for (const sensor of sensors) {
+      looksArray.push(...this.getLooksForSensor_(sat, sensor, isOemSat, maxSeconds, lookanglesInterval));
     }
 
-    looksArray.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-    if (this.isRiseSetOnly_) {
-      this.addInProgressRow_(looksArray, sat, sensors, isOemSat);
-    }
     this.lastlooksArray_ = looksArray;
     this.updateFraming_();
 
     // Populate the Side Menu
-    this.populateSideMenuTable_(looksArray, timeManagerInstance);
-    LookAnglesPlugin.setTitle_(sat, sensors[0]);
+    this.populateSideMenuTable_(looksArray);
+    LookAnglesPlugin.setTitle_(sat, sensors[0], sensors.length > 1 ? sensors.length : 0);
     this.emitActionUsed_(sat, sensors);
 
     return looksArray;
@@ -683,22 +728,26 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return;
     }
     this.lastActionKey_ = key;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: sat.id, sensorId });
+    this.scope_.reportAction({ satId: sat.id, sensorId });
   }
 
   /** Name the object and the sensor above the table, e.g. "ISS (ZARYA) from Maui". */
-  private static setTitle_(sat: Satellite, sensor: DetailedSensor | undefined): void {
+  private static setTitle_(sat: Satellite, sensor: DetailedSensor | undefined, sensorCount = 0): void {
     const titleEl = getEl('looks-title', true);
 
     if (!titleEl) {
       return;
     }
-    const sensorName = sensor?.system ? `${sensor.system} (${sensor.name})` : sensor?.name;
+    let sensorName = sensor?.system ? `${sensor.system} (${sensor.name})` : sensor?.name;
+
+    if (sensorName && sensorCount > 1) {
+      sensorName += ` +${sensorCount - 1}`;
+    }
 
     titleEl.textContent = sensorName ? l('table.title').replace('{object}', sat.name).replace('{sensor}', sensorName) : l('sections.results');
   }
 
-  private populateSideMenuTable_(lookAngleData: LookAngleData[], timeManagerInstance: TimeManager) {
+  private populateSideMenuTable_(lookAngleData: LookAngleData[]) {
     const tbl = <HTMLTableElement>getEl('looks'); // Identify the table to update
 
     tbl.innerHTML = ''; // Clear the table from old object data
@@ -729,7 +778,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     tdV.appendChild(document.createTextNode(l('table.visible')));
     // Sunlit and (optical sensors only) optically-visible columns follow the geometric one
-    const showOptical = SensorMath.isOpticalSensor(keepTrackApi.getSensorManager().currentSensors?.[0]);
+    const selectedSensors = getSensors().currentSensors ?? [];
+    const showOptical = selectedSensors.some((sensor) => SensorMath.isOpticalSensor(sensor));
 
     tr.insertCell().appendChild(document.createTextNode(l('table.sunlit')));
     if (showOptical) {
@@ -737,9 +787,23 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     }
 
     const durations = LookAnglesPlugin.passDurations_(lookAngleData);
+    // With more than one sensor selected, each row names the sensor it was computed for
+    const isMultiSensor = selectedSensors.length > 1 || new Set(lookAngleData.map((look) => look.objName)).size > 1;
 
     lookAngleData.forEach((entry, idx) => {
-      LookAnglesPlugin.populateSideMenuRow_({ tbl, tdT, entry, timeManagerInstance, tdE, tdA, tdR, tdType, tdV, showOptical, durationSec: durations[idx] });
+      LookAnglesPlugin.populateSideMenuRow_({
+        tbl,
+        tdT,
+        entry,
+        tdE,
+        tdA,
+        tdR,
+        tdType,
+        tdV,
+        showOptical,
+        durationSec: durations[idx],
+        showSensor: isMultiSensor,
+      });
     });
 
     const note = getEl('looks-optical-note', true);
@@ -763,16 +827,15 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tbl,
     tdT,
     entry,
-    timeManagerInstance,
     tdType,
     tdV,
     showOptical,
     durationSec = null,
+    showSensor = false,
   }: {
     tbl: HTMLTableElement;
     tdT: HTMLTableCellElement;
     entry: LookAngleData;
-    timeManagerInstance: TimeManager;
     tdE: HTMLTableCellElement;
     tdA: HTMLTableCellElement;
     tdR: HTMLTableCellElement;
@@ -780,6 +843,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tdV: HTMLTableCellElement;
     showOptical: boolean;
     durationSec?: number | null;
+    showSensor?: boolean;
   }) {
     if (tbl.rows.length > 0) {
       const tr = tbl.insertRow();
@@ -795,14 +859,21 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
       tdT.appendChild(document.createTextNode(shownTime));
 
-      LookAnglesPlugin.bindRowClick_(tr, entry, timeManagerInstance);
+      LookAnglesPlugin.bindRowClick_(tr, entry);
 
       if (tdType) {
         tdType = tr.insertCell();
         LookAnglesPlugin.fillTypeCell_(tdType, entry);
+        if (showSensor && entry.objName) {
+          const tag = document.createElement('span');
+
+          tag.className = 'la-sensor-tag';
+          tag.textContent = ` ${entry.objName}`;
+          tdType.appendChild(tag);
+        }
       }
 
-      tr.insertCell().appendChild(document.createTextNode(durationSec === null ? '' : `${durationSec} s`));
+      tr.insertCell().appendChild(document.createTextNode(durationSec === null ? '' : durationSec === 0 ? '<1 s' : `${durationSec} s`));
 
       LookAnglesPlugin.appendMeasureCells_(tr, entry);
       tdV = tr.insertCell();
@@ -819,10 +890,10 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     tr.insertCell().appendChild(document.createTextNode(entry.rng?.toFixed(0) ?? 'Unknown'));
   }
 
-  private static bindRowClick_(tr: HTMLTableRowElement, entry: LookAngleData, timeManagerInstance: TimeManager): void {
+  private static bindRowClick_(tr: HTMLTableRowElement, entry: LookAngleData): void {
     // Create click listener
     tr.addEventListener('click', () => {
-      timeManagerInstance.changeSimulationTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
+      jumpToTime(new Date(`${dateFormat(entry.time, 'isoDateTime', false)}z`).getTime());
     });
   }
 
@@ -839,7 +910,10 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     } else {
       LookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.sunlit, l('msgs.yes'), l('msgs.eclipsed'));
     }
-    if (showOptical) {
+    if (showOptical && typeof entry.opticalVisible === 'undefined') {
+      // A row from a non-optical sensor has no optical verdict
+      tr.insertCell().appendChild(document.createTextNode('-'));
+    } else if (showOptical) {
       LookAnglesPlugin.appendVerdictCell_(tr.insertCell(), entry.opticalVisible === true, l('msgs.yes'), l('msgs.no'));
     }
   }

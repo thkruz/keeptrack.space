@@ -2,6 +2,7 @@ import {
   EventBus,
   EventBusEvent,
   getEl,
+  getLanguage,
   html,
   type IBottomIconConfig,
   type ICommandPaletteCapable,
@@ -9,15 +10,17 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
-  i18next,
+  jumpToTime,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   SatSelection,
   saveCsv,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,
+  updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
 import type { EChartsCoreOption } from 'echarts';
@@ -26,6 +29,7 @@ import { Satellite } from 'ootk';
 import { buildCsvRows, buildGabbardData, calcYearsBetween, FragmentSortKey, GabbardData, SortDir, sortFragments, summarizeEvent } from './breakup-analysis-core';
 import { BreakupLabels, buildEventInfoCard, buildEventListTable, buildFragmentTable, buildStatsCard, FRAGMENT_DEFAULT_MAX_ROWS } from './breakup-analysis-table';
 import './breakup-analysis.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 import { BREAKUP_EVENTS, BreakupEvent } from './breakup-events';
 import { buildGabbardOption } from './breakup-gabbard-chart';
 
@@ -46,7 +50,7 @@ export const localizeBreakupEvent = (event: BreakupEvent): BreakupEvent => {
     return value && value !== key ? value : fallback;
   };
 
-  const lang = i18next.language || 'en';
+  const lang = getLanguage();
   let country = event.country;
 
   if (!lang.startsWith('en')) {
@@ -225,6 +229,32 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     super.addJs();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
+    EventBus.getInstance().on(EventBusEvent.catalogReloaded, this.onCatalogReloaded_.bind(this));
+    // The cruncher drops objects with unusable TLEs a few seconds after a swap; the open view recounts then.
+    EventBus.getInstance().on(EventBusEvent.satellitesDeactivated, this.onCatalogReloaded_.bind(this));
+  }
+
+  /**
+   * The catalog was swapped (archive load, return to live, user catalog). An open curated detail view
+   * keeps its sort and "show all" choice but recounts the family against the new catalog.
+   */
+  private onCatalogReloaded_(): void {
+    this.refreshCuratedDetail_();
+  }
+
+  /** Recounts and redraws the open curated detail view. False when no curated event is open (e.g. the Pro live set). */
+  private refreshCuratedDetail_(): boolean {
+    const event = BREAKUP_EVENTS.find((e) => e.id === this.selectedEventId_);
+
+    if (!event) {
+      return false;
+    }
+
+    this.debrisResults_ = sortFragments(this.findDebrisForEvent_(event), this.sortKey_, this.sortDir_);
+    this.renderEventDetail_(event);
+    this.filterDebrisOnGlobe_();
+
+    return true;
   }
 
   private uiManagerFinal_(): void {
@@ -356,9 +386,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     this.showDetailView_();
 
     // Achievement signal: a historical breakup event was opened; satId is the parent when it is in the catalog
-    const parentId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const parentId = getCatalog().sccNum2Id(event.parentNoradId.toString());
 
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
+    this.scope_.reportAction({ ...(parentId === null ? {} : { satId: parentId }), eventId: event.id });
   }
 
   /** Swap the menu from the event list to the (already rendered) detail view. */
@@ -399,7 +429,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   }
 
   private findDebrisForEvent_(event: BreakupEvent): Satellite[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const results: Satellite[] = [];
     const numSats = catalogManager.numSatellites;
 
@@ -434,7 +464,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       if (this.priorSearchLimit_ === null) {
         this.priorSearchLimit_ = settingsManager.searchLimit;
       }
-      settingsManager.searchLimit = this.debrisResults_.length;
+      updateSearchSettings({ searchLimit: this.debrisResults_.length });
     }
 
     const sccNums = this.debrisResults_.map((s) => s.sccNum).join(',');
@@ -445,7 +475,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
   /** Restore the search limit the plugin bumped in {@link filterDebrisOnGlobe_}. */
   private restoreSearchLimit_(): void {
     if (this.priorSearchLimit_ !== null) {
-      settingsManager.searchLimit = this.priorSearchLimit_;
+      updateSearchSettings({ searchLimit: this.priorSearchLimit_ });
       this.priorSearchLimit_ = null;
     }
   }
@@ -550,8 +580,9 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     // display:block in this same tick, so measuring now gives a near-zero width
     // and echarts wraps the legend into a vertical stack (and that wrap sticks
     // even after a later resize). One frame later the card is laid out and the
-    // chart sizes against its real width.
-    requestAnimationFrame(() => {
+    // chart sizes against its real width. Through the plugin scope, so a destroy before that frame cancels it
+    // (otherwise the callback would build a chart and a resize listener after teardown).
+    this.scope_.requestAnimationFrame(() => {
       const dom = getEl('breakup-analysis-gabbard', true);
 
       if (!dom || this.selectedEventId_ === null) {
@@ -579,6 +610,11 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       periodAxis: g('periodAxis'),
       altitudeAxis: g('altitudeAxis'),
     });
+  }
+
+  /** Plugin teardown (KeepTrackPlugin.destroy): releases the chart. */
+  protected override onDestroy(): void {
+    this.disposeChart_();
   }
 
   private disposeChart_(): void {
@@ -610,7 +646,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     const scc = row?.dataset.scc;
 
     if (scc) {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const satId = catalogManager.sccNum2Id(scc);
 
       if (satId !== null) {
@@ -650,7 +686,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    keepTrackApi.getTimeManager().changeSimulationTime(targetMs);
+    jumpToTime(targetMs);
   }
 
   /** Select the parent object on the globe if it is present in the catalog. */
@@ -661,7 +697,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       return;
     }
 
-    const satId = keepTrackApi.getCatalogManager().sccNum2Id(event.parentNoradId.toString());
+    const satId = getCatalog().sccNum2Id(event.parentNoradId.toString());
 
     if (satId !== null) {
       SatSelection.getInstance().select(satId);

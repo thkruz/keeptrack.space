@@ -62,10 +62,11 @@
     "downloadingScience": "Téléchargement de la science...",
     "loadFailed": "Le chargement de certains composants a échoué.",
     "resetAndReload": "Réinitialiser et recharger",
+    "resetConfirm": "La réinitialisation efface les paramètres enregistrés sur cet appareil (options d'affichage, de filtres et graphiques) et déconnecte cet appareil. Les listes de suivi, recherches enregistrées, capteurs personnalisés, scénarios et autres éléments créés en tant qu'invité restent sur cet appareil. Les listes et paramètres de votre compte quittent cet appareil jusqu'à votre prochaine connexion ; le compte conserve tout ce qui est stocké sur le serveur, et les modifications pas encore envoyées restent sur cet appareil et sont envoyées à cette connexion, sauf si le compte en a une plus récente. Continuer ?",
+    "resetConfirmGuest": "La réinitialisation efface les réglages enregistrés sur cet appareil (options d'affichage, de filtre et graphiques). Les listes de suivi, les recherches enregistrées, les capteurs personnalisés, les scénarios et tout ce que vous avez créé restent sur cet appareil. Continuer ?",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",
-      "celestrak": "CelesTrak",
       "embed": "Intégré",
       "offline": "Hors ligne",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Impossible de traiter le satellite : {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satellite(s) avec un sccNum étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
+      "extendedIdsInTle": "{count} satellite(s) avec un ID NORAD étendu (7 chiffres ou plus) dans cet export. Les colonnes 3-7 du format TLE n'acceptent que 5 caractères : réimporter ce fichier fera perdre l'identifiant canonique. Utilisez l'export CSV/OMM pour conserver les identifiants étendus.",
       "noTleData": "Aucune donnée TLE à exporter"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Workers bloqués ; rechargement unique avec un cache de workers neuf pour se rétablir."
     },
     "Persistence": {
+      "migrationPaused": "Certains de vos paramètres enregistrés dans la version précédente n'ont pas encore pu être déplacés vers le nouveau format de stockage. Ils restent sur cet appareil et le déplacement sera retenté au prochain démarrage. Si ce message revient, libérez de l'espace de stockage du navigateur, puis rechargez la page.",
+      "accountWriteFailed": "Une modification des paramètres de votre compte n'a pas pu être enregistrée, car le stockage du navigateur est plein. Elle n'est pas enregistrée sur cet appareil et n'a pas été envoyée à votre compte. Libérez de l'espace dans le stockage du navigateur, puis refaites la modification.",
+      "writeFailed": "Une modification de vos réglages n'a pas pu être enregistrée, car le stockage du navigateur est plein. Elle n'est pas enregistrée sur cet appareil. Libérez de l'espace de stockage du navigateur, puis refaites la modification.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Incohérence de version : {saved} < {current}",
       "clearingStorage": "Effacement du stockage local...",
       "subscriberError": "Erreur dans un abonné du stockage :",
@@ -431,5 +436,13 @@
     "message": "Vous êtes hors ligne. Fonctionnent toujours : le catalogue chargé et la propagation orbitale. Indisponibles jusqu'à la reconnexion : actualisation du catalogue, synchronisation du compte et connexion.",
     "catalogAge": "Données du catalogue enregistrées {{age}}.",
     "catalogStale": "Données du catalogue enregistrées {{age}} ; elles peuvent être obsolètes."
+  },
+  "staleVersion": {
+    "message": "KeepTrack a été mis à jour et une partie de l'application n'a pas pu se charger. Rechargez la page pour obtenir la nouvelle version.",
+    "reload": "Recharger"
+  },
+  "pwaUpdate": {
+    "message": "Une nouvelle version de KeepTrack est prête. Rechargez la page pour l'utiliser.",
+    "reload": "Recharger"
   }
 }

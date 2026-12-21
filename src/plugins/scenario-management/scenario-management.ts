@@ -19,8 +19,9 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, KeepTrackPlugin, keepTrackApi, PluginRegistry, ToastMsgType, t7e } from '@keeptrack/plugin-api';
-import { type ScenarioData, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
+import { EventBus, EventBusEvent, getTime, isPluginLoaded, jumpToTime, KeepTrackPlugin, keepTrackApi, setTimeRate, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { type ScenarioData } from '@keeptrack/plugin-api/catalog';
+import { ScenarioWindow } from '@keeptrack/plugin-api/internal';
 
 export type { ScenarioData };
 
@@ -39,7 +40,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
   override init(): void {
     super.init();
 
-    if (PluginRegistry.plugins.includes(this)) {
+    if (isPluginLoaded(this.id)) {
       ScenarioWindow.getInstance().attach({
         name: this.defaultScenarioName,
         description: this.defaultScenarioDescription,
@@ -78,14 +79,9 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
       }
 
       if (isOutsideBoundaries) {
-        const today = new Date();
-        const timeManagerInstance = keepTrackApi.getTimeManager();
-
-        timeManagerInstance.dynamicOffsetEpoch = Date.now();
-        timeManagerInstance.staticOffset = timeManagerInstance.simulationTimeObj.getTime() - today.getTime();
-        timeManagerInstance.changePropRate(0, false); // Pause without toast
-        timeManagerInstance.synchronize();
-        EventBus.getInstance().emit(EventBusEvent.staticOffsetChange, timeManagerInstance.staticOffset);
+        // Hold the clock where it stopped, then pause without a toast (jumpToTime emits staticOffsetChange).
+        jumpToTime(getTime().simulationTimeMs);
+        setTimeRate(0, { showToast: false });
       }
     });
   }
@@ -96,7 +92,7 @@ export class ScenarioManagementPlugin extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     ScenarioManagementPlugin: ScenarioManagementPlugin;
   }

@@ -90,12 +90,8 @@ const MISSION_NAME_MAP: Record<string, MissionCategory> = {
  * Pre-categorize mission using the existing MissionColorScheme logic.
  * We reuse the scheme's regex-based categorizer so behavior is identical.
  */
-function encodeMission(mission: string | undefined, categorizer: MissionColorScheme): MissionCategory {
-  if (!mission || mission.trim() === '') {
-    return MissionCategory.UNKNOWN;
-  }
-
-  const category = categorizer.categorizeSatelliteMission_(mission);
+function encodeMission(sat: Satellite, categorizer: MissionColorScheme): MissionCategory {
+  const category = categorizer.categoryFor(sat);
 
   if (!category) {
     return MissionCategory.UNKNOWN;
@@ -193,7 +189,7 @@ function fillSatelliteFields(data: ColorDataArrays, i: number, sat: Satellite, m
   }
 
   // Pre-categorize mission
-  data.mission[i] = encodeMission(sat.mission, missionCategorizer);
+  data.mission[i] = encodeMission(sat, missionCategorizer);
 }
 
 /** Copies the TLE-derived epoch and confidence into slot i. */

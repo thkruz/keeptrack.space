@@ -82,6 +82,10 @@
       "@keeptrack/plugin-api/analysis": [
         "./src/plugin-api/analysis.ts"
       ],
+      // First-party only (src/plugins, src/plugins-pro); the community import policy rejects it.
+      "@keeptrack/plugin-api/internal": [
+        "./src/plugin-api/internal.ts"
+      ],
       "@keeptrack/plugin-api/catalog": [
         "./src/plugin-api/catalog.ts"
       ],
@@ -90,6 +94,9 @@
       ],
       "@keeptrack/plugin-api/storage": [
         "./src/plugin-api/storage.ts"
+      ],
+      "@keeptrack/plugin-api/worker": [
+        "./src/plugin-api/worker.ts"
       ],
       "@keeptrack/plugin-api/testing": [
         "./src/plugin-api/testing.ts"

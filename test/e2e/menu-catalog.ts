@@ -124,8 +124,25 @@ export async function closeMenu(page: Page, entry: MenuEntry): Promise<void> {
       api.getUiManager().hideSideMenus();
     }
   }, entry.plugin);
+  const t0 = Date.now();
+
   await page.locator(`#${entry.sideMenuId}`).waitFor({ state: 'hidden', timeout: 12_000 });
+  const hiddenMs = Date.now() - t0;
+
   await waitForTransitionsSettled(page);
+  const settledMs = Date.now() - t0 - hiddenMs;
+
+  // [probe] where a slow close spends its time: the hidden wait (slide-out timer) or the animation settle wait
+  if (hiddenMs + settledMs > 4_000) {
+    const running = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running')
+        .map((a) => `${(a.effect as KeyframeEffect | null)?.target?.id ?? '?'}:${a.playState}`)
+    );
+
+    console.log(`[probe-close] ${entry.plugin} hidden=${hiddenMs}ms settled=${settledMs}ms running=${JSON.stringify(running)}`);
+  }
 }
 
 /** Selects a sensor (by sensor key) so sensor-gated menus open. */

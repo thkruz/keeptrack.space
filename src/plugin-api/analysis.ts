@@ -8,6 +8,10 @@
  * @packageDocumentation
  */
 
+import { isBoundOrbitState as isBoundOrbitState_, isPlausibleConjunction as isPlausibleConjunction_ } from '@app/app/analysis/conjunction-plausibility';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { waitForCruncher as waitOnCruncher_ } from '@app/engine/utils/waitForCruncher';
+
 /** Best-pass search: pure pass finding and scoring (also the engine behind the Best Pass and Polar plots). */
 export {
   type BestPassDeps,
@@ -39,15 +43,6 @@ export {
 export { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
 export { findPassPeakMs, refinePeakMs } from '@app/app/sensors/pass-peak';
 export { SensorMath, type TearrData, TearrType } from '@app/app/sensors/sensor-math';
-export { AzRangeHeatmapThreadManager } from '@app/app/threads/az-range-heatmap-thread-manager';
-export { BestPassThreadManager } from '@app/app/threads/best-pass-thread-manager';
-export { CloseObjectsThreadManager, type CoSearchParams } from '@app/app/threads/close-objects-thread-manager';
-export { DebrisScreeningThreadManager } from '@app/app/threads/debris-screening-thread-manager';
-export { FovPredictionThreadManager } from '@app/app/threads/fov-prediction-thread-manager';
-/** Proximity ops thread manager. */
-export { ProximityOpsThreadManager } from '@app/app/threads/proximity-ops-thread-manager';
-/** Time-to-longitude thread manager. */
-export { Time2LonThreadManager } from '@app/app/threads/time2lon-thread-manager';
 export {
   type AnalysisKind,
   type AnalysisObjectRole,
@@ -95,16 +90,37 @@ export { evalArithmetic } from '@app/engine/utils/safe-arithmetic';
 export { smoothstep } from '@app/engine/utils/smoothstep';
 /** Coordinate and date transforms. */
 export { jday, lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
-/** Wait for the position cruncher. */
-export { waitForCruncher } from '@app/engine/utils/waitForCruncher';
-export type { AzRangeOutPartial, AzRangeOutResult } from '@app/webworker/az-range-heatmap-messages';
-export type { BpSatData } from '@app/webworker/best-pass-messages';
-export type { CoResultRow, CoSatelliteData } from '@app/webworker/close-objects-messages';
+/** Options of {@link waitForCruncher}: the host picks the worker, so there is no `cruncher` field. */
+export type WaitForCruncherOptions = Omit<Parameters<typeof waitOnCruncher_>[0], 'cruncher'>;
+
+/**
+ * Waits for the position cruncher to send a message that passes `validationFunc`, then calls `cb`. The worker stays
+ * with the host; when there is no worker (workers disabled) `error` is called at once.
+ */
+export const waitForCruncher = (options: WaitForCruncherOptions): void => {
+  const cruncher = ServiceLocator.getCatalogManager()?.satCruncherThread?.worker as Worker | undefined;
+
+  if (!cruncher) {
+    options.error?.();
+
+    return;
+  }
+  waitOnCruncher_({ ...options, cruncher });
+};
 /** Position cruncher message ids. */
 export type { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
-/** Debris screening result row. */
-export { type DsResultRow } from '@app/webworker/debris-screening-messages';
 /** Eclipse cylinder radius. */
 export { ECLIPSE_CYLINDER_RADIUS_KM } from '@app/webworker/orbit-eclipse';
-/** Time-to-longitude worker data. */
-export { type T2lSatData } from '@app/webworker/time2lon-messages';
+export { computeTearr } from './tearr';
+
+/** A propagated two-body state, in km and km/s, as the plausibility checks read it. */
+export interface PlausibilityState {
+  position: { x: number; y: number; z: number };
+  velocity: { x: number; y: number; z: number };
+}
+
+/** True when a propagated state can belong to an object bound to the Earth (finite, outside the Earth, slower than escape speed). */
+export const isBoundOrbitState: (state: PlausibilityState) => boolean = isBoundOrbitState_;
+
+/** True when both states of a conjunction event are bound orbits; a decayed or garbage element set is not a real conjunction. */
+export const isPlausibleConjunction: (event: { primaryState?: PlausibilityState; secondaryState?: PlausibilityState }) => boolean = isPlausibleConjunction_;

@@ -3,6 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { installLoginGateHost } from '@app/engine/plugins/login-gate-host';
 import type { TourStep } from '@app/plugins/onboarding/tour-engine';
 import {
   advanceOnIconClick,
@@ -66,7 +67,7 @@ describe('tour-steps helpers', () => {
 
   afterEach(() => {
     PluginRegistry.unregisterAllPlugins();
-    KeepTrackPlugin.loginGateOpenModal = null;
+    installLoginGateHost({ openModal: null });
     document.body.classList.remove('user-logged-in');
     document.getElementById('drawer-content')?.remove();
     document.getElementById('drawer-utility-footer')?.remove();
@@ -153,7 +154,7 @@ describe('tour-steps helpers', () => {
     it('is unavailable in OSS builds (loginGateOpenModal is null)', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
       addDrawerItem();
-      KeepTrackPlugin.loginGateOpenModal = null;
+      installLoginGateHost({ openModal: null });
 
       const teaser = buildTeaserStep('StubPlugin', TEASER_COPY);
 
@@ -163,7 +164,9 @@ describe('tour-steps helpers', () => {
     it('is available for a locked plugin in Pro builds and advances on login', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
       addDrawerItem();
-      KeepTrackPlugin.loginGateOpenModal = vi.fn();
+      const openModalSpy = vi.fn();
+
+      installLoginGateHost({ openModal: openModalSpy });
 
       const teaser = buildTeaserStep('StubPlugin', TEASER_COPY);
 
@@ -173,13 +176,13 @@ describe('tour-steps helpers', () => {
       expect(teaser.actionButton).toBeDefined();
 
       teaser.actionButton?.action();
-      expect(KeepTrackPlugin.loginGateOpenModal).toHaveBeenCalled();
+      expect(openModalSpy).toHaveBeenCalled();
     });
 
     it('anchors to the utility-footer icon for UTILITY_ONLY features', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
       addUtilityIcon();
-      KeepTrackPlugin.loginGateOpenModal = vi.fn();
+      installLoginGateHost({ openModal: vi.fn() });
 
       const teaser = buildTeaserStep('StubPlugin', TEASER_COPY);
 
@@ -196,7 +199,7 @@ describe('tour-steps helpers', () => {
 
     it('is unavailable without any icon anchor (no drawer item, no footer icon)', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
-      KeepTrackPlugin.loginGateOpenModal = vi.fn();
+      installLoginGateHost({ openModal: vi.fn() });
 
       const teaser = buildTeaserStep('StubPlugin', TEASER_COPY);
 
@@ -206,7 +209,7 @@ describe('tour-steps helpers', () => {
     it('is unavailable once the user is logged in (real step shows instead)', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
       addDrawerItem();
-      KeepTrackPlugin.loginGateOpenModal = vi.fn();
+      installLoginGateHost({ openModal: vi.fn() });
       document.body.classList.add('user-logged-in');
 
       const teaser = buildTeaserStep('StubPlugin', TEASER_COPY);
@@ -224,7 +227,7 @@ describe('tour-steps helpers', () => {
 
     it('returns the teaser when the feature is login-locked', () => {
       PluginRegistry.addPlugin(stubPlugin({ isLoginRequired: true }));
-      KeepTrackPlugin.loginGateOpenModal = vi.fn();
+      installLoginGateHost({ openModal: vi.fn() });
 
       expect(gatedStep('StubPlugin', realStep, TEASER_COPY).id).toBe('teaser-stubFeature');
     });

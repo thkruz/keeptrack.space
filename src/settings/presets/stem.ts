@@ -58,7 +58,7 @@ export const stemEnvironment = (settingsManager: SettingsManager) => {
   settingsManager.splashScreenList = ['epfl-1', 'epfl-2', 'thule', 'rocket'];
 
   settingsManager.isDisableAsciiCatalog = true;
-  settingsManager.defaultColorScheme = 'CelestrakColorScheme';
+  settingsManager.defaultColorScheme = 'ObjectTypeColorScheme';
 
   settingsManager.isLoadLastMap = false;
   settingsManager.isAllowRightClick = false;

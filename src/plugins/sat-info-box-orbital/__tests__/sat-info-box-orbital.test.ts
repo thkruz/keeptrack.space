@@ -9,10 +9,10 @@ import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxOrbital } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital';
 import { EL } from '@app/plugins/sat-info-box-orbital/sat-info-box-orbital-html';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite, TemeVec3, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite, TemeVec3, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 /**

@@ -3,6 +3,8 @@ import soundOffPng from '@public/img/icons/sound-off.png';
 import soundOnPng from '@public/img/icons/sound-on.png';
 
 export class SoundToggle extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['sound-icon'];
+
   readonly id = 'SoundToggle';
   dependencies_ = ['TopMenu'];
 
@@ -54,7 +56,7 @@ export class SoundToggle extends KeepTrackPlugin {
     }
 
     soundManager.toggleMute();
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onMuteChanged_(isMuted: boolean): void {

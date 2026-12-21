@@ -50,6 +50,8 @@
         "addedNewSats": "Dodano {count} nowych satelitów z {file}",
         "loadedCatalog": "Wczytano katalog z {file}",
         "failedToLoad": "Nie udało się wczytać {file}",
+        "invalidCatalogFile": "{file} nie jest prawidłowym plikiem katalogu TLE. Bieżący katalog pozostał bez zmian.",
+        "staleCatalog": "Wczytano {file}. Najnowszy zestaw elementów ma {days} dni, więc pozycje mogą być niedokładne.",
         "noSatelliteSelected": "Nie wybrano satelity!",
         "noSensorSelected": "Nie wybrano czujnika!",
         "exportTooLarge": "Eksport zbyt duży. Zmniejsz zakres czasu lub zwiększ rozmiar kroku.",

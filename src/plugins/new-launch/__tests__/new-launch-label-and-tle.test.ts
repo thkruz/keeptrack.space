@@ -1,16 +1,16 @@
 import { getEl } from '@app/engine/utils/get-el';
 import { NewLaunch } from '@app/plugins/new-launch/new-launch';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Degrees } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 
 const { rv2tleSpy } = vi.hoisted(() => ({ rv2tleSpy: { fn: null as null | ((...a: unknown[]) => unknown) } }));
 
-vi.mock('@ootk/src/main', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@ootk/src/main')>();
+vi.mock('ootk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ootk')>();
 
   return {
     ...actual,

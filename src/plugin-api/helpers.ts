@@ -5,9 +5,12 @@
  * a built-in plugin calling the manager directly gets.
  */
 
+import { catalogSourceDisplayName } from '@app/app/data/catalog-source-names';
+import { getSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SatSelection } from '@app/app/ui/sat-selection';
+import { Tooltips } from '@app/app/ui/tooltips';
+import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
 import { type ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -15,9 +18,18 @@ import { type TranslationKey, t7e } from '@app/engine/locales/keys';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
-import { TooltipsPlugin } from '@app/plugins/tooltips/tooltips';
 import type { BaseObject, Satellite } from '@ootk/src/main';
+import { PluginApiUnavailableError } from './catalog-commands';
+import { requireFinite, requireInteger, requireNorad, requireValidDate } from './validate';
+
+/** The service, or a PluginApiUnavailableError naming the command when the app has not created it yet. */
+const service_ = <T>(fn: string, service: T | null | undefined): T => {
+  if (service === null || typeof service === 'undefined') {
+    throw new PluginApiUnavailableError(`${fn}: the app is not ready yet; call it from init() hooks or later.`);
+  }
+
+  return service;
+};
 
 // ---------------------------------------------------------------------------
 // Selection
@@ -46,6 +58,7 @@ export function getSelectedSat(): BaseObject | null {
  * @param id - Catalog index of the object.
  */
 export function selectSat(id: number): void {
+  requireInteger('selectSat', 'id', id, -1);
   SatSelection.getInstance().select(id);
 }
 
@@ -57,7 +70,8 @@ export function selectSat(id: number): void {
  * @returns The catalog index, or `null` when no loaded object has that number.
  */
 export function findObjectIdByNorad(norad: number | string): number | null {
-  const catalogManager = ServiceLocator.getCatalogManager();
+  requireNorad('findObjectIdByNorad', norad);
+  const catalogManager = service_('findObjectIdByNorad', ServiceLocator.getCatalogManager());
   const id = catalogManager.sccNum2Id(norad);
 
   if (id === null || !catalogManager.getObject(id)) {
@@ -74,7 +88,9 @@ export function findObjectIdByNorad(norad: number | string): number | null {
  * @returns The satellite, or `null` when it is not loaded or is not a satellite.
  */
 export function getSatByNorad(norad: number | string): Satellite | null {
-  return ServiceLocator.getCatalogManager().sccNum2Sat(norad);
+  requireNorad('getSatByNorad', norad);
+
+  return service_('getSatByNorad', ServiceLocator.getCatalogManager()).sccNum2Sat(norad);
 }
 
 /**
@@ -103,7 +119,10 @@ export function selectSatByNorad(norad: number | string): boolean {
  * @param obj - The object from an event payload.
  */
 export function isCurrentSelection(obj?: BaseObject): boolean {
-  return SatInfoBox.isCurrentSelection(obj);
+  const primaryId = FocusTarget.getInstance().primaryId;
+
+  // Ids decide; the object identity check drops a stale selectSatData for an object the selection has since replaced.
+  return obj ? primaryId === obj.id && SatSelection.getInstance().primarySatObj === obj : primaryId === NO_FOCUS_ID;
 }
 
 /**
@@ -111,7 +130,7 @@ export function isCurrentSelection(obj?: BaseObject): boolean {
  * Empty or `unknown` sources give the localized "not recorded" text.
  */
 export function formatCatalogSourceName(source: string): string {
-  return SatInfoBox.formatSourceName(source);
+  return catalogSourceDisplayName(source);
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +144,7 @@ export function formatCatalogSourceName(source: string): string {
  * @returns A copy of the simulation clock's Date; mutating it does not move the clock.
  */
 export function getSimTime(): Date {
-  return new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime());
+  return new Date(service_('getSimTime', ServiceLocator.getTimeManager()).simulationTimeObj.getTime());
 }
 
 /**
@@ -135,9 +154,17 @@ export function getSimTime(): Date {
  * @param time - Target time as a Date or epoch milliseconds.
  */
 export function jumpToTime(time: Date | number): void {
-  const targetMs = typeof time === 'number' ? time : time.getTime();
+  const targetMs = time instanceof Date ? requireValidDate('jumpToTime', 'time', time).getTime() : requireFinite('jumpToTime', 'time', time);
 
-  ServiceLocator.getTimeManager().changeSimulationTime(targetMs);
+  service_('jumpToTime', ServiceLocator.getTimeManager()).changeSimulationTime(targetMs);
+}
+
+/**
+ * Ask the Settings and Graphics menus to re-render their sections, for a plugin that changed a setting the menus show
+ * from somewhere else (a command, a scenario). Takes no arguments; calling it twice only re-renders twice.
+ */
+export function requestSettingsMenuRefresh(): void {
+  EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
 }
 
 // ---------------------------------------------------------------------------
@@ -150,7 +177,7 @@ export function jumpToTime(time: Date | number): void {
  * @returns The sensor, or `null` when no sensor is selected.
  */
 export function getSensor(): DetailedSensor | null {
-  return ServiceLocator.getSensorManager().getSensor();
+  return service_('getSensor', ServiceLocator.getSensorManager()).getSensor();
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +217,8 @@ export function toast(message: string, type: ToastMsgType = ToastMsgType.normal,
  * @param el - The element, or its DOM id.
  */
 export function createTooltip(el: HTMLElement | string): void {
-  PluginRegistry.getPlugin(TooltipsPlugin)?.createTooltip(el);
+  // The shared service ignores the call until the tooltip plugin installs it.
+  Tooltips.getInstance().createTooltip(el);
 }
 
 /** Options for {@link addSatInfoBoxSection}. */
@@ -227,11 +255,11 @@ export function addSatInfoBoxSection(options: SatInfoBoxSectionOptions): void {
   eventBus.on(EventBusEvent.satInfoBoxInit, () => {
     const sectionHtml = typeof options.html === 'function' ? options.html() : options.html;
 
-    PluginRegistry.getPlugin(SatInfoBox)?.addElement({ html: sectionHtml, order: options.order });
+    getSatInfoBoxHost()?.addSection({ html: sectionHtml, order: options.order });
   });
   eventBus.on(EventBusEvent.satInfoBoxAddListeners, () => {
     if (options.collapsibleSectionId) {
-      PluginRegistry.getPlugin(SatInfoBox)?.addListenerToCollapseElement(getEl(options.collapsibleSectionId, true));
+      getSatInfoBoxHost()?.wireCollapsibleSection(getEl(options.collapsibleSectionId, true));
     }
     options.onReady?.();
   });

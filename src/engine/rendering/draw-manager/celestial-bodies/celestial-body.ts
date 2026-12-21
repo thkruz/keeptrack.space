@@ -294,7 +294,7 @@ export abstract class CelestialBody {
     return false;
   }
 
-  getJ2000(simTime: Date, centerBody = SolarBody.Earth): J2000 {
+  getJ2000(simTime: Date, centerBody = SolarBody.Earth): J2000 | null {
     if (this.lastJ2000 && Math.abs(simTime.getTime() - this.lastJ2000.epoch.posix * 1000) < this.minimumUpdateIntervalSeconds * 1000 && this.lastCenterBody === centerBody) {
       return this.lastJ2000;
     }
@@ -312,8 +312,8 @@ export abstract class CelestialBody {
     return j2000Data;
   }
 
-  getTeme(simTime: Date, centerBody = SolarBody.Earth): TEME {
-    return this.getJ2000(simTime, centerBody).toTEME();
+  getTeme(simTime: Date, centerBody = SolarBody.Earth): TEME | null {
+    return this.getJ2000(simTime, centerBody)?.toTEME() ?? null;
   }
 
   /**

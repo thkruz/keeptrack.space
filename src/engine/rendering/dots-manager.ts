@@ -2,6 +2,7 @@ import { isOemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable max-lines */
 
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -300,8 +301,16 @@ export class DotsManager {
    * Register a custom shader provider (e.g., symbology plugin).
    * Must be called before init().
    */
-  registerShaderProvider(provider: IDotsShaderProvider): void {
+  registerShaderProvider(provider: IDotsShaderProvider): Disposable {
     this.shaderProvider_ = provider;
+
+    // Clears the slot while it still holds this provider; shaders already compiled stay until the next rebuild.
+    return toDisposable(() => {
+      if (this.shaderProvider_ === provider) {
+        this.shaderProvider_ = null;
+        this.extraBuffers_ = {};
+      }
+    });
   }
 
   /**

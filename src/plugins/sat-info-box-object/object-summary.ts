@@ -1,5 +1,5 @@
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from '@ootk/src/main';
+import { BaseObject, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 
 /**
  * Plain-words description of what an object is ("Inactive weather satellite"), built from the

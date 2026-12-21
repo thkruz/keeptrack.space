@@ -4,8 +4,9 @@ import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
 import * as echarts from 'echarts';
 import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';
 import 'echarts-gl';
-import { i18next } from '@keeptrack/plugin-api';
+import { getLanguage } from '@keeptrack/plugin-api';
 import './lat2lon.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface SatPoint {
   name: string;
@@ -193,7 +194,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
     let displayNames: Intl.DisplayNames | null = null;
 
     try {
-      displayNames = new Intl.DisplayNames([i18next.language || 'en'], { type: 'region' });
+      displayNames = new Intl.DisplayNames([getLanguage()], { type: 'region' });
     } catch {
       displayNames = null;
     }
@@ -279,7 +280,7 @@ export class Lat2LonPlots extends KeepTrackPlugin {
   }
 
   static getPlotData(now: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)): Record<string, SatPoint[]> {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const countryData: Record<string, SatPoint[]> = {};
     const regionName = Lat2LonPlots.regionNameResolver_();
     const otherLabel = t7e('plugins.Lat2LonPlots.chart.other');

@@ -257,6 +257,15 @@ export class MeshManager {
       z: renderedPos[2],
     };
     this.earthshine = computeEarthshine(renderedPos, ServiceLocator.getScene().earth.lightDirection, settingsManager.meshEarthshineStrength);
+    // Presentation models need soft fill on the night side. Ordinary satellite lighting stays physical.
+    if (FeatureProviders.meshModel?.hasModelOverride?.(sat)) {
+      const eye = ServiceLocator.getMainCamera().getCamPos();
+      const len = Math.hypot(eye[0], eye[1], eye[2]);
+
+      if (len > 0) {
+        this.earthshine = { direction: [eye[0] / len, eye[1] / len, eye[2] / len], strength: 0.82, color: [1, 0.96, 0.91] };
+      }
+    }
     let drawPosition = [position.x, position.y, position.z] as EciArr3;
 
     // We need to avoid zero values. They break mat4.targetTo

@@ -132,6 +132,17 @@ describe('SatelliteTimeline drawing and canvas interactions', () => {
       expect(update).toHaveBeenCalled();
     });
 
+    it('sizes the portrait timeline to the portrait stereo map width (F-017)', () => {
+      vi.spyOn(plugin, 'updateTimeline').mockImplementation(() => undefined);
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400);
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+      getEl('satellite-timeline-menu')!.style.display = 'block';
+
+      p().resizeCanvas_();
+
+      expect(getEl('satellite-timeline-menu')!.style.width).toBe('1400px');
+    });
+
     it('does nothing when the menu is hidden', () => {
       const update = vi.spyOn(plugin, 'updateTimeline').mockImplementation(() => undefined);
 
@@ -194,7 +205,6 @@ describe('SatelliteTimeline pass drawing helpers', () => {
   it('clicking a pass jumps to its start and selects the satellite; clicking elsewhere does nothing', () => {
     const tm = ServiceLocator.getTimeManager();
     const change = vi.spyOn(tm, 'changeSimulationTime').mockImplementation(() => undefined);
-    const calc = vi.spyOn(tm, 'calculateSimulationTime').mockImplementation(() => undefined);
     const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined);
 
     p().drawTimeline_([satPass('25544', 9, [{ start: new Date(NOW + HOUR), end: new Date(NOW + 2 * HOUR) }])]);
@@ -207,7 +217,7 @@ describe('SatelliteTimeline pass drawing helpers', () => {
 
     p().canvas_.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 63 }));
     expect(change).toHaveBeenCalledWith(NOW + HOUR);
-    expect(calc).toHaveBeenCalledTimes(1);
+    // changeSimulationTime recalculates the clock itself, so the plugin no longer calls calculateSimulationTime after it
     expect(select).toHaveBeenCalledWith(9);
   });
 

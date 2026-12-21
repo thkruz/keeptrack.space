@@ -34,7 +34,7 @@
  */
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { RvVector, rv2tle, TleLine1, TleLine2 } from '@ootk/src/main';
+import { RvVector, rv2tle, TleLine1, TleLine2 } from 'ootk';
 
 /** Convert metres-per-second (UI units) to kilometres-per-second (ootk units). */
 export const MS_TO_KMS = 0.001;
@@ -106,7 +106,7 @@ export interface SerializedBreakup {
   meanSpeed?: number;
   /** Total-speed cap (m/s); 0 or absent means no cap. */
   maxTotalSpeed?: number;
-  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696 */
+  /** @deprecated Legacy element-variation fields (pre-deltaV breakup model); kept for reading old scenarios. Removed in v15 */
   incVariation?: number;
   rascVariation?: number;
   meanmoVariation?: number;
@@ -544,7 +544,7 @@ export function buildFragmentTle(epoch: Date, position: Vec3, velocity: Vec3, de
  *
  * @param startNum - First analyst catalog number requested.
  * @param count - Number of consecutive slots requested.
- * @param analystStart - First number of the analyst block (CatalogManager.ANALYST_START_ID).
+ * @param analystStart - First number of the analyst block (ANALYST_START_ID).
  * @param analystCount - Size of the analyst block (settingsManager.maxAnalystSats).
  */
 export function isAnalystRangeValid(startNum: number, count: number, analystStart: number, analystCount: number): boolean {

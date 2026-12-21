@@ -7,10 +7,12 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
-  SettingsManager,
   SoundNames,
+  saveSettings,
+  settingsManager,
   t7e,
   UtilityGroup,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import backgroundGridImage from '@public/img/icons/background-grid-small.png';
 
@@ -79,14 +81,20 @@ export class GraticuleToggle extends KeepTrackPlugin {
   /** Turn the graticule on or off: setting, icon, sound, then persist (the Graphics Menu mirrors it on saveSettings). */
   setGraticule(isOn: boolean): void {
     keepTrackApi.getSoundManager()?.play(isOn ? SoundNames.TOGGLE_ON : SoundNames.TOGGLE_OFF);
-    settingsManager.isDrawGraticule = isOn;
+    updateDisplaySettings({ isDrawGraticule: isOn });
     this.syncIconToSetting();
-    SettingsManager.preserveSettings();
+    saveSettings();
   }
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    GraticuleToggle: GraticuleToggle;
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     GraticuleToggle: GraticuleToggle;
   }

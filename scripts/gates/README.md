@@ -70,3 +70,5 @@ pnpm exec tsx scripts/gates/run.ts mutate --report [--kind=empty|operator]
 ## Copies
 
 ootk `scripts/gates` (crap, dry, deps, test-lint, run, lib, tests) was copied from here on 2026-11-25 at keeptrack-space commit 855850e2f plus uncommitted gate work; mutate.ts still to be copied. Branch `chore/quality-gates` in thkruz/ootk.
+
+Gate scripts use the system Git installation. For a custom installation, set `KT_GATE_GIT` to the fully qualified path of your trusted Git executable.

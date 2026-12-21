@@ -9,19 +9,22 @@ import {
   SwcJsMinimizerRspackPlugin,
 } from '@rspack/core';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildDirectory } from './lib/build-directory';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
+import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
   private static config: BuildConfig;
   private static versionDefine_: DefinePluginOptions;
+  private static versionInfo_: { version: string; commit: string };
 
   /**
    * Copies the Solar System Pack's textures into the build.
@@ -106,6 +109,7 @@ export class WebpackManager {
 
     const commitHash = execSync('git rev-parse --short HEAD').toString().trim();
 
+    this.versionInfo_ = { version: appVersion, commit: commitHash };
     this.versionDefine_ = new DefinePlugin({
       __VERSION__: JSON.stringify(appVersion),
       __VERSION_DATE__: JSON.stringify(new Date().toISOString()),
@@ -156,7 +160,8 @@ export class WebpackManager {
       baseConfig = {
         ...baseConfig,
         ...{
-          devtool: 'hidden-source-map',
+          // Maps hold the original sources. Emit them only on request; build-manager then moves them out of dist.
+          devtool: shouldKeepSourceMaps() ? 'hidden-source-map' : false,
           optimization: {
             minimizer: [
               new SwcJsMinimizerRspackPlugin({
@@ -235,8 +240,10 @@ export class WebpackManager {
           // `/testing` kit is test-only and must never resolve in a bundle.
           '@keeptrack/plugin-api/analysis$': `${dirName}/../src/plugin-api/analysis.ts`,
           '@keeptrack/plugin-api/catalog$': `${dirName}/../src/plugin-api/catalog.ts`,
+          '@keeptrack/plugin-api/internal$': `${dirName}/../src/plugin-api/internal.ts`,
           '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
+          '@keeptrack/plugin-api/worker$': `${dirName}/../src/plugin-api/worker.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
@@ -245,6 +252,12 @@ export class WebpackManager {
       },
       module: {
         rules: [
+          {
+            // The worker subpath is a pure re-export barrel (pinned by src/plugin-api/__tests__/worker-subpath.test.ts):
+            // marking it side-effect free lets a worker that imports one helper skip the modules behind the others.
+            test: /src[\\/]plugin-api[\\/]worker\.ts$/u,
+            sideEffects: false,
+          },
           {
             test: /\.(?:png|svg|jpg|jpeg|gif)$/iu,
             include: [/src/u, /public/u, /configs/u],
@@ -352,9 +365,10 @@ export class WebpackManager {
       ? false
       : {
         type: 'persistent',
-        // `version` namespaces the cache by mode so a dev build and a prod build
-        // never read each other's (differently minified) cached modules.
-        version: mode,
+        // `version` namespaces the cache by mode and build config, so a dev build and a prod
+        // build never share minified modules, and a profile that aliases a different asset
+        // (configs/<profile>/logo.png) never reuses another profile's resolved module.
+        version: `${mode}-${createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 16)}`,
         buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, '../package.json')],
         storage: {
           type: 'filesystem',
@@ -373,13 +387,29 @@ export class WebpackManager {
   /**
    * Returns the main configuration object for webpack.
    */
+  /**
+   * Writes `version.json` ({ version, commit }) next to index.html. The release check
+   * (`build/release-prep.ts --check --live-url`) reads it from the live site to make sure a merge ships a new version.
+   */
+  private static createVersionFilePlugin_(distDir: string) {
+    const info = this.versionInfo_;
+
+    return {
+      apply(compiler: { hooks: { afterEmit: { tap: (name: string, fn: () => void) => void } } }) {
+        compiler.hooks.afterEmit.tap('VersionFilePlugin', () => {
+          writeFileSync(`${distDir}/version.json`, `${JSON.stringify(info)}\n`);
+        });
+      },
+    };
+  }
+
   private static createMainConfig_(baseConfig: Configuration, dirName: string, subFolder: string, pubPath = '') {
     return <Configuration>({
       ...baseConfig,
       ...{
         name: 'MainFiles',
         entry: {
-          main: ['./src/main.ts'],
+          main: ['./src/engine/keeptrack-ootk.ts', './src/main.ts'],
         },
         output: {
           // Add hash to the end of the file name if not embeded
@@ -389,6 +419,7 @@ export class WebpackManager {
         },
         plugins: [
           this.versionDefine_,
+          this.createVersionFilePlugin_(`${dirName}/../${subFolder}`),
           ...this.createSolarSystemPackAssetPlugins_(dirName),
           ...this.createProMeshAssetPlugins_(dirName),
           new HtmlRspackPlugin({
@@ -452,8 +483,8 @@ export class WebpackManager {
       fovPredictionWorker: ['./src/webworker/fovPredictionWorker.ts'],
       bestPassWorker: ['./src/webworker/bestPassWorker.ts'],
       closeObjectsWorker: ['./src/webworker/closeObjectsWorker.ts'],
-      proximityOpsWorker: ['./src/webworker/proximityOpsWorker.ts'],
-      time2lonWorker: ['./src/webworker/time2lonWorker.ts'],
+      proximityOpsWorker: ['./src/plugins/proximity-ops/proximityOpsWorker.ts'],
+      time2lonWorker: ['./src/plugins/plot-analysis/time2lonWorker.ts'],
       azRangeHeatmapWorker: ['./src/webworker/azRangeHeatmapWorker.ts'],
     };
 
@@ -472,6 +503,12 @@ export class WebpackManager {
       entry.siteAccessWorker = ['./src/plugins-pro/site-access-search/siteAccessWorker.ts'];
       entry.observabilityWorker = ['./src/plugins-pro/observability-planner/observabilityWorker.ts'];
       entry.lightCurveWorker = ['./src/plugins-pro/light-curve/lightCurveWorker.ts'];
+    }
+
+    // Workers have independent module state. Preload the mode only where the Tle
+    // constructor is bundled, so lightweight workers can still tree-shake it.
+    for (const worker of ['debrisScreeningWorker', 'closeObjectsWorker', 'proximityOpsWorker', 'coverageWorker', 'tocaPocaWorker', 'interceptorWorker']) {
+      entry[worker]?.unshift('./src/engine/keeptrack-ootk.ts');
     }
 
     return ({

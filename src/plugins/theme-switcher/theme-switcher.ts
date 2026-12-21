@@ -5,11 +5,14 @@ import {
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   t7e,
   UI_THEME_IDS,
   type UiThemeId,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { applyTheme, isThemeId, nextTheme, THEME_NIGHT_LIGHTS_GAIN } from './theme';
 
 /** Locale key suffix per theme. */
@@ -28,8 +31,25 @@ const l = (key: string): string => t7e(`plugins.ThemeSwitcher.${key}` as Paramet
  * The choice is `settingsManager.theme`, saved with the other settings. A status-bar item shows
  * the theme and cycles it on click; the command palette has one command per other theme.
  */
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    ThemeSwitcher: ThemeSwitcher;
+  }
+}
+
 export class ThemeSwitcher extends KeepTrackPlugin {
   readonly id = 'ThemeSwitcher';
+  /** Offers the `theme` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly themeCapability_ = this.scope_.provideCapability(
+    'theme',
+    ((p) => ({
+      get theme(): string {
+        return p.theme;
+      },
+      setTheme: (theme: string) => p.setTheme(theme as UiThemeId),
+    }))(this)
+  );
+
   dependencies_: string[] = [];
 
   private itemHandle_: IStatusBarItemHandle | null = null;
@@ -50,6 +70,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.apply_(this.theme);
     });
+    // A profile switch or account sync changed the stored theme: the settings menu sets the value, this restyles the page (and label)
+    registerAccountKeyApplier(StorageKey.SETTINGS_THEME, () => this.apply_(this.theme), 'theme-style');
   }
 
   /** Apply a theme, save the choice and refresh the status-bar label. */
@@ -57,8 +79,8 @@ export class ThemeSwitcher extends KeepTrackPlugin {
     if (!isThemeId(theme)) {
       return;
     }
-    settingsManager.theme = theme;
-    SettingsManager.preserveSettings();
+    updateDisplaySettings({ theme: theme });
+    saveSettings();
     this.apply_(theme);
   }
 
@@ -96,7 +118,7 @@ export class ThemeSwitcher extends KeepTrackPlugin {
   private apply_(theme: UiThemeId): void {
     applyTheme(theme);
     // Runtime only (never saved): the renderer multiplies earthNightBrightness by it.
-    settingsManager.themeNightLightsGain = THEME_NIGHT_LIGHTS_GAIN[theme];
+    updateDisplaySettings({ themeNightLightsGain: THEME_NIGHT_LIGHTS_GAIN[theme] });
     if (this.itemHandle_) {
       this.syncItem_(this.itemHandle_);
     }

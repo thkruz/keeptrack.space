@@ -50,6 +50,8 @@
         "addedNewSats": "{file}에서 새 위성 {count}개를 추가했습니다",
         "loadedCatalog": "{file}에서 카탈로그를 불러왔습니다",
         "failedToLoad": "{file}을(를) 불러오지 못했습니다",
+        "invalidCatalogFile": "{file}은(는) 올바른 TLE 카탈로그 파일이 아닙니다. 현재 카탈로그는 변경되지 않았습니다.",
+        "staleCatalog": "{file}을(를) 불러왔습니다. 가장 최신 궤도 요소가 {days}일 전 것이어서 위치가 정확하지 않을 수 있습니다.",
         "noSatelliteSelected": "선택된 위성이 없습니다!",
         "noSensorSelected": "선택된 센서가 없습니다!",
         "exportTooLarge": "내보내기가 너무 큽니다. 시간 범위를 줄이거나 단계 크기를 늘리세요.",

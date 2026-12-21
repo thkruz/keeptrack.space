@@ -67,8 +67,10 @@ describe.each(KINDS)('scaffolded %s plugin', (kind) => {
   }, 240_000);
 
   it('registers with the host and runs its lifecycle', async () => {
-    const { PluginRegistry, EventBus, EventBusEvent } = await import('@keeptrack/plugin-api');
-    const { setupStandardEnvironment } = await import('@keeptrack/plugin-api/testing');
+    const { EventBusEvent } = await import('@keeptrack/plugin-api');
+    // Host-side harness: registering a plugin is first-party only.
+    const { PluginRegistry } = await import('@keeptrack/plugin-api/internal');
+    const { emitHostEventForTest, setupStandardEnvironment } = await import('@keeptrack/plugin-api/testing');
 
     setupStandardEnvironment();
 
@@ -85,8 +87,8 @@ describe.each(KINDS)('scaffolded %s plugin', (kind) => {
     PluginRegistry.getPluginById(vars.CONFIG_KEY) ?? PluginRegistry.addPlugin(plugin);
     expect(PluginRegistry.getPluginById(vars.CONFIG_KEY)).not.toBeNull();
 
-    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
-    EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+    emitHostEventForTest(EventBusEvent.uiManagerInit);
+    emitHostEventForTest(EventBusEvent.uiManagerFinal);
 
     expect(plugin.getBottomIconConfig().elementName).toBe(`${base}-bottom-icon`);
 

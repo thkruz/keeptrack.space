@@ -1,7 +1,7 @@
 import {
-  applyPersistedSetting,
   EventBus,
   EventBusEvent,
+  getAccountSettingKeys,
   getEl,
   html,
   type ICommandPaletteCommand,
@@ -13,13 +13,16 @@ import {
   keepTrackApi,
   MenuMode,
   ModalConfirm,
+  reloadPersistedSetting,
+  requestSettingsMenuRefresh,
   SoundNames,
+  settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import settingsPng from '@public/img/icons/settings.png';
-import { collectSettingsContributions } from './settings-contributions';
-import { attachSettingControlListeners, renderSettingsSection } from './settings-control-renderer';
+import { collectSettingsContributions } from '../shared/settings-contributions';
+import { attachSettingControlListeners, renderSettingsSection } from '../shared/settings-control-renderer';
 import './settings-menu.css';
 import { getOwnSettingsSections, resetOwnSettings } from './settings-menu-controls';
 
@@ -146,68 +149,57 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.settingsMenuRefresh, SettingsMenuPlugin.renderAllSections_);
 
-    // Account sync applied cloud-newer values to persistence: reflect them live
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, SettingsMenuPlugin.onRemoteSettingsApplied_);
+    // A profile switch or account sync changed stored values: apply each one live (null: the default)
+    for (const key of getAccountSettingKeys()) {
+      registerAccountKeyApplier(key, (raw) => SettingsMenuPlugin.applyRemote_(key, raw));
+    }
   }
+
+  /** Pending refreshes of the keys applied in one batch; run once by {@link SettingsMenuPlugin.flushRemote_}. */
+  private static needsOrbitRedraw_ = false;
+  private static needsOrbitType_ = false;
+  private static needsEcfCount_ = false;
 
   /**
-   * Apply cloud-synced values from PersistenceManager onto settingsManager and
-   * run the runtime side effects a settings-menu toggle would have triggered.
-   * Keys the URL explicitly overrode this session keep their forced value.
+   * Apply one stored value (or its default) onto settingsManager and note the runtime side effects a settings-menu
+   * toggle would have triggered. Keys the URL explicitly overrode this session keep their forced value.
    */
-  private static onRemoteSettingsApplied_(changedKeys: StorageKey[]): void {
-    const persistence = PersistenceManager.getInstance();
-    let anyApplied = false;
-    let needsOrbitRedraw = false;
-    let needsOrbitTypeUpdate = false;
-
-    for (const key of changedKeys) {
-      if (settingsManager.urlOverriddenSettingKeys.has(key)) {
-        continue;
-      }
-
-      if (!applyPersistedSetting(settingsManager, key, persistence.getItem(key))) {
-        continue;
-      }
-
-      anyApplied = true;
-      const orbitUpdate = SettingsMenuPlugin.orbitUpdateForKey_(key);
-
-      if (orbitUpdate === 'redraw') {
-        needsOrbitRedraw = true;
-      } else if (orbitUpdate === 'orbitType') {
-        needsOrbitTypeUpdate = true;
-      }
+  private static applyRemote_(key: StorageKey, raw: string | null): (() => void) | void {
+    if (settingsManager.urlOverriddenSettingKeys.has(key) || !reloadPersistedSetting(key, raw)) {
+      return;
+    }
+    if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
+      SettingsMenuPlugin.needsOrbitRedraw_ = true;
+    } else if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
+      SettingsMenuPlugin.needsOrbitType_ = true;
+    } else if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
+      SettingsMenuPlugin.needsEcfCount_ = true;
+      SettingsMenuPlugin.needsOrbitType_ = true;
     }
 
-    if (needsOrbitRedraw) {
+    return SettingsMenuPlugin.flushRemote_;
+  }
+
+  /** Once per batch: refresh the orbits the applied keys changed, then rebuild the menu. */
+  private static readonly flushRemote_ = (): void => {
+    const { needsOrbitRedraw_, needsOrbitType_, needsEcfCount_ } = SettingsMenuPlugin;
+
+    SettingsMenuPlugin.needsOrbitRedraw_ = false;
+    SettingsMenuPlugin.needsOrbitType_ = false;
+    SettingsMenuPlugin.needsEcfCount_ = false;
+
+    if (needsEcfCount_) {
+      // The orbit worker keeps its own copy of the count.
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
+    }
+    if (needsOrbitRedraw_) {
       keepTrackApi.getOrbitManager().drawOrbitsSettingChanged();
     }
-    if (needsOrbitTypeUpdate) {
+    if (needsOrbitType_) {
       keepTrackApi.getOrbitManager().updateOrbitType();
     }
-    if (anyApplied) {
-      SettingsMenuPlugin.renderAllSections_();
-    }
-  }
-
-  /** Which orbit refresh a cloud-applied key needs; the ECF count also pushes its value to the orbit worker. */
-  private static orbitUpdateForKey_(key: StorageKey): 'redraw' | 'orbitType' | 'none' {
-    if (key === StorageKey.SETTINGS_DRAW_ORBITS) {
-      return 'redraw';
-    }
-    if (key === StorageKey.SETTINGS_DRAW_TRAILING_ORBITS || key === StorageKey.SETTINGS_DRAW_ECF) {
-      return 'orbitType';
-    }
-    if (key === StorageKey.SETTINGS_ECF_ORBIT_COUNT) {
-      // The orbit worker keeps its own copy of the count.
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
-
-      return 'orbitType';
-    }
-
-    return 'none';
-  }
+    SettingsMenuPlugin.renderAllSections_();
+  };
 
   /** Plugin-contributed sections routed to this menu (`target` absent or `'general'`). */
   private static collectPluginContributions_(): ISettingsContribution[] {
@@ -342,12 +334,12 @@ export class SettingsMenuPlugin extends KeepTrackPlugin {
     keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
     resetOwnSettings();
     // Re-render so every control (own + contributed) reflects the restored values.
-    EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+    requestSettingsMenuRefresh();
   }
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SettingsMenuPlugin: SettingsMenuPlugin;
   }

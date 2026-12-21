@@ -7,9 +7,11 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   SatSelection,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { Satellite } from 'ootk';
 import { ageLevel, type EpochAgeLevel, formatDays } from './epoch-age-core';
@@ -24,6 +26,8 @@ type TranslationKey = Parameters<typeof t7e>[0];
  * one-time caution toast per satellite per session. Never blocks a time change.
  */
 export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
+  protected override readonly ownedElementIds_ = ['epoch-age-badge'];
+
   readonly id = 'EpochAge';
   dependencies_ = [];
 
@@ -70,8 +74,8 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
           helpText: t7e('plugins.EpochAge.settings.showEpochAge.helpText'),
           get: () => settingsManager.isShowEpochAge,
           set: (next: boolean) => {
-            settingsManager.isShowEpochAge = next;
-            SettingsManager.preserveSettings();
+            updateDisplaySettings({ isShowEpochAge: next });
+            saveSettings();
             this.refresh();
           },
         },
@@ -166,17 +170,20 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
     }
     let queued = false;
 
-    new MutationObserver((mutations) => {
+    const observer = new MutationObserver((mutations) => {
       // Only side-menu changes move the badge; the sat info box and other subtree mutations must not trigger a layout read.
       if (queued || !mutations.some((m) => m.target instanceof Element && m.target.matches('.side-menu-parent'))) {
         return;
       }
       queued = true;
-      requestAnimationFrame(() => {
+      this.scope_.requestAnimationFrame(() => {
         queued = false;
         this.placeBadge_();
       });
-    }).observe(target, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
+    });
+
+    observer.observe(target, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
+    this.scope_.track(() => observer.disconnect());
   }
 
   /**
@@ -239,7 +246,7 @@ export class EpochAge extends KeepTrackPlugin implements ISettingsContributor {
       return;
     }
     this.isPlaceQueued_ = true;
-    requestAnimationFrame(() => {
+    this.scope_.requestAnimationFrame(() => {
       this.isPlaceQueued_ = false;
       this.placeBadge_();
     });

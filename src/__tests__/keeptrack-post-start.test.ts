@@ -3,6 +3,7 @@ import { UiManager } from '@app/app/ui/ui-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { KeepTrack } from '@app/keeptrack';
 import { settingsManager } from '@app/settings/settings';
@@ -33,6 +34,25 @@ describe('KeepTrack boot steps', () => {
     vi.useRealTimers();
     settingsManager.onLoadCb = null as unknown as typeof settingsManager.onLoadCb;
     settingsManager.isDisableCanvas = false;
+  });
+
+  describe('postStart_ with no workers registered (F-020)', () => {
+    it('lets the UI image pass run first: completes on the 100 ms retry, not the first call', () => {
+      vi.useFakeTimers();
+      vi.spyOn(UiManager, 'postStart').mockImplementation(() => undefined);
+      const app = makeApp();
+
+      Object.defineProperty(app, 'threads', { value: [] });
+      app.postStartElapsed_ = 0;
+      app.essentialsReadyAtMs_ = -1;
+      app.completeBoot_ = vi.fn();
+
+      app.postStart_();
+      expect(app.completeBoot_).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(150);
+      expect(app.completeBoot_).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('noteEssentialsReady_', () => {
@@ -159,6 +179,26 @@ describe('KeepTrack boot steps', () => {
       expect(emit).toHaveBeenCalledWith(EventBusEvent.connectivityChange, false);
     });
 
+    it('re-applies what another tab switched during start-up before the ready event, so the first save stores no stale value', () => {
+      const app = makeApp();
+      const order: string[] = [];
+
+      vi.spyOn(EventBus.getInstance(), 'emit').mockImplementation(((event: EventBusEvent) => {
+        order.push(String(event));
+      }) as never);
+      vi.spyOn(PersistenceManager.getInstance(), 'completeStartup').mockImplementation(() => {
+        order.push('completeStartup');
+      });
+      vi.spyOn(SplashScreen, 'hideSplashScreen').mockImplementation(() => undefined);
+      vi.spyOn(kt, 'clearWorkerSelfHealFlag_').mockImplementation(() => undefined);
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ initMenuController: vi.fn() } as unknown as UiManager);
+
+      app.completeBoot_();
+
+      expect(order.indexOf('completeStartup')).toBeGreaterThan(order.indexOf(String(EventBusEvent.uiManagerFinal)));
+      expect(order.indexOf('completeStartup')).toBeLessThan(order.indexOf(String(EventBusEvent.onKeepTrackReady)));
+    });
+
     it('leaves the canvas holder visible when the canvas is not disabled', () => {
       const app = makeApp();
 
@@ -179,7 +219,7 @@ describe('KeepTrack boot steps', () => {
     const run = (threads: Any[], elapsed: number, readyAt = -1) => {
       const app = makeApp();
 
-      app.threads = threads;
+      Object.defineProperty(app, 'threads', { value: threads });
       app.postStartElapsed_ = elapsed;
       app.essentialsReadyAtMs_ = readyAt;
       vi.spyOn(UiManager, 'postStart').mockImplementation(() => undefined);

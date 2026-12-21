@@ -75,12 +75,15 @@
         "multiView": "멀티뷰,다중 보기"
       },
       "loader": {
-        "proFailed": "'{plugin}' 플러그인의 Pro 버전을 불러오지 못했습니다 ({error}). {consequence} 이 빌드에는 KeepTrack Pro가 포함되어 있으므로 src/plugins-pro 파일이 없거나 오래되었거나 접근할 수 없을 수 있습니다. 자세한 내용은 {url}에서 확인하세요.",
+        "proFailed": "'{plugin}' 플러그인의 Pro 버전을 불러오지 못했습니다 ({error}). {consequence} 페이지를 새로 고쳐 다시 시도하세요. 계속 실패하면 Pro 액세스 권한이 없거나 오래되었을 수 있습니다. 자세한 내용은 {url}에서 확인하세요.",
         "consequenceFallback": "대신 표준 버전을 불러옵니다.",
         "consequenceUnavailable": "이 기능은 이번 세션에서 사용할 수 없습니다.",
         "downloadFailed": "'{plugin}' 플러그인을 다운로드하지 못했습니다 ({error}). 이번 세션에서는 사용할 수 없습니다. 보통 네트워크 연결이 끊긴 경우이며, 페이지를 새로 고치면 다시 시도합니다.",
         "initFailed": "'{plugin}' 플러그인을 초기화하지 못했습니다 ({error}). 이번 세션에서는 사용할 수 없습니다.",
-        "stoppedEarly": "플러그인 로딩이 중간에 중단되었습니다 ({error}). 일부 기능이 없을 수 있으며, 페이지를 새로 고치면 다시 시도합니다."
+        "stoppedEarly": "플러그인 로딩이 중간에 중단되었습니다 ({error}). 일부 기능이 없을 수 있으며, 페이지를 새로 고치면 다시 시도합니다.",
+        "apiMissing": "플러그인 \"{plugin}\"은(는) 어떤 플러그인 API용인지 선언하지 않아 로드되지 않았습니다.",
+        "apiInvalid": "플러그인 \"{plugin}\"이(가) 선언한 플러그인 API 범위(\"{range}\")를 읽을 수 없어 로드되지 않았습니다.",
+        "apiMismatch": "플러그인 \"{plugin}\"은(는) 플러그인 API {range}용으로 만들어졌습니다. 이 KeepTrack은 {version}을(를) 제공합니다. 로드되지 않았습니다."
       }
     }
   }

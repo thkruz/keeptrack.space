@@ -105,6 +105,13 @@ export class DataSettings {
    */
   isDisableSensors = false;
   /**
+   * Starts no propagation workers (position, color and orbit crunchers). For builds that show no Earth satellites
+   * (the Solar System profile): the catalog is never loaded, so the workers would only sit idle. The satellite thread
+   * managers stay in place as inert objects (every send is a no-op while no worker exists) and the position
+   * cruncher is reported ready once the empty catalog is parsed.
+   */
+  isDisablePropagationWorkers = false;
+  /**
    * Element sets older than this many hours are flagged as stale in the watchlist, pass tables and exports.
    * Persisted per device through StorageKey.STALE_GP_THRESHOLD_HOURS (see engine/utils/gp-age.ts).
    */

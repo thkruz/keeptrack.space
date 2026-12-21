@@ -20,6 +20,7 @@
  */
 
 import { IKeyboardShortcut } from '../plugins/core/plugin-capabilities';
+import { type Disposable } from './disposable';
 import { applyOverride, ShortcutOverrides, shortcutId } from './shortcut-overrides';
 
 /**
@@ -90,16 +91,21 @@ export class KeyboardShortcutRegistry {
 
   /**
    * Register shortcuts for a plugin.
-   * Returns only the non-conflicting shortcuts (first registration wins).
+   * Returns only the non-conflicting shortcuts (first registration wins). The returned array is also a
+   * {@link Disposable}: `dispose()` drops exactly these registrations and the conflicts they recorded, and leaves
+   * other registrations by the same plugin in place. Disposing twice is a no-op.
    */
-  static register(pluginId: string, shortcuts: IKeyboardShortcut[]): IKeyboardShortcut[] {
+  static register(pluginId: string, shortcuts: IKeyboardShortcut[]): IKeyboardShortcut[] & Disposable {
     const accepted: IKeyboardShortcut[] = [];
+    const entries = new Set<RegisteredShortcut>();
+    const conflicts = new Set<ShortcutConflict>();
 
     for (const shortcut of shortcuts) {
       const conflict = KeyboardShortcutRegistry.findConflict_(pluginId, shortcut);
 
       if (conflict) {
         KeyboardShortcutRegistry.instance_.conflicts_.push(conflict);
+        conflicts.add(conflict);
         // eslint-disable-next-line no-console
         console.warn(
           `[KeyboardShortcutRegistry] Shortcut conflict: "${KeyboardShortcutRegistry.formatShortcut(shortcut)}" ` +
@@ -110,11 +116,28 @@ export class KeyboardShortcutRegistry {
         const entry: RegisteredShortcut = { pluginId, shortcut };
 
         KeyboardShortcutRegistry.instance_.registeredShortcuts_.push(entry);
+        entries.add(entry);
         accepted.push(shortcut);
       }
     }
 
-    return accepted;
+    const dispose = (): void => {
+      const inst = KeyboardShortcutRegistry.instance_;
+
+      if (entries.size > 0) {
+        inst.registeredShortcuts_ = inst.registeredShortcuts_.filter((e) => !entries.has(e));
+        // Conflicts other plugins recorded against these shortcuts no longer apply either
+        inst.conflicts_ = inst.conflicts_.filter((c) => !entries.has(c.existing));
+      }
+      if (conflicts.size > 0) {
+        inst.conflicts_ = inst.conflicts_.filter((c) => !conflicts.has(c));
+      }
+      entries.clear();
+      conflicts.clear();
+    };
+
+    // Non-enumerable, so the array still compares and spreads like a plain list of shortcuts
+    return Object.defineProperty(accepted, 'dispose', { value: dispose }) as IKeyboardShortcut[] & Disposable;
   }
 
   /**
@@ -231,6 +254,15 @@ export class KeyboardShortcutRegistry {
   /**
    * Clear all registered shortcuts and conflicts. Used in tests.
    */
+  /** Drops every shortcut, info shortcut and recorded conflict of one plugin (used when the host destroys it). */
+  static unregisterPlugin(pluginId: string): void {
+    const inst = KeyboardShortcutRegistry.instance_;
+
+    inst.registeredShortcuts_ = inst.registeredShortcuts_.filter((e) => e.pluginId !== pluginId);
+    inst.infoShortcuts_ = inst.infoShortcuts_.filter((e) => e.pluginId !== pluginId);
+    inst.conflicts_ = inst.conflicts_.filter((c) => c.existing.pluginId !== pluginId && c.incoming.pluginId !== pluginId);
+  }
+
   static clear(): void {
     KeyboardShortcutRegistry.instance_.registeredShortcuts_ = [];
     KeyboardShortcutRegistry.instance_.infoShortcuts_ = [];

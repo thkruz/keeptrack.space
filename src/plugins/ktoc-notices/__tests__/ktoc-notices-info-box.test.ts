@@ -1,10 +1,11 @@
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { settingsManager } from '@app/settings/settings';
-import { CatalogSource, Satellite } from '@ootk/src/main';
+import { setAccountApiKey } from '@keeptrack/plugin-api/internal';
 import { defaultMisl, defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { CatalogSource, Satellite } from 'ootk';
 import { Mock, vi } from 'vitest';
 import { KtocNoticesPlugin } from '../ktoc-notices';
 import { KtocFetchResult, KtocNoticeQuery } from '../ktoc-notices-api';
@@ -126,7 +127,7 @@ describe('KtocNoticesInfoBoxSection', () => {
     expect(section().style.display).toBe('none');
     expect(fetcher).toHaveBeenCalledTimes(1);
 
-    settingsManager.apiKey = 'kt_ffeeddccbbaa99887766554433221100';
+    setAccountApiKey('kt_ffeeddccbbaa99887766554433221100');
     infoBox.update(satB);
     await flush();
 

@@ -1,4 +1,4 @@
-import { errorManagerInstance, html, keepTrackApi, setInnerHtml, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { errorManagerInstance, html, jumpToTime, keepTrackApi, setInnerHtml, setTimeRate, syncSimulationClock, ToastMsgType, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import './date-time-manager.css';
 import { formatUtcDateTime, parseUtcDateTime } from './parse-utc-date-time';
@@ -361,8 +361,14 @@ export class Calendar {
   }
 
   private renderCalendarDays(): string {
-    const firstDay = new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), 1)).getUTCDay();
-    const daysInMonth = new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth() + 1, 0)).getUTCDate();
+    // Work from the displayed date to preserve literal years 0000-0099.
+    const cursor = new Date(this.calendarDate);
+
+    cursor.setUTCDate(1);
+    const firstDay = cursor.getUTCDay();
+
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1, 0);
+    const daysInMonth = cursor.getUTCDate();
     const today = new Date();
     let dayHtml = '';
     let dayCount = 1;
@@ -400,7 +406,10 @@ export class Calendar {
       classes = `${classes} ui-datepicker-current-day`.trim();
     }
 
-    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(new Date(Date.UTC(this.calendarDate.getUTCFullYear(), this.calendarDate.getUTCMonth(), dayCount)));
+    const cellDate = new Date(this.calendarDate);
+
+    cellDate.setUTCDate(dayCount);
+    const jday = keepTrackApi.getTimeManager().getUTCDayOfYear(cellDate);
 
     const dayCountPadded = dayCount.toString().padStart(2, '0');
     const jdayPadded = jday.toString().padStart(3, '0');
@@ -774,14 +783,12 @@ export class Calendar {
   }
 
   updatePropRate(propRate: number): void {
-    const timeManagerInstance = keepTrackApi.getTimeManager();
-
     propRate = Math.max(this.propRateLimitMin, Math.min(propRate, this.propRateLimitMax));
     if (!userActionGate.allowTime({ rate: propRate })) {
       return;
     }
-    timeManagerInstance.calculateSimulationTime();
-    timeManagerInstance.changePropRate(propRate);
+    syncSimulationClock();
+    setTimeRate(propRate);
     this.propagationRate = propRate;
     this.updateTimeInput();
     this.updateSliderPosition('ui_tpicker_proprate_slider', propRate, this.propRateLimitMax - this.propRateLimitMin, this.propRateLimitMin);
@@ -893,14 +900,12 @@ export class Calendar {
   }
 
   datetimeInputFormChange() {
-    const timeManagerInstance = keepTrackApi.getTimeManager();
     const colorSchemeManagerInstance = keepTrackApi.getColorSchemeManager();
 
     if (!userActionGate.allowTime({ timeMs: this.simulationDate.getTime() })) {
       return;
     }
-    timeManagerInstance.changeSimulationTime(this.simulationDate.getTime());
-    timeManagerInstance.lastBoxUpdateTime = timeManagerInstance.realTime;
+    jumpToTime(this.simulationDate.getTime());
 
     colorSchemeManagerInstance.calculateColorBuffers(true);
 

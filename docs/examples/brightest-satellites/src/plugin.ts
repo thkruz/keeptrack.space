@@ -15,8 +15,10 @@ import {
   getEl,
   getSimTime,
   html,
-  keepTrackApi,
+  getCatalog,
   selectSat,
+  settingsManager,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
 import { SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
 import { Satellite, Sun } from 'ootk';
@@ -72,8 +74,8 @@ export class BrightestSatellites extends KeepTrackPlugin {
     const sunEci = Sun.eci(now);
     const rows: BrightRow[] = [];
 
-    // The catalog getter is part of keepTrackApi; no catalog import is needed for a read.
-    for (const obj of keepTrackApi.getCatalogManager().objectCache) {
+    // getCatalog() is a read-only catalog view; no catalog import is needed for a read.
+    for (const obj of getCatalog().objectCache) {
       if (!(obj instanceof Satellite) || obj.vmag === null || obj.vmag === undefined) {
         continue;
       }
@@ -111,6 +113,10 @@ export class BrightestSatellites extends KeepTrackPlugin {
       link.addEventListener('click', (e) => {
         e.preventDefault();
         selectSat(row.id);
+        // Settings are read-only in plugin API 2.0: read the view, change it through a command.
+        if (!settingsManager.isDrawOrbits) {
+          updateDisplaySettings({ isDrawOrbits: true });
+        }
       });
       item.appendChild(link);
       list.appendChild(item);

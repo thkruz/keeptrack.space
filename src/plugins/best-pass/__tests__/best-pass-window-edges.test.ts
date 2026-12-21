@@ -1,7 +1,7 @@
 import { BestPassDeps, findPassesForSat, PassRae, scorePass } from '@app/app/analysis/best-pass-calculator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { SatelliteRecord } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { SatelliteRecord } from 'ootk';
 
 const BASE_MS = Date.UTC(2026, 10, 4, 0, 0, 0);
 const DAY_MS = 86_400_000;

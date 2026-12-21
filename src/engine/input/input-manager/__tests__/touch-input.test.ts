@@ -67,6 +67,7 @@ describe('TouchInput', () => {
     inputManager = {
       hidePopUps: vi.fn(),
       openRmbMenu: vi.fn(),
+      pickAfterRotation: vi.fn(() => false),
       getSatIdFromCoord: vi.fn(() => 5),
       getSatIdFromCoordNeighborhood: vi.fn(() => ({ id: 5, offsetX: 0, offsetY: 0, hitCount: 1, patchData: 'x' })),
       mouse: {},

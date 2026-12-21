@@ -20,3 +20,23 @@
   flex: 1;
   min-height: 200px;
 }
+
+#inc2lon-empty-message {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80%;
+  padding: 12px 20px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  color: var(--kt-text-strong);
+  font-size: 16px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#inc2lon-empty-message[hidden] {
+  display: none;
+}

@@ -167,6 +167,27 @@ describe('KeyboardShortcutRegistry', () => {
   });
 
   describe('register', () => {
+    it('returns a disposable list that drops only its own registrations and conflicts', () => {
+      const cb = vi.fn();
+
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const first = KeyboardShortcutRegistry.register('PluginA', [{ key: 'F', callback: cb }]);
+      const second = KeyboardShortcutRegistry.register('PluginA', [{ key: 'G', callback: cb }]);
+
+      KeyboardShortcutRegistry.register('PluginB', [{ key: 'F', callback: cb }]);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(1);
+      expect(Object.keys(first)).toEqual(['0']);
+
+      first.dispose();
+      first.dispose();
+      expect(KeyboardShortcutRegistry.getForPlugin('PluginA').map((e) => e.shortcut.key)).toEqual(['G']);
+      expect(KeyboardShortcutRegistry.getConflicts()).toHaveLength(0);
+      // F is free for the next plugin
+      expect(KeyboardShortcutRegistry.register('PluginC', [{ key: 'F', callback: cb }])).toHaveLength(1);
+      second.dispose();
+      expect(KeyboardShortcutRegistry.getForPlugin('PluginA')).toHaveLength(0);
+    });
+
     it('should accept shortcuts with different keys', () => {
       const cb = vi.fn();
       const result1 = KeyboardShortcutRegistry.register('PluginA', [{ key: 'F', callback: cb }]);

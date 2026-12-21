@@ -1,4 +1,5 @@
 import type { EngineSettings } from '@app/engine/core/engine-settings';
+import type { DeepReadonly } from '@app/engine/utils/deep-readonly';
 import { glsl } from '../utils/development/formatter';
 import { BODY_GLYPH_WORDS, BodyGlyph } from './body-glyph';
 import { DepthManager } from './depth-manager';
@@ -46,7 +47,7 @@ export enum DotStatus {
  * fragment shader so the two can never drift apart. Every function returns a
  * 0..1 coverage value; callers multiply by vColor.a and never discard.
  */
-export const createDotStyleGlsl = (settings: EngineSettings): string => glsl`
+export const createDotStyleGlsl = (settings: DeepReadonly<EngineSettings>): string => glsl`
     // Anti-aliasing half-width: ~1 screen pixel in sprite-normalized units
     float ktAa(float pointSize) {
       return clamp(2.0 / max(pointSize, 1.0), 0.02, 0.3);

@@ -4,6 +4,7 @@ import { registerRenderingHooks } from './app/rendering/rendering-hooks';
 import { ServiceLocator } from './engine/core/service-locator';
 import { registerSolarSystemContent } from './engine/rendering/draw-manager/celestial-bodies/solar-system-content';
 import { installRotationRecorder } from './engine/utils/rotation-recorder';
+import { alwaysEnabledConfigKeys, meshPackLoaders, solarSystemPackLoader } from './plugins/plugin-manifest';
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -44,6 +45,7 @@ import { GroupsManager } from './app/data/groups-manager';
 import { OrbitManager } from './app/rendering/orbit-manager';
 import { SensorMath } from './app/sensors/sensor-math';
 import { SensorManager } from './app/sensors/sensorManager';
+import { getAppThreads } from './app/threads/app-threads';
 import { BottomMenu } from './app/ui/bottom-menu';
 import { CameraControlWidget } from './app/ui/camera-control-widget';
 import { HoverManager } from './app/ui/hover-manager';
@@ -71,6 +73,8 @@ import { keepTrackApi } from './keepTrackApi';
 import { currentKeepTrack, setCurrentKeepTrack } from './keeptrack-instance';
 import { Localization } from './locales/locales'; // Ensure localization is imported first
 import { PluginManager } from './plugins/plugins';
+import { defaultPlugins } from './settings/default-plugins';
+import { registerPluginSettings } from './settings/plugin-settings-registry';
 import { SettingsManagerOverride, settingsManager } from './settings/settings';
 
 export class KeepTrack {
@@ -91,7 +95,10 @@ export class KeepTrack {
   }
 
   isReady: boolean = false;
-  threads: WebWorkerThreadManager[] = [];
+  /** Thread managers the boot gate waits on; the list lives in the app threads registry. */
+  get threads(): WebWorkerThreadManager[] {
+    return getAppThreads();
+  }
 
   private constructor() {
     // Singleton
@@ -123,6 +130,8 @@ export class KeepTrack {
     setActiveEngine(this.engine);
     registerRenderingHooks();
 
+    // Composition root: settings learns the plugin defaults and always-enabled plugins here, never from the manifest.
+    registerPluginSettings({ defaults: defaultPlugins, alwaysEnabled: alwaysEnabledConfigKeys() });
     settingsManager.init(this.settingsOverride_);
 
     /*
@@ -381,13 +390,13 @@ theodore.kruczek at gmail dot com.
        * builds its whole side menu inside its own init(), so content contributed by a plugin
        * would race it. See registerSolarSystemContent().
        */
-      await registerSolarSystemContent(__IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined);
+      await registerSolarSystemContent(solarSystemPackLoader);
 
       /*
        * Same reasoning for satellite mesh packs: the ephemeris-import menus build their model
        * pickers inside their own init(), so the roster has to be complete first.
        */
-      await registerMeshPacks();
+      await registerMeshPacks(meshPackLoaders);
 
       // Selection is an app service, not a plugin feature: register it before any plugin can ask for a selection.
       SatSelection.getInstance().init();
@@ -445,6 +454,11 @@ theodore.kruczek at gmail dot com.
       this.engine.run();
 
       this.postStart_();
+
+      if (settingsManager.isDisablePropagationWorkers) {
+        // Queued after UiManager.postStart()'s image pass: the plugin drawer reads the icons' final src on this event.
+        setTimeout(() => ServiceLocator.getCatalogManager().satCruncherThread.markReadyWithoutWorker(), 0);
+      }
     } catch (error) {
       KeepTrack.showErrorCode(<Error & { lineNumber: number }>error);
     }
@@ -474,7 +488,14 @@ theodore.kruczek at gmail dot com.
     // so it no longer holds up boot.
     const optionalsResolved = optionalThreads.every((t) => t.isReady || t.isDisabled);
 
-    if (essentialsReady && optionalsResolved) {
+    /*
+     * With no workers registered (isDisablePropagationWorkers) nothing delays the gate, so it would open before
+     * UiManager.postStart() has swapped the icons' delayed src and the plugin drawer would copy empty icon sources.
+     * One 100 ms retry lets that pass run first; with workers their first reply always provided that delay.
+     */
+    const isWaitingForUiPass = essentialThreads.length === 0 && this.postStartElapsed_ === 0;
+
+    if (essentialsReady && optionalsResolved && !isWaitingForUiPass) {
       this.completeBoot_();
     } else {
       this.postStartElapsed_ += 100;
@@ -544,6 +565,9 @@ theodore.kruczek at gmail dot com.
     EventBus.getInstance().emit(EventBusEvent.resize);
 
     this.isInitialized = true;
+
+    // Every owner listens now: re-apply what another tab switched during start-up before the first save can store stale values
+    PersistenceManager.getInstance().completeStartup();
 
     EventBus.getInstance().emit(EventBusEvent.onKeepTrackReady);
 

@@ -30,13 +30,13 @@ import { controlSites } from '@app/app/data/catalogs/control-sites';
 import { launchSiteObjects, launchSites } from '@app/app/data/catalogs/launch-sites';
 import { sensors } from '@app/app/data/catalogs/sensors';
 import { stars } from '@app/app/data/catalogs/stars';
+import { getAppThreads } from '@app/app/threads/app-threads';
 import { GetSatType, MissileParams } from '@app/engine/core/interfaces';
 import type { DensityBin } from '@app/engine/core/leaf-types';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
-import { KeepTrack } from '@app/keeptrack';
 import {
   BaseObject,
   CatalogSource,
@@ -414,21 +414,6 @@ export class CatalogManager {
   }
 
   /**
-   * @deprecated - Stars are not currently working. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/696
-   *
-   * Converts a star name to its corresponding ID within a given range.
-   * @param starName - The name of the star.
-   * @param starIndex1 - The starting index of the range.
-   * @param starIndex2 - The ending index of the range.
-   * @returns The ID of the star if found within the range, otherwise null.
-   */
-  starName2Id(starName: string, starIndex1: number, starIndex2: number): number | null {
-    const i = this.objectCache.slice(starIndex1, starIndex2).findIndex((object) => object?.type === SpaceObjectType.STAR && object?.name === starName);
-
-    return i === -1 ? null : i + starIndex1;
-  }
-
-  /**
    * Retrieves a satellite object from the catalog.
    *
    * Optional GetSatType parameter can be used speed up the function by retrieving only the required data.
@@ -522,8 +507,14 @@ export class CatalogManager {
   }
 
   init(satCruncherOveride?: Worker): void {
+    if (settingsManager.isDisablePropagationWorkers && !satCruncherOveride) {
+      // No worker is started and the manager is kept out of the boot gate's registry, so boot never waits on it.
+      this.satCruncherThread = new SatCruncherThreadManager([]);
+
+      return;
+    }
     if (!satCruncherOveride) {
-      const threadManager = new SatCruncherThreadManager(KeepTrack.getInstance().threads);
+      const threadManager = new SatCruncherThreadManager(getAppThreads());
 
       SplashScreen.loadStr(SplashScreen.msg.elsets);
       threadManager.init();
@@ -535,7 +526,7 @@ export class CatalogManager {
       this.satCruncherThread = threadManager;
     } else {
       // Test/override path: wrap the raw Worker in a minimal thread manager
-      const threadManager = new SatCruncherThreadManager(KeepTrack.getInstance().threads);
+      const threadManager = new SatCruncherThreadManager(getAppThreads());
 
       threadManager.init(satCruncherOveride);
       this.satCruncherThread = threadManager;

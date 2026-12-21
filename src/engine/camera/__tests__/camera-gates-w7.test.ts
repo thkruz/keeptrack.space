@@ -46,6 +46,23 @@ describe('Camera gates W7', () => {
       expect(camera.state.isLocalRotateReset).toBe(true);
     });
 
+    it('does not glide the FPS pose toward the origin when a pan reset was latched on the way in', () => {
+      // Leaving Astronomy through the camera cycle calls resetRotation() while cameraType is still the old mode,
+      // so isPanReset is already true when FPS View starts. FPS View must keep its entry pose (25000 km out).
+      camera.cameraType = CameraType.FPS;
+      camera.state.isPanReset = true;
+      camera.state.fpsPos[0] = 0;
+      camera.state.fpsPos[1] = 25000;
+      camera.state.fpsPos[2] = 0;
+
+      for (let i = 0; i < 60; i++) {
+        cam.updatePan_(16);
+      }
+
+      expect(camera.state.fpsPos[1]).toBe(25000);
+      expect(camera.state.isPanReset).toBe(false);
+    });
+
     it('also requests an fts rotate reset in LVLH mode', () => {
       camera.cameraType = CameraType.FIXED_TO_SAT_LVLH;
 

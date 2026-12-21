@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from '@playwright/test';
-import { type Comparison, compareOrRecord, comparePngs, PIXEL_THRESHOLD } from './baseline-store';
+import { bindBuildProfile, type Comparison, compareOrRecord, comparePngs, PIXEL_THRESHOLD } from './baseline-store';
 import { expect, test } from './coverage';
 import { fixedSceneMasks, loadFixedIssScene, selectFixedIss } from './fixed-scene';
 import { selectSensor } from './menu-catalog';
@@ -238,6 +238,7 @@ export function registerSceneSuite(options: SuiteOptions): void {
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
         }
+        await bindBuildProfile(page);
         await scene.setup(page);
         await page.waitForTimeout(1_000);
         const still = await stillShot(page);

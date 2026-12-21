@@ -3,6 +3,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
+import { setLoginRequiredForTest } from '@keeptrack/plugin-api/testing';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +16,12 @@ const makeBare = (extra: Record<string, unknown> = {}): AnyPlugin => {
   plugin.id = 'AddHtmlPhases';
   plugin.sideMenuSecondaryOptions = { width: 250, leftOffset: null, zIndex: 4 };
   plugin.isSettingsMenuEnabled_ = true;
-  Object.assign(plugin, extra);
+  const { isLoginRequired, ...rest } = extra;
+
+  Object.assign(plugin, rest);
+  if (isLoginRequired) {
+    setLoginRequiredForTest(plugin, true);
+  }
 
   return plugin;
 };

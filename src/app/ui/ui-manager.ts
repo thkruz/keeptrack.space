@@ -34,6 +34,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { KtToast } from '@app/engine/ui/kt-toast';
 import { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
+import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { isThisNode } from '@app/engine/utils/isThisNode';
 import { BaseObject, MILLISECONDS_PER_SECOND, Milliseconds } from '@ootk/src/main';
 import cancelPng from '@public/img/icons/cancel.png';
@@ -452,6 +453,8 @@ export class UiManager {
     }
 
     EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
+    // The help panel (Shift+F1 and every plugin help button) is app UI: the app starts it, not the top-menu plugin.
+    adviceManagerInstance.init();
 
     this.sortBottomIcons();
     this.sortUtilityIcons_();

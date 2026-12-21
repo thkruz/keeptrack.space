@@ -79,7 +79,7 @@ export const baseConfig = defineConfig({
     environment: 'jsdom',
     environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,
-    setupFiles: ['./test/polyfills.js', './test/vitest-setup.ts'],
+    setupFiles: ['./test/polyfills.js', './src/engine/keeptrack-ootk.ts', './test/vitest-setup.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'html', 'text'],
@@ -164,8 +164,10 @@ export const baseConfig = defineConfig({
       // first: aliases match in order and the bare key also matches `<key>/...`.
       '@keeptrack/plugin-api/analysis': path.resolve(__dirname, './src/plugin-api/analysis.ts'),
       '@keeptrack/plugin-api/catalog': path.resolve(__dirname, './src/plugin-api/catalog.ts'),
+      '@keeptrack/plugin-api/internal': path.resolve(__dirname, './src/plugin-api/internal.ts'),
       '@keeptrack/plugin-api/rendering': path.resolve(__dirname, './src/plugin-api/rendering.ts'),
       '@keeptrack/plugin-api/storage': path.resolve(__dirname, './src/plugin-api/storage.ts'),
+      '@keeptrack/plugin-api/worker': path.resolve(__dirname, './src/plugin-api/worker.ts'),
       '@keeptrack/plugin-api/testing': path.resolve(__dirname, './src/plugin-api/testing.ts'),
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.

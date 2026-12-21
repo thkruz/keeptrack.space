@@ -146,6 +146,33 @@ PRs without it.
 KeepTrack is licensed under AGPL-3.0. By contributing, you agree that your
 contributions are licensed under the same terms.
 
+## Releasing (maintainers)
+
+Production deploys from the merge commit on `main`. The release commit that
+semantic-release adds afterwards is marked `[skip ci]`, so the deployed build
+carries the version that is in `package.json` when the pull request merges.
+The version is therefore set before the merge:
+
+1. On `develop`, run `npx tsx ./build/release-prep.ts`. It computes the next
+   version from the Conventional Commits since the last `v*` tag (the same rules
+   as `.releaserc.json`), then updates `package.json`, `docs/CHANGELOG.md`,
+   `README.md` and `CITATION.cff`. Commit the result. `--print` shows the
+   version without writing.
+2. Open the pull request from `develop` to `main`. Use a merge commit, not a
+   squash: a squash replaces the commits the version was computed from with the PR title.
+3. The required check **Release version is new** runs
+   `npx tsx ./build/release-prep.ts --check --live-url https://keeptrack.space/version.json`.
+   It fails unless `package.json` holds the computed version, that version is newer
+   than the latest release tag, and it differs from the version the live site
+   reports (`version.json`; a missing file only skips that comparison).
+   It also fails when nothing release-worthy is on the branch. Any commit added
+   after release-prep can change the computed version: run release-prep again.
+4. Merge. Cloudflare Pages deploys the merge commit with the new version.
+5. The Release workflow runs semantic-release. It computes the same version, tags
+   `vX.Y.Z`, publishes the GitHub release, and may add one `[skip ci]` commit that
+   only refreshes `docs/CHANGELOG.md` (it lists the merge commit). The back-merge
+   job then merges `main` into `develop`.
+
 ## Documentation and release notes
 
 Update the relevant guide when a change affects setup, configuration, or public

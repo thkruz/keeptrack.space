@@ -3,20 +3,20 @@ import {
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  hasStatusBarItems,
+  getCapabilityEntries,
   type ICommandPaletteCommand,
-  InputManager,
   type IStatusBarItem,
   type IStatusBarItemHandle,
   KeepTrackPlugin,
   keepTrackApi,
-  PluginRegistry,
   type StatusBarTone,
+  settingsManager,
   t7e,
 } from '@keeptrack/plugin-api';
-import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
+import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { eci2lla } from 'ootk';
 import './status-bar.css';
+import { getCatalog, getEarthScreenPoint } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.StatusBar.${key}` as Parameters<typeof t7e>[0]);
@@ -110,7 +110,24 @@ class StatusBarItemHandle_ implements IStatusBarItemHandle {
  * menu or the command palette; both choices are saved. Phones do not show the bar (CSS).
  */
 export class StatusBar extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['status-bar'];
+
   readonly id = 'StatusBar';
+  /** Offers the `statusBar` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly statusBarCapability_ = this.scope_.provideCapability(
+    'statusBar',
+    ((p) => ({
+      get isVisible(): boolean {
+        return p.isVisible;
+      },
+      get hiddenItemIds(): readonly string[] {
+        return p.hiddenItemIds;
+      },
+      setVisible: (visible: boolean) => p.setVisible(visible),
+      setItemHidden: (id: string, hidden: boolean) => p.setItemHidden(id, hidden),
+    }))(this)
+  );
+
   dependencies_: string[] = [];
 
   /** Items registered through {@link StatusBar.addItem} before the bar was built, or by any route after. */
@@ -124,6 +141,13 @@ export class StatusBar extends KeepTrackPlugin {
   private isVisible_ = true;
   private hiddenItemIds_ = new Set<string>();
   private updateTimer_: ReturnType<typeof setInterval> | null = null;
+
+  protected override onDestroy(): void {
+    if (this.updateTimer_ !== null) {
+      clearInterval(this.updateTimer_);
+      this.updateTimer_ = null;
+    }
+  }
   private framesThisSecond_ = 0;
   private lastFpsSampleMs_ = 0;
   private fps_ = 0;
@@ -183,6 +207,17 @@ export class StatusBar extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
+    // A profile switch or account sync replaced the saved bar or item visibility (null: visible, nothing hidden)
+    registerAccountKeyApplier(StorageKey.STATUS_BAR_VISIBLE, (raw) => {
+      this.isVisible_ = this.parseVisible_(raw);
+
+      return this.refreshBar_;
+    });
+    registerAccountKeyApplier(StorageKey.STATUS_BAR_HIDDEN_ITEMS, (raw) => {
+      this.hiddenItemIds_ = this.parseHidden_(raw);
+
+      return this.refreshBar_;
+    });
     // Count frames for the frame-rate item: an increment per frame, no DOM work.
     EventBus.getInstance().on(EventBusEvent.updateLoop, () => {
       this.framesThisSecond_++;
@@ -257,11 +292,9 @@ export class StatusBar extends KeepTrackPlugin {
     StatusBar.instance_ = this;
 
     this.addCoreItems_();
-    for (const plugin of PluginRegistry.plugins) {
-      if (hasStatusBarItems(plugin)) {
-        for (const config of plugin.getStatusBarItems()) {
-          StatusBar.addItem(config);
-        }
+    for (const { provider } of getCapabilityEntries('statusBarItems')) {
+      for (const config of provider.getItems() as IStatusBarItem[]) {
+        StatusBar.addItem(config);
       }
     }
     for (const { handle, config } of StatusBar.items_.values()) {
@@ -271,18 +304,35 @@ export class StatusBar extends KeepTrackPlugin {
     this.applyVisibility_();
   }
 
+  /** Show the visibility the applied keys set. Before the bar is built nothing is shown; build_ reads the stored values itself. */
+  private readonly refreshBar_ = (): void => {
+    if (!this.barEl_) {
+      return;
+    }
+    for (const { handle, config } of StatusBar.items_.values()) {
+      handle.setUserHidden(this.hiddenItemIds_.has(config.id));
+    }
+    this.applyVisibility_();
+  };
+
   private loadSavedState_(): void {
     const persistence = PersistenceManager.getInstance();
-    const savedVisible = persistence.getItem(StorageKey.STATUS_BAR_VISIBLE);
 
-    this.isVisible_ = savedVisible === null ? settingsManager.isShowStatusBar !== false : savedVisible === 'true';
+    this.isVisible_ = this.parseVisible_(persistence.getItem(StorageKey.STATUS_BAR_VISIBLE));
+    this.hiddenItemIds_ = this.parseHidden_(persistence.getItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS));
+  }
 
+  private parseVisible_(raw: string | null): boolean {
+    return raw === null ? settingsManager.isShowStatusBar !== false : raw === 'true';
+  }
+
+  private parseHidden_(raw: string | null): Set<string> {
     try {
-      const savedHidden = JSON.parse(persistence.getItem(StorageKey.STATUS_BAR_HIDDEN_ITEMS) ?? '[]') as unknown;
+      const saved = JSON.parse(raw ?? '[]') as unknown;
 
-      this.hiddenItemIds_ = new Set(Array.isArray(savedHidden) ? savedHidden.filter((id): id is string => typeof id === 'string') : []);
+      return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
     } catch {
-      this.hiddenItemIds_ = new Set();
+      return new Set();
     }
   }
 
@@ -411,7 +461,7 @@ export class StatusBar extends KeepTrackPlugin {
 
   /** Satellites, debris and other catalog objects that are active, leaving out reserved empty slots. */
   private static countActiveObjects_(): number {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const cache = catalogManager?.objectCache;
 
     if (!cache) {
@@ -439,7 +489,8 @@ export class StatusBar extends KeepTrackPlugin {
     if (!canvas) {
       return;
     }
-    canvas.addEventListener(
+    this.scope_.listen(
+      canvas,
       'pointermove',
       () => {
         if (!this.isVisible_ || this.isPhone_()) {
@@ -456,7 +507,7 @@ export class StatusBar extends KeepTrackPlugin {
       },
       { passive: true }
     );
-    canvas.addEventListener('pointerleave', () => {
+    this.scope_.listen(canvas, 'pointerleave', () => {
       this.cursorText_ = '';
       item.setText('');
     });
@@ -468,7 +519,7 @@ export class StatusBar extends KeepTrackPlugin {
     if (!camera || !GLOBE_CAMERA_TYPES.has(camera.cameraType)) {
       return '';
     }
-    const point = InputManager.getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY, camera);
+    const point = getEarthScreenPoint(camera.state.mouseX, camera.state.mouseY);
 
     if (!point || Number.isNaN(point[0])) {
       return '';
@@ -587,5 +638,11 @@ export class StatusBar extends KeepTrackPlugin {
     this.menuCleanup_ = null;
     this.menuEl_?.remove();
     this.menuEl_ = null;
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    StatusBar: StatusBar;
   }
 }

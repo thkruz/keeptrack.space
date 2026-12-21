@@ -18,7 +18,31 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/[\w./-]+)?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|worker))?|ootk|vitest|\.\.?\/.*)$/u;
+
+/** The unit-test kit (`setTestSettings`, `emitHostEventForTest`): importable from test files only. */
+export const TESTING_SPECIFIER = '@keeptrack/plugin-api/testing';
+
+/** A test file: under __tests__ or named *.test / *.spec. */
+export const isTestFile = (relPath: string): boolean => /(?:(?:^|\/)__tests__\/)|(?:\.(?:test|spec)\.[cm]?[jt]sx?$)/u.test(relPath.replaceAll('\\', '/'));
+
+/**
+ * A window-like root reaching the app object or the settings object (`window.keepTrack`, `globalThis['settingsManager']`,
+ * `(self as any).keepTrack`). Keep in sync with APP_GLOBAL_PATTERN in scripts/check-plugin-api-boundary.mjs.
+ */
+export const APP_GLOBAL_PATTERN = /\b(?:window|globalThis|self|top|parent)\b(?:\s+as\s+[^)\n]*\))?\)?\s*(?:\?\.\s*|\.\s*|\??\.?\s*\[\s*['"`])(?:keepTrack|settingsManager)\b/gu;
+
+/** 1-based lines of {@link APP_GLOBAL_PATTERN} matches outside comments. */
+export function findAppGlobalUses(source: string): number[] {
+  const blanked = source.replace(/\/\*[\s\S]*?\*\//gu, (c) => c.replace(/[^\n]/gu, ' ')).replace(/\/\/.*$/gmu, '');
+  const lines = new Set<number>();
+
+  for (const m of blanked.matchAll(APP_GLOBAL_PATTERN)) {
+    lines.add(blanked.slice(0, m.index).split('\n').length);
+  }
+
+  return [...lines].sort((a, b) => a - b);
+}
 
 const BIOME_CONFIG_DIR = resolve(REPO_ROOT, 'biome-plugins', 'plugin-api');
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/u;
@@ -32,7 +56,7 @@ export interface ImportViolation {
   /** The module specifier as written (or the raw expression for a non-literal dynamic import). */
   specifier: string;
   /** Why it is not allowed. */
-  reason: 'not-allowed' | 'escapes-plugin';
+  reason: 'not-allowed' | 'escapes-plugin' | 'app-global';
   /** Suggested facade replacement, when one exists. */
   hint: string | null;
 }
@@ -49,6 +73,10 @@ const TESTING = "'@keeptrack/plugin-api/testing'";
 
 /** Internal module -> what to import instead. First match wins. */
 const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
+  {
+    match: /^@keeptrack\/plugin-api\/internal$/u,
+    hint: `requirePlugin_ / optionalPlugin_ (dependencies by id) and the helpers or keepTrackApi getters from ${FACADE}; '@keeptrack/plugin-api/internal' is first-party only`,
+  },
   { match: /engine\/plugins\/base-plugin$/u, hint: `KeepTrackPlugin from ${FACADE}` },
   { match: /engine\/plugins\/top-menu-plugin$/u, hint: `TopMenuPlugin from ${FACADE}` },
   {
@@ -62,7 +90,7 @@ const REPLACEMENTS: ReadonlyArray<{ match: RegExp; hint: string }> = [
     match: /engine\/core\/service-locator$/u,
     hint: `a helper from ${FACADE} (toast, getSimTime, jumpToTime, getSensor, getSatByNorad, findObjectIdByNorad) or keepTrackApi.getXxxManager()`,
   },
-  { match: /engine\/core\/plugin-registry$/u, hint: `keepTrackApi.getPlugin(...) from ${FACADE}` },
+  { match: /engine\/core\/plugin-registry$/u, hint: `requirePlugin_('PluginId') / optionalPlugin_('PluginId') on your KeepTrackPlugin (dependencies by id)` },
   { match: /keepTrackApi$/u, hint: `keepTrackApi from ${FACADE}` },
   { match: /engine\/utils\/get-el$/u, hint: `getEl from ${FACADE}` },
   { match: /engine\/utils\/development\/formatter$/u, hint: `html from ${FACADE}` },
@@ -122,6 +150,16 @@ function scanWithTypescript(pluginDir: string, includeDisallowed: boolean): Impo
     const text = readFileSync(file, 'utf8');
     const info = ts.preProcessFile(text, true, true);
 
+    for (const line of findAppGlobalUses(text)) {
+      violations.push({
+        file: toPosix(relative(pluginDir, file)),
+        line,
+        specifier: 'window.keepTrack / window.settingsManager',
+        reason: 'app-global',
+        hint: 'the helpers, views and commands exported from @keeptrack/plugin-api (no global app or settings object)',
+      });
+    }
+
     for (const ref of info.importedFiles) {
       const spec = ref.fileName;
       const line = text.slice(0, ref.pos).split('\n').length;
@@ -133,7 +171,7 @@ function scanWithTypescript(pluginDir: string, includeDisallowed: boolean): Impo
         if (target.startsWith('..') || isAbsolute(target)) {
           violations.push({ file: rel, line, specifier: spec, reason: 'escapes-plugin', hint: replacementHint(spec) });
         }
-      } else if (includeDisallowed && !ALLOWED_SPECIFIER.test(spec)) {
+      } else if (includeDisallowed && !ALLOWED_SPECIFIER.test(spec) && !(spec === TESTING_SPECIFIER && isTestFile(rel))) {
         violations.push({ file: rel, line, specifier: spec, reason: 'not-allowed', hint: replacementHint(spec) });
       }
     }
@@ -239,7 +277,7 @@ export function checkPluginImports(pluginDir: string): ImportCheckResult {
 
 /** One human-readable line per violation (used by doctor and the add/update gates). */
 export function formatViolation(v: ImportViolation): string {
-  const what = v.reason === 'escapes-plugin' ? 'reaches outside the plugin folder' : 'is not part of the plugin API';
+  const what = v.reason === 'escapes-plugin' ? 'reaches outside the plugin folder' : v.reason === 'app-global' ? 'reads a host global a plugin must not use' : 'is not part of the plugin API';
   const fix = v.hint ? ` -> use ${v.hint}` : '';
 
   return `${v.file}:${v.line} '${v.specifier}' ${what}${fix}`;

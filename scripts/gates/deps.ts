@@ -1,6 +1,8 @@
 /**
  * Gate 5: dependency direction. Rules in deps-rules.json are checked against the import graph.
  * Rules not marked confirmed always warn ("unconfirmed rule"), never fail.
+ * usage: npx tsx scripts/gates/deps.ts [--all] [--strict] [--base <ref>] [--out <dir>] (result JSON goes to <dir>/deps.json,
+ * default .metrics/deps.json in the repo).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -15,9 +17,20 @@ export interface DepRule {
   description: string;
   from: string[];
   exceptFrom?: string[];
+  /** Exact-file exceptions (composition roots), each with the reason it is allowed. */
+  exceptions?: { from: string; reason: string }[];
   to: string[];
   exceptTo?: string[];
   confirmed: boolean;
+}
+
+/** One known-failing edge, tracked until the API gap that closes it ships. No wildcards. */
+export interface TrackedEdge {
+  rule: string;
+  from: string;
+  to: string;
+  reason: string;
+  removal: string;
 }
 
 export interface ImportRef { specifier: string; line: number }
@@ -26,9 +39,11 @@ export interface ImportRef { specifier: string; line: number }
 const ALIASES: [string, string][] = [
   ['@keeptrack/plugin-api/analysis', 'src/plugin-api/analysis'],
   ['@keeptrack/plugin-api/rendering', 'src/plugin-api/rendering'],
+  ['@keeptrack/plugin-api/internal', 'src/plugin-api/internal'],
   ['@keeptrack/plugin-api/catalog', 'src/plugin-api/catalog'],
   ['@keeptrack/plugin-api/storage', 'src/plugin-api/storage'],
   ['@keeptrack/plugin-api/testing', 'src/plugin-api/testing'],
+  ['@keeptrack/plugin-api/worker', 'src/plugin-api/worker'],
   ['@keeptrack/plugin-api', 'src/plugin-api/index'],
   ['@plugins-external/', 'src/plugins-external/'],
   ['@plugins-pro/', 'src/plugins-pro/'],
@@ -97,8 +112,11 @@ export function resolveSpecifier(spec: string, fromFile: string, root = REPO_ROO
 const compile = (globs: string[] | undefined) => (globs ?? []).map(globToRegExp);
 const anyMatch = (res: RegExp[], s: string) => res.some((r) => r.test(s));
 
+const isExceptedFrom = (rule: DepRule, fromFile: string) =>
+  anyMatch(compile(rule.exceptFrom), fromFile) || (rule.exceptions ?? []).some((e) => e.from === fromFile);
+
 export function violates(rule: DepRule, fromFile: string, resolved: string): boolean {
-  return anyMatch(compile(rule.from), fromFile) && !anyMatch(compile(rule.exceptFrom), fromFile) &&
+  return anyMatch(compile(rule.from), fromFile) && !isExceptedFrom(rule, fromFile) &&
     anyMatch(compile(rule.to), resolved) && !anyMatch(compile(rule.exceptTo), resolved);
 }
 
@@ -106,8 +124,14 @@ export function loadRules(file = path.join(import.meta.dirname, 'deps-rules.json
   return (JSON.parse(readFileSync(file, 'utf-8')) as { rules: DepRule[] }).rules;
 }
 
+export function loadTracked(file = path.join(import.meta.dirname, 'deps-tracked-edges.json')): TrackedEdge[] {
+  return (JSON.parse(readFileSync(file, 'utf-8')) as { edges: TrackedEdge[] }).edges;
+}
+
 export function runDeps(opts: GateOptions): GateResult {
   const rules = loadRules();
+  const tracked = loadTracked();
+  const seenTracked = new Set<TrackedEdge>();
   const changed = changedLines(opts.base);
   const items: GateItem[] = [];
   const perRule: Record<string, number> = {};
@@ -115,7 +139,7 @@ export function runDeps(opts: GateOptions): GateResult {
   // .d.ts shims are not in listSourceFiles but src/plugins-pro.d.ts is exempt by rule anyway.
 
   for (const file of files) {
-    const rulesForFile = rules.filter((r) => anyMatch(compile(r.from), file) && !anyMatch(compile(r.exceptFrom), file));
+    const rulesForFile = rules.filter((r) => anyMatch(compile(r.from), file) && !isExceptedFrom(r, file));
 
     if (rulesForFile.length === 0) {
       continue;
@@ -132,6 +156,11 @@ export function runDeps(opts: GateOptions): GateResult {
         if (!opts.all && !isChanged) {
           continue;
         }
+        const trackedEdge = tracked.find((t) => t.rule === rule.id && t.from === file && t.to === resolved);
+
+        if (trackedEdge) {
+          seenTracked.add(trackedEdge);
+        }
         perRule[rule.id] = (perRule[rule.id] ?? 0) + 1;
         items.push({
           id: `${rule.id}:${file}:${imp.line}`,
@@ -139,17 +168,23 @@ export function runDeps(opts: GateOptions): GateResult {
           line: imp.line,
           name: rule.id,
           changed: isChanged,
-          status: failStatus(isChanged, !rule.confirmed),
+          // A confirmed rule fails on every untracked edge, changed or not; a tracked edge only warns.
+          status: !rule.confirmed ? failStatus(isChanged, true) : trackedEdge ? 'warn' : 'fail',
           unconfirmed: !rule.confirmed,
-          message: `${rule.confirmed ? '' : 'unconfirmed rule: '}imports ${resolved} (${rule.description})`,
-          detail: { rule: rule.id, specifier: imp.specifier, resolved },
+          message: `${rule.confirmed ? '' : 'unconfirmed rule: '}${trackedEdge ? 'tracked edge: ' : ''}imports ${resolved} (${rule.description})${trackedEdge ? ` [removal: ${trackedEdge.removal}]` : ''}`,
+          detail: { rule: rule.id, specifier: imp.specifier, resolved, tracked: !!trackedEdge },
         });
       }
     }
   }
 
+  const stale = tracked.filter((t) => !seenTracked.has(t));
   const notes = [`${files.length} files scanned`, `violations per rule: ${JSON.stringify(perRule)}`];
 
+  notes.push(`${seenTracked.size} tracked edges (deps-tracked-edges.json) still present`);
+  if (opts.all && stale.length > 0) {
+    notes.push(`${stale.length} stale tracked edges, remove them from deps-tracked-edges.json: ${stale.map((t) => `${t.from} -> ${t.to}`).join('; ')}`);
+  }
   if (rules.some((r) => !r.confirmed)) {
     notes.push(`unconfirmed rules (${rules.filter((r) => !r.confirmed).map((r) => r.id).join(', ')}): violations are warn-level until Ted confirms the rule list`);
   }
@@ -158,5 +193,10 @@ export function runDeps(opts: GateOptions): GateResult {
 }
 
 if (isMain(import.meta.url)) {
-  process.exit(finish(runDeps(parseGateArgs(process.argv.slice(2)))));
+  const opts = parseGateArgs(process.argv.slice(2));
+  const result = runDeps(opts);
+  const code = finish(result, opts.out);
+
+  // --strict: fail on any untracked violation of a confirmed rule, even in --all mode (release check).
+  process.exit(process.argv.includes('--strict') && result.summary.fail > 0 ? 1 : code);
 }

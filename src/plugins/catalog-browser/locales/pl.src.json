@@ -8,7 +8,7 @@
         "allData": "Wszystkie dane",
         "orbitalOnly": "Tylko orbitalne",
         "allDataDesc": "Zastępuje cały katalog wybranymi danymi",
-        "orbitalOnlyDesc": "Aktualizuje TLE zachowując metadane satelitów",
+        "orbitalOnlyDesc": "GP/SupGP zastępuje listę i zachowuje metadane tylko dla pasujących satelitów.",
         "current": "Bieżący"
       },
       "categories": {
@@ -111,7 +111,7 @@
         "imgAlt": "Menu Przeglądarki katalogu z przełącznikiem trybu ładowania i listą katalogów",
         "imgCaption": "Wybierz tryb ładowania, a następnie kliknij dowolny katalog, aby go załadować.",
         "modesHeading": "Tryby ładowania",
-        "modes": "<strong>Wszystkie dane</strong> zastępuje cały katalog wybranym zestawem danych, w tym nazwami, typami i metadanymi. <strong>Tylko orbitalne</strong> zachowuje wszystkie posiadane satelity i odświeża jedynie ich elementy orbitalne, co jest bezpieczniejszym wyborem, jeśli edytowano obiekty lub polega się na istniejących metadanych.",
+        "modes": "<strong>Wszystkie dane</strong> zastępuje cały katalog wybranym zestawem danych, w tym nazwami, typami i metadanymi. <strong>Tylko orbitalne</strong> GP/SupGP zastępuje listę i zachowuje metadane tylko dla pasujących satelitów.",
         "howToUse": "<ol><li>Otwórz menu <strong>Przeglądarka katalogu</strong> z panelu (tryb Katalog).</li><li>Przełącznikiem wybierz <strong>Wszystkie dane</strong> lub <strong>Tylko orbitalne</strong>; opis poniżej wyjaśnia bieżący tryb.</li><li>Kliknij katalog na liście podzielonej na kategorie, na przykład <strong>Stacje kosmiczne</strong>, <strong>Starlink</strong> lub <strong>Szczątki COSMOS 1408</strong>. Powiadomienie potwierdzi załadowanie.</li><li>Załaduj <strong>Domyślny katalog</strong>, aby wrócić do standardowego pełnego katalogu.</li></ol>",
         "tip1": "Każdy katalog jest też dostępny z palety poleceń jako polecenie ładowania katalogu, więc możesz przełączać się bez otwierania menu.",
         "tip2": "Załadowanie małego katalogu znacznie poprawia wydajność na wolniejszych komputerach; lista 100 najjaśniejszych to dobry minimalny zestaw.",

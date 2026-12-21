@@ -1,0 +1,4 @@
+{
+  "_note": "Known-failing plugin-to-app edges, tracked until the API gap in each removal field closes. Exact from/to pairs only, no wildcards. The deps gate fails any violation not listed here; --all notes entries that no longer occur so they get deleted.",
+  "edges": []
+}

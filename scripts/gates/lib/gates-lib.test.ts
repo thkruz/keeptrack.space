@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { extractImports, violates, type DepRule } from '../deps';
+import { extractImports, loadRules, loadTracked, violates, type DepRule } from '../deps';
 import { fingerprints, findDuplicates, jaccard } from '../dry';
 import { classify, lintTestSource } from '../test-lint';
 import { isChangedRange, parseDiff, rangesOverlap } from './changed';
+import { parseGateArgs } from './cli';
 import { crapScore, functionCoverage, mergeCoverage, parseLcov } from './coverage';
 import { functionsInSource, globToRegExp } from './functions';
 import { buildResult, exitCode, failStatus, summarize, worst, type GateItem } from './report';
@@ -152,6 +153,51 @@ describe('deps', () => {
     expect(violates(rule, 'src/engine/ootk/x.ts', 'src/plugins/p/p.ts')).toBe(false);
     expect(violates(rule, 'src/app/x.ts', 'src/plugins/p/p.ts')).toBe(false);
     expect(violates(rule, 'src/engine/x.ts', 'src/engine/y.ts')).toBe(false);
+  });
+
+  it('honours exact-file exceptions', () => {
+    const r: DepRule = { id: 'r', description: '', from: ['src/**'], exceptions: [{ from: 'src/main.ts', reason: 'root' }], to: ['src/plugins-pro/**'], confirmed: true };
+
+    expect(violates(r, 'src/main.ts', 'src/plugins-pro/a/a.ts')).toBe(false);
+    expect(violates(r, 'src/main2.ts', 'src/plugins-pro/a/a.ts')).toBe(true);
+  });
+
+  it('forbids host code (app, webworker, facade) from importing plugin implementations', () => {
+    const r = loadRules().find((x) => x.id === 'host-never-imports-plugins');
+
+    expect(r?.confirmed).toBe(true);
+    if (!r) {
+      return;
+    }
+    expect(violates(r, 'src/app/ui/layers-manager.ts', 'src/plugins/top-menu/top-menu.ts')).toBe(true);
+    expect(violates(r, 'src/webworker/time2lonWorker.ts', 'src/plugins/plot-analysis/time2lon-core.ts')).toBe(true);
+    expect(violates(r, 'src/plugin-api/helpers.ts', 'src/plugins/tooltips/tooltips.ts')).toBe(true);
+    // Composition roots and the host registry type modules stay allowed; plugins importing plugins is a different rule.
+    expect(violates(r, 'src/keeptrack.ts', 'src/plugins/plugins.ts')).toBe(false);
+    expect(violates(r, 'src/app/x.ts', 'src/plugins/keeptrack-plugins-configuration.ts')).toBe(false);
+    expect(violates(r, 'src/plugins/a/a.ts', 'src/plugins/b/b.ts')).toBe(false);
+  });
+
+  it('takes an output directory so a gate run need not write into the tree', () => {
+    expect(parseGateArgs(['--base', 'HEAD', '--all', '--out', 'tmp-out']).out).toMatch(/tmp-out$/u);
+    expect(parseGateArgs(['--base', 'HEAD', '--out=tmp-out2']).out).toMatch(/tmp-out2$/u);
+    expect(parseGateArgs(['--base', 'HEAD', '--all']).out).toBeUndefined();
+  });
+
+  it('keeps every rule confirmed, every exception reasoned and every tracked edge exact', () => {
+    const rules = loadRules();
+
+    expect(rules.map((r) => r.confirmed)).toEqual([true, true, true, true]);
+    for (const e of rules.flatMap((r) => r.exceptions ?? [])) {
+      expect(e.from).not.toContain('*');
+      expect(e.reason.length).toBeGreaterThan(10);
+    }
+    for (const t of loadTracked()) {
+      expect(`${t.from}${t.to}`).not.toContain('*');
+      expect(rules.map((r) => r.id)).toContain(t.rule);
+      expect(t.reason.length).toBeGreaterThan(10);
+      expect(t.removal.length).toBeGreaterThan(10);
+    }
   });
 });
 

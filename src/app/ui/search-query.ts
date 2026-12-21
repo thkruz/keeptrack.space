@@ -1,8 +1,9 @@
+import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SearchableFields } from '@app/settings/core-settings';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType } from '@ootk/src/main';
-import { getModulesOfHost, StationModule } from '../../engine/data/station-modules';
+import { getModulesOfHost, getStationModule, isHostOfModule, StationModule } from '../../engine/data/station-modules';
 import { MissileObject } from '../../engine/objects/MissileObject';
 import { OemSatellite } from '../objects/oem-satellite';
 import { SearchResult, SearchResultType } from './search-manager';
@@ -57,13 +58,71 @@ export type SearchAliasSource = () => ReadonlyMap<number, string>;
 let aliasSource_: SearchAliasSource | null = null;
 
 /** Register (or clear with null) the alias source consulted by the regular text search. */
-export function registerSearchAliasSource(source: SearchAliasSource | null): void {
+export function registerSearchAliasSource(source: SearchAliasSource | null): Disposable {
   aliasSource_ = source;
+
+  // Clears the slot only while it still holds this source.
+  return toDisposable(() => {
+    if (aliasSource_ === source) {
+      aliasSource_ = null;
+    }
+  });
+}
+
+/** Sources added through the plugin API (`addSearchAliasSource`); each stays until its handle is disposed. */
+const addedSources_: SearchAliasSource[] = [];
+
+/**
+ * Add an alias source next to the registered slot. Sources do not replace each other; the most recently added one
+ * wins when two give an alias for the same id. Dispose the handle to remove it.
+ */
+export function addSearchAliasSource(source: SearchAliasSource): Disposable {
+  addedSources_.push(source);
+
+  return toDisposable(() => {
+    const index = addedSources_.lastIndexOf(source);
+
+    if (index >= 0) {
+      addedSources_.splice(index, 1);
+    }
+  });
+}
+
+/** Every alias source merged into one map (slot wins over added sources, later added over earlier), or null. */
+function collectAliases_(): ReadonlyMap<number, string> | null {
+  if (addedSources_.length === 0) {
+    return aliasSource_?.() ?? null;
+  }
+  const merged = new Map<number, string>();
+
+  for (const source of addedSources_) {
+    for (const [id, alias] of source()) {
+      merged.set(id, alias);
+    }
+  }
+  for (const [id, alias] of aliasSource_?.() ?? []) {
+    merged.set(id, alias);
+  }
+
+  return merged;
 }
 
 /** The alias for an object id, or undefined when none is registered. */
 export function getSearchAlias(id: number): string | undefined {
-  return aliasSource_?.().get(id);
+  const alias = aliasSource_?.().get(id);
+
+  if (alias !== undefined) {
+    return alias;
+  }
+  for (let i = addedSources_.length - 1; i >= 0; i--) {
+    const added = addedSources_[i]().get(id);
+
+    if (added !== undefined) {
+      return added;
+    }
+  }
+
+  return undefined;
 }
 
 /** Rank of a result that does not earn a boost. */
@@ -145,7 +204,7 @@ export function runRegularSearch(searchString: string): { results: SearchResult[
 
   // Initialize search results
   const satData = getSearchableObjects();
-  const aliases = aliasSource_?.() ?? null;
+  const aliases = collectAliases_();
 
   searchList.forEach((searchStringIn) => {
     const len = searchStringIn.length;
@@ -595,10 +654,15 @@ function searchNumTerm_(state: NumSearchState, term: string, satsByKey: Map<stri
 
 /** A merged module number ("26400") finds the host row (the ISS) with a hint that it is a module. */
 function addModuleHostResults_(state: NumSearchState, satData: Satellite[], exactKey: string): void {
-  for (const sat of satData) {
-    const module = getModulesOfHost(sat.sccNum).find((m) => m.sccNum.padStart(6, '0') === exactKey);
+  // Resolve the module once per term; scanning the module table for every catalog object cost terms x objects lookups.
+  const module = getStationModule(exactKey);
 
-    if (module && !state.seenIds.has(sat.id)) {
+  if (!module) {
+    return;
+  }
+
+  for (const sat of satData) {
+    if (isHostOfModule(sat.sccNum, module) && !state.seenIds.has(sat.id)) {
       state.seenIds.add(sat.id);
       state.totalFound++;
       if (state.results.length < state.limit) {

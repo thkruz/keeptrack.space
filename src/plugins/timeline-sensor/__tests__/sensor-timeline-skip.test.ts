@@ -6,11 +6,11 @@ import { SatMath } from '@app/engine/math/sat-math';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 /*

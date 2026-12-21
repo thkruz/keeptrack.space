@@ -5,7 +5,7 @@
 /* eslint-disable max-statements */
 /* eslint-disable max-lines-per-function */
 
-import { keepTrackApi, ToastMsgType, t7e } from '@keeptrack/plugin-api';
+import { getCatalog, ToastMsgType, t7e } from '@keeptrack/plugin-api';
 import { RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
 import type { MissileObject } from '@keeptrack/plugin-api/catalog';
 import { Degrees, Kilometers, Meters, SpaceObjectType } from 'ootk';
@@ -1056,7 +1056,7 @@ export class Missile {
     country: string;
     minAltitude: number;
   }) {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const missileObj = catalogManagerInstance.getMissile(MissileObjectNum);
 
     if (!missileObj) {

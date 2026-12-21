@@ -7,19 +7,28 @@
  * and sends results back progressively as chunks.
  */
 
-import type { DsSecondaryData } from '@app/app/threads/debris-screening-thread-manager';
+import { isPlausibleConjunction } from '@app/app/analysis/conjunction-plausibility';
 import {
   ConjunctionAssessment,
   cappedScreeningCovarianceFromTle,
   DEFAULT_SHELL_PAD_KM,
   EpochUTC,
   type Kilometers,
+  PropagationError,
   ScreeningFilter,
   type Seconds,
   StateCovariance,
   Tle,
 } from '@ootk/src/main';
-import { type DsMsgStartScreening, type DsResultRow, type DsSatelliteData, type DsWorkerInMsg, DsWorkerMsgType, DsWorkerOutMsgType } from './debris-screening-messages';
+import {
+  type DsMsgStartScreening,
+  type DsResultRow,
+  type DsSatelliteData,
+  type DsSecondaryData,
+  type DsWorkerInMsg,
+  DsWorkerMsgType,
+  DsWorkerOutMsgType,
+} from './debris-screening-messages';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
 
 // ─── Module-level state ─────────────────────────────────────────────────────
@@ -97,7 +106,15 @@ function assessCandidate_(
 
   // Quick propagation test — if the TLE can't propagate to the start time,
   // it's decayed/invalid and we skip it before doing expensive covariance + assessment work
-  secondaryTle.propagate(startTime);
+  try {
+    secondaryTle.propagate(startTime);
+  } catch (error) {
+    // ootk's Tle.propagate throws PropagationError for a decayed or invalid element set.
+    if (error instanceof PropagationError) {
+      return null;
+    }
+    throw error;
+  }
 
   if (typeof secondary.windowStartMs === 'number' && typeof secondary.windowEndMs === 'number') {
     /*
@@ -144,6 +161,11 @@ function assessCandidate_(
   });
 
   if (!event) {
+    return null;
+  }
+
+  // A decayed element set propagates to a non-physical state; never report it as a conjunction.
+  if (!isPlausibleConjunction(event)) {
     return null;
   }
 

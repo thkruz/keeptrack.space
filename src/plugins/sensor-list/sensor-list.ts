@@ -1,6 +1,8 @@
 import {
   CameraType,
   type ClickDragOptions,
+  clearSecondarySensors,
+  clearSelectedSensors,
   DetailedSensor,
   EventBus,
   EventBusEvent,
@@ -8,6 +10,7 @@ import {
   escapeHtml,
   FocusTarget,
   GetSatType,
+  getCapability,
   getClass,
   getEl,
   hideEl,
@@ -19,11 +22,13 @@ import {
   type IKeyboardShortcut,
   KeepTrackPlugin,
   keepTrackApi,
+  loadSensorJson,
+  lookAtLatLon,
   MenuMode,
-  PluginRegistry,
   type RmbMenuContext,
-  ServiceLocator,
   SoundNames,
+  selectSensor,
+  settingsManager,
   showEl,
   t7e,
 } from '@keeptrack/plugin-api';
@@ -37,23 +42,26 @@ import {
   sensorGroups,
   sensors,
 } from '@keeptrack/plugin-api/catalog';
-import { StorageKey } from '@keeptrack/plugin-api/storage';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
-import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/saved-site-activation';
+import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/public-api';
 import './sensor-list.css';
+import { getCatalog, getSensors, type SensorView } from '@keeptrack/plugin-api';
 
 // TODO: Add a search bar and filter for sensors
 
 export class SensorListPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
+  protected override readonly ownedElementIds_ = ['sensor-selected-container', 'sensor-selected'];
+
   readonly id = 'SensorListPlugin';
   dependencies_: string[] = ['DateTimeManager'];
-  optionalDependencies_ = ['SatInfoBox'];
+  optionalDependencies_ = ['SatInfoBox', 'CustomSensorPlugin'];
   private readonly sensorGroups_: SensorGroup[] = sensorGroups;
 
   bottomIconCallback: () => void = () => {
     if (this.isMenuButtonActive) {
-      if (PluginRegistry.getPluginByName('Planetarium')?.isMenuButtonActive) {
+      if (getCapability('menu', 'Planetarium')?.isOpen) {
         getClass('sensor-top-link').forEach((el) => {
           el.style.display = 'none';
         });
@@ -146,10 +154,10 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
         ctrl: true,
         description: t7e('plugins.SensorListPlugin.help.shortcutCamera'),
         callback: () => {
-          if (keepTrackApi.getSensorManager().currentSensors.length > 0 && keepTrackApi.getMainCamera().cameraType === CameraType.FIXED_TO_EARTH) {
-            const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+          if (getSensors().currentSensors.length > 0 && keepTrackApi.getMainCamera().cameraType === CameraType.FIXED_TO_EARTH) {
+            const sensor = getSensors().currentSensors[0];
 
-            keepTrackApi.getMainCamera().lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+            lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO);
             keepTrackApi.getSoundManager()?.play(SoundNames.WHOOSH);
           }
         },
@@ -175,25 +183,21 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(clickedSatId ?? -1);
+    const obj = getCatalog().getObject(clickedSatId ?? -1);
 
     if (!(obj instanceof DetailedSensor)) {
       return;
     }
 
-    const sm = keepTrackApi.getSensorManager();
-
-    sm.clearSecondarySensors();
-    sm.setSensor(obj, obj.sensorId ?? null);
+    clearSecondarySensors();
+    selectSensor(obj, obj.sensorId ?? null);
     keepTrackApi.getSoundManager()?.play(SoundNames.CLICK);
   }
 
-  private static lookAtCurrentSensorIfNoSelection_(sm: ReturnType<typeof ServiceLocator.getSensorManager>): void {
+  private static lookAtCurrentSensorIfNoSelection_(sm: SensorView): void {
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi
-          .getMainCamera()
-          .lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+        lookAtLatLon(sm.currentSensors[0].lat, sm.currentSensors[0].lon, sm.currentSensors[0].zoom ?? ZoomValue.GEO);
       } catch {
         // Multi-sensor groups may fail
       }
@@ -208,10 +212,10 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       label: t7e('plugins.SensorListPlugin.commands.setSensor' as Parameters<typeof t7e>[0]).replace('{name}', `${sensor.uiName}`),
       category,
       callback: () => {
-        const sm = keepTrackApi.getSensorManager();
+        const sm = getSensors();
 
-        sm.clearSecondarySensors();
-        sm.setSensor(sensor);
+        clearSecondarySensors();
+        selectSensor(sensor);
 
         SensorListPlugin.lookAtCurrentSensorIfNoSelection_(sm);
       },
@@ -222,10 +226,10 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       label: t7e('plugins.SensorListPlugin.commands.setSensorGroup' as Parameters<typeof t7e>[0]).replace('{name}', getSensorGroupHeader(group)),
       category,
       callback: () => {
-        const sm = keepTrackApi.getSensorManager();
+        const sm = getSensors();
 
-        sm.clearSecondarySensors();
-        sm.setSensor(group.name);
+        clearSecondarySensors();
+        selectSensor(group.name);
 
         SensorListPlugin.lookAtCurrentSensorIfNoSelection_(sm);
       },
@@ -260,8 +264,8 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       label: t7e('plugins.SensorListPlugin.buttons.resetSensor' as Parameters<typeof t7e>[0]),
       category,
       keywords: ['clear', 'deselect', 'sensor'],
-      isAvailable: () => keepTrackApi.getSensorManager().isSensorSelected(),
-      callback: () => keepTrackApi.getSensorManager().resetSensorSelected(),
+      isAvailable: () => getSensors().isSensorSelected(),
+      callback: () => clearSelectedSensors(),
     };
 
     return [resetCommand, ...groupCommands, ...sensorCommands, ...savedSiteCommands, ...savedSiteAddCommands];
@@ -350,36 +354,34 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       }
       const sensor = obj as DetailedSensor;
 
-      const sensorManagerInstance = keepTrackApi.getSensorManager();
+      const sensorManagerInstance = getSensors();
       // No sensor manager on mobile
 
-      sensorManagerInstance.setSensor(null, sensor.sensorId);
+      selectSensor(null, sensor.sensorId);
 
       if (sensorManagerInstance.currentSensors.length === 0) {
         throw new Error('No sensors found');
       }
-      const timeManagerInstance = keepTrackApi.getTimeManager();
-
-      keepTrackApi
-        .getMainCamera()
-        .lookAtLatLon(
-          sensorManagerInstance.currentSensors[0].lat,
-          sensorManagerInstance.currentSensors[0].lon,
-          sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO,
-          timeManagerInstance.selectedDate
-        );
+      lookAtLatLon(sensorManagerInstance.currentSensors[0].lat, sensorManagerInstance.currentSensors[0].lon, sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO);
     });
 
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, () => {
       if (!settingsManager.disableUI && settingsManager.isLoadLastSensor) {
-        keepTrackApi.getSensorManager().loadSensorJson();
+        loadSensorJson();
       }
     });
 
-    // Account sync applied a cloud-newer sensor selection: re-apply it
-    EventBus.getInstance().on(EventBusEvent.remoteSettingsApplied, (changedKeys) => {
-      if (changedKeys.includes(StorageKey.CURRENT_SENSOR)) {
-        keepTrackApi.getSensorManager().loadSensorJson();
+    // A profile switch or account sync replaced the sensor selection: re-apply it (null: no sensor selected)
+    registerAccountKeyApplier(StorageKey.CURRENT_SENSOR, (raw) => {
+      // The reset below fires the sensor events; the custom-sensor saves stay off until its deferred restore has run
+      getCapability('customSensors')?.holdSavesForRemote([StorageKey.CURRENT_SENSOR]);
+      if (raw === null) {
+        clearSecondarySensors();
+        if (getSensors().isSensorSelected()) {
+          clearSelectedSensors();
+        }
+      } else {
+        loadSensorJson(raw);
       }
     });
   }
@@ -389,7 +391,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       return;
     }
 
-    const sensorManagerInstance = keepTrackApi.getSensorManager();
+    const sensorManagerInstance = getSensors();
 
     if (sensorClick === '') {
       errorManagerInstance.debug('The menu item was clicked but the menu was not defined.');
@@ -398,26 +400,19 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
 
     // Remove any secondary sensors
-    sensorManagerInstance.clearSecondarySensors();
+    clearSecondarySensors();
 
     // if sensorClick is a name in sensorGroup then load all sensors in that group
     if (this.sensorGroups_.some((sensorGroup) => sensorGroup.name === sensorClick)) {
-      sensorManagerInstance.setSensor(sensorClick);
+      selectSensor(sensorClick);
     } else {
-      sensorManagerInstance.setSensor(sensors[`${sensorClick}`]);
+      selectSensor(sensors[`${sensorClick}`]);
     }
 
     // Deselect any satellites
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi
-          .getMainCamera()
-          .lookAtLatLon(
-            sensorManagerInstance.currentSensors[0].lat,
-            sensorManagerInstance.currentSensors[0].lon,
-            sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO,
-            keepTrackApi.getTimeManager().selectedDate
-          );
+        lookAtLatLon(sensorManagerInstance.currentSensors[0].lat, sensorManagerInstance.currentSensors[0].lon, sensorManagerInstance.currentSensors[0].zoom ?? ZoomValue.GEO);
       } catch (e) {
         // TODO: More intentional conditional statement
         errorManagerInstance.warn(t7e('plugins.SensorListPlugin.errorMsgs.cameraMoveFailed' as Parameters<typeof t7e>[0]).replace('{error}', String(e)));
@@ -536,7 +531,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
 
     if (realTarget.id === 'reset-sensor-button') {
-      keepTrackApi.getSensorManager().resetSensorSelected();
+      clearSelectedSensors();
       keepTrackApi.getSoundManager()?.play(SoundNames.MENU_BUTTON);
 
       return;
@@ -566,7 +561,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
     }
     if (FocusTarget.getInstance().primaryId <= -1) {
       try {
-        keepTrackApi.getMainCamera().lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO, keepTrackApi.getTimeManager().selectedDate);
+        lookAtLatLon(sensor.lat, sensor.lon, sensor.zoom ?? ZoomValue.GEO);
       } catch {
         // Camera not ready; the sensor is still current
       }

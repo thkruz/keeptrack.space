@@ -4,6 +4,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
+import { installLoginGateHost } from '@app/engine/plugins/login-gate-host';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { buildMissions, sortMissionsForPersona, wireMissionAutoChecks } from '@app/plugins/onboarding/checklist';
 import { OnboardingPlugin } from '@app/plugins/onboarding/onboarding';
@@ -321,14 +322,14 @@ describe('onboarding account step gating', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    KeepTrackPlugin.loginGateOpenModal = null;
+    installLoginGateHost({ openModal: null });
     document.getElementById('kt-tour-root')?.remove();
     document.body.classList.remove('user-logged-in');
     vi.restoreAllMocks();
   });
 
-  it('is skipped in OSS builds (loginGateOpenModal is null)', () => {
-    expect(KeepTrackPlugin.loginGateOpenModal).toBeNull();
+  it('is skipped in OSS builds (no sign-in modal installed)', () => {
+    expect(KeepTrackPlugin.isSignInAvailable()).toBe(false);
   });
 
   const bootPlugin = (): OnboardingPlugin => {
@@ -379,7 +380,7 @@ describe('onboarding account step gating', () => {
   };
 
   it('shows the account card at tour end; Maybe later finishes the tour and opens the drawer without overlay', () => {
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     const internal = bootPlugin() as unknown as Internal;
     const { drawerEl, overlayEl } = mountDrawer();
 
@@ -402,7 +403,7 @@ describe('onboarding account step gating', () => {
   });
 
   it('phone: the tour end defers the account card to the next visit instead of showing it (#457)', () => {
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     const internal = bootPlugin() as unknown as Internal;
     const previous = settingsManager.isMobileModeEnabled;
 
@@ -421,7 +422,7 @@ describe('onboarding account step gating', () => {
   });
 
   it('phone: the next-visit account card marks its benefit list so the phone CSS can keep it clear of the zoom buttons (#457)', () => {
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     const internal = bootPlugin() as unknown as Internal;
     const previous = settingsManager.isMobileModeEnabled;
 
@@ -439,7 +440,7 @@ describe('onboarding account step gating', () => {
   });
 
   it('signing in from the tour-end card means no second showing', () => {
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     const internal = bootPlugin() as unknown as Internal;
 
     internal.showBridge_();
@@ -467,7 +468,7 @@ describe('onboarding account step gating', () => {
   });
 
   it('a tour finished again after "Maybe later" does not show the card at tour end', () => {
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     const internal = bootPlugin() as unknown as Internal;
 
     internal.state_.accountPrompt = 'later';
@@ -480,7 +481,7 @@ describe('onboarding account step gating', () => {
 
   it('shows nothing on a visit after the second showing', () => {
     vi.useFakeTimers();
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     settingsManager.isDisableOnboarding = false;
     const internal = bootPlugin() as unknown as Internal;
 
@@ -493,7 +494,7 @@ describe('onboarding account step gating', () => {
 
   it('after "Maybe later" shows the card once more on the next visit; closing it is final', () => {
     vi.useFakeTimers();
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     settingsManager.isDisableOnboarding = false;
     const internal = bootPlugin() as unknown as Internal;
 
@@ -521,7 +522,7 @@ describe('onboarding account step gating', () => {
 
   it('drops the deferred account card when the user signed in meanwhile', () => {
     vi.useFakeTimers();
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     settingsManager.isDisableOnboarding = false;
     document.body.classList.add('user-logged-in');
     const internal = bootPlugin() as unknown as Internal;
@@ -540,7 +541,7 @@ describe('onboarding account step gating', () => {
   it('opens the login modal via the hook when available', () => {
     const openModal = vi.fn();
 
-    KeepTrackPlugin.loginGateOpenModal = openModal;
+    installLoginGateHost({ openModal: openModal });
 
     const plugin = new OnboardingPlugin();
 
@@ -585,7 +586,7 @@ describe('onboarding guided missions', () => {
     for (const fake of fakePlugins.splice(0)) {
       PluginRegistry.plugins.splice(PluginRegistry.plugins.indexOf(fake), 1);
     }
-    KeepTrackPlugin.loginGateOpenModal = null;
+    installLoginGateHost({ openModal: null });
     document.getElementById('kt-tour-root')?.remove();
     document.body.classList.remove('user-logged-in');
     vi.useRealTimers();
@@ -612,7 +613,7 @@ describe('onboarding guided missions', () => {
     const openModal = vi.fn();
     const emitSpy = vi.spyOn(EventBus.getInstance(), 'emit');
 
-    KeepTrackPlugin.loginGateOpenModal = openModal;
+    installLoginGateHost({ openModal: openModal });
     addFakePlugin('WatchlistPlugin', 'menu-watchlist', true);
 
     launch('watchlist3');
@@ -628,7 +629,7 @@ describe('onboarding guided missions', () => {
 
   it('signing in from the mission card continues into the mission', () => {
     vi.useFakeTimers();
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     addFakePlugin('WatchlistPlugin', 'menu-watchlist', true);
     const launchSpy = vi.spyOn(plugin as unknown as { launchMission_: (id: string) => void }, 'launchMission_');
 
@@ -643,7 +644,7 @@ describe('onboarding guided missions', () => {
 
   it('"Maybe later" on the mission card closes it without resuming on a later sign-in', () => {
     vi.useFakeTimers();
-    KeepTrackPlugin.loginGateOpenModal = vi.fn();
+    installLoginGateHost({ openModal: vi.fn() });
     addFakePlugin('WatchlistPlugin', 'menu-watchlist', true);
 
     launch('watchlist3');

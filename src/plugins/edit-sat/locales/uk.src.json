@@ -27,7 +27,7 @@
         "apogeeKm": "Апогей (км)",
         "perigeeKm": "Перигей (км)",
         "periodMin": "Період (хв)",
-        "scc": "SCC# супутника",
+        "scc": "NORAD ID супутника",
         "country": "Країна",
         "epochYear": "Рік епохи",
         "epochDay": "День епохи",

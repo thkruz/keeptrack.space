@@ -25,6 +25,7 @@
 import {
   EventBus,
   EventBusEvent,
+  getCatalog,
   getEl,
   getUnique,
   html,
@@ -157,7 +158,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
     const searchStr = this.findCloseObjects_();
 
     keepTrackApi.getUiManager().doSearch(searchStr);
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   protected findCloseObjects_(): string {
@@ -210,7 +211,7 @@ export class CloseObjectsPlugin extends KeepTrackPlugin {
   }
 
   protected static getValidSats_(): Satellite[] {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     // Positions come from the cruncher at simulation time; a back-filled position must use the same clock.
     const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
     const satList = <Satellite[]>[];

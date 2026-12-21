@@ -39,7 +39,11 @@ const loadWorker = (opts: { putRejects?: boolean; networkFails?: boolean; cached
     keys: () => Promise.resolve([]),
     delete: () => Promise.resolve(true),
   };
-  const fakeFetch = () => (opts.networkFails ? Promise.reject(new TypeError('offline')) : Promise.resolve(new Response('fresh', { status: 200 })));
+  // A script URL is only cached when the host says it is a script, as a real host does.
+  const fakeFetch = (req?: Request) =>
+    opts.networkFails
+      ? Promise.reject(new TypeError('offline'))
+      : Promise.resolve(new Response('fresh', { status: 200, headers: req?.url.endsWith('.js') ? { 'Content-Type': 'text/javascript' } : {} }));
 
   new Function('self', 'caches', 'fetch', SW_SOURCE)(fakeSelf, fakeCaches, fakeFetch);
 

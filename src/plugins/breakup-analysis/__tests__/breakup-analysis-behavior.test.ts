@@ -1,11 +1,13 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { BreakupAnalysis } from '@app/plugins/breakup-analysis/breakup-analysis';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SpaceObjectType } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const fakeSat = (over: Record<string, unknown> = {}) => ({
@@ -100,6 +102,49 @@ describe('BreakupAnalysis behavior', () => {
     // The info card names the launch designator next to the parent NORAD.
     expect(getEl('breakup-analysis-event-info')!.innerHTML).toContain('1999-025');
     expect(getEl('breakup-analysis-event-info')!.innerHTML).toContain("Int'l Designator");
+  });
+
+  it('an open detail view recounts the family when the catalog is reloaded', () => {
+    const catalog = ServiceLocator.getCatalogManager();
+
+    vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
+    vi.spyOn(catalog, 'numSatellites', 'get').mockReturnValue(2);
+    catalog.objectCache = [fakeSat({ sccNum: '1' }), fakeSat({ sccNum: '2' })] as never;
+    p().selectEvent_('fengyun1c');
+    const live = p().debrisResults_.length;
+
+    catalog.objectCache = [fakeSat({ sccNum: '1' })] as never;
+    vi.spyOn(catalog, 'numSatellites', 'get').mockReturnValue(1);
+    EventBus.getInstance().emit(EventBusEvent.catalogReloaded);
+
+    expect(live).toBe(2);
+    expect(p().debrisResults_).toHaveLength(1);
+  });
+
+  it('an open detail view recounts when the cruncher deactivates objects after a catalog swap', () => {
+    const catalog = ServiceLocator.getCatalogManager();
+    const sats = [fakeSat({ sccNum: '1' }), fakeSat({ sccNum: '2' })];
+
+    vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
+    vi.spyOn(catalog, 'numSatellites', 'get').mockReturnValue(2);
+    catalog.objectCache = sats as never;
+    p().selectEvent_('fengyun1c');
+    const before = p().debrisResults_.length;
+
+    (sats[1] as { active: boolean }).active = false;
+    EventBus.getInstance().emit(EventBusEvent.satellitesDeactivated);
+
+    expect(before).toBe(2);
+    expect(p().debrisResults_).toHaveLength(1);
+  });
+
+  it('a catalog reload with no detail view open does nothing', () => {
+    const sentinel = [fakeSat({ sccNum: '9' })];
+
+    p().debrisResults_ = sentinel;
+    EventBus.getInstance().emit(EventBusEvent.catalogReloaded);
+
+    expect(p().debrisResults_).toBe(sentinel);
   });
 
   it('selectEvent_ ignores an unknown event id', () => {

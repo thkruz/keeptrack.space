@@ -1,4 +1,5 @@
 import {
+  applySettingsEach,
   EventBus,
   EventBusEvent,
   getEl,
@@ -12,10 +13,14 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
+  notifyObjectFilterChanged,
   SoundNames,
+  settingsManager,
   showEl,
   TOP_RIGHT_NAV_ID,
   t7e,
+  updateDisplaySettings,
+  updateFilterSettings,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager } from '@keeptrack/plugin-api/storage';
 // Bundled (not a string path): the build does not copy public/img/help into dist, so a plain
@@ -72,6 +77,8 @@ declare module '@app/engine/core/interfaces' {
 export type { FilterPluginSettings };
 
 export class FilterMenuPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['top-menu-filter-li', 'top-menu-filter-btn', 'top-menu-filter-btn-icon'];
+
   readonly id = 'FilterMenuPlugin';
   dependencies_ = ['TopMenu'];
 
@@ -415,9 +422,14 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
   private loadSettings_(): void {
     const persistence = PersistenceManager.getInstance();
 
+    const stored: Record<string, boolean | undefined> = {};
+
+    // A key with nothing stored (first visit, or a filter added since the last save) keeps its default; one bad
+    // entry is skipped with a warning and the rest still load.
     for (const [key, storageKey] of Object.entries(FILTER_STORAGE_MAP)) {
-      settingsManager.filter[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
+      stored[key] = persistence.checkIfEnabled(storageKey, settingsManager.filter[key]);
     }
+    applySettingsEach(updateFilterSettings, stored, 'FilterMenu loadSettings');
   }
 
   /**
@@ -445,7 +457,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
    * sync. Unconditional - used for load/reset seeding.
    */
   private writeFilterValue_(filterId: string, checked: boolean): void {
-    settingsManager.filter[filterId] = checked;
+    updateFilterSettings({ [filterId]: checked });
 
     const checkbox = getEl(`filter-${filterId}`, true) as HTMLInputElement | null;
 
@@ -455,9 +467,9 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
 
     // Bridge ground-site toggles to existing settings flags.
     if (filterId === 'groundSensors') {
-      settingsManager.isDisableSensors = !checked;
+      updateDisplaySettings({ isDisableSensors: !checked });
     } else if (filterId === 'launchFacilities') {
-      settingsManager.isDisableLaunchSites = !checked;
+      updateDisplaySettings({ isDisableLaunchSites: !checked });
     }
   }
 
@@ -519,7 +531,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
     this.saveSettings_();
     this.updateFilterUI_();
     // Briefing step: a filter was changed (no catalog subject, matched by order and time)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 
   private onSearchInput_(e: Event): void {
@@ -584,7 +596,7 @@ export class FilterMenuPlugin extends KeepTrackPlugin {
       showEl('top-menu-filter-li');
     }
 
-    EventBus.getInstance().emit(EventBusEvent.filterChanged);
+    notifyObjectFilterChanged();
   }
 
   checkIfDefaults(): boolean {

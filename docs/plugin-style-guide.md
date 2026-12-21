@@ -4,8 +4,9 @@ This guide is for people who write a KeepTrack plugin. It tells you how to name 
 files, which imports to use and how to keep a plugin safe, translated and tested. A plugin that follows it
 needs few changes when it is reviewed.
 
-The worked example is **Most Tracked** ([`src/plugins/most-tracked/`](../src/plugins/most-tracked/)). Every
-import in it comes from `@keeptrack/plugin-api`, so you can copy its structure. For the API itself, see
+The worked example is **Most Tracked** ([`src/plugins/most-tracked/`](../src/plugins/most-tracked/)). Its source
+and unit tests import only from `@keeptrack/plugin-api` (and its `catalog` and `testing` subpaths) and its own files, so you
+can copy its structure. Its Playwright spec imports the host's `@test/e2e/*` fixtures, which community plugins do not have. For the API itself, see
 [plugin-api.md](plugin-api.md). To move a plugin from API 1.x, see [plugin-api-migration.md](plugin-api-migration.md).
 
 ## Start from the scaffold

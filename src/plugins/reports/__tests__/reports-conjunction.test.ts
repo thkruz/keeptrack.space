@@ -6,10 +6,11 @@ import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import { ReportsPlugin } from '@app/plugins/reports/reports';
 import { ScreeningRunInput } from '@app/plugins/reports/screening-diff';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Satellite, TleLine1, TleLine2 } from '@ootk/src/main';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Satellite, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
 
 const l = (key: string): string => t7e(`plugins.ReportsPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -103,10 +104,12 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
 
     it('enables the Maneuver Report only for an analyst satellite', () => {
       select(primary);
+      expect(btn('maneuver-report').hidden).toBe(true);
       expect(btn('maneuver-report').disabled).toBe(true);
       expect(btn('maneuver-report').getAttribute('kt-tooltip')).toBe(l('reasons.selectAnalyst'));
 
       select(analyst);
+      expect(btn('maneuver-report').hidden).toBe(false);
       expect(btn('maneuver-report').disabled).toBe(false);
     });
 
@@ -195,6 +198,7 @@ describe('ReportsPlugin conjunction and maneuver reports', () => {
       };
 
       PluginRegistry.addPlugin(fakeManeuver as never);
+      provideCapability('ManeuverPlugin', 'burnHistory', { getBurnChain: fakeManeuver.getBurnChain });
       const burns = p().readBurnHistory_('90000');
 
       expect(burns).toEqual([{ epochIso: '2022-08-09T20:00:00.000Z', frame: 'ric', inputDeltaVMs: [0, 0.05, 0], magnitudeMs: 0.05, source: 'manual', label: null }]);

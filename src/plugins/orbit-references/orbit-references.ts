@@ -1,6 +1,21 @@
-import { EventBus, EventBusEvent, FocusTarget, getEl, hideEl, html, KeepTrackPlugin, keepTrackApi, showEl, t7e } from '@keeptrack/plugin-api';
+import {
+  ANALYST_START_ID,
+  addAnalystObject,
+  EventBus,
+  EventBusEvent,
+  FocusTarget,
+  getCatalog,
+  getEl,
+  hideEl,
+  html,
+  KeepTrackPlugin,
+  keepTrackApi,
+  settingsManager,
+  showEl,
+  t7e,
+} from '@keeptrack/plugin-api';
 import type { StringifiedNumber } from '@keeptrack/plugin-api/analysis';
-import { AnalystSlotReservations, CatalogManager } from '@keeptrack/plugin-api/catalog';
+import { AnalystSlotReservations } from '@keeptrack/plugin-api/catalog';
 import { BaseObject, FormatTle, Satellite, Tle } from 'ootk';
 
 export class OrbitReferences extends KeepTrackPlugin {
@@ -62,7 +77,7 @@ export class OrbitReferences extends KeepTrackPlugin {
   }
 
   orbitReferencesLinkClick() {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
 
     // Determine which satellite is selected
     const sat = catalogManagerInstance.getSat(FocusTarget.getInstance().primaryId);
@@ -94,7 +109,7 @@ export class OrbitReferences extends KeepTrackPlugin {
     for (let i = 0; i < settingsManager.maxAnalystSats; i++) {
       const meana = j.toFixed(4).padStart(8, '0') as StringifiedNumber;
       // Get the next available ID
-      const a5 = Tle.convert6DigitToA5((CatalogManager.ANALYST_START_ID + i).toString().padStart(5, '0'));
+      const a5 = Tle.convert6DigitToA5((ANALYST_START_ID + i).toString().padStart(5, '0'));
       const id = catalogManagerInstance.sccNum2Id(a5);
 
       // Skip slots that do not resolve, are reserved by another object (a New Launch trajectory),
@@ -105,7 +120,7 @@ export class OrbitReferences extends KeepTrackPlugin {
       }
 
       const { tle1, tle2 } = FormatTle.createTle({ sat, inc, meanmo, rasc, argPe, meana, ecen, epochyr, epochday, intl, scc });
-      const analystSat = catalogManagerInstance.addAnalystSat(tle1, tle2, id, a5);
+      const analystSat = addAnalystObject({ id, tle1, tle2, sccNum: a5 });
 
       if (analystSat) {
         this.references_.set(id, analystSat);
@@ -124,6 +139,6 @@ export class OrbitReferences extends KeepTrackPlugin {
     uiManagerInstance.doSearch(searchStr);
 
     this.isReferenceSatsActive = true;
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+    this.scope_.reportAction();
   }
 }

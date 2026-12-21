@@ -1,10 +1,12 @@
-import { EventBus, EventBusEvent, getEl, html, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
+import { EventBus, EventBusEvent, getEl, html, jumpToTime, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
 import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
 import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
 import { Satellite, Sun } from 'ootk';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['time-slider-container', 'time-slider-container-slider', 'time-slider-bands'];
+
   readonly id = 'TimeSlider';
   dependencies_ = ['ScenarioManagementPlugin', 'TopMenu'];
   optionalDependencies_ = [];
@@ -286,15 +288,11 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
+    // jumpToTime moves the clock and raises updateDateTime itself
+    jumpToTime(newDate.getTime());
   }
 
   private sliderWithBounds(value: number) {
-    const timeManager = keepTrackApi.getTimeManager();
-
     const minPosition = this.scenario!.startTime as Date;
     const maxPosition = this.scenario!.endTime as Date;
     const differenceInMs = maxPosition.getTime() - minPosition.getTime();
@@ -305,10 +303,8 @@ export class TimeSlider extends KeepTrackPlugin {
     if (!userActionGate.allowTime({ timeMs: newDate.getTime() })) {
       return;
     }
-    timeManager.changeSimulationTime(newDate.getTime());
-
-    // Notify other components of the time change
-    EventBus.getInstance().emit(EventBusEvent.updateDateTime, newDate);
+    // jumpToTime moves the clock and raises updateDateTime itself
+    jumpToTime(newDate.getTime());
   }
 
   updateSliderPosition() {
@@ -386,7 +382,7 @@ export class TimeSlider extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     TimeSlider: TimeSlider;
   }

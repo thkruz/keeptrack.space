@@ -3,7 +3,35 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-import { LineManager } from '../line-manager';
+
+/**
+ * The draw state a line reads from the line pass (the line manager provides it). Lines draw only inside that pass, so
+ * a custom line subclass types its `draw` parameter with this instead of the line manager.
+ */
+export interface LineDrawContext {
+  readonly uniforms_: Readonly<Record<'u_color' | 'worldOffset' | 'u_ecfMode' | 'u_anchorMode', WebGLUniformLocation>>;
+  readonly attribs: { readonly a_position: { readonly location: number } };
+  readonly passWorldOffset: readonly [number, number, number];
+  readonly cameraAnchorWorldOffset: readonly [number, number, number];
+}
+
+/** What the line overlay exposes of a line outside the renderer: no drawing code, GL context or buffers. */
+export interface LineHandleDescription {
+  kind: string;
+  detail?: string;
+}
+
+/** A line the host draws, as events and the plugin API show it. The renderer's `Line` class implements it. */
+export interface LineHandle {
+  readonly isCameraAnchored: boolean;
+  readonly isGarbage: boolean;
+  opacity: number;
+  readonly referenceFrame: 'TEME' | 'J2000';
+  /** Takes this line off the screen; the host drops it at the next frame. Only the line's own handle does this. */
+  remove(): void;
+  getDescription(): LineHandleDescription;
+  update(): void;
+}
 
 export type LineColor = (typeof LineColors)[keyof typeof LineColors] | vec4;
 
@@ -36,7 +64,7 @@ export const LineColors = {
  *
  * It requires a precompiled shader program and its attributes to work.
  */
-export abstract class Line {
+export abstract class Line implements LineHandle {
   protected readonly vertBuf_: WebGLBuffer;
   protected color_: vec4;
   protected isDraw_ = true;
@@ -55,6 +83,11 @@ export abstract class Line {
    */
   opacity = 1;
 
+  /** Takes this line off the screen; the host drops it at the next frame. */
+  remove(): void {
+    this.isGarbage = true;
+  }
+
   constructor(dataPoints = 2) {
     const gl = ServiceLocator.getRenderer().gl;
 
@@ -65,7 +98,7 @@ export abstract class Line {
   /**
    * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
    */
-  draw(gl: WebGL2RenderingContext, lineManager: LineManager): void {
+  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
     if (!this.isDraw_) {
       return;
     }

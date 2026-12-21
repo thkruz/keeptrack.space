@@ -1,5 +1,6 @@
 import { GroupType, ObjectGroup } from '@app/app/data/object-group';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { getSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
@@ -10,8 +11,8 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { KeyboardComponent } from '@app/engine/plugins/components/keyboard/keyboard-component';
 import { canOpenCommandPalette, ICommandPaletteOpener, IKeyboardShortcut } from '@app/engine/plugins/core/plugin-capabilities';
+import { TOP_SEARCH_RESULT_ID } from '@app/engine/plugins/top-menu-plugin';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { settingsManager } from '@app/settings/settings';
 import { BaseObject, Satellite, SpaceObjectType, Star, ZoomValue } from '@ootk/src/main';
 import searchPng from '@public/img/icons/search.png';
@@ -23,10 +24,10 @@ import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { escapeHtml } from '../../engine/utils/escape-html';
 import { getEl } from '../../engine/utils/get-el';
 import { slideInDown, slideOutUp } from '../../engine/utils/slide';
-import { TopMenu } from '../../plugins/top-menu/top-menu';
 import { CatalogManager } from '../data/catalog-manager';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
 import { getSearchAlias, isNeverDecayed, runNumOnlySearch, runRegularSearch } from './search-query';
+import { addTopMenuNavItem } from './top-menu-nav';
 
 export interface SearchResult {
   id: number; // Catalog Index
@@ -136,7 +137,7 @@ export class SearchManager {
     const uiWrapper = getEl('ui-wrapper');
     const searchResults = document.createElement('div');
 
-    searchResults.id = TopMenu.SEARCH_RESULT_ID;
+    searchResults.id = TOP_SEARCH_RESULT_ID;
     uiWrapper!.prepend(searchResults);
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.addListeners_.bind(this));
@@ -205,8 +206,8 @@ export class SearchManager {
   }
 
   private setupTopMenu_() {
-    // This needs to happen immediately so the sound button is in the menu
-    PluginRegistry.getPlugin(TopMenu)?.navItems.push({
+    // Registered before the top menu draws its nav list (uiManagerInit); shown only when a top menu is loaded.
+    addTopMenuNavItem({
       id: 'search-btn',
       order: 5,
       class: 'top-menu-icons__blue-img',
@@ -692,17 +693,6 @@ export class SearchManager {
       throw new Error('No sat data loaded! Check if TLEs are corrupted!');
     }
 
-    if (searchString.length === 0) {
-      settingsManager.lastSearch = '';
-      settingsManager.lastSearchResults = [];
-      dotsManagerInstance.updateSizeBuffer(catalogManagerInstance.objectCache.length);
-      (<HTMLInputElement>getEl('search')).value = '';
-      this.hideResults();
-      EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
-
-      return;
-    }
-
     const searchDom = <HTMLInputElement>getEl('search');
 
     if (searchDom) {
@@ -762,8 +752,7 @@ export class SearchManager {
   private resetEmptySearch_(searchString: string): void {
     const emptiedDom = getEl('search', true) as HTMLInputElement | null;
 
-    // A list of only blank tokens must not linger in the box.
-    if (emptiedDom && emptiedDom.value.trim().replace(/,/gu, '') === '') {
+    if (emptiedDom) {
       emptiedDom.value = '';
     }
     this.lastMissToasted_ = '';
@@ -957,12 +946,7 @@ export class SearchManager {
 
   /** Keeps the info box positioned, slides the list in once, and folds the phone drawer away. */
   private showResultsList_() {
-    const satInfoboxDom = getEl('sat-infobox', true);
-    const satInfoBoxPlugin = PluginRegistry.getPlugin(SatInfoBox);
-
-    if (satInfoBoxPlugin && satInfoboxDom) {
-      satInfoBoxPlugin.initPosition(satInfoboxDom, false);
-    }
+    getSatInfoBoxHost()?.repositionForSearchResults();
 
     if (!settingsManager.isEmbedMode && !this.isResultsOpen) {
       const searchResultsEl = getEl('search-results', true);

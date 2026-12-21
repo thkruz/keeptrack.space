@@ -7,9 +7,9 @@ import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import * as colorbox from '@app/engine/utils/colorbox';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
 import { ViewInfoRmbPlugin } from '@app/plugins/view-info-rmb/view-info-rmb';
-import { Satellite } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
+import { Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 describe('ViewInfoRmbPlugin', () => {

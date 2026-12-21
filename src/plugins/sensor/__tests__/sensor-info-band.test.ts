@@ -1,7 +1,7 @@
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SensorInfoPlugin } from '@app/plugins/sensor/sensor-info-plugin';
-import { SpaceObjectType } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
+import { SpaceObjectType } from 'ootk';
 
 // writeBand_ / writeBeamwidth_ are private statics - reach them through a cast.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

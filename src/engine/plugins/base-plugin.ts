@@ -11,9 +11,9 @@ import downloadPng from '@public/img/icons/download.png';
 import helpPng from '@public/img/icons/help.png';
 import leftPanelClosePng from '@public/img/icons/left-panel-close.png';
 import settingsPng from '@public/img/icons/settings.png';
-import Module from 'module';
-import { FeatureProviders } from '../core/feature-providers';
+import { FeatureProviders, type FeatureProvidersSnapshot } from '../core/feature-providers';
 import { FocusTarget } from '../core/focus-target';
+import { KeyboardShortcutRegistry } from '../core/keyboard-shortcut-registry';
 import { PluginRegistry } from '../core/plugin-registry';
 import { ServiceLocator } from '../core/service-locator';
 import { bindShortcutTooltip, getPluginShortcutText } from '../core/shortcut-hints';
@@ -31,7 +31,10 @@ import { BottomIconComponent } from './components/bottom-icon/bottom-icon-compon
 import { ContextMenuComponent } from './components/context-menu/context-menu-component';
 import { HelpComponent } from './components/help/help-component';
 import { KeyboardComponent } from './components/keyboard/keyboard-component';
-import type { PluginApiMap, PluginId } from './plugin-api-map';
+import { holdsCurrentLoginGateToken, isSignInModalAvailable, requestSignInModal } from './login-gate-host';
+import { isCommunityPlugin, isPluginLoginRequired, recordPluginOrigin } from './plugin-access';
+import type { PluginId, PluginOf } from './plugin-api-map';
+import { mintPluginScope, PluginScope } from './plugin-scope';
 
 export { default as fileExcelPng } from '@public/img/icons/file-excel.png';
 
@@ -52,12 +55,6 @@ import {
   ISecondaryMenuConfig,
   UtilityGroup,
 } from './core/plugin-capabilities';
-
-/**
- * Symbol-keyed property for the login gate token.
- * Not enumerable — resistant to Object.keys() and devtools property listing.
- */
-const LOGIN_GATE_KEY = Symbol('loginGate');
 
 export interface ClickDragOptions {
   leftOffset?: number;
@@ -83,6 +80,46 @@ export interface SideMenuSettingsOptions {
    */
   zIndex: number;
 }
+
+/** The members the help resolver reads; the class keeps them private or protected. */
+interface HelpCandidate_ {
+  isMenuButtonActive: boolean;
+  hasHelp_: boolean;
+  helpRole: KeepTrackPlugin['helpRole'];
+  sideMenuElementName: string;
+  utilityGroup: UtilityGroup | null;
+}
+
+/**
+ * Module-private (never on the public class): picks the single plugin that answers a help request (Shift+F1), or null
+ * when the general KeepTrack help should be shown instead (see AdviceManager). Only active plugins that registered help
+ * are candidates, in this order:
+ * 1. a plugin whose side menu is open;
+ * 2. an active overlay (`helpRole: 'view'`, or a plain toggle with no utility group);
+ * 3. an active camera/view mode (Flat Map, Polar View, Astronomy, Planetarium, ...).
+ *
+ * Layer and settings toggles stay "active" for as long as the layer is on, so they never answer by default.
+ */
+const resolveHelpTarget_ = (): KeepTrackPlugin | null => {
+  const candidates = PluginRegistry.plugins.filter((p) => {
+    const c = p as unknown as HelpCandidate_;
+
+    return c.isMenuButtonActive && c.hasHelp_ && c.helpRole !== 'none';
+  });
+  const as_ = (p: KeepTrackPlugin): HelpCandidate_ => p as unknown as HelpCandidate_;
+  const isOverlay = (p: KeepTrackPlugin): boolean => {
+    const c = as_(p);
+
+    return c.helpRole === 'view' || (c.helpRole === 'auto' && !c.sideMenuElementName && c.utilityGroup === null);
+  };
+
+  return (
+    candidates.find((p) => as_(p).helpRole === 'auto' && Boolean(as_(p).sideMenuElementName)) ??
+    candidates.find(isOverlay) ??
+    candidates.find((p) => as_(p).helpRole === 'auto' && !as_(p).sideMenuElementName && as_(p).utilityGroup === UtilityGroup.CAMERA_MODE) ??
+    null
+  );
+};
 
 /**
  * Represents a plugin for KeepTrack.
@@ -198,7 +235,7 @@ export abstract class KeepTrackPlugin {
 
   /**
    * How this plugin takes part in answering a help request (Shift+F1). See
-   * {@link KeepTrackPlugin.resolveHelpTarget}.
+   * the help resolution (the single plugin whose menu or view is active).
    *
    * - `'auto'` (default): a side-menu plugin answers while its menu is open. A camera/view mode
    *   (or a plain toggle with its own UI) answers while active and no side menu is open. Layer and
@@ -247,7 +284,7 @@ export abstract class KeepTrackPlugin {
   /**
    * The image to use for the bottom icon.
    */
-  bottomIconImg: Module;
+  bottomIconImg: string;
 
   /**
    * The callback to run when the bottom icon is clicked.
@@ -374,43 +411,34 @@ export abstract class KeepTrackPlugin {
   // ============================================================================
 
   /**
-   * Whether this plugin requires login to use.
-   * Set by PluginManager when loading a gated pro plugin.
+   * Whether this plugin requires login to use. Read-only: the host decides when it loads a gated first-party plugin
+   * (the manifest descriptor); plugin code cannot write it, and the gate itself reads the host record, not this member.
    */
-  isLoginRequired = false;
+  get isLoginRequired(): boolean {
+    return isPluginLoginRequired(this);
+  }
 
-  /**
-   * Symbol-keyed rotating token slot. Set by LoginGateService via setLoginGateToken().
-   * Not visible in Object.keys(), for...in, or devtools property list.
-   */
-  private [LOGIN_GATE_KEY]: string | null = null;
+  /** Asks the host to show the sign-in modal. Does nothing when the build has no account plugin. */
+  static requestSignIn(): void {
+    requestSignInModal();
+  }
 
-  /**
-   * Callback provided by LoginGateService (pro-only) to get the current valid token.
-   * null in OSS builds where LoginGateService does not exist.
-   */
-  static loginGateTokenProvider: (() => string | null) | null = null;
-
-  /**
-   * Callback provided by LoginGateService (pro-only) to open the login modal.
-   * null in OSS builds where ModalLogin does not exist.
-   */
-  static loginGateOpenModal: (() => void) | null = null;
-
-  /**
-   * Sets the login gate token on a plugin instance. Called by LoginGateService
-   * to distribute or clear rotating tokens.
-   */
-  static setLoginGateToken(plugin: KeepTrackPlugin, token: string | null): void {
-    plugin[LOGIN_GATE_KEY] = token;
+  /** True when the host can show a sign-in modal (an account plugin is present). */
+  static isSignInAvailable(): boolean {
+    return isSignInModalAvailable();
   }
 
   /**
-   * Checks whether the login gate allows this plugin to be used.
-   * Returns true if the plugin is not gated or if the token matches.
+   * Read-only answer for "may this plugin's gated content be used right now". True when the plugin is not gated, the gate is
+   * bypassed, or the host has issued this instance its current token. A plugin cannot issue or forge a token.
    */
-  isLoginGateValid_(): boolean {
-    if (!this.isLoginRequired) {
+  isGateOpen(): boolean {
+    return this.isLoginGateValid_();
+  }
+
+  /** Gate check. Subclasses may add conditions and call `super`; callers outside the class use {@link isGateOpen}. */
+  protected isLoginGateValid_(): boolean {
+    if (!isPluginLoginRequired(this)) {
       return true;
     }
 
@@ -418,13 +446,7 @@ export abstract class KeepTrackPlugin {
       return true;
     }
 
-    const expectedToken = KeepTrackPlugin.loginGateTokenProvider?.() ?? null;
-
-    if (!expectedToken) {
-      return false;
-    }
-
-    return this[LOGIN_GATE_KEY] === expectedToken;
+    return holdsCurrentLoginGateToken(this);
   }
 
   // ============================================================================
@@ -463,9 +485,128 @@ export abstract class KeepTrackPlugin {
    * @param pluginName The name of the plugin.
    */
   constructor() {
+    recordPluginOrigin(this, new.target);
     this.isJsAdded = false;
     this.isHtmlAdded = false;
     this.isMenuButtonActive = false;
+  }
+
+  /**
+   * Ids of DOM elements this plugin inserts outside its own menus (top-bar buttons, overlays, panels, popovers).
+   * {@link destroy} removes each one, and the listeners attached to it go with it. Subclasses override the field:
+   * `protected override readonly ownedElementIds_ = ['my-overlay'];`. An id whose element does not exist is skipped.
+   */
+  protected readonly ownedElementIds_: readonly string[] = [];
+
+  private scope__: PluginScope | null = null;
+  private isDestroyed_ = false;
+  private providersBeforeInit_: FeatureProvidersSnapshot | null = null;
+  private providersAfterInit_: FeatureProvidersSnapshot | null = null;
+
+  /**
+   * This plugin's disposal scope. Event subscriptions, DOM listeners, timers, intervals, animation frames and any
+   * other handle registered through it are released when the plugin is destroyed. Created on first use.
+   */
+  protected get scope_(): PluginScope {
+    this.scope__ ??= mintPluginScope(this.id, isCommunityPlugin(this), this);
+
+    return this.scope__;
+  }
+
+  /** True after {@link destroy} ran. A destroyed plugin is out of the registry and cannot be initialized again. */
+  get isDestroyed(): boolean {
+    return this.isDestroyed_;
+  }
+
+  /**
+   * Teardown hook: release what the plugin created outside its {@link scope_} (GPU buffers, meshes, workers,
+   * charts, caches, globals it patched). Runs once, from {@link destroy}, before the scope is disposed, so the
+   * plugin's subscriptions are still live while it runs. Override it; do not override {@link destroy}.
+   */
+  protected onDestroy(): void {
+    // Nothing to release by default.
+  }
+
+  /**
+   * Destroys the plugin. The host calls this (`PluginRegistry.destroyPlugin(id)`); plugins do not call it on
+   * themselves. In order: closes its open menu, runs {@link onDestroy}, disposes {@link scope_}, drops every
+   * EventBus listener registered while the plugin's own code ran (init and its listeners), removes its bottom icon,
+   * utility icon, side menu, secondary menu and context-menu entries, unregisters its keyboard shortcuts, releases
+   * the feature-provider slots its init set, and removes it from the registry. Safe to call twice; a step that
+   * throws is reported and the remaining steps still run.
+   */
+  destroy(): void {
+    if (this.isDestroyed_) {
+      return;
+    }
+    this.isDestroyed_ = true;
+
+    const failures: unknown[] = [];
+    const attempt = (step: () => void): void => {
+      try {
+        step();
+      } catch (e) {
+        failures.push(e);
+      }
+    };
+
+    if (this.isMenuButtonActive) {
+      attempt(() => this.hideSideMenus());
+    }
+    attempt(() => this.onDestroy());
+    attempt(() => this.scope_.dispose());
+    attempt(() => EventBus.getInstance().disposeOwner(this.id));
+    attempt(() => this.removeOwnUi_());
+    attempt(() => KeyboardShortcutRegistry.unregisterPlugin(this.id));
+    attempt(() => {
+      if (this.providersBeforeInit_ && this.providersAfterInit_) {
+        FeatureProviders.release(this.providersBeforeInit_, this.providersAfterInit_);
+      }
+    });
+    PluginRegistry.removePlugin(this);
+
+    for (const e of failures) {
+      errorManagerInstance.warn(`${this.id} teardown: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** Removes the DOM and menu bookkeeping the base class created for this plugin. */
+  private removeOwnUi_(): void {
+    this.bottomIconComponent_?.destroy();
+    this.contextMenuComponent_?.destroy();
+    this.helpComponent_?.destroy();
+    this.keyboardComponent_?.destroy();
+
+    const ids = [
+      this.bottomIconElementName,
+      `${this.id}-utility-icon`,
+      this.sideMenuElementName,
+      this.sideMenuElementName ? `${this.sideMenuElementName}-secondary` : '',
+      this.rmbL1ElementName,
+      this.rmbL2ElementName,
+      ...this.ownedElementIds_,
+    ];
+    for (const id of ids) {
+      if (id) {
+        getEl(id, true)?.remove();
+      }
+    }
+
+    for (const menuIds of Object.values(KeepTrackPlugin.registeredMenus) as string[][]) {
+      const index = menuIds.indexOf(this.bottomIconElementName);
+
+      if (index >= 0) {
+        menuIds.splice(index, 1);
+      }
+    }
+
+    if (this.rmbL1ElementName) {
+      const inputManager = ServiceLocator.getInputManager();
+
+      if (inputManager) {
+        inputManager.rmbMenuItems = inputManager.rmbMenuItems.filter((item) => item.elementIdL1 !== this.rmbL1ElementName);
+      }
+    }
   }
 
   /**
@@ -473,10 +614,18 @@ export abstract class KeepTrackPlugin {
    * @returns {void}
    * @throws {Error} If any of the dependencies are not loaded.
    */
+  /** Community plugins never get another plugin's live instance: they use the public views and commands. */
+  private assertFirstPartyCaller_(id: string): void {
+    if (isCommunityPlugin(this)) {
+      throw new Error(`${this.id} cannot reach ${id}: only first-party plugins reach other plugins. Use the read-only views and commands of @keeptrack/plugin-api.`);
+    }
+  }
+
   /**
    * Returns a required plugin by id. Throws if the id is missing from `dependencies_` or the plugin is not loaded.
    */
-  protected requirePlugin_<K extends PluginId>(id: K): PluginApiMap[K] {
+  protected requirePlugin_<K extends PluginId>(id: K): PluginOf<K> {
+    this.assertFirstPartyCaller_(id);
     if (!this.dependencies_.includes(id)) {
       throw new Error(`${this.id} uses ${id} without listing it in dependencies_.`);
     }
@@ -487,19 +636,20 @@ export abstract class KeepTrackPlugin {
       throw new Error(`${this.id} requires ${id}, which is not loaded.`);
     }
 
-    return plugin as unknown as PluginApiMap[K];
+    return plugin as unknown as PluginOf<K>;
   }
 
   /**
    * Returns an optional plugin by id, or `null` when it is not loaded. Look it up at use time; do not cache it.
    * Throws if the id is in neither `optionalDependencies_` nor `dependencies_`.
    */
-  protected optionalPlugin_<K extends PluginId>(id: K): PluginApiMap[K] | null {
+  protected optionalPlugin_<K extends PluginId>(id: K): PluginOf<K> | null {
+    this.assertFirstPartyCaller_(id);
     if (!this.optionalDependencies_.includes(id) && !this.dependencies_.includes(id)) {
       throw new Error(`${this.id} uses ${id} without listing it in optionalDependencies_.`);
     }
 
-    return (PluginRegistry.getPluginById(id) as unknown as PluginApiMap[K] | null) ?? null;
+    return (PluginRegistry.getPluginById(id) as unknown as PluginOf<K> | null) ?? null;
   }
 
   checkDependencies(): void {
@@ -515,8 +665,21 @@ export abstract class KeepTrackPlugin {
    * @returns void
    */
   init(): void {
+    // Stamp every EventBus registration made during init with this plugin's id, so destroy() can release them.
+    EventBus.getInstance().runAs(this.id ?? null, () => this.initAsOwner_());
+  }
+
+  private initAsOwner_(): void {
+    if (this.isDestroyed_) {
+      throw new Error(`${this.id} was destroyed; create a new instance instead.`);
+    }
     if (this.isInitialized_) {
       throw new Error(`${this.id} is already initialized.`);
+    }
+
+    // A second plugin under a registered id is refused before it registers anything (DOM, listeners, shortcuts, capabilities).
+    if (PluginRegistry.getPluginById(this.id)) {
+      throw new Error(`Plugin with id ${this.id} is already registered.`);
     }
 
     const pluginConfig = settingsManager.plugins[this.id];
@@ -549,9 +712,13 @@ export abstract class KeepTrackPlugin {
       PluginRegistry.addPlugin(this);
     } catch (e) {
       FeatureProviders.restore(providersBefore);
+      // Whatever this instance registered through its scope (listeners, capabilities, timers) goes with the failed init.
+      this.scope__?.dispose();
       throw e;
     }
 
+    this.providersBeforeInit_ = providersBefore;
+    this.providersAfterInit_ = FeatureProviders.snapshot();
     this.isInitialized_ = true;
   }
 
@@ -703,12 +870,12 @@ export abstract class KeepTrackPlugin {
     this.keyboardComponent_ = new KeyboardComponent(
       this.id,
       shortcuts,
-      this.isLoginRequired ? () => this.isLoginGateValid_() : undefined,
-      this.isLoginRequired
+      isPluginLoginRequired(this) ? () => this.isGateOpen() : undefined,
+      isPluginLoginRequired(this)
         ? () => {
             errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
             this.shakeBottomIcon();
-            KeepTrackPlugin.loginGateOpenModal?.();
+            KeepTrackPlugin.requestSignIn();
           }
         : undefined
     );
@@ -760,7 +927,7 @@ export abstract class KeepTrackPlugin {
     // Sync with legacy properties for backwards compatibility
     this.bottomIconElementName = config.elementName;
     this.bottomIconLabel = config.label;
-    this.bottomIconImg = config.image as unknown as Module;
+    this.bottomIconImg = config.image as unknown as string;
     this.isIconDisabledOnLoad = config.isDisabledOnLoad ?? this.isIconDisabledOnLoad;
     if (config.menuMode) {
       this.menuMode = config.menuMode;
@@ -1329,7 +1496,7 @@ export abstract class KeepTrackPlugin {
    * Registers a callback function to add the bottom icon element to the bottom menu.
    * @param icon The icon to add to the bottom menu.
    */
-  addBottomIcon(icon: Module, isDisabled = false): void {
+  addBottomIcon(icon: string, isDisabled = false): void {
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       const button = document.createElement('div');
 
@@ -1340,7 +1507,7 @@ export abstract class KeepTrackPlugin {
       if (isDisabled) {
         button.classList.add('bmenu-item-disabled');
       }
-      if (this.isLoginRequired) {
+      if (isPluginLoginRequired(this)) {
         button.dataset.proGated = '';
         if (!settingsManager.isDisableLoginGate) {
           button.classList.add('bmenu-item-pro');
@@ -1373,7 +1540,7 @@ export abstract class KeepTrackPlugin {
    * Adds a utility panel icon for this plugin.
    * The icon uses the same click flow as the bottom icon (emits bottomMenuClick).
    */
-  addUtilityIcon(icon: Module, isDisabled = false): void {
+  addUtilityIcon(icon: string, isDisabled = false): void {
     EventBus.getInstance().on(EventBusEvent.uiManagerInit, () => {
       // In drawer mode the PluginDrawer creates its own utility icons with this ID
       if (document.body.classList.contains('drawer-mode')) {
@@ -1392,7 +1559,7 @@ export abstract class KeepTrackPlugin {
   /**
    * Build the utility panel icon element for this plugin, with its click handler attached.
    */
-  private createUtilityIconItem_(icon: Module, isDisabled: boolean): HTMLDivElement {
+  private createUtilityIconItem_(icon: string, isDisabled: boolean): HTMLDivElement {
     const item = document.createElement('div');
 
     item.id = `${this.id}-utility-icon`;
@@ -1401,7 +1568,7 @@ export abstract class KeepTrackPlugin {
     if (isDisabled) {
       item.classList.add('bmenu-item-disabled');
     }
-    if (this.isLoginRequired) {
+    if (isPluginLoginRequired(this)) {
       item.dataset.proGated = '';
       if (!settingsManager.isDisableLoginGate) {
         item.classList.add('bmenu-item-pro');
@@ -1854,7 +2021,7 @@ export abstract class KeepTrackPlugin {
    */
   private activateFromBottomIconClick_(): boolean {
     // Check login gate before any other activation logic
-    if (this.isLoginRequired && !this.isLoginGateValid_()) {
+    if (isPluginLoginRequired(this) && !this.isGateOpen()) {
       this.rejectLoginGate_();
 
       return false;
@@ -1873,10 +2040,24 @@ export abstract class KeepTrackPlugin {
     return true;
   }
 
+  /**
+   * Login gate check for entry points that bypass the bottom icon (keyboard shortcut redirects, palette commands of another plugin).
+   * Returns true when the plugin may be used; otherwise warns, shakes the icon and opens the login modal, as a click on the icon does.
+   */
+  enforceLoginGate(): boolean {
+    if (this.isLoginRequired && !this.isLoginGateValid_()) {
+      this.rejectLoginGate_();
+
+      return false;
+    }
+
+    return true;
+  }
+
   private rejectLoginGate_(): void {
     errorManagerInstance.warn(t7e('errorMsgs.LoginRequired' as TranslationKey) ?? 'This feature requires login. Please sign in to continue.', true);
     this.shakeBottomIcon();
-    KeepTrackPlugin.loginGateOpenModal?.();
+    KeepTrackPlugin.requestSignIn();
   }
 
   private verifyRequiredSelections_(): boolean {
@@ -2026,7 +2207,7 @@ export abstract class KeepTrackPlugin {
           }
           // Usage signal for telemetry: a form submit means the tool was actually
           // run, not just opened (bottomMenuClick only covers the open).
-          EventBus.getInstance().emit(EventBusEvent.pluginFormSubmitted, this.id);
+          this.scope_.reportFormSubmitted();
         });
       } else {
         throw new Error(`Form not found for ${this.sideMenuElementName}`);
@@ -2068,44 +2249,11 @@ export abstract class KeepTrackPlugin {
   }
 
   /**
-   * Picks the single plugin that answers a help request (Shift+F1), or null when the general
-   * KeepTrack help should be shown instead (see AdviceManager).
-   *
-   * Only active plugins that registered help are candidates, in this order:
-   * 1. a plugin whose side menu is open;
-   * 2. an active overlay (`helpRole: 'view'`, or a plain toggle with no utility group);
-   * 3. an active camera/view mode (Flat Map, Polar View, Astronomy, Planetarium, ...).
-   *
-   * Layer and settings toggles (Covariance Ellipsoids and the like) stay "active" for as long as
-   * the layer is on, so they never answer by default: otherwise they would hijack Shift+F1 from
-   * whatever the user is actually looking at.
-   */
-  static resolveHelpTarget(): KeepTrackPlugin | null {
-    const candidates = PluginRegistry.plugins.filter((plugin) => plugin.isMenuButtonActive && plugin.hasHelp_ && plugin.helpRole !== 'none');
-
-    return (
-      candidates.find((plugin) => plugin.helpRole === 'auto' && Boolean(plugin.sideMenuElementName)) ??
-      candidates.find((plugin) => plugin.isHelpOverlay_()) ??
-      candidates.find((plugin) => plugin.helpRole === 'auto' && !plugin.sideMenuElementName && plugin.utilityGroup === UtilityGroup.CAMERA_MODE) ??
-      null
-    );
-  }
-
-  /** An active surface without a side menu that is not a camera mode or a layer/settings toggle. */
-  private isHelpOverlay_(): boolean {
-    if (this.helpRole === 'view') {
-      return true;
-    }
-
-    return this.helpRole === 'auto' && !this.sideMenuElementName && this.utilityGroup === null;
-  }
-
-  /**
    * Whether this plugin should answer a help request (Shift+F1). Exactly one plugin (or none)
-   * answers; see {@link KeepTrackPlugin.resolveHelpTarget}.
+   * answers; see the help resolution (the single plugin whose menu or view is active).
    */
   protected isHelpTarget_(): boolean {
-    return KeepTrackPlugin.resolveHelpTarget() === this;
+    return resolveHelpTarget_() === this;
   }
 
   /**

@@ -10,11 +10,13 @@ import {
   type ISettingsContributor,
   KeepTrackPlugin,
   keepTrackApi,
-  SatSelection,
+  settingsManager,
   TOP_SEARCH_RESULT_ID,
   t7e,
+  updateCameraSettings,
 } from '@keeptrack/plugin-api';
 import { MissileObject, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { SatSelection } from '@keeptrack/plugin-api/internal';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import { vec3 } from 'gl-matrix';
 import { Satellite } from 'ootk';
@@ -27,6 +29,19 @@ import { Satellite } from 'ootk';
  */
 export class SelectSatManager extends KeepTrackPlugin implements ISettingsContributor {
   readonly id = 'SelectSatManager';
+  /** Offers the `selection` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly selectionCapability_ = this.scope_.provideCapability(
+    'selection',
+    ((p) => ({
+      get selectedSat(): number {
+        return p.selectedSat;
+      },
+      get secondarySat(): number {
+        return p.secondarySat;
+      },
+    }))(this)
+  );
+
   dependencies_ = [];
   optionalDependencies_ = ['TopMenu'];
 
@@ -42,7 +57,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
           helpText: t7e('plugins.SelectSatManager.settings.focusOnSatWhenSelected.helpText'),
           get: () => settingsManager.isFocusOnSatelliteWhenSelected,
           set: (next) => {
-            settingsManager.isFocusOnSatelliteWhenSelected = next;
+            updateCameraSettings({ isFocusOnSatelliteWhenSelected: next });
             PersistenceManager.getInstance().saveItem(StorageKey.SETTINGS_FOCUS_ON_SAT_WHEN_SELECTED, next.toString());
           },
         },
@@ -158,7 +173,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 
     // Refresh the cached viewport width off the render loop so checkIfSelectSatVisible
     // never has to read window.innerWidth (a forced-reflow trigger) each frame.
-    window.addEventListener('resize', () => {
+    this.scope_.listen(window, 'resize', () => {
       this.viewportWidth_ = window.innerWidth;
     });
   }
@@ -226,7 +241,7 @@ export class SelectSatManager extends KeepTrackPlugin implements ISettingsContri
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SelectSatManager: SelectSatManager;
   }

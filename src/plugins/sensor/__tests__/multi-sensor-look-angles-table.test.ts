@@ -6,10 +6,10 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { MultiSensorLookAnglesPlugin } from '@app/plugins/sensor/multi-sensor-look-angles-plugin';
-import { Degrees, Kilometers } from '@ootk/src/main';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Degrees, Kilometers } from 'ootk';
 
 const entryFor = (objName: string, extra: Partial<TearrData> = {}): TearrData => ({
   time: '2022-01-01T00:00:00.000Z',
@@ -145,7 +145,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
 
       p().getlookanglesMultiSite_(defaultSat);
 
-      const result = ServiceLocator.getSensorManager().lastMultiSiteArray;
+      const result = p().lastMultiSiteArray;
 
       expect(result.length).toBeGreaterThan(0);
       expect(result.every((r: TearrData) => r.objName === 'SENSOR-A')).toBe(true);
@@ -155,7 +155,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
     it('warns and leaves the table and results untouched when the satellite has no satrec', () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
       const populate = vi.spyOn(p(), 'populateMultiSiteTable_');
-      const before = ServiceLocator.getSensorManager().lastMultiSiteArray;
+      const before = p().lastMultiSiteArray;
       const sat = Object.create(Object.getPrototypeOf(defaultSat));
 
       Object.assign(sat, defaultSat, { satrec: null });
@@ -164,7 +164,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
 
       expect(warn).toHaveBeenCalledTimes(1);
       expect(populate).not.toHaveBeenCalled();
-      expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toBe(before);
+      expect(p().lastMultiSiteArray).toBe(before);
     });
 
     it('skips sensors whose maximum range is below the satellite perigee', () => {
@@ -177,7 +177,7 @@ describe('MultiSensorLookAnglesPlugin table and multi-site scan', () => {
       p().getlookanglesMultiSite_(defaultSat, [short]);
 
       expect(propagate).not.toHaveBeenCalled();
-      expect(ServiceLocator.getSensorManager().lastMultiSiteArray).toEqual([]);
+      expect(p().lastMultiSiteArray).toEqual([]);
       expect(rows()[rows().length - 1].querySelector('td')!.colSpan).toBe(7);
     });
   });

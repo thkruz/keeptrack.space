@@ -6,7 +6,6 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { SunStatus } from '@app/engine/math/sat-math';
-import { CelestrakColorScheme } from '@app/engine/rendering/color-schemes/celestrak-color-scheme';
 import { CountryColorScheme } from '@app/engine/rendering/color-schemes/country-color-scheme';
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
 import { SunlightColorScheme } from '@app/engine/rendering/color-schemes/sunlight-color-scheme';
@@ -59,9 +58,9 @@ const layerBox = (cls: string): HTMLElement => {
 
 const emitLayerUpdated = () => EventBus.getInstance().emit(EventBusEvent.layerUpdated);
 
-describe('CelestrakColorScheme layerUpdated listener', () => {
+describe('ObjectTypeColorScheme layerUpdated listener', () => {
   it('turns off and hides the sensor boxes when sensors are disabled', () => {
-    const scheme = new CelestrakColorScheme();
+    const scheme = new ObjectTypeColorScheme();
     const sensorBox = layerBox('layers-celestrakDefaultSensor-box');
     const fovBox = layerBox('layers-celestrakDefaultFov-box');
 
@@ -75,7 +74,7 @@ describe('CelestrakColorScheme layerUpdated listener', () => {
   });
 
   it('turns off the flags without a DOM when the boxes are absent', () => {
-    const scheme = new CelestrakColorScheme();
+    const scheme = new ObjectTypeColorScheme();
 
     settingsManager.isDisableSensors = true;
     settingsManager.isDisableLaunchSites = true;
@@ -86,7 +85,7 @@ describe('CelestrakColorScheme layerUpdated listener', () => {
   });
 
   it('hides the launch-site box when launch sites are disabled', () => {
-    const scheme = new CelestrakColorScheme();
+    const scheme = new ObjectTypeColorScheme();
     const box = layerBox('layers-facility-box');
 
     settingsManager.isDisableSensors = false;
@@ -98,7 +97,7 @@ describe('CelestrakColorScheme layerUpdated listener', () => {
   });
 
   it('leaves the flags alone when nothing is disabled', () => {
-    const scheme = new CelestrakColorScheme();
+    const scheme = new ObjectTypeColorScheme();
     const box = layerBox('layers-celestrakDefaultSensor-box');
 
     settingsManager.isDisableSensors = false;
@@ -107,52 +106,6 @@ describe('CelestrakColorScheme layerUpdated listener', () => {
 
     expect(scheme.objectTypeFlags.celestrakDefaultSensor).toBe(true);
     expect(box.style.display).not.toBe('none');
-  });
-});
-
-describe('ObjectTypeColorScheme layerUpdated listener', () => {
-  it('turns off sensor and FOV flags when sensors are disabled', () => {
-    const scheme = new ObjectTypeColorScheme();
-
-    settingsManager.isDisableSensors = true;
-    emitLayerUpdated();
-
-    expect(scheme.objectTypeFlags.sensor).toBe(false);
-    expect(scheme.objectTypeFlags.inFOV).toBe(false);
-  });
-
-  it('turns off the facility flag when launch sites are disabled', () => {
-    const scheme = new ObjectTypeColorScheme();
-
-    settingsManager.isDisableLaunchSites = true;
-    emitLayerUpdated();
-
-    expect(scheme.objectTypeFlags.facility).toBe(false);
-  });
-
-  it('disables and hides missiles when the missile plugin is not enabled', () => {
-    const scheme = new ObjectTypeColorScheme();
-    const box = layerBox('layers-missile-box');
-
-    settingsManager.plugins = { ...settingsManager.plugins, MissileSimulatorPlugin: { enabled: false } } as any;
-    emitLayerUpdated();
-
-    expect(scheme.objectTypeFlags.missile).toBe(false);
-    expect(box.style.display).toBe('none');
-  });
-
-  it('disables missiles without a DOM box and keeps them when the plugin is enabled', () => {
-    const scheme = new ObjectTypeColorScheme();
-
-    settingsManager.plugins = { ...settingsManager.plugins, MissileSimulatorPlugin: { enabled: true } } as any;
-    settingsManager.isDisableSensors = false;
-    settingsManager.isDisableLaunchSites = false;
-    emitLayerUpdated();
-    expect(scheme.objectTypeFlags.missile).not.toBe(false);
-
-    settingsManager.plugins = { ...settingsManager.plugins, MissileSimulatorPlugin: undefined } as any;
-    emitLayerUpdated();
-    expect(scheme.objectTypeFlags.missile).toBe(false);
   });
 });
 

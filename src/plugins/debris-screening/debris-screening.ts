@@ -5,6 +5,7 @@ import {
   errorManagerInstance,
   FocusTarget,
   GetSatType,
+  getCapabilityEntries,
   getEl,
   html,
   type IBottomIconConfig,
@@ -16,12 +17,22 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  PluginRegistry,
   SatSelection,
+  type SetScreeningCapability,
+  setSearchBoxSize,
+  settingsManager,
   showLoading,
   t7e,
 } from '@keeptrack/plugin-api';
-import { covarianceSourceOf, type DsResultRow, jumpToTca, PRIMARY_HARD_BODY_RADIUS_KM, SECONDARY_HARD_BODY_RADIUS_KM, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import {
+  covarianceSourceOf,
+  isPlausibleConjunction,
+  jumpToTca,
+  PRIMARY_HARD_BODY_RADIUS_KM,
+  SECONDARY_HARD_BODY_RADIUS_KM,
+  uncertaintyParentOf,
+} from '@keeptrack/plugin-api/analysis';
+import type { DsResultRow } from '@keeptrack/plugin-api/internal';
 import frameInspectPng from '@public/img/icons/frame-inspect.png';
 import tableChartPng from '@public/img/icons/table-chart.png';
 import {
@@ -38,6 +49,7 @@ import {
   Seconds,
 } from 'ootk';
 import './debris-screening.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 interface RiskLevel {
   label: string;
@@ -81,6 +93,16 @@ export interface DebrisScreeningRun {
 
 export class DebrisScreening extends KeepTrackPlugin {
   readonly id = 'DebrisScreening';
+  /** Offers the `setScreening` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly setScreeningCapability_ = this.scope_.provideCapability(
+    'setScreening',
+    ((p) => ({
+      get setScreening() {
+        return (p as unknown as { setScreening?: SetScreeningCapability['setScreening'] }).setScreening;
+      },
+    }))(this)
+  );
+
   dependencies_ = [];
   protected readonly formPrefix_ = 'ds';
   protected readonly sideMenuName_ = 'debris-screening-menu';
@@ -98,6 +120,8 @@ export class DebrisScreening extends KeepTrackPlugin {
   // source of truth for both the results table and the CSV export. The sync
   // and Pro worker paths both populate this same shape.
   protected rows_: DsResultRow[] = [];
+  /** Window and RIC box of the run that produced rows_, written into the CSV export (null until a run completes). */
+  protected exportedRun_: Pick<DebrisScreeningRun, 'startTimeMs' | 'endTimeMs' | 'boxKm'> | null = null;
 
   /**
    * Screening key (the row's `secondaryId`) to catalog id, recorded when the
@@ -490,9 +514,9 @@ export class DebrisScreening extends KeepTrackPlugin {
     if (iconName === this.bottomIconElementName || !this.isSideMenuSettingsOpen) {
       return;
     }
-    const other = PluginRegistry.plugins.find((plugin) => plugin.bottomIconElementName === iconName);
+    const other = getCapabilityEntries('menu').find((e) => e.provider.iconElementId === iconName);
 
-    if (other?.sideMenuElementName) {
+    if (other?.provider.sideMenuElementId) {
       this.closeSecondaryMenu();
     }
   }
@@ -556,10 +580,11 @@ export class DebrisScreening extends KeepTrackPlugin {
     const isSameKey = (other: DebrisScreeningRun): boolean =>
       other.primaryId === run.primaryId && other.startTimeMs === run.startTimeMs && other.endTimeMs === run.endTimeMs && sameBox(other.boxKm, run.boxKm);
 
+    this.exportedRun_ = { startTimeMs, endTimeMs, boxKm };
     this.recentRuns_ = [run, ...this.recentRuns_.filter((other) => !isSameKey(other))].slice(0, DebrisScreening.MAX_RETAINED_RUNS);
 
     // Achievement signal: a screening run completed on this primary
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, { satId: primary.id });
+    this.scope_.reportAction({ satId: primary.id });
   }
 
   protected onTargetChanged_(): void {
@@ -682,7 +707,7 @@ export class DebrisScreening extends KeepTrackPlugin {
    * lookup for keys that are NORAD numbers. Returns null when neither works.
    */
   protected resolveSecondaryId_(key: string): number | null {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const mappedId = this.secondaryIdMap_.get(key);
 
     if (typeof mappedId === 'number') {
@@ -711,7 +736,7 @@ export class DebrisScreening extends KeepTrackPlugin {
       return null;
     }
 
-    const obj = keepTrackApi.getCatalogManager().getObject(id, GetSatType.EXTRA_ONLY);
+    const obj = getCatalog().getObject(id, GetSatType.EXTRA_ONLY);
 
     return obj instanceof Satellite ? obj : null;
   }
@@ -762,7 +787,7 @@ export class DebrisScreening extends KeepTrackPlugin {
 
   onFormSubmit(): void {
     showLoading(() => {
-      const catalogManager = keepTrackApi.getCatalogManager();
+      const catalogManager = getCatalog();
       const timeManager = keepTrackApi.getTimeManager();
 
       const satId = catalogManager.sccNum2Id((<HTMLInputElement>getEl(`${this.formPrefix_}-scc`)).value.trim());
@@ -815,7 +840,11 @@ export class DebrisScreening extends KeepTrackPlugin {
 
         // Filter by individual RIC components (box filter, not spherical)
         const inBox = allResults.filter(
-          (result) => Math.abs(result.event.radialDistance) <= uVal && Math.abs(result.event.intrackDistance) <= vVal && Math.abs(result.event.crosstrackDistance) <= wVal
+          (result) =>
+            isPlausibleConjunction(result.event) &&
+            Math.abs(result.event.radialDistance) <= uVal &&
+            Math.abs(result.event.intrackDistance) <= vVal &&
+            Math.abs(result.event.crosstrackDistance) <= wVal
         );
 
         this.rows_ = inBox
@@ -839,7 +868,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     }, 500);
   }
 
-  private buildSecondaries_(objectCache: BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
+  private buildSecondaries_(objectCache: readonly BaseObject[], sat: Satellite, satId: number, shellPad: Kilometers): CatalogObject[] {
     const secondaries: CatalogObject[] = [];
 
     objectCache.forEach((obj) => {
@@ -927,7 +956,7 @@ export class DebrisScreening extends KeepTrackPlugin {
         ].join(',');
       });
 
-    const csv = [headers.join(','), ...rows].join('\n');
+    const csv = [headers.join(','), ...rows, ...this.provenanceLines_()].join('\n');
     const blob = createBrandedCsvBlob(csv);
     const link = document.createElement('a');
 
@@ -938,12 +967,30 @@ export class DebrisScreening extends KeepTrackPlugin {
     link.click();
   }
 
+  /**
+   * CSV comment rows (after the data rows) stating the screened window and the RIC search box, so the
+   * file says what was screened. Empty when the run's inputs were not recorded.
+   */
+  protected provenanceLines_(): string[] {
+    const run = this.exportedRun_;
+    const lines: string[] = [];
+
+    if (typeof run?.startTimeMs === 'number' && typeof run.endTimeMs === 'number') {
+      lines.push(`# Screening window (UTC): ${this.formatTcaMs_(run.startTimeMs)} to ${this.formatTcaMs_(run.endTimeMs)}`);
+    }
+    if (run?.boxKm) {
+      lines.push(`# RIC search box half-widths (km): radial ${run.boxKm.radial}, intrack ${run.boxKm.intrack}, crosstrack ${run.boxKm.crosstrack}`);
+    }
+
+    return lines;
+  }
+
   // =========================================================================
   // Private methods
   // =========================================================================
 
   private updateSccNumInMenu_(): void {
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const sat = catalogManager.getObject(FocusTarget.getInstance().primaryId, GetSatType.EXTRA_ONLY) as Satellite;
 
     if (sat) {
@@ -1000,7 +1047,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     tbody.appendChild(fragment);
 
     if (countEl) {
-      countEl.textContent = countText ?? l('resultsCount').replace('{count}', visibleRows.length.toString());
+      countEl.textContent = countText ?? t7e('plugins.DebrisScreening.resultsCount', { count: visibleRows.length }).replace('{count}', visibleRows.length.toString());
     }
 
     this.updateParentToggle_(parentRowCount);
@@ -1125,24 +1172,20 @@ export class DebrisScreening extends KeepTrackPlugin {
   }
 
   private drawSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
     const uVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-u`)).value) as Kilometers;
     const vVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-v`)).value) as Kilometers;
     const wVal = parseFloat((<HTMLInputElement>getEl(`${this.formPrefix_}-w`)).value) as Kilometers;
 
-    scene.searchBox.setCubeSize(uVal, vVal, wVal);
+    setSearchBoxSize(uVal, vVal, wVal);
   }
 
   private clearSearchBox_(): void {
-    const scene = keepTrackApi.getScene();
-
-    scene.searchBox.setCubeSize(0 as Kilometers, 0 as Kilometers, 0 as Kilometers);
+    setSearchBoxSize(0, 0, 0);
   }
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     DebrisScreening: DebrisScreening;
   }

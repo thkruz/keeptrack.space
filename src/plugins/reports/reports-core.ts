@@ -29,7 +29,7 @@
 import { DetailedSensor } from '@keeptrack/plugin-api';
 import { formatInTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Degrees, J2000, Kilometers, LlaVec3, MILLISECONDS_PER_SECOND, PosVel, Satellite, Tle, TleLine1 } from '@ootk/src/main';
+import { Degrees, J2000, Kilometers, LlaVec3, MILLISECONDS_PER_SECOND, PosVel, Satellite, Tle, TleLine1 } from 'ootk';
 import { doc, docEn, fillDoc } from './report-i18n';
 
 /** A structured report table: a header row plus pre-formatted string cells. */
@@ -81,11 +81,11 @@ export interface ReportData {
    * their ConjunctionAnalysisState here).
    */
   json?: unknown;
-  /** @deprecated Legacy raw CSV-ish body. Prefer {@link table}. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
+  /** @deprecated Legacy raw CSV-ish body. Prefer {@link table}. Removed in v15 */
   body?: string;
-  /** @deprecated Legacy fixed-width column count. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
+  /** @deprecated Legacy fixed-width column count. Removed in v15 */
   columns?: number;
-  /** @deprecated Legacy "first row is a header" flag. Removal tracked in https://github.com/thkruz/keeptrack-space-pro/issues/693 */
+  /** @deprecated Legacy "first row is a header" flag. Removed in v15 */
   isHeaders?: boolean;
 }
 

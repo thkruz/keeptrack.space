@@ -136,4 +136,27 @@ describe('SensorManager.loadSensorJson branches', () => {
 
     expect(removeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['a bare string', '"abc"'],
+    ['a number', '5'],
+    ['a boolean', 'true'],
+    ['an object', '{"objName":"X"}'],
+    ['an empty array', '[]'],
+    ['a non-string sensor name', '[7, 1]'],
+    ['an object with no objName', '[{"lat":1}, 1]'],
+    ['a non-numeric sensor id', '["NorthAmerica", "two"]'],
+    ['a fractional sensor id', '["NorthAmerica", 1.5]'],
+    ['text that is not JSON', '{oops'],
+  ])('falls back to no sensor and drops the stored value for %s, without writing it back', (_name, json) => {
+    const setSpy = vi.spyOn(mgr, 'setSensor').mockImplementation(() => undefined);
+    const removeSpy = vi.spyOn(PersistenceManager.getInstance(), 'removeItem').mockImplementation(() => undefined);
+    const saveSpy = vi.spyOn(PersistenceManager.getInstance(), 'saveItem').mockImplementation(() => undefined);
+
+    expect(() => mgr.loadSensorJson(json)).not.toThrow();
+
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+  });
 });

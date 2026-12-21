@@ -294,23 +294,6 @@ describe('CatalogManager lookups', () => {
     });
   });
 
-  describe('starName2Id', () => {
-    it('finds a star by name within the given index range', () => {
-      const star = { type: SpaceObjectType.STAR, name: 'Sirius' } as unknown as BaseObject;
-
-      catalog.objectCache = [defaultSat, star];
-      expect(catalog.starName2Id('Sirius', 0, 2)).toBe(1);
-    });
-
-    it('returns null when the star is not in range', () => {
-      const star = { type: SpaceObjectType.STAR, name: 'Sirius' } as unknown as BaseObject;
-
-      catalog.objectCache = [defaultSat, star];
-      // Range [0,1) excludes index 1.
-      expect(catalog.starName2Id('Sirius', 0, 1)).toBeNull();
-    });
-  });
-
   describe('id2satnum', () => {
     it('maps ids to sccNums and drops missing entries', () => {
       const sat = makeSat(0, { sccNum: '25544' });

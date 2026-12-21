@@ -6,7 +6,7 @@
       "sideMenuTitle": "新发射",
       "leoOptimizedNote": "注意：此工具针对LEO卫星优化，对于HEO或GEO轨道可能无法正常工作。",
       "labels": {
-        "satelliteScc": "卫星 SCC#",
+        "satelliteScc": "卫星 NORAD ID",
         "inclination": "倾角",
         "launchingNorthOrSouth": "向北或向南发射",
         "launchFacility": "发射设施",

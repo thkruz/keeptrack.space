@@ -104,6 +104,7 @@ scripts/sgp4-benchmark/*.xtle
 
 # Build Folder
 dist
+dist-maps
 .cloud-tiles
 /lib
 
@@ -181,7 +182,6 @@ docs-local
 public/data/ephemeris
 
 # Offline
-configs/offline/settingsOverride.js
 src/offline-tools
 
 # Wrangler
@@ -312,3 +312,5 @@ AGENTS.md
 /reports/mutation/
 .stryker-tmp*/
 .smoke-dist-*/
+build/plugin-api-declarations*/
+build/plant/

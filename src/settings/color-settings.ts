@@ -28,14 +28,11 @@ export class ColorSettings {
 
   /**
    * The default color scheme to use when the application is loaded. This must be a string that matches a class name of one of the available color schemes.
-   * Ex. DefaultColorScheme, CelestrakColorScheme, etc.
+   * Ex. DefaultColorScheme, ObjectTypeColorScheme, etc.
    */
-  defaultColorScheme = 'CelestrakColorScheme';
+  defaultColorScheme = 'ObjectTypeColorScheme';
 
   colorSchemeInstances = {
-    CelestrakColorScheme: {
-      enabled: true,
-    },
     ObjectTypeColorScheme: {
       enabled: true,
     },
@@ -89,7 +86,7 @@ export class ColorSettings {
   /**
    * The current legend to display.
    */
-  currentLayer = 'CelestrakColorScheme';
+  currentLayer = 'ObjectTypeColorScheme';
 
   // Object Colors
   /**

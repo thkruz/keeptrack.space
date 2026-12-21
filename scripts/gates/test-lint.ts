@@ -4,6 +4,7 @@
  * Also reports whether the two test generators (test/generic-tests.ts, build/utils/create-test-file.ts)
  * produce assertion-free tests.
  */
+import { compareStrings } from './lib/compare-strings';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript-api';
@@ -156,7 +157,7 @@ function listTestFiles(root: string): string[] {
     walk(path.join(root, d), d);
   }
 
-  return out.sort();
+  return out.sort(compareStrings);
 }
 
 export function runTestLint(opts: GateOptions): GateResult {

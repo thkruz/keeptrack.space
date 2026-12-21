@@ -8,10 +8,11 @@ import { getEl } from '@app/engine/utils/get-el';
 import { EditSat } from '@app/plugins/edit-sat/edit-sat';
 import { pickZoomForApogee } from '@app/plugins/edit-sat/edit-sat-actions';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { Sgp4 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { withCameraCommandMocks } from '@test/environment/plugin-api-command-mocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
+import { Sgp4 } from 'ootk';
 import { vi } from 'vitest';
 
 describe('EditSat gates x7', () => {
@@ -282,7 +283,7 @@ describe('EditSat gates x7', () => {
     const sendSatEdit = vi.fn();
     const catalog = { sccNum2Id: vi.fn(), getObject: vi.fn(), seedDotPosition: vi.fn(), satCruncherThread: { sendSatEdit } };
     const toast = vi.fn();
-    const camera = { state: { zoomTarget: 0 } };
+    const camera = withCameraCommandMocks({ state: { zoomTarget: 0 } });
     const sat = defaultSat;
 
     beforeEach(() => {

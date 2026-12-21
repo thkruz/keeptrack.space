@@ -16,6 +16,8 @@ export const OEM_OBJECT_BRAND: unique symbol = Symbol.for('keeptrack.oem-object'
  */
 export interface OemObject extends SpaceObject {
   readonly [OEM_OBJECT_BRAND]: true;
+  /** Opt in to tracking the rendered low-altitude dot at a constant standoff. */
+  readonly followRenderedPosition?: boolean;
   /** Name of the file/source the ephemeris came from */
   source: string;
   /** Dot colour (rgba, 0-255 rgb) */

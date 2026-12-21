@@ -1,3 +1,4 @@
+import { Scene } from '@app/engine/core/scene';
 import { InputManager } from '@app/engine/input/input-manager';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { Degrees, eci2lla, Kilometers, lla2ecef } from '@ootk/src/main';
@@ -66,6 +67,16 @@ describe('InputManager.getEarthScreenPoint on the WGS84 ellipsoid', () => {
     const p = pick([0, 30000, 0], [0, 25000, 0]);
 
     expect(p[1] - 6371).toBeCloseTo(WGS84_A_KM - 6371, 9);
+  });
+
+  it('undoes worldShift so a satellite-centred camera still hits the Earth (ISS-fixed, ray origin near 0)', () => {
+    // Satellite-centred modes bake worldShift = -satPos into the eye; origin and pick point are both shifted
+    const shift: [number, number, number] = [-6800, 0, 0];
+
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: shift } as never);
+    const p = pick([0.6, 0, 0], [-400 + 0, 0, 0]);
+
+    expect(Math.abs(p[0] - 6378.137)).toBeLessThan(1e-9);
   });
 
   it('returns NaN when the ray misses the Earth', () => {

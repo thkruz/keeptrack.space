@@ -26,7 +26,8 @@ import { LineManager } from '@app/engine/rendering/line-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { setAnalyticsSink } from '@app/engine/utils/analytics';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import { SettingsManager } from '@app/settings/settings';
+import { resetCameraModes } from '@app/plugin-api/camera-mode-reset';
+import { resetAppSettings } from '@test/environment/plugin-api-command-mocks';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { OrbitManager } from '../../src/app/rendering/orbit-manager';
@@ -36,11 +37,11 @@ import { WebGLRenderer } from '../../src/engine/rendering/webgl-renderer';
 import { defaultSat, defaultSensor } from './apiMocks';
 
 export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlugin>[]) => {
+  // Plugins inited by the previous test registered camera modes that were never disposed
+  resetCameraModes();
   document.body.innerHTML = '<div id="keeptrack-root"></div>';
-  const settingsManager = new SettingsManager();
+  const settingsManager = resetAppSettings(true);
 
-  settingsManager.isShowSplashScreen = true;
-  settingsManager.init();
   window.settingsManager = settingsManager;
   (global as unknown as Global).settingsManager = settingsManager;
   // Mock the Image class with a mock decode method and the ability to create new Image objects.
@@ -297,6 +298,8 @@ export const mockCameraManager = <Camera>(<unknown>{
   camMatrix: mat4.create(),
   // Per-camera state mirrored from the production Camera class (multi-viewport support)
   fov: 0.6,
+  // The field of view the real Camera is easing toward (Camera.fovTarget)
+  fovTarget: 0.6,
   viewport: null,
   satShaderSizes: { minSize: null, maxSize: null },
   worldShiftOverride: null,
@@ -308,7 +311,10 @@ export const mockCameraManager = <Camera>(<unknown>{
     y: -((mouseY / (gl?.drawingBufferHeight ?? 1080)) * 2 - 1),
   }),
   hasModeDelegate: vi.fn().mockReturnValue(false),
-  setFieldOfView: vi.fn(),
+  // Mirror the real field write: it sets the value and the target the real camera eases toward
+  setFieldOfView: vi.fn((fov: number) => {
+    Object.assign(mockCameraManager, { fov, fovTarget: fov });
+  }),
   camPitch: null,
   camPitchSpeed: 0,
   camPitchTarget: null,
@@ -350,6 +356,10 @@ export const mockCameraManager = <Camera>(<unknown>{
   state: {
     mouseX: 0,
     mouseY: 0,
+    // The real Camera starts with finite angles and zoom; the view commands refuse non-finite ones
+    camPitch: 0,
+    camYaw: 0,
+    zoomLevel: 0,
     zoomTarget: 0,
   },
   panCurrent: null,
@@ -364,9 +374,14 @@ export const mockCameraManager = <Camera>(<unknown>{
   zoomTarget: 0,
   autoPan: vi.fn(),
   autoRotate: vi.fn(),
-  camSnap: vi.fn(),
+  // Mirror the Camera.camSnap and Camera.changeZoom field writes, which the Plugin API commands delegate to
+  camSnap: vi.fn((pitch: number, yaw: number) => {
+    Object.assign(mockCameraManager.state, { camPitchTarget: pitch, camYawTarget: yaw, isAutoPitchYawToTarget: true });
+  }),
   changeCameraType: vi.fn(),
-  changeZoom: vi.fn(),
+  changeZoom: vi.fn((zoom: number) => {
+    mockCameraManager.state.zoomTarget = zoom;
+  }),
   draw: vi.fn(),
   exitFixedToSat: vi.fn(),
   getCamDist: vi.fn(),
@@ -376,7 +391,14 @@ export const mockCameraManager = <Camera>(<unknown>{
   init: vi.fn(),
   lookAtLatLon: vi.fn(),
   lookAtPosition: vi.fn(),
-  setCameraType: vi.fn(),
+  // Mirror the real field write: the Plugin API's setCameraMode / restoreCameraMode delegate to these
+  setCameraType: vi.fn((type: number) => {
+    mockCameraManager.cameraType = type;
+  }),
+  restoreCameraType: vi.fn((type: number) => {
+    mockCameraManager.cameraType = type;
+  }),
+  resetRotation: vi.fn(),
   snapToSat: vi.fn(),
   registerCameraModeDelegate: vi.fn(),
   unregisterCameraModeDelegate: vi.fn(),

@@ -46,13 +46,12 @@ import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
-import { LookAnglesPlugin } from '../../plugins/sensor/look-angles-plugin';
-import { SensorInfoPlugin } from '../../plugins/sensor/sensor-info-plugin';
-import { SensorFov } from '../../plugins/sensor-fov/sensor-fov';
-import { SensorSurvFence } from '../../plugins/sensor-surv/sensor-surv-fence';
 import { sensorGroups } from '../data/catalogs/sensor-groups';
 
 type BottomIconPlugin_ = { setBottomIconToUnselected: () => void; setBottomIconToDisabled: () => void } | null | undefined;
+
+/** Plugin ids whose bottom icons need a selected sensor. */
+const SENSOR_DEPENDENT_PLUGIN_IDS_ = ['SensorInfoPlugin', 'SensorFov', 'SensorSurvFence', 'LookAnglesPlugin', 'Planetarium', 'Astronomy'] as const;
 
 const iconUnselected_ = (plugin: BottomIconPlugin_): void => {
   plugin?.setBottomIconToUnselected();
@@ -63,7 +62,6 @@ const iconDisabled_ = (plugin: BottomIconPlugin_): void => {
 };
 
 export class SensorManager {
-  lastMultiSiteArray: TearrData[] = [];
   private resetTimeoutId_: ReturnType<typeof setTimeout> | null = null;
 
   // TODO: There is a better way to handle this.
@@ -155,7 +153,6 @@ export class SensorManager {
   /** Sensors that are currently selected/active */
   currentSensors: DetailedSensor[] = [];
   // UI Stuff
-  isCustomSensorMenuOpen = false;
   isLookanglesMenuOpen = false;
   /**
    * List of secondary sensors
@@ -175,13 +172,6 @@ export class SensorManager {
 
   constructor() {
     this.currentSensors = [];
-
-    // Multi-site look-angles results are keyed to satellite ids from the previous catalog.
-    // After a swap, the cached TearrData entries reference ids that may no longer exist or
-    // now point to different satellites. Drop the cache so exports and re-display rebuild.
-    EventBus.getInstance().on(EventBusEvent.catalogReloaded, () => {
-      this.lastMultiSiteArray = [];
-    });
   }
 
   static drawFov(sensor: DetailedSensor) {
@@ -339,25 +329,18 @@ export class SensorManager {
     EventBus.getInstance().emit(EventBusEvent.resetSensor);
   }
 
+  /**
+   * Unselects and disables the bottom icons of the plugins that need a sensor. Found by plugin id so this app code
+   * names no plugin class; absent plugins are skipped. Sensor FOV and Sensor Fence also switch their layers off on
+   * the resetSensor event that resetSensorSelected emits.
+   */
   private resetSensorPlugins_(): void {
-    PluginRegistry.getPlugin(SensorFov)?.disableFovView();
-    PluginRegistry.getPlugin(SensorSurvFence)?.disableSurvView();
-    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
-    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconDisabled_(PluginRegistry.getPlugin(SensorInfoPlugin));
-    iconUnselected_(PluginRegistry.getPlugin(SensorFov));
-    iconDisabled_(PluginRegistry.getPlugin(SensorFov));
-    iconUnselected_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconDisabled_(PluginRegistry.getPlugin(SensorSurvFence));
-    iconUnselected_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconDisabled_(PluginRegistry.getPlugin(LookAnglesPlugin));
-    iconUnselected_(PluginRegistry.getPluginByName('Planetarium'));
-    iconDisabled_(PluginRegistry.getPluginByName('Planetarium'));
-    iconUnselected_(PluginRegistry.getPluginByName('Astronomy'));
-    iconDisabled_(PluginRegistry.getPluginByName('Astronomy'));
+    for (const id of SENSOR_DEPENDENT_PLUGIN_IDS_) {
+      const plugin = PluginRegistry.getPluginByName(id);
+
+      iconUnselected_(plugin);
+      iconDisabled_(plugin);
+    }
   }
 
   setCurrentSensor(sensor: DetailedSensor[] | null): void {
@@ -575,7 +558,7 @@ export class SensorManager {
   static updateSensorUiStyling(sensors: DetailedSensor[] | null) {
     try {
       if (sensors?.[0]?.objName) {
-        PluginRegistry.getPlugin(SensorInfoPlugin)?.setBottomIconToUnselected();
+        PluginRegistry.getPluginByName('SensorInfoPlugin')?.setBottomIconToUnselected();
         /*
          * Sensor FOV / Sensor Fence stay on across a switch to another sensor: the user asked for
          * the layer. If the new sensor cannot be drawn, SensorFovMeshFactory.drawAll toasts and
@@ -614,6 +597,18 @@ export class SensorManager {
     return Object.values(sensors);
   }
 
+  /** Stored shape: `[sensor, sensorId]` where sensor is null, a collection name or `{ objName }`, and sensorId is null or an integer. */
+  private static isStoredSensor_(value: unknown): value is [unknown, unknown] {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 2) {
+      return false;
+    }
+    const [sensor, sensorId] = value as [unknown, unknown];
+    const isSensorOk = sensor === null || typeof sensor === 'string' || (typeof sensor === 'object' && typeof (sensor as { objName?: unknown }).objName === 'string');
+    const isIdOk = sensorId === undefined || sensorId === null || Number.isInteger(sensorId);
+
+    return isSensorOk && isIdOk;
+  }
+
   /**
    * Load JSON either by input or through PersistenceManager
    */
@@ -623,23 +618,42 @@ export class SensorManager {
     if (!json) {
       return;
     }
-    const currentSensor = JSON.parse(json);
+    let currentSensor: unknown;
 
-    if (currentSensor !== null) {
-      try {
-        // If there is a sensorId set use that
-        if (typeof currentSensor[0] === 'undefined' || currentSensor[0] === null) {
-          this.setSensor(null, currentSensor[1]);
-          // If the sensor is a string, load that collection of sensors
-        } else if (typeof currentSensor[0].objName === 'undefined') {
-          this.setSensor(currentSensor[0], currentSensor[1]);
-        } else {
-          // Seems to be a single sensor without a sensorId, load that
-          this.setSensor(sensors[currentSensor[0].objName], currentSensor[1]);
-        }
-      } catch {
-        PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
+    try {
+      currentSensor = JSON.parse(json);
+    } catch {
+      currentSensor = undefined;
+    }
+
+    if (currentSensor === null) {
+      return;
+    }
+
+    if (!SensorManager.isStoredSensor_(currentSensor)) {
+      // Wrong type (hand-edited, other app version, damaged): start with no sensor and drop it
+      // rather than pass it on, which would write it back as a made-up selection.
+      PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
+
+      return;
+    }
+
+    const [stored, storedId] = currentSensor as [string | { objName: string } | null, number | null | undefined];
+    const sensorId = storedId ?? null;
+
+    try {
+      if (stored === null) {
+        // Only a sensorId is stored: use that
+        this.setSensor(null, sensorId);
+      } else if (typeof stored === 'string') {
+        // A string names a collection of sensors
+        this.setSensor(stored, sensorId);
+      } else {
+        // A single sensor, looked up by name in the catalog
+        this.setSensor(sensors[stored.objName], sensorId);
       }
+    } catch {
+      PersistenceManager.getInstance().removeItem(StorageKey.CURRENT_SENSOR);
     }
   }
 

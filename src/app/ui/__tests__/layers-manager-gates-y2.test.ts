@@ -1,4 +1,5 @@
 import { LayersManager } from '@app/app/ui/layers-manager';
+import { attachTopMenuNavHost, getTopMenuNavItems } from '@app/app/ui/top-menu-nav';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -40,14 +41,13 @@ describe('LayersManager gates y2', () => {
 
   describe('init and setupTopMenu_', () => {
     it('registers the layers nav item with the top menu', () => {
-      const navItems: { id: string; order: number }[] = [];
-
-      vi.spyOn(PluginRegistry, 'getPlugin').mockReturnValue({ navItems } as never);
+      const handle = attachTopMenuNavHost(() => []);
 
       manager.init();
+      const navItems = getTopMenuNavItems().filter((i) => i.id === 'layers-menu-btn');
 
+      handle.dispose();
       expect(navItems).toHaveLength(1);
-      expect(navItems[0].id).toBe('layers-menu-btn');
       expect(navItems[0].order).toBe(2);
     });
 

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
-import { type CompareOptions, compareOrRecord } from '@test/e2e/baseline-store';
+import { bindBuildProfile, type CompareOptions, compareOrRecord, getBoundProfile } from '@test/e2e/baseline-store';
 import { expect, test } from '@test/e2e/coverage';
 import { fixedSceneMasks } from '@test/e2e/fixed-scene';
 import { closeMenu, listMenus, loadSkipList, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
@@ -10,7 +10,7 @@ import { MENU_LIMIT_MS, reloadScene, withLimit } from '@test/e2e/menu-loop';
 import { bootMenuScene } from '@test/e2e/menu-scene';
 
 /*
- * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine and per project
+ * Screenshot baselines for every side menu and the core chrome (#613). Baselines are per machine, per build profile (oss or pro, see baseline-store.ts) and per project
  * (chromium = desktop 1920x1080, laptop, phone) and are NOT committed: see test/e2e/baseline-store.ts. The committed
  * manifest test/e2e/menu-baselines.json (Pro-only names: src/plugins-pro/e2e/menu-baselines.json) lists the shot
  * names expected per project; the test fails when the shots taken differ from it.
@@ -50,12 +50,18 @@ interface FlakyEntry {
   name: string;
   reason: string;
 }
-type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[] }>;
+/**
+ * `replaced` (Pro manifest only): shots the OSS manifest expects that a Pro build does not take because a Pro plugin
+ * replaces the menu (SatelliteTimeline and SensorTimeline give way to AccessTimeline). A Pro build drops them from the
+ * expected set; an OSS build ignores the key.
+ */
+type Manifest = Record<string, { shots: string[]; flaky: FlakyEntry[]; replaced?: string[] }>;
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OSS_MANIFEST = join(ROOT, 'test/e2e/menu-baselines.json');
 const PRO_MANIFEST = join(ROOT, 'src/plugins-pro/e2e/menu-baselines.json');
-const PRO_PRESENT = existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
+/** The Pro manifest applies only to a Pro build: an OSS build never takes the Pro-only menus. */
+const proBuild = (): boolean => getBoundProfile() === 'pro' && existsSync(join(ROOT, 'src/plugins-pro/pro-commands.json'));
 const UPDATE = process.env.KT_BASELINE_UPDATE === '1';
 const FILTER = (process.env.KT_MENU_FILTER ?? '')
   .split(',')
@@ -73,29 +79,36 @@ function writeManifest(path: string, data: Manifest): void {
 const menuShot = (plugin: string): string => `menu-${plugin}`;
 
 const flakyFor = (project: string): Map<string, string> => {
-  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(readManifest(PRO_MANIFEST)[project]?.flaky ?? [])];
+  const list = [...(readManifest(OSS_MANIFEST)[project]?.flaky ?? []), ...(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.flaky ?? []) : [])];
 
   return new Map(list.map((f) => [f.name, f.reason]));
 };
 
-const expectedShots = (project: string): Set<string> => new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(readManifest(PRO_MANIFEST)[project]?.shots ?? [])]);
+const expectedShots = (project: string): Set<string> => {
+  const pro = proBuild() ? readManifest(PRO_MANIFEST)[project] : undefined;
+  const replaced = new Set(pro?.replaced ?? []);
+
+  return new Set([...(readManifest(OSS_MANIFEST)[project]?.shots ?? []), ...(pro?.shots ?? [])].filter((s) => !replaced.has(s)));
+};
 
 /** Replaces this project's shots with the given prefix in the manifest files, keeping the flaky list. */
 function updateManifest(project: string, prefix: string, taken: string[]): void {
   const proIds = proOnlyPluginIds();
-  const isProShot = (name: string): boolean => name.startsWith('menu-') && proIds.has(name.slice('menu-'.length));
+  // A name the Pro manifest already lists stays a Pro shot even when an OSS stub declares the same plugin id (NaturalEventsPlugin).
+  const listedPro = new Set(readManifest(PRO_MANIFEST)[project]?.shots ?? []);
+  const isProShot = (name: string): boolean => listedPro.has(name) || (name.startsWith('menu-') && proIds.has(name.slice('menu-'.length)));
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
-  if (PRO_PRESENT) {
+  if (proBuild()) {
     files.push([PRO_MANIFEST, true]);
   }
   for (const [path, isPro] of files) {
     const all = readManifest(path);
     const entry = all[project] ?? { shots: [], flaky: [] };
     const kept = entry.shots.filter((s) => !s.startsWith(prefix));
-    const mine = taken.filter((s) => (PRO_PRESENT ? isProShot(s) === isPro : !isPro));
+    const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
-    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky };
+    all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky, ...(entry.replaced ? { replaced: entry.replaced } : {}) };
     writeManifest(path, all);
   }
 }
@@ -212,6 +225,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       })
     );
     await bootMenuScene(page, testInfo, 'santa=1');
+    await bindBuildProfile(page);
     const menus = (await listMenus(page)).filter((m) => !FILTER.length || FILTER.includes(m.plugin));
     const skips = new Set(loadSkipList().map((s) => s.plugin));
     const flaky = flakyFor(project);
@@ -273,6 +287,42 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
         }
         const problem = (e as Error).message.split('\n')[0];
 
+        if ((e as Error).message.includes('Timeout')) {
+          // [probe] why a screenshot never settled: frame cadence, element box movement and running animations right after the timeout
+          const state = await page
+            .evaluate(
+              (id) =>
+                new Promise<string>((resolve) => {
+                  const el = document.getElementById(id);
+                  const boxes: string[] = [];
+                  let frames = 0;
+                  const t0 = performance.now();
+                  const tick = (): void => {
+                    frames++;
+                    const r = el?.getBoundingClientRect();
+
+                    boxes.push(r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` : 'none');
+                    if (performance.now() - t0 < 2000) {
+                      requestAnimationFrame(tick);
+                    } else {
+                      const running = document
+                        .getAnimations()
+                        .filter((a) => a.playState === 'running')
+                        .map((a) => (a.effect as KeyframeEffect | null)?.target?.id ?? '?');
+
+                      resolve(`frames in 2s=${frames} distinctBoxes=${new Set(boxes).size} first=${boxes[0]} last=${boxes.at(-1)} running=${JSON.stringify(running)}`);
+                    }
+                  };
+
+                  requestAnimationFrame(tick);
+                }),
+              menu.sideMenuId
+            )
+            .catch((err: Error) => `evaluate failed: ${err.message.split('\n')[0]}`);
+
+          console.log(`[probe-timeout] ${menu.plugin} ${project} ${state}`);
+        }
+
         note = `error ${problem}`;
         problems.push({ plugin: menu.plugin, problem });
         failures.push(`${menuShot(menu.plugin)}: ${problem}`);
@@ -302,6 +352,7 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     const isPhone = project === 'phone';
 
     await bootMenuScene(page, testInfo);
+    await bindBuildProfile(page);
     const flaky = flakyFor(project);
     const taken: string[] = [];
     const failures: string[] = [];
@@ -335,12 +386,15 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       'chrome-infobox',
       // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
       () =>
-        page
-          .locator('#sat-infobox')
-          .screenshot({ ...shotOptions, mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')] }),
+        page.locator('#sat-infobox').screenshot({
+          ...shotOptions,
+          style: menuShotStyle,
+          mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')],
+        }),
       flaky,
       taken,
-      failures
+      failures,
+      { actualMask: statusBarMask }
     ).catch((e: Error) => {
       failures.push(`chrome-infobox: error ${e.message.split('\n')[0]}`);
     });

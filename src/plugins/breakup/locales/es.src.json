@@ -5,7 +5,7 @@
       "title": "Menú de Desintegración",
       "sideMenuTitle": "Simulador de Desintegración",
       "labels": {
-        "satelliteScc": "SCC# del satélite",
+        "satelliteScc": "ID NORAD del satélite",
         "initialSatelliteNumber": "Número Inicial de Satélite",
         "pieces": "Piezas",
         "sourceSection": "Origen",

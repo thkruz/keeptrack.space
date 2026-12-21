@@ -7,13 +7,14 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { settingsManager } from '@app/settings/settings';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 import { vi } from 'vitest';
 
 /*
  * Parameter dispatch of UrlManager.parseGetVariables, driven only through the public entry point.
  * Pre-load keys act inside parseGetVariables; ready keys act after onKeepTrackReady is emitted.
  */
-const setLocation = (q: string) => window.history.replaceState(null, '', q);
+const setLocation = (q: string) => setUrlLocation(q);
 const parse = (q: string) => {
   setLocation(q);
 
@@ -92,7 +93,7 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     for (const k of SNAPSHOT_KEYS) {
       sm[k] = saved[k];
     }
-    window.history.replaceState(null, '', '/');
+    resetUrlLocation();
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });

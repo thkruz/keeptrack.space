@@ -9,6 +9,9 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
+/** Smallest content that passes CatalogLoader.parseTceContent (imports are validated before any reload). */
+const VALID_TLE = '1 25544U\n2 25544';
+
 describe('CatalogManagementPlugin import and export helpers', () => {
   let plugin: CatalogManagementPlugin;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,20 +74,20 @@ describe('CatalogManagementPlugin import and export helpers', () => {
       (getEl('de-tle-format') as HTMLSelectElement).innerHTML = `<option value="${format}" selected>${format}</option>`;
     };
 
-    it('exports 3-line TLEs without analysts for the official source', () => {
+    it('exports 3-line TLEs of the whole catalog without analysts for the official source', async () => {
       const spy = vi.spyOn(CatalogExporter, 'exportTle2Txt').mockImplementation(() => undefined);
 
       setSelects('official', '3');
-      p().exportTle_([]);
-      expect(spy).toHaveBeenCalledWith([], 3, true);
+      p().exportTle_();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(ServiceLocator.getCatalogManager().objectCache, 3, true));
     });
 
-    it('exports 2-line TLEs with analysts for the keeptrack source', () => {
+    it('exports 2-line TLEs of the whole catalog with analysts for the keeptrack source', async () => {
       const spy = vi.spyOn(CatalogExporter, 'exportTle2Txt').mockImplementation(() => undefined);
 
       setSelects('keeptrack', '2');
-      p().exportTle_([]);
-      expect(spy).toHaveBeenCalledWith([], 2, false);
+      p().exportTle_();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(ServiceLocator.getCatalogManager().objectCache, 2, false));
     });
   });
 
@@ -100,7 +103,7 @@ describe('CatalogManagementPlugin import and export helpers', () => {
       p().isLoading_ = true;
       const reload = vi.spyOn(CatalogLoader, 'reloadCatalog').mockResolvedValue(undefined as never);
 
-      p().handleImportFile_(new File(['x'], 'a.tle'));
+      p().handleImportFile_(new File([VALID_TLE], 'a.tle'));
       expect(reload).not.toHaveBeenCalled();
       expect(toast).not.toHaveBeenCalled();
     });
@@ -108,7 +111,7 @@ describe('CatalogManagementPlugin import and export helpers', () => {
     it('in new-only mode toasts when nothing new was found', async () => {
       p().importNewOnly_ = true;
       vi.spyOn(p(), 'importNewSatsOnly_').mockResolvedValue(0);
-      p().handleImportFile_(new File(['x'], 'a.tle'));
+      p().handleImportFile_(new File([VALID_TLE], 'a.tle'));
       await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(p().isLoading_).toBe(false));
     });
@@ -116,7 +119,7 @@ describe('CatalogManagementPlugin import and export helpers', () => {
     it('in new-only mode reports the added count and file name', async () => {
       p().importNewOnly_ = true;
       vi.spyOn(p(), 'importNewSatsOnly_').mockResolvedValue(4);
-      p().handleImportFile_(new File(['x'], 'fresh.txt'));
+      p().handleImportFile_(new File([VALID_TLE], 'fresh.txt'));
       await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
       expect(String(toast.mock.calls[0][0])).toContain('4');
       expect(String(toast.mock.calls[0][0])).toContain('fresh.txt');
@@ -126,7 +129,7 @@ describe('CatalogManagementPlugin import and export helpers', () => {
       const err = vi.spyOn(errorManagerInstance, 'error').mockImplementation(() => undefined);
 
       vi.spyOn(CatalogLoader, 'reloadCatalog').mockRejectedValue(new Error('bad'));
-      p().handleImportFile_(new File(['x'], 'broken.tle'));
+      p().handleImportFile_(new File([VALID_TLE], 'broken.tle'));
       await vi.waitFor(() => expect(err).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(p().isLoading_).toBe(false));
       expect(String(toast.mock.calls.at(-1)?.[0])).toContain('broken.tle');
@@ -138,7 +141,7 @@ describe('CatalogManagementPlugin import and export helpers', () => {
       vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader) {
         this.onload?.({ target: { result: null } } as never);
       });
-      p().handleImportFile_(new File(['x'], 'a.tle'));
+      p().handleImportFile_(new File([VALID_TLE], 'a.tle'));
       await vi.waitFor(() => expect(p().isLoading_).toBe(false));
       expect(reload).not.toHaveBeenCalled();
     });

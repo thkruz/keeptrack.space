@@ -1,6 +1,19 @@
-import { Classification, type ClassificationString, EventBus, EventBusEvent, errorManagerInstance, getContainerRoot, getEl, html, KeepTrackPlugin } from '@keeptrack/plugin-api';
+import {
+  Classification,
+  type ClassificationString,
+  EventBus,
+  EventBusEvent,
+  errorManagerInstance,
+  getContainerRoot,
+  getEl,
+  html,
+  KeepTrackPlugin,
+  settingsManager,
+} from '@keeptrack/plugin-api';
 
 export class ClassificationBar extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['classification-container', 'classification-string'];
+
   readonly id = 'ClassificationBar';
   dependencies_ = [];
   private classificationString_: ClassificationString;

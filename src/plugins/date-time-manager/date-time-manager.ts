@@ -4,16 +4,28 @@ import {
   errorManagerInstance,
   FeatureProviders,
   getEl,
+  getSensors,
   html,
   isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
-  ServiceLocator,
   setInnerHtml,
   settingsManager,
+  syncSimulationClock,
+  type TimeView,
   t7e,
 } from '@keeptrack/plugin-api';
-import { describeZoneAt, describeZoneShort, formatInTimeZone, getDisplayTimeZone, getDisplayZoneChoices, isUtcZone, setDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
+import {
+  describeZoneAt,
+  describeZoneShort,
+  formatInTimeZone,
+  getDisplayTimeZone,
+  getDisplayZoneChoices,
+  isUtcZone,
+  refreshDisplayTimeZone,
+  setDisplayTimeZone,
+} from '@keeptrack/plugin-api/catalog';
+import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 
@@ -35,6 +47,8 @@ export const getClockMode = (propRate: number, simulationTimeMs: number, nowMs: 
 export const formatPlaybackRate = (propRate: number): string => `${Number(propRate.toFixed(2))}×`;
 
 export class DateTimeManager extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['nav-top-center', 'jday', 'datetime', 'datetime-text', 'datetime-status'];
+
   readonly id = 'DateTimeManager';
   dependencies_ = ['TopMenu'];
   isEditTimeOpen = false;
@@ -57,6 +71,8 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** Display zone, re-read from storage at most once a second (account sync can change it behind our back). */
   private displayZone_ = 'UTC';
   private displayZoneReadAt_ = 0;
+  /** Set once the app is ready: the clock is not redrawn before then (the ready handler draws it). */
+  private isAppReady_ = false;
   calendar: Calendar;
 
   // =========================================================================
@@ -86,10 +102,14 @@ export class DateTimeManager extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.updateDateTime, this.updateDateTime.bind(this));
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj));
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      this.isAppReady_ = true;
+      this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
+    });
     EventBus.getInstance().on(EventBusEvent.selectedDateChange, (date: Date) => this.updateDateTime(date));
     EventBus.getInstance().on(EventBusEvent.setSensor, () => this.syncZoneChip_());
     EventBus.getInstance().on(EventBusEvent.resetSensor, () => this.syncZoneChip_());
+    registerAccountKeyApplier(StorageKey.DISPLAY_TIME_ZONE, () => this.onRemoteDisplayZone_());
   }
 
   updateDateTime(date: Date) {
@@ -147,7 +167,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   }
 
   /** Rebuilds the clock text when it was cleared or the simulation time moved more than a second. */
-  private refreshClockText_(zone: string, timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
+  private refreshClockText_(zone: string, timeManagerInstance: TimeView): void {
     if (!this.simulationTimeSerialized_ || Math.abs(this.lastTime - timeManagerInstance.simulationTimeObj.getTime()) > (1000 as Milliseconds)) {
       this.simulationTimeSerialized_ = timeManagerInstance.simulationTimeObj.toJSON();
       this.timeTextStr = this.timeTextStrEmpty_;
@@ -223,7 +243,7 @@ export class DateTimeManager extends KeepTrackPlugin {
   /** IANA zone of the selected sensor (first of a multi-sensor selection), if it has one. */
   private selectedSiteZone_(): string | undefined {
     try {
-      return keepTrackApi.getSensorManager().currentSensors?.[0]?.timeZone;
+      return getSensors().currentSensors?.[0]?.timeZone;
     } catch {
       return undefined;
     }
@@ -340,8 +360,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     // Refresh the sim time first: the copy below must be the clock the header shows, not the last drawn frame's.
-    timeManagerInstance.calculateSimulationTime();
-    timeManagerInstance.synchronize();
+    syncSimulationClock({ propagate: true });
     const simulationDateObj = new Date(timeManagerInstance.simulationTimeObj);
 
     this.updateDateTime(simulationDateObj);
@@ -404,7 +423,7 @@ export class DateTimeManager extends KeepTrackPlugin {
 
     document.getElementById('datetime-text')?.addEventListener('click', this.datetimeTextClick.bind(this));
     // The phone VCR popover and the date picker never show together (#388).
-    document.addEventListener('kt-vcr-popover-open', () => this.closePickerForPopover_());
+    this.scope_.listen(document, 'kt-vcr-popover-open', () => this.closePickerForPopover_());
 
     this.wireZoneChip_();
 
@@ -431,6 +450,22 @@ export class DateTimeManager extends KeepTrackPlugin {
       this.syncZoneChip_();
       this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
     });
+  }
+
+  /**
+   * An account sync replaced the saved display zone: re-announce it through setDisplayTimeZone (the chip's own path,
+   * which tells every zone listener) and redraw the clock in it. Before the app is ready the time manager may not
+   * exist yet; the ready handler draws the clock in the stored zone then.
+   */
+  private onRemoteDisplayZone_(): void {
+    this.displayZone_ = refreshDisplayTimeZone();
+    this.displayZoneReadAt_ = Date.now();
+    this.simulationTimeSerialized_ = null;
+    this.syncZoneChip_();
+    if (!this.isAppReady_) {
+      return;
+    }
+    this.updateDateTime(keepTrackApi.getTimeManager().simulationTimeObj);
   }
 
   private onDateInputChange_(): void {

@@ -5,19 +5,20 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { resetUrlLocation, setUrlLocation } from '@test/environment/url-location';
 import { vi } from 'vitest';
 
 /*
  * Exercises the large parameter-dispatch (parseGetVariables), the URL writer
  * (updateURL) and the earth/sun preset handlers, which the existing suites
- * skipped. window.location is driven via history.replaceState (jsdom).
+ * skipped. The location is injected through setUrlLocation (no window.location).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Url = UrlManager as any;
-const setLocation = (q: string) => window.history.replaceState(null, '', q);
+const setLocation = (q: string) => setUrlLocation(q);
 
 afterEach(() => {
-  window.history.replaceState(null, '', '/');
+  resetUrlLocation();
   vi.restoreAllMocks();
 });
 
@@ -226,10 +227,11 @@ describe('UrlManager.updateURL', () => {
 
   it('skips the write when live updates are off and not forced', () => {
     settingsManager.isUpdateUrlBarLive = false;
-    const before = window.location.href;
+    const { location: loc } = setUrlLocation();
+    const before = loc.href;
 
     UrlManager.updateURL();
-    expect(window.location.href).toBe(before);
+    expect(loc.href).toBe(before);
   });
 
   it('writes when forced even if live updates are off', () => {
@@ -297,11 +299,12 @@ describe('UrlManager.getShareUrl', () => {
     expect(UrlManager.getShareUrl()).toContain('rate=5');
   });
 
-  it('does not navigate (leaves window.location unchanged)', () => {
-    const before = window.location.href;
+  it('does not navigate (leaves the location unchanged)', () => {
+    const { location: loc } = setUrlLocation();
+    const before = loc.href;
 
     UrlManager.getShareUrl();
-    expect(window.location.href).toBe(before);
+    expect(loc.href).toBe(before);
   });
 });
 

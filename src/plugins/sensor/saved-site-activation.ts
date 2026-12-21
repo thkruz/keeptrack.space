@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { DetailedSensor, keepTrackApi } from '@keeptrack/plugin-api';
+import { addSecondarySensor, DetailedSensor, getSensors, removeSelectedSensor, replaceActiveSensors } from '@keeptrack/plugin-api';
 import { customSensorParamsFromRecord, formatCustomSensorLocation, getSavedSite, getSavedSites, isCustomSensor, SavedSite } from '@keeptrack/plugin-api/catalog';
 import { CustomSensorPlugin } from './custom-sensor-plugin';
 
@@ -26,14 +26,14 @@ export interface SavedSiteRow {
 
 /** The active sensor (primary or secondary) built from saved site `id`, or null. */
 export function findActiveSiteSensor(id: string): DetailedSensor | null {
-  const sm = keepTrackApi.getSensorManager();
+  const sm = getSensors();
 
   return [...sm.currentSensors, ...sm.secondarySensors].find((s) => s.objName === id && isCustomSensor(s)) ?? null;
 }
 
 /** State of saved site `id` right now. */
 export function getSavedSiteState(id: string): SavedSiteState {
-  const sm = keepTrackApi.getSensorManager();
+  const sm = getSensors();
 
   if (sm.currentSensors[0]?.objName === id) {
     return 'current';
@@ -67,7 +67,7 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
   if (!site) {
     return null;
   }
-  const sm = keepTrackApi.getSensorManager();
+  const sm = getSensors();
 
   if (sm.currentSensors[0]?.objName === id) {
     return sm.currentSensors[0];
@@ -80,9 +80,8 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
   if (oldPrimary && isCustomSensor(oldPrimary) && !keptSecondaries.includes(oldPrimary)) {
     keptSecondaries.unshift(oldPrimary);
   }
-  // Set before setSensor so its cruncher update and the persisted store already include them
-  sm.secondarySensors = keptSecondaries;
-  sm.addSecondarySensor(sensor, true);
+  // One command, so the sensor change event, its cruncher update and the persisted store already include the secondaries
+  replaceActiveSensors(sensor, keptSecondaries);
 
   return sensor;
 }
@@ -105,7 +104,7 @@ export function activateSavedSite(id: string): DetailedSensor | null {
   }
   const sensor = buildSensor(site);
 
-  keepTrackApi.getSensorManager().addSecondarySensor(sensor);
+  addSecondarySensor(sensor);
   persistActiveSites();
 
   return sensor;
@@ -118,7 +117,7 @@ export function deactivateSavedSite(id: string): boolean {
   if (!sensor) {
     return false;
   }
-  keepTrackApi.getSensorManager().removeSensor(sensor);
+  removeSelectedSensor(sensor);
   persistActiveSites();
 
   return true;

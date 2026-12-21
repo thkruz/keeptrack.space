@@ -18,6 +18,7 @@ import * as echarts from 'echarts';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
 import 'echarts-gl';
 import './inc2alt.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 // Constellation detection patterns
 const CONSTELLATION_PATTERNS: { name: string; regex: RegExp }[] = [
@@ -208,6 +209,11 @@ export class Inc2AltPlots extends KeepTrackPlugin {
   }
 
   /** Disposes the chart instance and its window resize listener. */
+  /** Plugin teardown (KeepTrackPlugin.destroy): releases the chart. */
+  protected override onDestroy(): void {
+    this.disposeChart_();
+  }
+
   protected disposeChart_(): void {
     if (this.resizeHandler_) {
       window.removeEventListener('resize', this.resizeHandler_);
@@ -514,7 +520,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       Other: [],
     };
 
-    const catalogManager = keepTrackApi.getCatalogManager();
+    const catalogManager = getCatalog();
     const now = keepTrackApi.getTimeManager().simulationTimeObj;
     const filters = this.currentFilters_;
     const allowedTypes = Inc2AltPlots.buildAllowedTypes_(filters);

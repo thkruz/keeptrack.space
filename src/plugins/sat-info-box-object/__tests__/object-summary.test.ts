@@ -1,4 +1,4 @@
-import { PayloadStatus, SpaceObjectType } from '@ootk/src/main';
+import { PayloadStatus, SpaceObjectType } from 'ootk';
 import { describe, expect, it } from 'vitest';
 import enSrc from '../locales/en.src.json';
 import { classifyActivity, classifyMission, getObjectSummaryKey, getProvidedObjectSummary, registerObjectSummaryProvider } from '../object-summary';

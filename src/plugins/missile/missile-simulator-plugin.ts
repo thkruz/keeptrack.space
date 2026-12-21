@@ -15,13 +15,13 @@ import {
   type MaterialSelectItem,
   MenuMode,
   setMaterialSelectItems,
+  settingsManager,
   showLoading,
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
 import rocketPng from '@public/img/icons/rocket.png';
-import { registerBuiltInSimulationCleaners } from '../simulation-cleaners/builtin-cleaners';
-import { confirmAndClearAllSimulations } from '../simulation-cleaners/clear-all-simulations';
+import { confirmAndClearAllSimulations, registerBuiltInSimulationCleaners } from '../simulation-cleaners/public-api';
 import {
   ATTACKER_SITES,
   AttackerSite,
@@ -37,7 +37,9 @@ import {
   targetLon,
 } from './missile-arsenal';
 import { missileManager } from './missile-manager';
+import { captureMissiles, restoreMissiles, type SavedMissile } from './missile-scenario';
 import './missile-simulator.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.MissileSimulatorPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -71,6 +73,12 @@ const DEFAULT_WARHEADS = 3;
  */
 export class MissileSimulatorPlugin extends KeepTrackPlugin {
   readonly id = 'MissileSimulatorPlugin';
+  /** Offers the `missiles` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly missilesCapability_ = this.scope_.provideCapability('missiles', {
+    captureMissiles: () => this.captureMissiles(),
+    restoreMissiles: (saved: readonly object[]) => this.restoreMissiles(saved as readonly SavedMissile[]),
+  });
+
   dependencies_ = [];
 
   /** Is the currently selected launch site a submarine / mobile launcher (user supplies lat/lon). */
@@ -87,6 +95,16 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
       image: rocketPng,
       menuMode: [MenuMode.CREATE, MenuMode.ALL],
     };
+  }
+
+  /** Public API (read-only): the active missiles as plain records, for a saved scenario. */
+  captureMissiles(): SavedMissile[] {
+    return captureMissiles();
+  }
+
+  /** Public API (command): replace the missiles with saved ones; returns the names that found no free slot. */
+  restoreMissiles(saved: readonly SavedMissile[]): string[] {
+    return restoreMissiles(saved);
   }
 
   getSideMenuConfig(): ISideMenuConfig {
@@ -289,7 +307,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
         id: 'MissileSimulatorPlugin.clearAllSimulations',
         label: t7e('simulationCleaners.commandLabel'),
         category: 'Simulation',
-        callback: () => confirmAndClearAllSimulations(),
+        callback: () => confirmAndClearAllSimulations(this.scope_),
       },
     ];
   }
@@ -398,7 +416,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
         });
       } else {
         // Single warhead: next free slot in the 500-missile reservation at the catalog tail.
-        const slot = keepTrackApi.getCatalogManager().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
+        const slot = getCatalog().missileSats - (settingsManager.maxMissiles - missileManager.missilesInUse);
 
         missileManager.createMissile(
           launch.lat,
@@ -501,7 +519,7 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     getEl(`${this.id}-menu-form`)!.addEventListener('change', this.missileChange_);
     getEl('searchRvBtn')!.addEventListener('click', this.searchForRvs_);
     getEl('clearMissilesBtn')!.addEventListener('click', this.clearMissiles_);
-    getEl('clearAllSimulationsBtn')?.addEventListener('click', () => confirmAndClearAllSimulations());
+    getEl('clearAllSimulationsBtn')?.addEventListener('click', () => confirmAndClearAllSimulations(this.scope_));
 
     const scenario = getSessionDefaultScenario();
 
@@ -590,4 +608,10 @@ export class MissileSimulatorPlugin extends KeepTrackPlugin {
     getEl('ms-lau-holder-lat')!.style.display = this.isSub_ ? '' : 'none';
     getEl('ms-lau-holder-lon')!.style.display = this.isSub_ ? '' : 'none';
   };
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    MissileSimulatorPlugin: MissileSimulatorPlugin;
+  }
 }

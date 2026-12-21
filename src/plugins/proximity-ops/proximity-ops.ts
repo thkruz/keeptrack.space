@@ -20,8 +20,9 @@ import {
   settingsManager,
   ToastMsgType,
   t7e,
+  updateDisplaySettings,
 } from '@keeptrack/plugin-api';
-import { drawPairLine, jumpToTca, ProximityOpsThreadManager, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
+import { drawPairLine, jumpToTca, type RemovableLine, uncertaintyParentOf } from '@keeptrack/plugin-api/analysis';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import rpo from '@public/img/icons/rpo.png';
 import tableViewPng from '@public/img/icons/table-view.png';
@@ -45,7 +46,9 @@ import {
 } from './proximity-ops-core';
 import { DEFAULT_SORT_ASC, DEFAULT_SORT_KEY, RpoSortKey, sortEvents } from './proximity-ops-sort';
 import { ProximityOpsTableLabels, renderProximityOpsTable } from './proximity-ops-table';
+import { ProximityOpsThreadManager } from './proximity-ops-thread-manager';
 import './proximity-ops.css';
+import { getCatalog } from '@keeptrack/plugin-api';
 
 // Re-export so existing importers of the event shape keep working after the
 // search math moved into the pure core module.
@@ -94,7 +97,7 @@ export class ProximityOps extends KeepTrackPlugin {
   menuMode: MenuMode[] = [MenuMode.EVENTS, MenuMode.ALL];
 
   private readonly timeManagerInstance = keepTrackApi.getTimeManager()!;
-  private readonly catalogManagerInstance = keepTrackApi.getCatalogManager()!;
+  private readonly catalogManagerInstance = getCatalog()!;
 
   private threadManager_: ProximityOpsThreadManager | null = null;
   /** True while an all-vs-all worker survey is running (the submit row acts as Cancel). */
@@ -283,7 +286,8 @@ export class ProximityOps extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    this.threadManager_ = new ProximityOpsThreadManager([]);
+    this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
+    this.scope_.track(() => this.threadManager_?.terminate());
     this.threadManager_.init();
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
@@ -801,7 +805,7 @@ export class ProximityOps extends KeepTrackPlugin {
     }
 
     // Achievement signal: RPO search completed; the subject is the primary (none for all-vs-all searches)
-    EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id, this.lastSearchPrimaryId_ === null ? undefined : { satId: this.lastSearchPrimaryId_ });
+    this.scope_.reportAction(this.lastSearchPrimaryId_ === null ? undefined : { satId: this.lastSearchPrimaryId_ });
 
     // Keep the results panel open on completion so the count / empty-state shows.
     if (!this.isSideMenuSettingsOpen) {
@@ -1034,7 +1038,7 @@ export class ProximityOps extends KeepTrackPlugin {
    */
   private findSatsById_(primarySatID: number, type: string, duration: Seconds, searchDate: Date = this.timeManagerInstance.getOffsetTimeObj(0)): Satellite[] {
     const allSats = this.getFilteredSatellites();
-    const primarySat = keepTrackApi.getCatalogManager().getSat(primarySatID)!;
+    const primarySat = getCatalog().getSat(primarySatID)!;
 
     let sats: Satellite[] = [];
 
@@ -1071,7 +1075,7 @@ export class ProximityOps extends KeepTrackPlugin {
    * "No Vimpel" toggles, in a single pass when either is active.
    */
   private getFilteredSatellites(): Satellite[] {
-    let allSats = keepTrackApi.getCatalogManager().getSats();
+    let allSats = getCatalog().getSats();
     const isPayloadOnlyChecked = (<HTMLInputElement>getEl('proximity-ops-payload-only')).checked;
     const isVimpelChecked = (<HTMLInputElement>getEl('proximity-ops-no-vimpel')).checked;
 
@@ -1143,7 +1147,7 @@ export class ProximityOps extends KeepTrackPlugin {
 
     if (!settingsManager.isOrbitCruncherInEcf && (primary?.perigee ?? 0) > 6000) {
       uiManagerInstance.toast(t7e('plugins.ProximityOps.geoOrbitsEcf'), ToastMsgType.normal);
-      settingsManager.isOrbitCruncherInEcf = true;
+      updateDisplaySettings({ isOrbitCruncherInEcf: true });
       this.optionalPlugin_('SettingsMenuPlugin')?.syncSettings();
     }
 

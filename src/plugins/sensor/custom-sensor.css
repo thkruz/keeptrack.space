@@ -270,15 +270,13 @@
 
   #custom-sensor-menu .side-menu-title-text {
     margin: 0;
-    /* #533: no smaller font, so the title matches other v13 menu titles. Reserve only the button width on the
-       right and centre the title in the space left of the buttons; ellipsis is the fallback. */
+    /* Keep the shared title size and wrap long translations clear of the controls. */
     padding: 0 8.25rem 0 0.5rem;
     box-sizing: border-box;
     text-align: center;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    hyphens: auto;
   }
 
   #custom-sensor-menu .side-menu-title-right {

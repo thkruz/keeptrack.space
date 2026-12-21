@@ -7,6 +7,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { settingsManager } from '@app/settings/settings';
+import { provideCapabilityForTest as provideCapability } from '@keeptrack/plugin-api/testing';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,8 +81,8 @@ describe('onboarding chapters', () => {
     addSecondarySensor: vi.fn(),
     isSensorSelected: vi.fn(() => false),
   };
-  const timeManager = { changePropRate: vi.fn(), changeStaticOffset: vi.fn(), staticOffset: 1000 };
-  const catalog = { getSats: () => [{ id: 1, sccNum: '1' }], sccNum2Id: () => 7 };
+  const timeManager = { changePropRate: vi.fn(), changeStaticOffset: vi.fn(), changeSimulationTime: vi.fn(), staticOffset: 1000 };
+  const catalog = { getSats: () => [{ id: 1, sccNum: '1' }], numSatellites: 1, sccNum2Id: () => 7 };
 
   beforeEach(() => {
     setupStandardEnvironment();
@@ -97,10 +98,11 @@ describe('onboarding chapters', () => {
     sensorManager.isSensorSelected.mockReturnValue(false);
     timeManager.changePropRate.mockClear();
     timeManager.changeStaticOffset.mockClear();
+    timeManager.changeSimulationTime.mockClear();
     vi.spyOn(ServiceLocator, 'getSensorManager').mockReturnValue(sensorManager as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue(timeManager as never);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(catalog as never);
-    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ pluginDrawer: { open: vi.fn() } } as never);
+    vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ pluginDrawer: { open: vi.fn() }, bottomIconPress: vi.fn() } as never);
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -262,14 +264,16 @@ describe('onboarding chapters', () => {
       expect(t2.advanceOn?.predicate?.(0)).toBe(true);
       expect(t2.advanceOn?.predicate?.(1)).toBe(false);
       t1.actionButton?.action();
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(10);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(10, true);
       t2.actionButton?.action();
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(0);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(0, true);
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
       stepById(steps, 't3-jump-to-moment').actionButton?.action();
-      expect(timeManager.changeStaticOffset).toHaveBeenLastCalledWith(1000 + 3_600_000);
+      // One hour past the current simulation time (wall clock plus the 1000 ms offset), through the jumpToTime command
+      expect(timeManager.changeSimulationTime).toHaveBeenLastCalledWith(1_700_000_000_000 + 1000 + 3_600_000);
       stepById(steps, 't6-back-to-now').actionButton?.action();
       expect(timeManager.changeStaticOffset).toHaveBeenLastCalledWith(0);
-      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(1);
+      expect(timeManager.changePropRate).toHaveBeenLastCalledWith(1, true);
     });
 
     it('t4 is available only while the slider is visible', () => {
@@ -283,18 +287,18 @@ describe('onboarding chapters', () => {
 
   describe('visualization chapter', () => {
     it('the flat map Do it for me emits the plugin icon click', () => {
-      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+      const press = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
       const v2 = stepById(visualizationChapter.buildSteps(null), 'v2-flat-map');
 
       v2.actionButton?.action();
-      expect(emit).toHaveBeenCalledWith(EventBusEvent.bottomMenuClick, 'FlatMapView-icon');
+      expect(press).toHaveBeenCalledWith({ id: 'FlatMapView-icon' });
     });
 
     it('the flat map Do it for me is silent when the plugin is missing', () => {
       const v2 = stepById(visualizationChapter.buildSteps(null), 'v2-flat-map');
 
       PluginRegistry.unregisterAllPlugins();
-      const emit = vi.spyOn(EventBus.getInstance(), 'emit');
+      const emit = vi.spyOn(ServiceLocator.getUiManager(), 'bottomIconPress').mockImplementation(() => undefined);
 
       v2.actionButton?.action();
       expect(emit).not.toHaveBeenCalled();
@@ -310,6 +314,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistProPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: 12, selectSat: select });
       w2().actionButton?.action();
       expect(select).not.toHaveBeenCalled();
@@ -322,6 +327,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistProPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistProPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: -1, selectSat: select });
       w2().actionButton?.action();
       expect(select).toHaveBeenCalledWith(7);
@@ -343,6 +349,7 @@ describe('onboarding chapters', () => {
 
       PluginRegistry.unregisterAllPlugins();
       PluginRegistry.addPlugin({ id: 'WatchlistPlugin', addSat } as unknown as KeepTrackPlugin);
+      provideCapability('WatchlistPlugin', 'watchlist', { addSat });
       mockSelection({ selectedSat: -1, selectSat });
       w2().actionButton?.action();
       expect(selectSat).toHaveBeenCalledWith(7);

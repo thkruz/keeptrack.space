@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ConsoleStyles, logWithStyle } from './lib/build-error';
+import { isSubmoduleRegistered } from './lib/submodule-policy';
 
 function sh(cmd: string, args: string[], opts: { allowFail?: boolean } = {}) {
   const res = spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' });
@@ -73,6 +74,12 @@ function ensureSubmodules() {
 
   // Try the optional ones, but do not fail the build if they error out
   for (const s of optional) {
+    // A submodule nobody ran `git submodule init` on (every OSS checkout) would be cloned over SSH from the private repo
+    // on every build and fail. Pro developers register it once (`git submodule update --init src/plugins-pro`).
+    if (!isSubmoduleRegistered(s.name)) {
+      logWithStyle(`[submodules] Optional ${s.name} is not initialised; skipping without any network access.`, ConsoleStyles.INFO);
+      continue;
+    }
     logWithStyle(`[submodules] Attempting optional: ${s.name} (${s.path})`, ConsoleStyles.INFO);
     const ok = sh('git', ['submodule', 'update', '--init', '--recursive', '--depth', '1', '--jobs', '4', '--', s.path], { allowFail: true });
 

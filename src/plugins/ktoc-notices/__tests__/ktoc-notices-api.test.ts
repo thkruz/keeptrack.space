@@ -57,7 +57,7 @@ describe('ktoc-notices-api', () => {
 
       expect(url).toBe('https://api.keeptrack.space/v4/notices?limit=100');
       expect(init.method).toBe('GET');
-      expect((init.headers as Record<string, string>)['X-API-Key']).toBe('kt_00112233445566778899aabbccddeeff');
+      expect((init.headers as Headers).get('x-api-key')).toBe('kt_00112233445566778899aabbccddeeff');
       expect(result).toEqual({ ok: true, notices: [NOTICE_RELOCATION] });
     });
 
@@ -69,7 +69,7 @@ describe('ktoc-notices-api', () => {
       const [url, init] = noticeCall();
 
       expect(url).toContain('norad=28158');
-      expect((init.headers as Record<string, string>)['X-API-Key']).toBeUndefined();
+      expect(new Headers(init.headers).get('x-api-key')).toBeNull();
     });
 
     it.each([401, 403])('reports HTTP %i as an auth failure', async (status) => {

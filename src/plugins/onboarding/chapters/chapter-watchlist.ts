@@ -1,4 +1,4 @@
-import { EventBusEvent, FocusTarget, getEl, keepTrackApi, PluginRegistry } from '@keeptrack/plugin-api';
+import { clearSecondarySensors, EventBusEvent, FocusTarget, getCapability, getEl, getLoadedPlugins, selectSensor } from '@keeptrack/plugin-api';
 import { sensors } from '@keeptrack/plugin-api/catalog';
 import { l } from '../onboarding-t7e';
 import type { TourStep } from '../tour-engine';
@@ -28,20 +28,18 @@ const addSelectedSatToWatchlist = (): void => {
   }
 
   const id = FocusTarget.getInstance().primaryId;
-  const watchlist = PluginRegistry.plugins.find((plugin) => WATCHLIST_IDS.includes(plugin.id)) as { addSat?: (id: number) => void } | undefined;
+  const watchlist = WATCHLIST_IDS.map((ownerId) => getCapability('watchlist', ownerId)).find(Boolean);
 
   if (id >= 0) {
-    watchlist?.addSat?.(id);
+    watchlist?.addSat(id);
   }
 };
 
 /** The overlay and pass tools need a sensor; auto-select one when missing. */
 const ensureSensorSelected = (): void => {
   if (!isSensorSelected()) {
-    const sensorManager = keepTrackApi.getSensorManager();
-
-    sensorManager.clearSecondarySensors();
-    sensorManager.setSensor(sensors.CODSFS);
+    clearSecondarySensors();
+    selectSensor(sensors.CODSFS);
   }
 };
 
@@ -57,7 +55,7 @@ export const watchlistChapter: ChapterDefinition = {
   description: () => l('chapters.watchlist.description'),
   minutes: 3,
   needsCatalog: true,
-  isAvailable: () => PluginRegistry.plugins.some((plugin) => WATCHLIST_IDS.includes(plugin.id)),
+  isAvailable: () => getLoadedPlugins().some((plugin) => WATCHLIST_IDS.includes(plugin.id)),
   buildSteps: (): TourStep[] => [
     {
       id: 'w1-pick-target',

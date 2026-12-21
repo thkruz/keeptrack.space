@@ -1,4 +1,5 @@
 import {
+  createGroup,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -18,13 +19,15 @@ import {
   showLoading,
   ToastMsgType,
   t7e,
+  updateObserverSettings,
 } from '@keeptrack/plugin-api';
 import { DopMath, type ElevationMaskFn, GNSS_CONSTELLATION_PATTERNS, type GnssConstellation } from '@keeptrack/plugin-api/analysis';
-import { CatalogManager, type GroupsManager, GroupType } from '@keeptrack/plugin-api/catalog';
+import { GroupType } from '@keeptrack/plugin-api/catalog';
 import gpsPng from '@public/img/icons/gps.png';
 import { Degrees, eci2lla, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { isValidLocation } from './dops-analysis';
 import './dops.css';
+import { type CatalogView, type GroupsView, getCatalog, getGroups, getInput } from '@keeptrack/plugin-api';
 
 type T7eKey = Parameters<typeof t7e>[0];
 
@@ -32,6 +35,8 @@ type T7eKey = Parameters<typeof t7e>[0];
 const l = (key: string): string => t7e(`plugins.DopsPlugin.${key}` as T7eKey);
 
 export class DopsPlugin extends KeepTrackPlugin {
+  protected override readonly ownedElementIds_ = ['rmb-group-more-menu'];
+
   readonly id = 'DopsPlugin';
   dependencies_ = [];
 
@@ -235,7 +240,7 @@ export class DopsPlugin extends KeepTrackPlugin {
   }
 
   private showCurrentDopsToast_(): void {
-    const inputManager = keepTrackApi.getInputManager();
+    const inputManager = getInput();
     let latLon = inputManager.mouse.latLon;
     const dragPosition = inputManager.mouse.dragPosition;
 
@@ -252,7 +257,7 @@ export class DopsPlugin extends KeepTrackPlugin {
         gmst
       );
     }
-    const gpsSatObjects = DopsPlugin.getGpsSats(keepTrackApi.getCatalogManager(), keepTrackApi.getGroupsManager());
+    const gpsSatObjects = DopsPlugin.getGpsSats(getCatalog(), getGroups());
     const gpsDOP = DopMath.getDops(keepTrackApi.getTimeManager().simulationTimeObj, gpsSatObjects, latLon.lat, latLon.lon, <Kilometers>0, this.getElevationMask_());
 
     keepTrackApi
@@ -270,7 +275,7 @@ export class DopsPlugin extends KeepTrackPlugin {
   }
 
   private show24HourDops_(): void {
-    const latLon = keepTrackApi.getInputManager().mouse.latLon;
+    const latLon = getInput().mouse.latLon;
 
     if (typeof latLon === 'undefined' || isNaN(latLon.lat) || isNaN(latLon.lon)) {
       errorManagerInstance.warn(t7e('plugins.DopsPlugin.errorMsgs.invalidLocation'));
@@ -309,7 +314,7 @@ export class DopsPlugin extends KeepTrackPlugin {
       getEl('dops-form')!.addEventListener('submit', (e: Event) => {
         e.preventDefault();
         this.updateSideMenu();
-        EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+        this.scope_.reportAction();
       });
     });
   }
@@ -323,8 +328,8 @@ export class DopsPlugin extends KeepTrackPlugin {
   }
 
   protected updateSideMenu(): void {
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     const lat = <Degrees>parseFloat((<HTMLInputElement>getEl('dops-lat')).value);
@@ -340,7 +345,7 @@ export class DopsPlugin extends KeepTrackPlugin {
     const el = this.getElevationMask_();
 
     if (typeof el === 'number') {
-      settingsManager.gpsElevationMask = el;
+      updateObserverSettings({ gpsElevationMask: el });
     }
     const gpsSats = DopsPlugin.getGpsSats(catalogManagerInstance, groupManagerInstance);
     const getOffsetTimeObj = (now: number) => timeManagerInstance.getOffsetTimeObj(now);
@@ -349,7 +354,7 @@ export class DopsPlugin extends KeepTrackPlugin {
     DopMath.updateDopsTable(dopsList);
   }
 
-  static getGpsSats(catalogManagerInstance: CatalogManager, groupManagerInstance: GroupsManager): Satellite[] {
+  static getGpsSats(catalogManagerInstance: CatalogView, groupManagerInstance: GroupsView): Satellite[] {
     return DopsPlugin.getGnssSats(catalogManagerInstance, groupManagerInstance, 'gps');
   }
 
@@ -357,14 +362,12 @@ export class DopsPlugin extends KeepTrackPlugin {
    * Returns the satellites of the requested GNSS constellation (GPS, Galileo,
    * GLONASS, BeiDou, or all of them) by matching catalog names.
    */
-  static getGnssSats(catalogManagerInstance: CatalogManager, groupManagerInstance: GroupsManager, constellation: GnssConstellation = 'gps'): Satellite[] {
+  static getGnssSats(catalogManagerInstance: CatalogView, _groupManagerInstance: GroupsView, constellation: GnssConstellation = 'gps'): Satellite[] {
     // Keep the historical group name for GPS so existing groups are reused
     const groupName = constellation === 'gps' ? 'GPSGroup' : `GnssGroup_${constellation}`;
 
-    if (!groupManagerInstance.groupList[groupName]) {
-      groupManagerInstance.groupList[groupName] = groupManagerInstance.createGroup(GroupType.NAME_REGEX, GNSS_CONSTELLATION_PATTERNS[constellation], groupName);
-    }
-    const gnssSats = groupManagerInstance.groupList[groupName];
+    // createGroup caches a named group and returns the cached one on a repeat call
+    const gnssSats = createGroup(GroupType.NAME_REGEX, GNSS_CONSTELLATION_PATTERNS[constellation], groupName);
     const gnssSatObjects = [] as Satellite[];
 
     gnssSats.ids.forEach((id: number) => {

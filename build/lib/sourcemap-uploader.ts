@@ -1,7 +1,9 @@
 /**
- * Uploads source map files from dist/js/ to Cloudflare R2 and removes them locally.
+ * Uploads source map files from dist-maps/js/ to Cloudflare R2 and removes them locally.
+ * The maps are written there by a production build run with KEEPTRACK_SOURCEMAPS=1;
+ * they are never left in dist/, which is deployed.
  *
- * Usage: npx tsx build/lib/sourcemap-uploader.ts
+ * Usage: KEEPTRACK_SOURCEMAPS=1 pnpm run build:pro && pnpm run upload:sourcemaps
  *
  * Requires wrangler CLI to be installed and authenticated.
  * Source maps are keyed as: sourcemaps/{version}/{filename}
@@ -12,9 +14,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireWranglerSession } from '../../scripts/lib/maintainer-only';
 import { ConsoleStyles, handleBuildError, logWithStyle } from './build-error';
+import { SOURCEMAP_DIR } from './sourcemap-policy';
 
 const BUCKET_NAME = 'keeptrack-sourcemaps';
-const DIST_JS_DIR = 'dist/js';
+const DIST_JS_DIR = `${SOURCEMAP_DIR}/js`;
 
 const dirName = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(dirName, '../..');
@@ -56,7 +59,7 @@ try {
   const mapFiles = findMapFiles();
 
   if (mapFiles.length === 0) {
-    logWithStyle('No .map files found in dist/js/. Did the build generate source maps?', ConsoleStyles.WARNING);
+    logWithStyle(`No .map files found in ${DIST_JS_DIR}/. Build with KEEPTRACK_SOURCEMAPS=1 first.`, ConsoleStyles.WARNING);
     process.exit(0);
   }
 

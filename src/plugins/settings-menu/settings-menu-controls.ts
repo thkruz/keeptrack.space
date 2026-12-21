@@ -3,16 +3,22 @@ import {
   defaultCoreSettings,
   defaultOrbitalSettings,
   defaultUiSettings,
-  EventBus,
-  EventBusEvent,
   type ISettingSelectControl,
   type ISettingsContribution,
   type ISettingToggleControl,
   keepTrackApi,
+  requestSettingsMenuRefresh,
   SatLabelMode,
-  SettingsManager,
+  saveSettings,
+  settingsManager,
   t7e,
+  type UpdatableSettingKey,
+  updateBehaviorSettings,
+  updateCameraSettings,
+  updateDisplaySettings,
+  updateSetting,
 } from '@keeptrack/plugin-api';
+
 /**
  * /////////////////////////////////////////////////////////////////////////////
  *
@@ -46,7 +52,7 @@ import {
  */
 
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
-import { collectSettingsContributions } from './settings-contributions';
+import { collectSettingsContributions } from '../shared/settings-contributions';
 
 /** Section ids for the Settings menu's own contributions. */
 export const SETTINGS_OWN_GENERAL_SECTION = 'general';
@@ -57,7 +63,7 @@ const l = (key: string): string => t7e(`plugins.SettingsMenuPlugin.${key}` as Pa
 
 /** Persist after a control changes. Centralized so every `set()` is consistent. */
 const persist_ = (): void => {
-  SettingsManager.preserveSettings();
+  saveSettings();
 };
 
 /**
@@ -101,7 +107,7 @@ interface BoolToggleOpts {
 }
 
 /** Build a boolean toggle bound directly to a `settingsManager` flag. */
-const boolToggle_ = (id: string, settingKey: string, defaultValue: boolean, opts: BoolToggleOpts = {}): OwnSettingDescriptor => ({
+const boolToggle_ = (id: string, settingKey: UpdatableSettingKey, defaultValue: boolean, opts: BoolToggleOpts = {}): OwnSettingDescriptor => ({
   control: {
     type: 'toggle',
     id,
@@ -110,13 +116,13 @@ const boolToggle_ = (id: string, settingKey: string, defaultValue: boolean, opts
     isAvailable: opts.isAvailable,
     get: () => settingsManager[settingKey] as boolean,
     set: (next: boolean) => {
-      settingsManager[settingKey] = next;
+      updateSetting(settingKey, next);
       opts.apply?.(next);
       persist_();
     },
   },
   reset: () => {
-    settingsManager[settingKey] = defaultValue;
+    updateSetting(settingKey, defaultValue);
     opts.apply?.(defaultValue);
   },
 });
@@ -158,9 +164,9 @@ export const OWN_SETTING_DEFAULTS = {
 const ecfOrbitsSelect_ = (): OwnSettingDescriptor => {
   const setCount = (count: number): void => {
     if (count !== settingsManager.numberOfEcfOrbitsToDraw) {
-      keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count);
+      keepTrackApi.getOrbitManager().setEcfOrbitCount(count);
     }
-    settingsManager.numberOfEcfOrbitsToDraw = count;
+    updateDisplaySettings({ numberOfEcfOrbitsToDraw: count });
     applyOrbitChange_();
   };
 
@@ -206,20 +212,20 @@ const demoModeToggle_ = (): OwnSettingDescriptor => {
   const apply = (next: boolean): void => {
     const wasOn = settingsManager.isDemoModeOn;
 
-    settingsManager.isDemoModeOn = next;
+    updateBehaviorSettings({ isDemoModeOn: next });
     if (next && !wasOn) {
       // The label dropdown lives on WatchlistPlugin's contribution; flip the
       // backing state and refresh so that section re-renders.
       labelModeBeforeDemo_ = settingsManager.satLabelMode;
-      settingsManager.satLabelMode = SatLabelMode.OFF;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      updateDisplaySettings({ satLabelMode: SatLabelMode.OFF });
+      requestSettingsMenuRefresh();
     } else if (!next && wasOn) {
       // Only give the old mode back if the user did not pick another one while the demo ran.
       if (settingsManager.satLabelMode === SatLabelMode.OFF) {
-        settingsManager.satLabelMode = labelModeBeforeDemo_ ?? OWN_SETTING_DEFAULTS.satLabelMode;
+        updateDisplaySettings({ satLabelMode: labelModeBeforeDemo_ ?? OWN_SETTING_DEFAULTS.satLabelMode });
       }
       labelModeBeforeDemo_ = null;
-      EventBus.getInstance().emit(EventBusEvent.settingsMenuRefresh);
+      requestSettingsMenuRefresh();
     }
   };
 
@@ -237,7 +243,7 @@ const demoModeToggle_ = (): OwnSettingDescriptor => {
     },
     reset: () => {
       // resetOwnSettings restores the label mode itself, so only forget the memory here.
-      settingsManager.isDemoModeOn = OWN_SETTING_DEFAULTS.isDemoModeOn;
+      updateBehaviorSettings({ isDemoModeOn: OWN_SETTING_DEFAULTS.isDemoModeOn });
       labelModeBeforeDemo_ = null;
     },
   };
@@ -345,11 +351,11 @@ export const resetOwnSettings = (): void => {
   });
 
   // These live in plugin-contributed sections, but "Reset to defaults" restores them too.
-  settingsManager.satLabelMode = OWN_SETTING_DEFAULTS.satLabelMode;
-  settingsManager.isFocusOnSatelliteWhenSelected = OWN_SETTING_DEFAULTS.isFocusOnSatelliteWhenSelected;
-  settingsManager.isDisableTimeMachineToasts = OWN_SETTING_DEFAULTS.isDisableTimeMachineToasts;
-  settingsManager.isShowEpochAge = OWN_SETTING_DEFAULTS.isShowEpochAge;
-  settingsManager.covarianceConfidenceLevel = OWN_SETTING_DEFAULTS.covarianceConfidenceLevel;
+  updateDisplaySettings({ satLabelMode: OWN_SETTING_DEFAULTS.satLabelMode });
+  updateCameraSettings({ isFocusOnSatelliteWhenSelected: OWN_SETTING_DEFAULTS.isFocusOnSatelliteWhenSelected });
+  updateDisplaySettings({ isDisableTimeMachineToasts: OWN_SETTING_DEFAULTS.isDisableTimeMachineToasts });
+  updateDisplaySettings({ isShowEpochAge: OWN_SETTING_DEFAULTS.isShowEpochAge });
+  updateDisplaySettings({ covarianceConfidenceLevel: OWN_SETTING_DEFAULTS.covarianceConfidenceLevel });
   resetContributedControl_('EpochAge', 'showEpochAge', OWN_SETTING_DEFAULTS.isShowEpochAge);
   resetContributedControl_('CovariancePlugin', 'confidenceLevel', String(OWN_SETTING_DEFAULTS.covarianceConfidenceLevel));
 

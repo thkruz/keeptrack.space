@@ -1,0 +1,143 @@
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearSwath,
+  getEarthSurface,
+  getMainGlContext,
+  getSwathTargetId,
+  isEarthReady,
+  isEarthTextureLoaded,
+  isMilkyWayTextureLoaded,
+  isSceneryTargetUsable,
+  refreshSwath,
+  reinitEarth,
+  reinitSkybox,
+  setEarthAtmosphere,
+  setEarthCloudLayerHook,
+  setSceneryTargetHook,
+  setSwathParams,
+  setSwathTarget,
+} from '../internal-commands';
+
+const makeEarth = () => ({
+  atmosphereHook: null as unknown,
+  cloudLayerHook: null as unknown,
+  atmosphereMesh: null as unknown,
+  shaders: { atmosphereVert: '', atmosphereFrag: '', surfaceVert: 'sv', surfaceFrag: 'sf' },
+  surfaceMesh: { id: 'stock' } as unknown,
+  textureDay: { high: {} } as Record<string, unknown>,
+  textureNight: {} as Record<string, unknown>,
+  textureSpec: {} as Record<string, unknown>,
+  textureBump: {} as Record<string, unknown>,
+  init: vi.fn(),
+  buildAtmosphereMesh: vi.fn(),
+  rebuildAtmosphereMesh: vi.fn(),
+});
+
+describe('first-party graphics commands', () => {
+  let earth: ReturnType<typeof makeEarth>;
+  let scene: Record<string, unknown>;
+  let swath: { targetId: number; setTarget: ReturnType<typeof vi.fn>; setParams: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
+  const gl = { tag: 'gl' };
+
+  beforeEach(() => {
+    earth = makeEarth();
+    swath = { targetId: 7, setTarget: vi.fn(), setParams: vi.fn(), refresh: vi.fn(), clear: vi.fn() };
+    scene = {
+      earth,
+      skybox: { init: vi.fn(), textureMilkyWay: { high: {} } },
+      sceneryTarget: { isUsable: false },
+      setSceneryTargetHook: vi.fn(),
+      drawTimeArray: [1, 2, 3],
+      swathFactory: swath,
+    };
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(scene as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('setEarthAtmosphere installs shaders and hook, then builds or rebuilds the shell', () => {
+    const hook = { bind: vi.fn() };
+
+    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: hook as never }, { rebuild: false })).toBe(true);
+    expect(earth.shaders.atmosphereVert).toBe('v');
+    expect(earth.shaders.atmosphereFrag).toBe('f');
+    expect(earth.atmosphereHook).toBe(hook);
+    expect(earth.buildAtmosphereMesh).toHaveBeenCalledTimes(1);
+    earth.atmosphereMesh = {};
+    setEarthAtmosphere({ vertexShader: 'v2', fragmentShader: 'f2', hook: null }, { rebuild: true });
+    expect(earth.atmosphereHook).toBeNull();
+    expect(earth.rebuildAtmosphereMesh).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects empty shader strings', () => {
+    expect(() => setEarthAtmosphere({ vertexShader: '', fragmentShader: 'f', hook: null }, { rebuild: false })).toThrow(TypeError);
+  });
+
+  it('earth commands return false or no-op before the scene exists', () => {
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(null as never);
+    expect(isEarthReady()).toBe(false);
+    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: null }, { rebuild: false })).toBe(false);
+    expect(setEarthCloudLayerHook(null)).toBe(false);
+    expect(setSceneryTargetHook(null)).toBe(false);
+    expect(getEarthSurface()).toBeNull();
+    expect(isSceneryTargetUsable()).toBe(true);
+    expect(getSwathTargetId()).toBe(-1);
+    expect(() => {
+      reinitEarth();
+      reinitSkybox();
+      clearSwath();
+      refreshSwath();
+      setSwathTarget(-1, null);
+    }).not.toThrow();
+  });
+
+  it('cloud layer and scenery hooks go to the earth and the scene', () => {
+    const cloud = { isActive: () => true, draw: vi.fn() };
+
+    expect(setEarthCloudLayerHook(cloud as never)).toBe(true);
+    expect(earth.cloudLayerHook).toBe(cloud);
+    const hdr = { enabled: true };
+
+    expect(setSceneryTargetHook(hdr as never)).toBe(true);
+    expect(scene.setSceneryTargetHook).toHaveBeenCalledWith(hdr);
+    expect(isSceneryTargetUsable()).toBe(false);
+  });
+
+  it('getEarthSurface reads the shaders and swaps the surface mesh on the earth', () => {
+    const surface = getEarthSurface();
+
+    expect(surface?.shaders.surfaceVert).toBe('sv');
+    expect(surface?.surfaceMesh).toEqual({ id: 'stock' });
+    surface!.surfaceMesh = { id: 'hq' } as never;
+    expect(earth.surfaceMesh).toEqual({ id: 'hq' });
+    expect(getEarthSurface()).toBe(surface);
+  });
+
+  it('graphics re-init and texture state (the frame history resets inside the scene, see scene-frame-time-history.test.ts)', () => {
+    reinitEarth();
+    expect(earth.init).toHaveBeenCalledTimes(1);
+    reinitSkybox();
+    expect((scene.skybox as { init: ReturnType<typeof vi.fn> }).init).toHaveBeenCalledWith(gl);
+    expect(isEarthTextureLoaded('day', 'high')).toBe(true);
+    expect(isEarthTextureLoaded('night', 'high')).toBe(false);
+    expect(isMilkyWayTextureLoaded('high')).toBe(true);
+    expect(isMilkyWayTextureLoaded('ultra')).toBe(false);
+    expect(getMainGlContext()).toBe(gl);
+  });
+
+  it('swath commands drive the scene swath factory', () => {
+    expect(getSwathTargetId()).toBe(7);
+    setSwathTarget(3, { a: 1 } as never);
+    expect(swath.setTarget).toHaveBeenCalledWith(3, { a: 1 });
+    setSwathParams({ b: 2 } as never);
+    expect(swath.setParams).toHaveBeenCalledWith({ b: 2 });
+    refreshSwath();
+    clearSwath();
+    expect(swath.refresh).toHaveBeenCalledTimes(1);
+    expect(swath.clear).toHaveBeenCalledTimes(1);
+  });
+});

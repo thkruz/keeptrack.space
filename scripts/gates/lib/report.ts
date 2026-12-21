@@ -101,7 +101,7 @@ export function worst(items: GateItem[], n = 20, filter: (i: GateItem) => boolea
   return items.filter(filter).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, n);
 }
 
-export function formatTable(r: GateResult, n = 20): string {
+export function formatTable(r: GateResult, n = 20, file = `.metrics/${r.gate}.json`): string {
   const s = r.summary;
   const lines = [
     `${r.gate}: ${s.total} items, ${s.fail} fail, ${s.warn} warn, ${s.pass} pass (${s.changedItems} changed, ${s.changedFail} changed failing) [${r.mode}, base ${r.base.slice(0, 9)}]`,
@@ -114,7 +114,7 @@ export function formatTable(r: GateResult, n = 20): string {
     lines.push(`  ${i.status.toUpperCase().padEnd(4)}${i.changed ? ' *' : '  '}${v.padStart(8)}  ${i.file}:${i.line}  ${i.name ?? ''}  ${i.message}`.trimEnd());
   }
   if (s.fail + s.warn > n) {
-    lines.push(`  ... ${s.fail + s.warn - n} more in .metrics/${r.gate}.json`);
+    lines.push(`  ... ${s.fail + s.warn - n} more in ${file}`);
   }
 
   return lines.join('\n');

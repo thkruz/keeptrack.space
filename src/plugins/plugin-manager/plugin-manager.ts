@@ -21,13 +21,14 @@ import {
   type ICommandPaletteCommand,
   type IHelpConfig,
   type ISideMenuConfig,
-  i18next,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
   normalizePluginSearch,
   pluginSearchAliases,
+  settingsManager,
   ToastMsgType,
+  type TranslationKey,
   t7e,
 } from '@keeptrack/plugin-api';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
@@ -127,7 +128,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
       seen.add(d.configKey);
       rows.push({
         configKey: d.configKey,
-        label: i18next.t(`plugins.${d.ossClassName ?? d.proClassName ?? d.configKey}.bottomIconLabel`, {
+        label: t7e(`plugins.${d.ossClassName ?? d.proClassName ?? d.configKey}.bottomIconLabel` as TranslationKey, {
           defaultValue: PluginManagerPlugin.humanize_(d.configKey),
         }),
         alwaysEnabled: Boolean(d.alwaysEnabled),

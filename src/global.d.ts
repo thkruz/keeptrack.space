@@ -13,9 +13,20 @@ declare global {
   /** PUBLIC_TURNSTILE_SITE_KEY (public Cloudflare Turnstile site key); '' disables captcha. */
   const __TURNSTILE_SITE_KEY__: string;
 
+  /**
+   * The app's own globals. They are typed here, in a file only the host program includes, and not in a module a public
+   * declaration imports, so a plugin compiled against the emitted API declarations has no `window.keepTrack`,
+   * `window.settingsManager` or `window.keepTrackApi`.
+   */
   interface Window {
     keepTrack: KeepTrack;
     settingsManager: SettingsManager;
+    gremlins: unknown;
+    randomizer: unknown;
+    keepTrackApi: import('./keepTrackApi').PublicKeepTrackApi;
+    dataLayer?: unknown[]; // For Google Tag Manager / gtag
+    _numeric: unknown;
+    satellite: import('./engine/math/sat-math').SatMath;
     settingsOverride: any;
     /** Dev inspect hook for the engine focus ids. */
     keepTrackFocus?: import('@app/engine/core/focus-target').FocusTarget;

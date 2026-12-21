@@ -24,6 +24,9 @@ import fovPng from '@public/img/icons/fov.png';
 
 export class SensorFov extends KeepTrackPlugin {
   readonly id = 'SensorFov';
+
+  /** Offers the `sensorFov` capability to other plugins; absent while this plugin is not loaded. */
+  protected readonly sensorFovCapability_ = this.scope_.provideCapability('sensorFov', { enableFovView: () => this.enableFovView() });
   dependencies_: string[] = ['SensorListPlugin'];
   optionalDependencies_ = ['SensorSurvFence'];
 
@@ -79,7 +82,6 @@ export class SensorFov extends KeepTrackPlugin {
   }
 
   disableFovView() {
-    EventBus.getInstance().emit(EventBusEvent.changeSensorMarkers, this.id);
     this.setBottomIconToUnselected(false);
   }
 
@@ -90,7 +92,7 @@ export class SensorFov extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SensorFov: SensorFov;
   }

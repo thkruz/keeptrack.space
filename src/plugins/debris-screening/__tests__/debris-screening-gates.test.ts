@@ -2,8 +2,8 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { DebrisScreening } from '@app/plugins/debris-screening/debris-screening';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
-import type { Satellite } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import type { Satellite } from 'ootk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Priv = {
@@ -86,6 +86,15 @@ describe('DebrisScreening.recordScreeningRun_', () => {
     expect(runs[0].rows[0]).toEqual(rows[0]);
     expect(runs[0].rows[0]).not.toBe(rows[0]);
     expect(emit).toHaveBeenCalledWith(EventBusEvent.pluginActionUsed, plugin.id, { satId: 7 });
+  });
+
+  it('states the screened window and the RIC box in the CSV provenance lines', () => {
+    const lines = () => (plugin as unknown as { provenanceLines_: () => string[] }).provenanceLines_();
+
+    expect(lines()).toEqual([]);
+    rec(sat('25544'), Date.UTC(2026, 9, 22, 12), Date.UTC(2026, 9, 23, 12), [], box);
+
+    expect(lines()).toEqual(['# Screening window (UTC): 2026-10-22 12:00:00 to 2026-10-23 12:00:00', '# RIC search box half-widths (km): radial 1, intrack 2, crosstrack 3']);
   });
 
   it('replaces a re-run of the same object, window and box', () => {

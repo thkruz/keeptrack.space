@@ -5,6 +5,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { settingsManager } from '@app/settings/settings';
+import { withCameraCommandMocks } from '@test/environment/plugin-api-command-mocks';
 import { setupDefaultHtml } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -42,7 +43,7 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
     hideSideMenus = vi.fn();
     recolor = vi.fn();
     useBest = vi.fn();
-    const camera = { beginCenterBodyTransition: begin, state: { panCurrent: { x: 5, y: 5, z: 5 } }, snapZoomToDistance: snap, cameraType: 0 };
+    const camera = withCameraCommandMocks({ beginCenterBodyTransition: begin, state: { panCurrent: { x: 5, y: 5, z: 5 } }, snapZoomToDistance: snap, cameraType: 0 });
 
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
       getBodyById: () => ({ zoomFloorRadiusKm: 3390, useHighestQualityTexture: useBest }),
@@ -71,13 +72,13 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
     settingsManager.maxZoomDistance = savedMax;
   });
 
-  it('frames Earth without a body object: clears lines, no orbits, no texture upgrade, dots hidden', () => {
+  it('frames Earth without a body object: drops heliocentric orbits only, no orbits drawn, no texture upgrade, dots hidden', () => {
     const emitted = vi.spyOn(EventBus.getInstance(), 'emit');
 
     plugin.changePlanet(SolarBody.Earth);
 
     expect(emitted).toHaveBeenCalledWith(EventBusEvent.celestialBodySelected, SolarBody.Earth);
-    expect(clear).toHaveBeenCalledTimes(1);
+    expect(clear).not.toHaveBeenCalled();
     expect(begin).toHaveBeenCalledTimes(1);
     expect(hideSideMenus).toHaveBeenCalledTimes(1);
     expect(recolor).toHaveBeenCalledWith(true);
@@ -99,10 +100,15 @@ describe('PlanetsMenuPlugin.changePlanet view application', () => {
   });
 
   it('frames a planet: best texture, parent upgrade, orbits, zoom limits before the snap', () => {
+    // A loaded body as the scene holds it: getScene().getBody() only resolves objects that can draw an orbit path.
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({
+      getBodyById: () => ({ zoomFloorRadiusKm: 3390, useHighestQualityTexture: useBest, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn() }),
+    } as unknown as ReturnType<typeof ServiceLocator.getScene>);
     snap.mockImplementation(() => order.push(`snap:${settingsManager.minZoomDistance}:${settingsManager.maxZoomDistance}`));
 
     plugin.changePlanet(SolarBody.Mars);
 
+    // useHighestQualityBodyTexture(Mars) reached the body's own texture loader.
     expect(useBest).toHaveBeenCalledTimes(1);
     expect(upgradeParent).toHaveBeenCalledTimes(1);
     expect(drawOrbits).toHaveBeenCalledWith(SolarBody.Mars);

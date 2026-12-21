@@ -6,9 +6,9 @@ import { getMaterialSelectItems } from '@app/engine/ui/material-select';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
 import { FindSatPlugin, SearchSatParams } from '@app/plugins/find-sat/find-sat';
-import { Degrees, Kilometers, Satellite } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { Degrees, Kilometers, Satellite } from 'ootk';
 import { vi } from 'vitest';
 
 const makeSat = (id: number, over: Partial<Satellite>): Satellite => {

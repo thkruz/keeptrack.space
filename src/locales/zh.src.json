@@ -62,10 +62,11 @@
     "downloadingScience": "正在下载科学数据...",
     "loadFailed": "部分组件加载失败。",
     "resetAndReload": "重置并重新加载",
+    "resetConfirm": "重置会清除此设备上保存的设置（显示、筛选和图形选项），并使此设备退出登录。您以访客身份创建的关注列表、已保存的搜索、自定义传感器、场景等内容会保留在此设备上。您账户的列表和设置会从此设备移除，直到您再次登录；账户会保留服务器上存储的所有内容，尚未发送的更改会保留在此设备上，并在那次登录时发送，除非账户中有更新的更改。是否继续？",
+    "resetConfirmGuest": "重置会清除此设备上保存的设置（显示、筛选和图形选项）。观察列表、已保存的搜索、自定义传感器、场景以及您创建的其他内容都会保留在此设备上。是否继续？",
     "edition": {
       "pro": "专业版",
       "oss": "开源软件",
-      "celestrak": "CelesTrak",
       "embed": "嵌入式",
       "offline": "离线版",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "无法处理卫星：{name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "此导出中有 {count} 颗使用扩展 sccNum（7 位以上）的卫星。TLE 格式第 3-7 列只能容纳 5 个字符，因此重新导入此文件会丢失规范 ID。请使用 CSV/OMM 导出以保留扩展 ID。",
+      "extendedIdsInTle": "此导出中有 {count} 颗使用扩展 NORAD ID（7 位以上）的卫星。TLE 格式第 3-7 列只能容纳 5 个字符，因此重新导入此文件会丢失规范 ID。请使用 CSV/OMM 导出以保留扩展 ID。",
       "noTleData": "没有可导出的 TLE 数据"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Worker 停滞；将使用全新的 worker 缓存重新加载一次以自动修复。"
     },
     "Persistence": {
+      "migrationPaused": "您在上一版本中保存的部分设置暂时无法迁移到新的存储格式。它们会保留在此设备上，下次启动时会再次尝试迁移。如果此消息再次出现，请释放一些浏览器存储空间，然后重新加载。",
+      "accountWriteFailed": "浏览器存储空间已满，无法保存账户设置的更改。该更改未保存在此设备上，也未发送到您的账户。请释放一些浏览器存储空间，然后重新进行更改。",
+      "writeFailed": "浏览器存储空间已满，无法保存对设置的更改。此更改未保存在此设备上。请释放一些浏览器存储空间，然后再次进行更改。",
+      "duplicateListName": "{{name}}（{{number}}）",
       "versionMismatch": "版本不匹配：{saved} < {current}",
       "clearingStorage": "正在清除本地存储...",
       "subscriberError": "存储订阅者出错：",
@@ -431,5 +436,13 @@
     "message": "您已离线。仍可使用：已加载的目录和轨道传播。重新连接前不可用：目录刷新、账户同步和登录。",
     "catalogAge": "目录数据保存于{{age}}。",
     "catalogStale": "目录数据保存于{{age}}；可能已过时。"
+  },
+  "staleVersion": {
+    "message": "KeepTrack 已更新，应用的一部分无法加载。请刷新页面以获取新版本。",
+    "reload": "刷新"
+  },
+  "pwaUpdate": {
+    "message": "KeepTrack 的新版本已就绪。刷新页面即可使用。",
+    "reload": "刷新"
   }
 }

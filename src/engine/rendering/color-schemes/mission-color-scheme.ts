@@ -22,7 +22,7 @@ export class MissionColorScheme extends ColorScheme {
   readonly label = t7e('colorSchemes.MissionColorScheme.label' as Parameters<typeof t7e>[0]);
   readonly id = 'MissionColorScheme';
   static readonly id = 'MissionColorScheme';
-  missionCache: Map<number, string | null> = new Map();
+  private readonly missionCache = new Map<string, string | null>();
 
   static readonly uniqueObjectTypeFlags = {
     missionMilitary: true,
@@ -54,6 +54,17 @@ export class MissionColorScheme extends ColorScheme {
     };
   }
 
+  /** The initial catalog supplies purpose before per-object mission details arrive. */
+  categoryFor(sat: Satellite): string | null {
+    const description = sat.mission?.trim() || sat.purpose?.trim() || '';
+
+    if (!this.missionCache.has(description)) {
+      this.missionCache.set(description, this.categorizeSatelliteMission_(description));
+    }
+
+    return this.missionCache.get(description) ?? null;
+  }
+
   update(obj: BaseObject): ColorInformation {
     if (!(obj instanceof Satellite)) {
       return {
@@ -62,9 +73,7 @@ export class MissionColorScheme extends ColorScheme {
       };
     }
 
-    const mission = this.missionCache.get(Number(obj.id)) ?? this.categorizeSatelliteMission_(obj.mission);
-
-    this.missionCache.set(Number(obj.id), mission);
+    const mission = this.categoryFor(obj);
 
     switch (mission) {
       case 'Military':

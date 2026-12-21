@@ -1,4 +1,4 @@
-import { type TestInfo } from '@playwright/test';
+import { type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,7 +8,13 @@ import { deflateSync, inflateSync } from 'node:zlib';
 /**
  * Per-machine screenshot baselines (#613). Baselines depend on this machine's GPU and fonts, so they are not
  * committed. They live outside any checkout (KT_BASELINE_DIR, else ~/.keeptrack-e2e-baselines) so a dev checkout
- * and a runner checkout on the same machine share them: <dir>/<project>/<name>.png.
+ * and a runner checkout on the same machine share them: <dir>/<profile>/<project>/<name>.png.
+ *
+ * The profile (oss or pro) is its own store: the two builds draw different UI (Pro replaces the TimeSlider, adds
+ * plugins), so one shared store made every OSS run fail against Pro captures. A test calls bindBuildProfile(page)
+ * once the app has booted; it reads the profile from the running build (data-build-profile on <html>, set by the
+ * app from __IS_PRO__) and throws when KT_BASELINE_PROFILE names a different store. compareOrRecord refuses to run
+ * before that. Each store folder carries a PROFILE marker that is checked on every read and write.
  *
  * KT_BASELINE_UPDATE=1 rewrites baselines; KT_BASELINE_STRICT=1 makes a missing baseline a failure.
  * The PNG codec below uses node:zlib only: pixelmatch and pngjs are not in the repo's dependencies.
@@ -17,7 +23,63 @@ import { deflateSync, inflateSync } from 'node:zlib';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 export const baselineDir = (): string => process.env.KT_BASELINE_DIR ?? join(homedir(), '.keeptrack-e2e-baselines');
-export const baselinePath = (project: string, name: string): string => join(baselineDir(), project, `${name}.png`);
+export type BuildProfile = 'oss' | 'pro';
+
+export const BUILD_PROFILES: readonly BuildProfile[] = ['oss', 'pro'];
+export const storeDir = (profile: BuildProfile): string => join(baselineDir(), profile);
+export const baselinePath = (profile: BuildProfile, project: string, name: string): string => join(storeDir(profile), project, `${name}.png`);
+
+/** Throws a clear message when the build under test is not the profile the baseline store is for. */
+export function assertProfileMatch(buildProfile: string | null | undefined, storeProfile: string | null | undefined, where = 'baseline store'): BuildProfile {
+  if (buildProfile !== 'oss' && buildProfile !== 'pro') {
+    throw new Error(`Cannot tell which profile the build under test is (data-build-profile=${JSON.stringify(buildProfile)}); refusing to use the ${where}.`);
+  }
+  if (storeProfile && storeProfile !== buildProfile) {
+    throw new Error(
+      `Profile mismatch: the build under test is "${buildProfile}" but the ${where} is for "${storeProfile}". ` +
+        `Serve a build of the "${storeProfile}" profile or unset KT_BASELINE_PROFILE.`
+    );
+  }
+
+  return buildProfile;
+}
+
+/** Checks the PROFILE marker of a store folder; writes it when the folder is new. */
+export function checkStoreMarker(profile: BuildProfile): void {
+  const dir = storeDir(profile);
+  const marker = join(dir, 'PROFILE');
+
+  if (existsSync(marker)) {
+    assertProfileMatch(profile, readFileSync(marker, 'utf8').trim(), `store folder ${dir}`);
+  } else {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(marker, `${profile}\n`);
+  }
+}
+
+let activeProfile: BuildProfile | null = null;
+
+/** Reads the profile of the running build and fixes this worker's store to it. Call after the app has booted. */
+export async function bindBuildProfile(page: Page): Promise<BuildProfile> {
+  const fromBuild = await page.evaluate(() => document.documentElement.dataset.buildProfile ?? null);
+  const profile = assertProfileMatch(fromBuild, process.env.KT_BASELINE_PROFILE, `store requested by KT_BASELINE_PROFILE=${process.env.KT_BASELINE_PROFILE}`);
+
+  checkStoreMarker(profile);
+  activeProfile = profile;
+
+  return profile;
+}
+
+/** The profile bound by bindBuildProfile, or null before the app has booted. */
+export const getBoundProfile = (): BuildProfile | null => activeProfile;
+
+const requireProfile = (): BuildProfile => {
+  if (!activeProfile) {
+    throw new Error('bindBuildProfile(page) was not called before comparing a baseline: the store is chosen by the running build.');
+  }
+
+  return activeProfile;
+};
 export const diffDir = (project: string): string => join(ROOT, 'test-results', 'baseline-diffs', project);
 
 /** Per-pixel colour distance (YIQ, 0..1, as pixelmatch) above which a pixel counts as different. */
@@ -238,7 +300,7 @@ export interface CompareOptions {
  */
 export async function compareOrRecord(testInfo: TestInfo, name: string, png: Buffer, options: CompareOptions = {}): Promise<string | null> {
   const project = testInfo.project.name;
-  const path = baselinePath(project, safeName(name));
+  const path = baselinePath(requireProfile(), project, safeName(name));
   const update = process.env.KT_BASELINE_UPDATE === '1';
 
   if (update || !existsSync(path)) {

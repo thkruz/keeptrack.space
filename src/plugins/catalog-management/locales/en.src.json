@@ -50,6 +50,8 @@
         "addedNewSats": "Added {count} new satellite(s) from {file}",
         "loadedCatalog": "Loaded catalog from {file}",
         "failedToLoad": "Failed to load {file}",
+        "invalidCatalogFile": "{file} is not a valid TLE catalog file. The current catalog is unchanged.",
+        "staleCatalog": "Loaded {file}. Its newest element set is {days} day(s) old, so positions may be inaccurate.",
         "noSatelliteSelected": "No satellite selected!",
         "noSensorSelected": "No sensor selected!",
         "exportTooLarge": "Export too large. Reduce the time span or increase the step size.",

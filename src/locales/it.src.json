@@ -62,10 +62,11 @@
     "downloadingScience": "Download dei dati scientifici...",
     "loadFailed": "Impossibile caricare alcuni componenti.",
     "resetAndReload": "Reimposta e ricarica",
+    "resetConfirm": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica) e disconnette questo dispositivo. Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e le altre cose create come ospite restano su questo dispositivo. Le liste e le impostazioni del tuo account lasciano questo dispositivo fino al prossimo accesso; l'account conserva tutto ciò che è salvato sul server, e le modifiche non ancora inviate restano su questo dispositivo e vengono inviate a quell'accesso, a meno che l'account ne abbia una più recente. Continuare?",
+    "resetConfirmGuest": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica). Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e tutto ciò che hai creato restano su questo dispositivo. Continuare?",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",
-      "celestrak": "CelesTrak",
       "embed": "Incorporato",
       "offline": "Offline",
       "epfl": "EPFL",
@@ -114,7 +115,7 @@
       "satProcessFailed": "Impossibile elaborare il satellite: {name} ({scc})"
     },
     "CatalogExporter": {
-      "extendedIdsInTle": "{count} satellite/i con sccNum esteso (7+ cifre) in questa esportazione. Le colonne 3-7 del formato TLE contengono solo 5 caratteri, quindi reimportando questo file l'ID canonico andrà perso. Usa l'esportazione CSV/OMM per conservare gli ID estesi.",
+      "extendedIdsInTle": "{count} satellite/i con ID NORAD esteso (7+ cifre) in questa esportazione. Le colonne 3-7 del formato TLE contengono solo 5 caratteri, quindi reimportando questo file l'ID canonico andrà perso. Usa l'esportazione CSV/OMM per conservare gli ID estesi.",
       "noTleData": "Nessun dato TLE da esportare"
     },
     "CatalogManager": {
@@ -162,6 +163,10 @@
       "selfHealReload": "[KeepTrack] Worker bloccati; ricaricamento singolo con una cache dei worker nuova per il ripristino automatico."
     },
     "Persistence": {
+      "migrationPaused": "Alcune delle impostazioni salvate nella versione precedente non è stato ancora possibile spostarle nel nuovo formato di archiviazione. Restano su questo dispositivo e lo spostamento verrà ritentato al prossimo avvio. Se questo messaggio ricompare, libera spazio di archiviazione del browser, poi ricarica la pagina.",
+      "accountWriteFailed": "Non è stato possibile salvare una modifica alle impostazioni dell'account perché lo spazio di archiviazione del browser è pieno. Non è salvata su questo dispositivo e non è stata inviata al tuo account. Libera spazio di archiviazione del browser, poi ripeti la modifica.",
+      "writeFailed": "Non è stato possibile salvare una modifica alle impostazioni perché lo spazio di archiviazione del browser è pieno. La modifica non è salvata su questo dispositivo. Libera un po' di spazio di archiviazione del browser, poi ripeti la modifica.",
+      "duplicateListName": "{{name}} ({{number}})",
       "versionMismatch": "Versione non corrispondente: {saved} < {current}",
       "clearingStorage": "Cancellazione dell'archiviazione locale...",
       "subscriberError": "Errore in un sottoscrittore dell'archiviazione:",
@@ -431,5 +436,13 @@
     "message": "Sei offline. Funzionano ancora: il catalogo caricato e la propagazione orbitale. Non disponibili finché non ti riconnetti: aggiornamento del catalogo, sincronizzazione dell'account e accesso.",
     "catalogAge": "Dati del catalogo salvati {{age}}.",
     "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati."
+  },
+  "staleVersion": {
+    "message": "KeepTrack è stato aggiornato e una parte dell'app non si è caricata. Ricarica la pagina per ottenere la nuova versione.",
+    "reload": "Ricarica"
+  },
+  "pwaUpdate": {
+    "message": "Una nuova versione di KeepTrack è pronta. Ricarica la pagina per usarla.",
+    "reload": "Ricarica"
   }
 }

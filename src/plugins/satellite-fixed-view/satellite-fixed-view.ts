@@ -12,6 +12,7 @@ import {
   MenuMode,
   SatSelection,
   SoundNames,
+  setCameraMode,
   ToastMsgType,
   t7e,
   UtilityGroup,
@@ -89,7 +90,7 @@ export class SatelliteFixedView extends KeepTrackPlugin {
     }
 
     keepTrackApi.getSoundManager()?.play(SoundNames.TOGGLE_ON);
-    keepTrackApi.getMainCamera().cameraType = CameraType.FIXED_TO_SAT_LVLH;
+    setCameraMode(CameraType.FIXED_TO_SAT_LVLH);
     SatSelection.getInstance().select(FocusTarget.getInstance().primaryId); // Force update of selected satellite to update camera delegate
     this.setBottomIconToSelected();
   };

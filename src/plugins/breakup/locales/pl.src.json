@@ -5,7 +5,7 @@
       "title": "Menu rozpadu",
       "sideMenuTitle": "Symulator rozpadu",
       "labels": {
-        "satelliteScc": "Numer SCC satelity",
+        "satelliteScc": "NORAD ID satelity",
         "initialSatelliteNumber": "Początkowy numer satelity",
         "pieces": "Fragmenty",
         "sourceSection": "Źródło",

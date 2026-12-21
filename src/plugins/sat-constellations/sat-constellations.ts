@@ -1,9 +1,10 @@
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { CatalogExporter } from '@app/app/data/catalog-exporter';
 import {
+  createGroup,
   EventBus,
   EventBusEvent,
+  errorManagerInstance,
   escapeHtml,
+  exportCatalog,
   getEl,
   html,
   type IBottomIconConfig,
@@ -15,6 +16,7 @@ import {
   keepTrackApi,
   MenuMode,
   SatSelection,
+  selectGroup,
   settingsManager,
   ToastMsgType,
   t7e,
@@ -24,6 +26,7 @@ import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import categoryPng from '@public/img/icons/category.png';
 import { Satellite } from 'ootk';
 import './sat-constellations.css';
+import { getCatalog, getGroups, type LinkConstellation } from '@keeptrack/plugin-api';
 
 interface ConstellationStats {
   count: number;
@@ -163,17 +166,18 @@ export class SatConstellations extends KeepTrackPlugin {
     if (!this.selectedGroupName_) {
       return;
     }
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
       return;
     }
 
-    const sats = group.ids.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
+    // Satellites only (the group can hold other objects), in the group's order.
+    const satIds = group.ids.filter((id: number) => !!catalogManagerInstance.getSat(id));
 
-    CatalogExporter.exportTle2Csv(sats);
+    exportCatalog('tle-csv', satIds).catch((error: unknown) => errorManagerInstance.warn(`Constellation export failed: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────
@@ -368,7 +372,7 @@ export class SatConstellations extends KeepTrackPlugin {
   // ── Private: Constellation Selection ────────────────────────────────
 
   private constellationMenuClick_(groupName: string, skipCloseMenus = false): void {
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const groupManagerInstance = getGroups();
 
     if (typeof groupManagerInstance === 'undefined') {
       return;
@@ -399,12 +403,10 @@ export class SatConstellations extends KeepTrackPlugin {
    * uncreated (so the caller throws) when the name is unknown.
    */
   private createConstellationGroup_(groupName: string): void {
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
-
     const regexDef = SatConstellations.REGEX_GROUP_DEFS_[groupName];
 
     if (regexDef) {
-      groupManagerInstance.createGroup(regexDef.type, regexDef.pattern, groupName);
+      createGroup(regexDef.type, regexDef.pattern, groupName);
 
       return;
     }
@@ -412,7 +414,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const sccList = SatConstellations.SCC_GROUP_DEFS_[groupName];
 
     if (sccList) {
-      groupManagerInstance.createGroup(GroupType.SCC_NUM, sccList, groupName);
+      createGroup(GroupType.SCC_NUM, sccList, groupName);
 
       return;
     }
@@ -420,7 +422,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const computedIds = this.computedConstellationIds_(groupName);
 
     if (computedIds) {
-      groupManagerInstance.createGroup(GroupType.SCC_NUM, computedIds, groupName);
+      createGroup(GroupType.SCC_NUM, computedIds, groupName);
 
       return;
     }
@@ -428,7 +430,7 @@ export class SatConstellations extends KeepTrackPlugin {
     const constellation = this.additionalConstellations_.find((c) => c.groupSlug === groupName);
 
     if (constellation) {
-      groupManagerInstance.createGroup(constellation.groupType, constellation.groupValue, groupName);
+      createGroup(constellation.groupType, constellation.groupValue, groupName);
     }
   }
 
@@ -437,16 +439,16 @@ export class SatConstellations extends KeepTrackPlugin {
    * membership is computed from the catalog rather than a static name pattern.
    */
   private computedConstellationIds_(groupName: string): string[] | null {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const slm = catalogManagerInstance.satLinkManager;
+    const catalogManagerInstance = getCatalog();
+    const ids = (name: LinkConstellation) => catalogManagerInstance.getLinkConstellationIds(name);
 
     switch (groupName) {
       case 'aehf':
-        return catalogManagerInstance.id2satnum(slm.aehf);
+        return catalogManagerInstance.id2satnum(ids('aehf'));
       case 'wgs':
-        return catalogManagerInstance.id2satnum(slm.wgs.concat(slm.dscs));
+        return catalogManagerInstance.id2satnum([...ids('wgs'), ...ids('dscs')]);
       case 'sbirs': // SBIRS and DSP
-        return catalogManagerInstance.id2satnum([...slm.sbirs, ...slm.dsp]);
+        return catalogManagerInstance.id2satnum([...ids('sbirs'), ...ids('dsp')]);
       default:
         return null;
     }
@@ -456,14 +458,14 @@ export class SatConstellations extends KeepTrackPlugin {
     if (typeof groupName === 'undefined') {
       return;
     }
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const catalogManagerInstance = getCatalog();
+    const groupManagerInstance = getGroups();
 
     if (typeof groupManagerInstance.groupList[groupName] === 'undefined') {
       throw new Error(`Unknown group name: ${groupName}`);
     }
 
-    groupManagerInstance.selectGroup(groupManagerInstance.groupList[groupName]);
+    selectGroup(groupManagerInstance.groupList[groupName]);
 
     SatSelection.getInstance().select(-1);
 
@@ -494,8 +496,8 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
+    const catalogManagerInstance = getCatalog();
+    const groupManagerInstance = getGroups();
     const group = groupManagerInstance.groupList[groupName];
 
     if (!group) {
@@ -664,8 +666,8 @@ export class SatConstellations extends KeepTrackPlugin {
       return;
     }
 
-    const groupManagerInstance = keepTrackApi.getGroupsManager();
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const groupManagerInstance = getGroups();
+    const catalogManagerInstance = getCatalog();
     const group = groupManagerInstance.groupList[this.selectedGroupName_];
 
     if (!group) {
@@ -684,9 +686,9 @@ export class SatConstellations extends KeepTrackPlugin {
     const filteredSats = filteredIds.map((id: number) => catalogManagerInstance.getSat(id)).filter(Boolean) as Satellite[];
 
     if (filteredIds.length > 0) {
-      const tempGroup = groupManagerInstance.createGroup(GroupType.ID_LIST, filteredIds);
+      const tempGroup = createGroup(GroupType.ID_LIST, filteredIds);
 
-      groupManagerInstance.selectGroup(tempGroup);
+      selectGroup(tempGroup);
     }
 
     // Update the search bar to reflect filtered results
@@ -803,7 +805,7 @@ export class SatConstellations extends KeepTrackPlugin {
 }
 
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     SatConstellations: SatConstellations;
   }

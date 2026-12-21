@@ -135,6 +135,18 @@ export class MouseInput {
       canvasDOM.addEventListener('mouseup', (e: MouseEvent) => {
         this.canvasMouseUp_(e);
       });
+      // A drag that leaves the canvas and is released over a side menu never reaches the canvas
+      // mouseup, which left the camera dragging (and turning) until the next press on the canvas.
+      // Capture phase, because menus may stop the event before it bubbles to the window.
+      window.addEventListener(
+        'mouseup',
+        (e: MouseEvent) => {
+          if (e.target !== canvasDOM) {
+            this.releaseOffCanvas_();
+          }
+        },
+        true
+      );
     }
 
     // Escape dismisses the right-click menu
@@ -546,6 +558,19 @@ export class MouseInput {
     this.endDragRelease_(timeManagerInstance);
   }
 
+  /** Ends a press that began on the canvas but was released elsewhere: the drag stops, and it is not a click. */
+  private releaseOffCanvas_(): void {
+    if (!this.isStartedOnCanvas) {
+      return;
+    }
+    this.isStartedOnCanvas = false;
+    this.isClickConsumedByRmbDismiss_ = false;
+
+    EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, true);
+
+    this.endDragRelease_(ServiceLocator.getTimeManager());
+  }
+
   private endDragRelease_(timeManagerInstance: ReturnType<typeof ServiceLocator.getTimeManager>): void {
     // Force the search bar to get repainted because it gets overwritten a lot
     this.dragHasMoved = false;
@@ -566,14 +591,17 @@ export class MouseInput {
   }
 
   private handleClickRelease_(evt: MouseEvent): void {
-    /*
-     * if (settingsManager.isMobileModeEnabled) {
-     *   ServiceLocator.getMainCamera().mouseX = isNaN(ServiceLocator.getMainCamera().mouseX) ? 0 : ServiceLocator.getMainCamera().mouseX;
-     *   ServiceLocator.getMainCamera().mouseY = isNaN(ServiceLocator.getMainCamera().mouseY) ? 0 : ServiceLocator.getMainCamera().mouseY;
-     *   this.mouseSat = ServiceLocator.getInputManager().getSatIdFromCoord(ServiceLocator.getMainCamera().mouseX, ServiceLocator.getMainCamera().mouseY);
-     * }
-     */
-    this.clickedSat = this.mouseSat;
+    const input = ServiceLocator.getInputManager();
+    const coords = MouseInput.getEventCanvasCoords_(evt);
+
+    if (coords && input.pickAfterRotation(coords.x, coords.y, (id) => this.finishClickRelease_(evt, id))) {
+      return;
+    }
+    this.finishClickRelease_(evt, this.mouseSat);
+  }
+
+  private finishClickRelease_(evt: MouseEvent, id: number): void {
+    this.clickedSat = id;
     if (evt.button === 0) {
       this.handleLeftClickRelease_();
     }

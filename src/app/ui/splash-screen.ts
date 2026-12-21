@@ -2,6 +2,7 @@ import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-reg
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
+import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -43,6 +44,10 @@ export abstract class SplashScreen {
    * @param rootDom The root DOM element to which the loading screen will be appended.
    */
   static initLoadingScreen(rootDom: HTMLElement) {
+    // Lets the e2e baseline store read the profile from the running build (test/e2e/baseline-store.ts).
+    if (rootDom.ownerDocument?.documentElement) {
+      rootDom.ownerDocument.documentElement.dataset.buildProfile = typeof __IS_PRO__ !== 'undefined' && __IS_PRO__ ? 'pro' : 'oss';
+    }
     rootDom.innerHTML += html`
       <div id="loading-screen" class="valign-wrapper full-loader">
         <div id="logo-inner-container" class="valign">
@@ -50,7 +55,7 @@ export abstract class SplashScreen {
           <!-- <span id="logo-text" class="logo-font">KEEP TRACK</span> -->
           <img src="${logoPng}" alt="Keep Track" id="logo-text" class="logo-font">
           <!-- <span id="logo-text-version" class="logo-font">10</span> -->
-          ${__EDITION__ === 'celestrak' ? '' : html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
+          ${html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
           </div>
           <div style="height: 50px; min-height: 50px; max-height: 50px; margin-top: 1rem; display: flex; align-items: center;">
             <span id="loader-text" style="width: 100%;">${t7e('loadingScreen.downloadingScience' as TranslationKey)}</span>
@@ -206,34 +211,23 @@ export abstract class SplashScreen {
       <button id="kt-recovery-btn" class="btn btn-large btn-ui waves-effect waves-light">${t7e('loadingScreen.resetAndReload' as TranslationKey)}</button>`;
     container.appendChild(wrapper);
     getEl('kt-recovery-btn')?.addEventListener('click', () => {
+      // Say what the reset clears first (no dialog support counts as yes); signing out is mentioned only when it happens
+      const message = hasSignedInState() ? t7e('loadingScreen.resetConfirm') : t7e('loadingScreen.resetConfirmGuest');
+
+      if (globalThis.confirm?.(message) === false) {
+        return;
+      }
       SplashScreen.recoverAndReload_();
     });
   }
 
   /**
-   * Persisted display/settings key prefixes cleared by the last-resort recovery.
-   * A perfectly VALID saved value in one of these groups can wedge a worker on
-   * boot - `drawOrbits:false` deferred the orbit cruncher and hung the old boot
-   * gate, and a bad `colorScheme`/override could wedge the (essential) color
-   * cruncher. `applyPersistedSetting`'s try/catch only guards against values that
-   * THROW on deserialize, not valid-but-harmful ones, so a settings reset is the
-   * real escape hatch here. User DATA (watchlists, favorites, scenarios, saved
-   * searches, symbology, lists) is intentionally NOT matched, so recovery keeps
-   * the user's content and drops only render/settings state.
-   */
-  private static readonly RECOVERY_CLEAR_PREFIXES_ = [
-    'v2-keepTrack-settings-',
-    'v2-filter-settings-',
-    'v2-keepTrack-graphicsSettings-',
-    'v2-keepTrack-colorScheme', // colorScheme + colorSchemeOverrides
-  ];
-
-  /**
-   * One-click recovery for a wedged boot: bust the worker cache, reset persisted
-   * display/settings state (see RECOVERY_CLEAR_PREFIXES_ - a valid saved setting
-   * can wedge a worker), clear cached assets (Cache API), unregister the service
-   * worker, then reload. Best-effort - every step is optional and the reload
-   * always happens. User data (watchlists, favorites, scenarios) is preserved.
+   * One-click recovery for a wedged boot: bust the worker cache, clear the settings
+   * this device stores and sign it out locally (a valid saved setting can wedge a
+   * worker), clear cached assets (Cache API), unregister the service worker,
+   * then reload. Best-effort - every step is optional and the reload always
+   * happens. Nothing stored in the user's account is deleted: it returns at the
+   * next sign-in.
    */
   private static recoverAndReload_() {
     try {
@@ -271,35 +265,12 @@ export abstract class SplashScreen {
   }
 
   /**
-   * Remove persisted display/settings keys (see RECOVERY_CLEAR_PREFIXES_) from
-   * localStorage so a valid-but-boot-wedging saved value (e.g. drawOrbits:false)
-   * can't re-hang the reload. Best-effort; never throws. User data is preserved
-   * because only the settings-family prefixes are matched.
+   * Clear the settings of every stored profile and sign the device out locally
+   * (see resetLocalData). What the user made, the other device keys and unsent
+   * account edits stay. Best-effort; never throws.
    */
   private static resetDisplaySettings_(): void {
-    try {
-      const ls = globalThis.localStorage;
-
-      if (!ls) {
-        return;
-      }
-
-      const toRemove: string[] = [];
-
-      for (let i = 0; i < ls.length; i++) {
-        const key = ls.key(i);
-
-        if (key !== null && SplashScreen.RECOVERY_CLEAR_PREFIXES_.some((prefix) => key.startsWith(prefix))) {
-          toRemove.push(key);
-        }
-      }
-
-      for (const key of toRemove) {
-        ls.removeItem(key);
-      }
-    } catch {
-      // localStorage unavailable/locked-down; the cache clear + reload still helps.
-    }
+    resetLocalData();
   }
 
   static loadImages() {

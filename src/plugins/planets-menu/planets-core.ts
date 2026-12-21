@@ -1,6 +1,6 @@
 import { SolarBody } from '@keeptrack/plugin-api';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from '@ootk/src/main';
+import { Kilometers, RADIUS_OF_EARTH, WGS84_A } from 'ootk';
 
 /**
  * planets-core.ts holds the DOM-free, GL-free view configuration for centering
@@ -18,7 +18,7 @@ export interface BodyViewConfig {
   dotSize: number;
   /** Whether to draw the full heliocentric orbit paths for this body. */
   drawOrbits: boolean;
-  /** Whether to clear the line manager (used for Earth/Moon to drop deep-space lines). */
+  /** Whether to drop the heliocentric orbit paths (used for Earth/Moon). */
   clearLines: boolean;
   /** Whether to swap the body to its highest quality texture on selection. */
   useHighestQualityTexture: boolean;

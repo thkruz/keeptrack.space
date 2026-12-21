@@ -9,7 +9,7 @@ class Provider extends KeepTrackPlugin {
   }
 }
 
-declare module '@app/engine/plugins/plugin-api-map' {
+declare module '@keeptrack/plugin-api/internal' {
   interface PluginApiMap {
     DepTestProvider: Provider;
     DepTestMissing: Provider;

@@ -22,18 +22,20 @@ import {
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
-  ServiceLocator,
   setMaterialSelectItems,
+  settingsManager,
   showLoading,
   syncMaterialSelect,
   ToastMsgType,
   t7e,
+  type UiService,
 } from '@keeptrack/plugin-api';
 import { buildCountryCodeGroups } from '@keeptrack/plugin-api/catalog';
-// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
-import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from '@ootk/src/main';
 import findSatPng from '@public/img/icons/database-search.png';
+// biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
+import { BaseObject, Degrees, eci2rae, Hours, Kilometers, Minutes, Satellite } from 'ootk';
 import './find-sat.css';
+import { getCatalog, getSensors } from '@keeptrack/plugin-api';
 import { exportFindSatResults, operationalStatusLabel } from './find-sat-export';
 import {
   DecayedPredicate,
@@ -515,7 +517,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   }
 
   protected uiManagerFinal_() {
-    const satData = keepTrackApi.getCatalogManager().objectCache;
+    const satData = getCatalog().objectCache;
 
     getEl('fbl-error')!.addEventListener('click', () => {
       getEl('fbl-error')!.style.display = 'none';
@@ -782,7 +784,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
   protected runSearch_(searchParams: SearchSatParams, needsSensor: boolean): boolean {
     const uiManagerInstance = keepTrackApi.getUiManager();
 
-    if (needsSensor && !keepTrackApi.getSensorManager().isSensorSelected()) {
+    if (needsSensor && !getSensors().isSensorSelected()) {
       uiManagerInstance.toast(t7e('errorMsgs.SelectSensorFirst'), ToastMsgType.critical);
 
       return false;
@@ -800,7 +802,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
     try {
       this.lastResults_ = this.searchSats_(searchParams);
       this.onSearchComplete_(this.lastResults_);
-      EventBus.getInstance().emit(EventBusEvent.pluginActionUsed, this.id);
+      this.scope_.reportAction();
     } catch (e) {
       // A failed or invalid search must not leave the previous result on screen.
       this.clearSearchResults_();
@@ -868,7 +870,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * Known validation errors get their specific message; anything else gets a
    * generic failure toast so errors (e.g. no sensor selected) are not silent.
    */
-  protected handleSearchError_(e: unknown, uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>): void {
+  protected handleSearchError_(e: unknown, uiManagerInstance: UiService): void {
     const message = e instanceof Error ? e.message : String(e);
 
     if (message === 'No Search Criteria Entered') {
@@ -891,9 +893,9 @@ export class FindSatPlugin extends KeepTrackPlugin {
    * filters so the predicate logic stays pure and testable.
    */
   protected static buildLookAngleResolver_(): LookAngleResolver {
-    const catalogManagerInstance = keepTrackApi.getCatalogManager();
+    const catalogManagerInstance = getCatalog();
     const timeObj = keepTrackApi.getTimeManager().simulationTimeObj;
-    const sensor = keepTrackApi.getSensorManager().currentSensors[0];
+    const sensor = getSensors().currentSensors[0];
 
     return (sat: Satellite) => {
       const positioned = catalogManagerInstance.getSat(sat.id, GetSatType.POSITION_ONLY);
@@ -1181,7 +1183,7 @@ export class FindSatPlugin extends KeepTrackPlugin {
 
     const margins = FindSatPlugin.buildSearchMargins_(searchParams);
 
-    let res = keepTrackApi.getCatalogManager().getSats();
+    let res = getCatalog().getSats();
 
     res = FindSatPlugin.needsInviewCheck_(flags) ? FindSatPlugin.checkInview_(res) : res;
 

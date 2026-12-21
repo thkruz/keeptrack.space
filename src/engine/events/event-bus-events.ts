@@ -85,7 +85,6 @@ export enum EventBusEvent {
    * Run in the setSensor method of SensorManager instance with parameters (sensor: DetailedSensor | string, staticId: number)
    */
   setSensor = 'setSensor',
-  changeSensorMarkers = 'changeSensorMarkers',
   resize = 'resize',
   altCanvasResize = 'altCanvasResize',
   endOfDraw = 'endOfDraw',
@@ -193,6 +192,12 @@ export enum EventBusEvent {
    */
   catalogReloaded = 'catalogReloaded',
   /**
+   * Emitted once, trailing-debounced, after the position cruncher has marked objects inactive because their
+   * TLE cannot be propagated (a catalog swap marks them over the next few seconds, one message each).
+   * Views that count active objects use it to recount.
+   */
+  satellitesDeactivated = 'satellitesDeactivated',
+  /**
    * Emitted from CatalogLoader.parse(...) after time sync and before
    * filterTLEDatabase. Pro plugins (e.g. StarsPlugin) use this hook to inject
    * static catalog objects before the TLE filter pass runs.
@@ -268,12 +273,6 @@ export enum EventBusEvent {
    */
   settingsMenuRefresh = 'settingsMenuRefresh',
   /**
-   * Emitted after cloud (account) preferences were applied to settingsManager and
-   * at least one value changed. Menus that mirror synced settings re-sync fully
-   * (Graphics menu: godrays and Earth re-apply, then re-render).
-   */
-  userPreferencesApplied = 'userPreferencesApplied',
-  /**
    * Emitted when the loading/splash screen has actually been dismissed and the
    * globe is visible (start button clicked or auto-start). Unlike onKeepTrackReady,
    * this is the reliable "the user can see the app" signal.
@@ -339,4 +338,19 @@ export enum EventBusEvent {
    * Parameters: (controlId: string) — the DOM id without the 'setting-' prefix
    */
   settingsChanged = 'settingsChanged',
+  /**
+   * Emitted when a plugin changed settings through a Plugin API settings command.
+   * Parameters: (group: string, keys: string[]) - the command group and the keys whose value changed
+   */
+  settingsUpdated = 'settingsUpdated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API becomes active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeActivated = 'cameraModeActivated',
+  /**
+   * Emitted when a camera mode registered through the Plugin API stops being active on the main camera.
+   * Parameters: (modeName: string, cameraType: CameraType)
+   */
+  cameraModeDeactivated = 'cameraModeDeactivated',
 }

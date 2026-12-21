@@ -40,12 +40,12 @@ import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
 import { BaseObject } from '../ootk/src/objects';
+import { getAccountKeyDefault, registerAccountKeyApplier } from '../persistence/account-key-appliers';
 import { ColorCruncherThreadManager } from '../threads/color-cruncher-thread-manager';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { PersistenceManager, StorageKey } from '../utils/persistence-manager';
-import { CelestrakColorScheme } from './color-schemes/celestrak-color-scheme';
 import { ColorScheme, ColorSchemeColorMap, ColorSchemeParams } from './color-schemes/color-scheme';
 import { ConfidenceColorScheme } from './color-schemes/confidence-color-scheme';
 import { CountryColorScheme } from './color-schemes/country-color-scheme';
@@ -68,7 +68,6 @@ import { WebGLRenderer } from './webgl-renderer';
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
-    CelestrakColorScheme: new CelestrakColorScheme(),
     ObjectTypeColorScheme: new ObjectTypeColorScheme(),
     CountryColorScheme: new CountryColorScheme(),
     RcsColorScheme: new RcsColorScheme(),
@@ -88,6 +87,8 @@ export class ColorSchemeManager {
   private readonly DOTS_PER_CALC = 350;
   private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
+  /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
+  private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
   colorBuffer: WebGLBuffer | null = null;
@@ -153,7 +154,6 @@ export class ColorSchemeManager {
   /** Scheme IDs the color worker knows how to compute. Plugin schemes not in this set fall back to main-thread. */
   private static readonly WORKER_SUPPORTED_SCHEMES_ = new Set([
     'ObjectTypeColorScheme',
-    'CelestrakColorScheme',
     'CountryColorScheme',
     'VelocityColorScheme',
     'SunlightColorScheme',
@@ -358,9 +358,28 @@ export class ColorSchemeManager {
     }
 
     // Initialize color worker if registry is provided
-    if (threadsRegistry) {
+    if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
     }
+
+    // A profile switch or account sync replaced the stored scheme, dot colours or legend hides: show them now, not on the next load
+    registerAccountKeyApplier(StorageKey.COLOR_SCHEME, (raw) => {
+      this.pendingRemote_.scheme = { raw };
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.LEGEND_HIDDEN_FLAGS, (raw) => {
+      this.loadHiddenLegendFlags_(raw);
+      this.resetObjectTypeFlags();
+      this.pendingRemote_.isLegend = true;
+
+      return this.applyPendingRemote_;
+    });
+    registerAccountKeyApplier(StorageKey.SETTINGS_DOT_COLORS, (raw) => {
+      this.pendingRemote_.isDotColors = this.loadSyncedDotColors_(raw) || this.pendingRemote_.isDotColors;
+
+      return this.applyPendingRemote_;
+    });
 
     // Create the color buffers as soon as the position cruncher is ready
     EventBus.getInstance().on(EventBusEvent.onCruncherReady, (): void => {
@@ -374,7 +393,7 @@ export class ColorSchemeManager {
        */
       if (cachedColorScheme) {
         EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, cachedColorScheme);
-        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme] as ColorScheme;
+        possibleColorScheme = this.colorSchemeInstances[cachedColorScheme === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : cachedColorScheme] as ColorScheme;
       }
       this.currentColorScheme = possibleColorScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
       this.lastColorScheme = this.currentColorScheme;
@@ -667,9 +686,71 @@ export class ColorSchemeManager {
     PersistenceManager.getInstance().saveItem(StorageKey.LEGEND_HIDDEN_FLAGS, JSON.stringify([...this.hiddenLegendFlags_]));
   }
 
-  private loadHiddenLegendFlags_(): void {
+  /** What the keys applied in the current batch changed; {@link applyPendingRemote_} shows it once. */
+  private pendingRemote_: { scheme: { raw: string | null } | null; isLegend: boolean; isDotColors: boolean } = { scheme: null, isLegend: false, isDotColors: false };
+
+  /**
+   * Show an applied colour scheme, dot colours and legend hides in the running app through the same path a menu pick takes
+   * (setColorScheme). No stored scheme means the default scheme, shown without being written. Before the catalog is ready
+   * nothing is drawn yet, and the onCruncherReady handler reads the stored scheme itself.
+   */
+  private readonly applyPendingRemote_ = (): void => {
+    const { scheme, isLegend, isDotColors } = this.pendingRemote_;
+
+    this.pendingRemote_ = { scheme: null, isLegend: false, isDotColors: false };
+
+    if (!this.isReady || (!scheme && !isLegend && !isDotColors)) {
+      return;
+    }
+
+    const storedScheme = scheme?.raw ? this.colorSchemeInstances[scheme.raw === 'CelestrakColorScheme' ? 'ObjectTypeColorScheme' : scheme.raw] : null;
+    const target = scheme ? (storedScheme ?? this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? this.currentColorScheme) : this.currentColorScheme;
+
+    if (scheme && !storedScheme && target) {
+      /*
+       * Nothing stored, or the stored scheme is not registered in this build: show the fallback for display only, without
+       * writing it over the profile's value (which would upload it). A later pick by the user saves as usual.
+       */
+      this.isDisplayOnlyApply_ = true;
+    }
+
+    if (target) {
+      try {
+        this.setColorScheme(target as ColorScheme, true);
+      } finally {
+        this.isDisplayOnlyApply_ = false;
+      }
+    }
+  };
+
+  /**
+   * Adopt account-synced dot colours (SETTINGS_DOT_COLORS) as the live colour theme. A value from a
+   * different colour-table version is ignored, as at start-up. Returns true when the theme changed.
+   */
+  private loadSyncedDotColors_(stored: string | null): boolean {
+    // No stored colours: the default theme the session booted with
+    const raw = stored ?? getAccountKeyDefault(StorageKey.SETTINGS_DOT_COLORS);
+    let parsed: unknown = null;
+
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      return false;
+    }
+
+    if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== settingsManager.colors?.version) {
+      return false;
+    }
+
+    settingsManager.colors = parsed as typeof settingsManager.colors;
+    this.reloadColors();
+
+    return true;
+  }
+
+  private loadHiddenLegendFlags_(stored?: string | null): void {
     this.hiddenLegendFlags_.clear();
-    const raw = PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS);
+    const raw = stored === undefined ? PersistenceManager.getInstance().getItem(StorageKey.LEGEND_HIDDEN_FLAGS) : stored;
 
     if (!raw) {
       return;
@@ -759,20 +840,35 @@ export class ColorSchemeManager {
         throw new Error('Color or pickable buffer is not initialized');
       }
 
-      // Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early.
-      if (this.currentColorScheme?.id && this.lastColorScheme?.id !== this.currentColorScheme?.id) {
+      /*
+       * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
+       * build does not know is shown as the fallback for display only, so applying any scheme for real (the fallback
+       * included) replaces it.
+       */
+      const isStoredUnknown = !this.isDisplayOnlyApply_ && this.isStoredSchemeUnknown_();
+
+      if (this.currentColorScheme?.id && (this.lastColorScheme?.id !== this.currentColorScheme?.id || isStoredUnknown)) {
         EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, false);
-        PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        if (!this.isDisplayOnlyApply_) {
+          PersistenceManager.getInstance().saveItem(StorageKey.COLOR_SCHEME, this.currentColorScheme.id);
+        }
         this.lastColorScheme = this.currentColorScheme;
       }
 
-      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, scheme);
+      EventBus.getInstance().emit(EventBusEvent.colorSchemeChanged, Object.freeze({ id: scheme.id, name: (scheme as { name?: string }).name ?? scheme.constructor.name }));
     } catch (error) {
       // If we can't load the color scheme, just use the default
       errorManagerInstance.log(error);
       this.currentColorSchemeUpdate = this.colorSchemeInstances[settingsManager.defaultColorScheme]?.update ?? Object.values(this.colorSchemeInstances)[0].update;
       this.calculateColorBuffers(isForceRecolor);
     }
+  }
+
+  /** True when the stored scheme id is set but not registered in this build. */
+  private isStoredSchemeUnknown_(): boolean {
+    const storedId = PersistenceManager.getInstance().getItem(StorageKey.COLOR_SCHEME);
+
+    return !!storedId && !this.colorSchemeInstances[storedId];
   }
 
   setToGroupColorScheme() {

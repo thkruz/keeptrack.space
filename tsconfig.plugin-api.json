@@ -12,5 +12,5 @@
   "extends": "./tsconfig.build.json",
   "compilerOptions": { "noEmit": true },
   "include": ["src/**/*.ts", "src/**/*.png", "src/**/*.jpg", "src/**/*.mp3", "test/fixtures/community-plugins/*/src/**/*.ts", "test/type-tests/plugin-api/**/*.ts"],
-  "exclude": ["node_modules/**/*", "dist/**/*", "src/admin/**/*", "src/plugins-pro/docs/**/*", "src/engine/ootk/examples/**/*", "src/engine/ootk/test/**/*", "src/engine/ootk/sgp4-test/**/*", "src/engine/ootk/**/__tests__/**/*", "src/**/*.test.ts", "src/**/*.test.tsx", "src/plugins-external/**/__tests__/**/*", "src/plugin-api/testing.ts"]
+  "exclude": ["node_modules/**/*", "dist/**/*", "src/admin/**/*", "src/plugins-pro/docs/**/*", "src/engine/ootk/examples/**/*", "src/engine/ootk/scripts/**/*", "src/engine/ootk/test/**/*", "src/engine/ootk/sgp4-test/**/*", "src/engine/ootk/**/__tests__/**/*", "src/**/*.test.ts", "src/**/*.test.tsx", "src/plugins-external/**/__tests__/**/*", "src/plugin-api/testing.ts"]
 }

@@ -37,7 +37,15 @@ test.describe('menus desktop', () => {
     const failures: string[] = [];
 
     for (const m of list) {
-      await page.evaluate(`(() => { const api = window.keepTrack.api; const p = ${JSON.stringify(m.pluginId)} ? api.getPluginByName(${JSON.stringify(m.pluginId)}) : null; if (p && p.openSideMenu) { p.openSideMenu(); } else { document.getElementById(${JSON.stringify(m.root)})?.classList.remove('start-hidden'); } })()`);
+      await page.evaluate(({ pluginId, root }) => {
+        const plugin = pluginId ? window.keepTrack.api.getPluginByName(pluginId) : null;
+
+        if (plugin?.openSideMenu) {
+          plugin.openSideMenu();
+        } else {
+          document.getElementById(root)?.classList.remove('start-hidden');
+        }
+      }, m);
       await page.waitForTimeout(700);
       const loc = page.locator(`#${m.root}`);
 
@@ -48,7 +56,16 @@ test.describe('menus desktop', () => {
           failures.push(`${m.root}: ${String((e as Error).message).split('\n')[0]}`);
         }
       }
-      await page.evaluate(`(() => { const api = window.keepTrack.api; const p = ${JSON.stringify(m.pluginId)} ? api.getPluginByName(${JSON.stringify(m.pluginId)}) : null; if (p && p.closeSideMenu) { try { p.closeSideMenu(); } catch (e) {} } document.getElementById(${JSON.stringify(m.root)})?.classList.add('start-hidden'); })()`);
+      await page.evaluate(({ pluginId, root }) => {
+        const plugin = pluginId ? window.keepTrack.api.getPluginByName(pluginId) : null;
+
+        try {
+          plugin?.closeSideMenu?.();
+        } catch {
+          // Always hide the menu before capturing the next plugin.
+        }
+        document.getElementById(root)?.classList.add('start-hidden');
+      }, m);
     }
     expect(failures, failures.join('\n')).toEqual([]);
   });

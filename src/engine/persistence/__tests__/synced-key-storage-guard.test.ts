@@ -92,12 +92,12 @@ export const findSyncedKeyBypasses = (text: string): string[] => {
   for (const match of text.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:window\.|globalThis\.)?(?:localStorage|sessionStorage)\b(?!\s*\.)/gu)) {
     receivers.push(match[1]);
   }
-  const names = receivers.map((r) => r.replace(/\$/gu, '\\$')).join('|');
-  const access = new RegExp(`(?:^|[^\\w$])(?:${names})\\??\\s*(?:\\.\\s*(?:getItem|setItem|removeItem)\\(\\s*|\\[\\s*)StorageKey\\.([A-Z0-9_]+)`, 'gu');
+  const names = new Set(receivers);
+  const access = /(?:^|[^\w$])([A-Za-z_$][\w$]*)\??\s*(?:\.\s*(?:getItem|setItem|removeItem)\(\s*|\[\s*)StorageKey\.([A-Z0-9_]+)/gu;
 
   for (const match of text.matchAll(access)) {
-    if (accountMembers_.has(match[1])) {
-      found.push(`direct storage access to StorageKey.${match[1]}`);
+    if (names.has(match[1]) && accountMembers_.has(match[2])) {
+      found.push(`direct storage access to StorageKey.${match[2]}`);
     }
   }
 
@@ -115,13 +115,14 @@ describe('synced keys are stored only through the persistence layer', () => {
     const member = [...accountMembers_][0];
 
     expect(findSyncedKeyBypasses(`localStorage.getItem('${name}')`)).toHaveLength(1);
-    expect(findSyncedKeyBypasses(`const k = \`\${StorageKey.${member}}-anonymous\`;`)).toHaveLength(1);
+    expect(findSyncedKeyBypasses(`const k = \`${'$'}{StorageKey.${member}}-anonymous\`;`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`localStorage.setItem(StorageKey.${member}, v)`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`const prefixes = ['${name.slice(0, name.length - 2)}'];`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`localStorage[StorageKey.${member}]`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`sessionStorage.getItem(StorageKey.${member})`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`PersistenceManager.getInstance().storage.getItem(StorageKey.${member})`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`const s = window.localStorage;\ns.removeItem(StorageKey.${member});`)).toHaveLength(1);
+    expect(findSyncedKeyBypasses(`const $s = window.localStorage;\n$s.removeItem(StorageKey.${member});`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`const k = StorageKey.${member} + '-anon';`)).toHaveLength(1);
     expect(findSyncedKeyBypasses(`PersistenceManager.getInstance().getItem(StorageKey.${member})`)).toEqual([]);
     expect(findSyncedKeyBypasses(`localStorage.getItem(StorageKey.NOT_A_SYNCED_KEY)`)).toEqual([]);

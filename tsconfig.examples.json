@@ -19,6 +19,7 @@
     "src/plugins-pro/docs/**/*",
     "test/**/*",
     "src/engine/ootk/examples/**/*",
+    "src/engine/ootk/scripts/**/*",
     "src/engine/ootk/test/**/*",
     // Scratch harnesses from SGP4 experiments; never part of the build.
     "src/engine/ootk/sgp4-test/**/*",

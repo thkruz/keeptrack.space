@@ -138,6 +138,16 @@ describe('WebGLRenderer gates x7', () => {
       expect(internals().contextLostRecoveryTimeoutId_).toBeNull();
       internals().onContextRestore_();
       expect(document.querySelectorAll('.kt-context-recovery button')).toHaveLength(1);
+      const button = document.querySelector('.kt-context-recovery button')!;
+      const shortcut = vi.fn();
+
+      window.addEventListener('keydown', shortcut);
+      try {
+        expect(button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, cancelable: true }))).toBe(true);
+        expect(shortcut).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener('keydown', shortcut);
+      }
     });
 
     it('re-runs resizeCanvas on restore only when one was deferred', () => {

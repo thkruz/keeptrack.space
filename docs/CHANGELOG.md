@@ -4,9 +4,16 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.2.0](https://github.com/thkruz/keeptrack.space/compare/v14.1.0...v14.2.0)
 
+- Release v14.2.0 with the realistic Santa model [`#1610`](https://github.com/thkruz/keeptrack.space/pull/1610)
+- feat(rendering): load GLB models with physically based materials [`#1612`](https://github.com/thkruz/keeptrack.space/pull/1612)
+- chore(release): prepare 14.2.0 [`#1611`](https://github.com/thkruz/keeptrack.space/pull/1611)
 - feat(santa-tracker): update Pro plugins for the realistic Santa model [`#1609`](https://github.com/thkruz/keeptrack.space/pull/1609)
 - feat(earth-capture): :sparkles: register the EarthCapture plugin [`#1608`](https://github.com/thkruz/keeptrack.space/pull/1608)
+- fix(build): sort GLB mesh names with an explicit comparison [`55a2750`](https://github.com/thkruz/keeptrack.space/commit/55a27504688268280c304eb54e75893acb0cb4e6)
+- chore(merge): bring develop into feat/glb-mesh-loader [`34dadeb`](https://github.com/thkruz/keeptrack.space/commit/34dadeb67c1a0007401b67122950973c1e185239)
+- feat(rendering): :sparkles: load GLB models with physically based materials [`dfeadb0`](https://github.com/thkruz/keeptrack.space/commit/dfeadb091c1a79b7fa1b5b95ac2361ef91d5681f)
 - feat(earth-capture): :sparkles: register the EarthCapture plugin and keep the sidereal angle in step with the clock [`26b9ab2`](https://github.com/thkruz/keeptrack.space/commit/26b9ab2003017b3e2328db715189d020813be553)
+- chore(release): prepare 14.2.0 with the realistic Santa model [`5c9807f`](https://github.com/thkruz/keeptrack.space/commit/5c9807f0e4241f906cc2723b2a6e611f4a847c79)
 - feat(plugin-api): :sparkles: let a capture keep clouds at full strength at low altitude [`d146ee0`](https://github.com/thkruz/keeptrack.space/commit/d146ee066c0d011972b152ffe15d74ef8b922cff)
 - test(earth): :white_check_mark: check the cloud fade switch at low altitude [`11dd496`](https://github.com/thkruz/keeptrack.space/commit/11dd496c6958a0273163b4fd079dcf68ba722015)
 - chore(submodule): point plugins-pro at main with the new Santa model [`7282115`](https://github.com/thkruz/keeptrack.space/commit/728211534b832664862473c3fd10fce6bab0c4db)
@@ -3860,9 +3867,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
-
-#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
 
 >  
 
@@ -4191,7 +4196,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
 
 >  
 
@@ -4199,8 +4204,6 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
-
-#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

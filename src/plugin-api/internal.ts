@@ -211,6 +211,7 @@ export {
   requireMainCanvas,
   requireMainGl,
   restoreOptionalScenery,
+  setCloudAltitudeFade,
   setDebugMobilePicking,
   setDebugPickingOverlay,
   setEarthAtmosphere,

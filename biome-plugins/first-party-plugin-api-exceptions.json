@@ -232,6 +232,7 @@
           "getHostRenderer",
           "renderHostFrame",
           "restoreOptionalScenery",
+          "setCloudAltitudeFade",
           "snapshotOptionalScenery",
           "suspendOptionalScenery"
         ],

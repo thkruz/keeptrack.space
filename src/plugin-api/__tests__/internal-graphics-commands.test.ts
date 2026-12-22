@@ -12,6 +12,7 @@ import {
   refreshSwath,
   reinitEarth,
   reinitSkybox,
+  setCloudAltitudeFade,
   setEarthAtmosphere,
   setEarthCloudLayerHook,
   setSceneryTargetHook,
@@ -29,6 +30,7 @@ const makeEarth = () => ({
   textureNight: {} as Record<string, unknown>,
   textureSpec: {} as Record<string, unknown>,
   textureBump: {} as Record<string, unknown>,
+  isCloudAltitudeFade: true,
   init: vi.fn(),
   buildAtmosphereMesh: vi.fn(),
   rebuildAtmosphereMesh: vi.fn(),
@@ -92,6 +94,7 @@ describe('first-party graphics commands', () => {
       clearSwath();
       refreshSwath();
       setSwathTarget(-1, null);
+      setCloudAltitudeFade(false);
     }).not.toThrow();
   });
 
@@ -105,6 +108,13 @@ describe('first-party graphics commands', () => {
     expect(setSceneryTargetHook(hdr as never)).toBe(true);
     expect(scene.setSceneryTargetHook).toHaveBeenCalledWith(hdr);
     expect(isSceneryTargetUsable()).toBe(false);
+  });
+
+  it('setCloudAltitudeFade switches the fade of the earth', () => {
+    setCloudAltitudeFade(false);
+    expect(earth.isCloudAltitudeFade).toBe(false);
+    setCloudAltitudeFade(true);
+    expect(earth.isCloudAltitudeFade).toBe(true);
   });
 
   it('getEarthSurface reads the shaders and swaps the surface mesh on the earth', () => {

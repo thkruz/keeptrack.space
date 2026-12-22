@@ -315,6 +315,8 @@ export class Earth {
   /** Border overlay strength for this frame (political-map-fade.ts); shared by every place that draws the borders. */
   politicalFade_ = 1;
   private readonly cloudFade_ = new CloudFadeState();
+  /** False keeps the clouds at full strength however low the camera is, for a picture taken by a spacecraft. */
+  isCloudAltitudeFade = true;
   RADIUS: number = RADIUS_OF_EARTH;
   position = <vec3>[0, 0, 0];
   planetObject: Planet | null = null;
@@ -809,7 +811,7 @@ export class Earth {
       settingsManager.centerBody === SolarBody.Earth
     );
 
-    this.cloudOpacity_ = fade * sanitiseCloudMaxOpacity(settingsManager.cloudMaxOpacity);
+    this.cloudOpacity_ = (this.isCloudAltitudeFade ? fade : 1) * sanitiseCloudMaxOpacity(settingsManager.cloudMaxOpacity);
     this.politicalFade_ = politicalMapFade(getCameraAltitudeAboveEllipsoid(camera.getCamPosEarthCentered()));
     // With cloud evolution on, the map stays over the regions it was observed in and the sky changes by hiding cloud instead.
     this.cloudPosition_ = (settingsManager.cloudEvolutionStrength ?? 0) > 0 ? 0 : (nowMs % msPerFullRotation) / msPerFullRotation;

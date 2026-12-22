@@ -35,7 +35,7 @@ export class WebpackManager {
 
     return [...new Set(directories.flatMap((directory) => readdirSync(directory, { withFileTypes: true, throwIfNoEntry: false })
       ?.filter((entry) => entry.isFile() && entry.name.endsWith('.glb'))
-      .map((entry) => entry.name.slice(0, -4)) ?? []))].sort();
+      .map((entry) => entry.name.slice(0, -4)) ?? []))].sort((a, b) => a.localeCompare(b, 'en'));
   }
 
   /**

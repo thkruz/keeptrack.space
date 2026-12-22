@@ -1,4 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { GLB_VERTEX_LAYOUT } from '@app/engine/rendering/mesh/mesh-layout';
 import { MeshRegistry } from '@app/engine/rendering/mesh/mesh-registry';
 import { MeshRenderer } from '@app/engine/rendering/mesh/mesh-renderer';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -19,6 +20,32 @@ describe('MeshRegistry', () => {
 
   beforeEach(() => {
     registry = new MeshRegistry();
+  });
+
+  it('tries GLB then OBJ once, shares the pending fallback, and caches success', async () => {
+    const binary = { supports: () => true, load: vi.fn().mockRejectedValue(new Error('bad GLB')) };
+    const legacy = { supports: () => true, load: vi.fn().mockResolvedValue(meshModel('iss')) };
+
+    registry.registerLoader(binary, ['.glb']);
+    registry.registerLoader(legacy, ['.obj']);
+    const urls = ['/iss.glb?v=1', '/iss.obj'];
+    const [a, b] = await Promise.all([registry.load('iss', urls, gl()), registry.load('iss', urls, gl())]);
+
+    expect(a).toBe(b);
+    expect(await registry.load('iss', urls, gl())).toBe(a);
+    expect(binary.load).toHaveBeenCalledTimes(1);
+    expect(legacy.load).toHaveBeenCalledTimes(1);
+    expect(registry.isLoadingOrFailed('iss')).toBe(false);
+  });
+
+  it('does not request OBJ when GLB succeeds', async () => {
+    const binary = { supports: () => true, load: vi.fn().mockResolvedValue(meshModel('iss')) };
+    const legacy = { supports: () => true, load: vi.fn() };
+
+    registry.registerLoader(binary, ['.glb']);
+    registry.registerLoader(legacy, ['.obj']);
+    await registry.load('iss', ['/iss.glb', '/iss.obj'], gl());
+    expect(legacy.load).not.toHaveBeenCalled();
   });
 
   it('returns undefined for an unknown mesh and routes by file extension', async () => {
@@ -376,5 +403,22 @@ describe('MeshRenderer', () => {
     expect(occlusionPrgm.attrSetup).toHaveBeenCalled();
     expect(occlusionPrgm.uniformSetup).toHaveBeenCalled();
     expect(occlusionPrgm.attrOff).toHaveBeenCalled();
+  });
+
+  it('draws GLB color and occlusion passes using its own vertex stride', () => {
+    const mm = fakeMeshManager();
+
+    delete (mm.currentMeshObject.model as { mesh?: unknown }).mesh;
+    mm.currentMeshObject.model.layout = GLB_VERTEX_LAYOUT as never;
+    const renderer = new MeshRenderer(mm as never, gl());
+    const draw = vi.spyOn(gl(), 'drawElements');
+    const pointers = vi.spyOn(gl(), 'vertexAttribPointer');
+    const occlusion = { program: {}, attrSetup: vi.fn(), uniformSetup: vi.fn(), uniform: { uWorldOffset: {} }, attrOff: vi.fn() };
+
+    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawOcclusion(mat4.create(), mat4.create(), occlusion as never, {} as never);
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(pointers.mock.calls.some((call) => call[4] === 72)).toBe(true);
+    expect(occlusion.attrSetup).toHaveBeenCalledWith(mm.currentMeshObject.model.buffers.vertexBuffer, 72);
   });
 });

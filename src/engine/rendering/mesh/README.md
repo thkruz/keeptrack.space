@@ -1,0 +1,84 @@
+# Satellite mesh formats
+
+`mesh-assets.ts` selects GLB for migrated models and supplies their OBJ fallback. Other
+models request OBJ directly. The registry caches successful loads, deduplicates concurrent
+requests across the entire fallback sequence, and remembers failure only after every candidate fails.
+
+The GLB loader supports embedded glTF 2.0 static triangle scenes, including
+`EXT_meshopt_compression` and `KHR_mesh_quantization`:
+node matrix/TRS hierarchies, multiple material primitives, indexed or nonindexed geometry,
+interleaved attributes, normalized integer attributes, vertex colors, generated normals,
+and 16/32-bit output indices. It flattens the default scene into shared buffers while
+preserving PBR material draw ranges. Positions are authored in metres, Y-up, and converted to kilometres once.
+Normal transforms use the inverse transpose; negative-determinant transforms reverse winding.
+
+Opaque PBR supports base-color, metallic/roughness, normal and occlusion maps embedded as
+PNG/JPEG or KTX2 through `KHR_texture_basisu`, using TEXCOORD_0. Base color uses sRGB GPU storage; material data maps remain linear.
+Samplers, mipmaps, capped anisotropic filtering, normal scale, occlusion strength and
+double-sided normals are supported. Normal mapping derives its tangent frame from UV and
+position derivatives. The GGX/Smith/Schlick shader uses view-dependent highlights, Sun/eclipse
+lighting and an analytical Earth-reflection lobe, with filmic tone mapping and sRGB output.
+It does not include a captured environment map, self-shadowing or anisotropic BRDFs.
+PBR removes the legacy Earthshine artistic gain before converting reflected irradiance
+to approximate environment radiance; direct sunlight keeps its own irradiance scale.
+
+Transparency, emissive materials, skinning,
+morph targets, animations, sparse accessors, external buffers and required extensions
+(other than the three listed above, including Draco) are rejected, allowing OBJ fallback.
+Additional UV sets and texture transforms are rejected. Images are capped at 4096 pixels per
+axis and 16 megapixels total before GPU upload; invalid images release allocated textures
+and trigger OBJ fallback. `createImageBitmap` decodes asynchronously; texture upload occurs
+once on the main thread. Image byte buffers are transferred from the GLB worker.
+KTX2 supports embedded static 2D Basis LDR UASTC/ETC1S textures, with a complete mip chain
+when mip filtering is requested. Dimensions must be multiples of four. Color-space metadata
+must match the material slot. The worker lazily loads the local, version-matched Basis JS/WASM
+runtime from `vendor/basis/` and transcodes to BC7, ASTC, ETC2, or RGBA in that preference order,
+according to GPU capabilities. Precomputed mip levels upload directly; RGBA fallback preserves
+PBR on devices without compressed formats. Invalid KTX2 or unavailable transcoder assets trigger
+OBJ fallback. PNG/JPEG remain supported without loading the Basis runtime.
+`PbrGpu.textureBytes` records texture payload allocation including mip levels, not total driver
+VRAM, geometry, or temporary worker/WASM memory. `textureFormats` reports the chosen formats.
+Legacy assets can preserve their shading exactly with optional material metadata:
+
+```json
+{"extras":{"keeptrackPhong":{"ambient":[1,1,1],"diffuse":[0.4,0.4,0.4],"specular":[0.5,0.5,0.5],"shininess":250}}}
+```
+
+These extras supplement standard glTF material factors; other glTF viewers can ignore them.
+The ISS GLB retains the 109 m span and centered origin of its OBJ fallback. Its
+PBR materials distinguish exposed alloy, off-white painted panels, dark spacecraft blankets,
+and photovoltaic cells. Authored base-color, roughness/metalness and normal maps add seams,
+fasteners, access covers and subtle surface variation; the ISS embeds these as KTX2.
+The detailed GLB restores module geometry from the original assembly and adds an open truss,
+six segmented radiator wings, docking collars, handrails, equipment pallets and cupola windows.
+Sixteen surface groups distinguish the main modules and hardware; cylindrical module UVs
+and planar panel UVs preserve the intended surface scale. It has 88,551 triangles and fourteen
+embedded textures. These are reference-informed illustrative details, not a dated flight configuration.
+The OBJ fallback retains the earlier simplified geometry and flat colors.
+Keep its OBJ and MTL available until fallback support is retired deliberately.
+
+Earth-pointing payloads use a geocentric local orbital frame. Author the Earth-facing deck on
+local -Y, zenith on +Y, and forward on -Z (velocity projected onto the local horizontal).
+Verify the deck normal against the vector from the satellite to Earth's center with manual
+rotation zero, at multiple orbit positions, including an eccentric segment. Intentional antenna
+cant is relative to the deck. This is a nominal display attitude. Unknown payload status uses
+this pose. Explicitly nonoperational and decayed payloads retain simulated tumble.
+
+GLB decompression, parsing, scene transforms, vertex packing, and bounds calculation run
+in a lazy worker at `${installDirectory}js/glbDecodeWorker.js`. Input and output buffers
+are transferred, not copied. Only GPU upload runs on the main thread. The worker is reused
+for concurrent requests and terminated after 30 seconds idle. Worker startup failures,
+decode errors, and 30-second timeouts reject into the registry's OBJ fallback. There is
+no synchronous GLB fallback that could stall the main thread. Decoded Meshopt views are
+limited to 128 MiB per asset before allocation.
+
+The ISS uses lossless Meshopt attribute/index encoding without quantization after authoring.
+Geometry reduction is performed offline selectively on the source assembly, preserving more
+module detail while reducing overly dense tank and visiting-vehicle meshes. Meshopt reduces
+raw bytes but does not guarantee smaller gzip transfers; compare compressed HTTP sizes
+as well as decode latency when migrating another asset. The decoder is pinned to
+`meshoptimizer` 1.3.0 and bundled only into the worker.
+
+`MeshVertexLayout` is owned by the renderer. GLB does not fabricate an OBJ `Mesh` object.
+Readiness, color rendering and occlusion use GPU buffers and layout descriptors. GLB uses
+a 72-byte interleaved vertex stride; the legacy OBJ path keeps its 80-byte layout.

@@ -29,7 +29,7 @@ export class MeshRegistry {
   }
 
   // biome-ignore lint/suspicious/useAwait: called every frame by the render loop; async keeps the guard throws (failed/no-loader) surfacing as rejections instead of sync throws
-  async load(meshName: string, url: string, gl: WebGLRenderingContext): Promise<MeshModel> {
+  async load(meshName: string, url: string | string[], gl: WebGLRenderingContext): Promise<MeshModel> {
     /*
      * The mesh is keyed by meshName everywhere (get()/set()), so the cache,
      * in-flight, and failure bookkeeping must all key by meshName too. Keying
@@ -53,16 +53,8 @@ export class MeshRegistry {
       return this.loadingPromises.get(meshName)!;
     }
 
-    // Start loading
-    const extension = this.getExtension(url);
-    const loader = this.loaders.get(extension);
-
-    if (!loader) {
-      throw new Error(`No loader for ${extension}`);
-    }
-
-    const promise = loader
-      .load(meshName, url, gl)
+    // A GLB failure does not poison the cache before its OBJ fallback is tried.
+    const promise = this.loadCandidates_(meshName, typeof url === 'string' ? [url] : url, gl)
       .then((mesh) => {
         if (!mesh) {
           throw new Error(`Failed to load mesh from ${url}`);
@@ -87,6 +79,34 @@ export class MeshRegistry {
   }
 
   private getExtension(url: string): string {
-    return url.substring(url.lastIndexOf('.'));
+    const path = url.split(/[?#]/u)[0];
+
+    return path.substring(path.lastIndexOf('.')).toLowerCase();
+  }
+
+  private async loadCandidates_(name: string, urls: string[], gl: WebGLRenderingContext): Promise<MeshModel> {
+    let failure: unknown = new Error(`No mesh candidates for ${name}`);
+
+    for (const url of urls) {
+      try {
+        const extension = this.getExtension(url);
+        const loader = this.loaders.get(extension);
+
+        if (!loader) {
+          throw new Error(`No loader for ${extension}`);
+        }
+        // biome-ignore lint/performance/noAwaitInLoops: fallback must not download OBJ when GLB succeeds
+        const model = await loader.load(name, url, gl);
+
+        if (!model) {
+          throw new Error(`Failed to load mesh from ${url}`);
+        }
+
+        return model;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    throw failure;
   }
 }

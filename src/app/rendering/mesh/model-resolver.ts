@@ -186,6 +186,8 @@ export interface MeshVariantPack {
   poolExtensions?: Readonly<Record<string, readonly string[]>>;
   /** Extra routing decisions. Every hook returns null to fall through to the free routing. */
   routes?: {
+    /** Before every free satellite rule, so a pack can route one catalog object to its own exterior. */
+    satellite?(name: string, sat: Satellite): string | null;
     /** After the free silhouette table misses on `shape`, before launch-vehicle families. */
     rocketBodySilhouette?(shape: string, sat: Satellite): string | null;
     /** Before the free launch-vehicle families, so a broader free family cannot shadow a pack one. */
@@ -716,6 +718,12 @@ export class ModelResolver {
 
   // eslint-disable-next-line complexity
   private resolveSatModelName_(sat: Satellite): string {
+    const packModel = ModelResolver.packRoute_('satellite', sat.name, sat);
+
+    if (packModel) {
+      return packModel;
+    }
+
     if (sat.name.startsWith('STARLINK')) {
       return this.resolveStarlinkModelName_(sat);
     }

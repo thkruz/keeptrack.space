@@ -4300,7 +4300,7 @@
 @keeptrack/plugin-api/rendering MeshVariantPack :: interface
 @keeptrack/plugin-api/rendering MeshVariantPack.models :: ReadonlyArray<string>
 @keeptrack/plugin-api/rendering MeshVariantPack.poolExtensions :: Readonly<Record<string, ReadonlyArray<string>>>
-@keeptrack/plugin-api/rendering MeshVariantPack.routes :: { rocketBodySilhouette?(shape: string, sat: Satellite): string | null; rocketBodyFamily?(launchVehicle: string, sat: Satellite): string | null; debrisShape?(shape: string, sat: Satellite): string | null; genericBox?(ctx: GenericShapeContext, sat: Satellite): string | null; genericShape?(ctx: GenericShapeContext, sat: Satellite): string | null; }
+@keeptrack/plugin-api/rendering MeshVariantPack.routes :: { satellite?(name: string, sat: Satellite): string | null; rocketBodySilhouette?(shape: string, sat: Satellite): string | null; rocketBodyFamily?(launchVehicle: string, sat: Satellite): string | null; debrisShape?(shape: string, sat: Satellite): string | null; genericBox?(ctx: GenericShapeContext, sat: Satellite): string | null; genericShape?(ctx: GenericShapeContext, sat: Satellite): string | null; }
 @keeptrack/plugin-api/rendering MilkyWayTextureQuality :: enum {OFF = 'off', LOW = '1k', MEDIUM = '4k', HIGH = '8k', ULTRA = '16k'}
 @keeptrack/plugin-api/rendering ModelResolver :: class
 @keeptrack/plugin-api/rendering ModelResolver.isRegisteredModel :: (name: string) => boolean

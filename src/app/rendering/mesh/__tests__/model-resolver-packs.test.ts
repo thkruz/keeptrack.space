@@ -41,7 +41,7 @@ const resolvedAcross = (resolver: ModelResolver, over: Partial<Satellite>, count
 };
 
 const TEST_PACK: MeshVariantPack = {
-  models: ['test-cube-a', 'test-cube-b', 'test-silhouette', 'test-debris-shape', 'test-generic'],
+  models: ['test-cube-a', 'test-cube-b', 'test-silhouette', 'test-debris-shape', 'test-generic', 'test-payload'],
   poolExtensions: {
     // Anchored on the free 1U cubesat, which already has one variant of its own.
     s1u: ['test-cube-a', 'test-cube-b'],
@@ -49,6 +49,7 @@ const TEST_PACK: MeshVariantPack = {
     'not-a-pool-anchor': ['test-cube-a'],
   },
   routes: {
+    satellite: (_name, sat) => (sat.sccNum === '88001' ? 'test-payload' : null),
     rocketBodySilhouette: (shape) => (shape === 'test+shape' ? 'test-silhouette' : null),
     debrisShape: (shape) => (shape === 'test-shape' ? 'test-debris-shape' : null),
     genericShape: (ctx) => (ctx.shape.includes('blob') ? 'test-generic' : null),
@@ -64,6 +65,17 @@ describe('ModelResolver variant packs', () => {
 
   beforeEach(() => {
     resolver = new ModelResolver();
+  });
+
+  describe('satellite route', () => {
+    it('wins over the free name rules for the objects it claims, and only those', () => {
+      expect(resolver.resolve(makeSat({ name: 'GLOBALSTAR M001', sccNum: '88001' }))).toBe('test-payload');
+      expect(resolver.resolve(makeSat({ name: 'GLOBALSTAR M001', sccNum: '88002' }))).toBe(SatelliteModels.globalstar);
+    });
+
+    it('is not asked about rocket bodies', () => {
+      expect(resolver.resolve(makeSat({ sccNum: '88001', type: SpaceObjectType.ROCKET_BODY }))).not.toBe('test-payload');
+    });
   });
 
   describe('registration', () => {

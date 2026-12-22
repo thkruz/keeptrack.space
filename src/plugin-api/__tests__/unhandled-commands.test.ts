@@ -197,5 +197,19 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       expect(now.getTime()).toBe(tm.simulationTimeObj.getTime());
       expect(now).not.toBe(tm.simulationTimeObj);
     });
+
+    it('brings the sidereal angle along with the clock while the main loop stands still', () => {
+      const tm = ServiceLocator.getTimeManager();
+
+      tm.changePropRate(0, false);
+      tm.changeSimulationTime(Date.UTC(2026, 5, 21, 0));
+      syncSimulationClock();
+      const before = tm.gmst;
+
+      // Six hours turn the Earth by a quarter, and by a quarter of a degree more against the stars.
+      tm.changeSimulationTime(Date.UTC(2026, 5, 21, 6));
+      syncSimulationClock();
+      expect((((tm.gmst - before) * 180) / Math.PI + 360) % 360).toBeCloseTo(90.246, 2);
+    });
   });
 });

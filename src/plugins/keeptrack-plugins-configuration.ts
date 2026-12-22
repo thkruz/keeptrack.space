@@ -45,6 +45,7 @@ export type KeepTrackPluginsConfiguration = {
   SoundToggle?: PluginConfiguration;
   EarthAtmosphere?: PluginConfiguration;
   TiledEarth?: PluginConfiguration;
+  EarthCapture?: PluginConfiguration;
   SensorListPlugin?: PluginConfiguration;
   SensorInfoPlugin?: PluginConfiguration;
   CustomSensorPlugin?: PluginConfiguration;

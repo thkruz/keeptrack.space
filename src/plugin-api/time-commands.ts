@@ -20,6 +20,7 @@ export function syncSimulationClock(options: { propagate?: boolean } = {}): Date
     throw new Error('The clock is not available yet: call time functions from init() hooks or later.');
   }
   tm.calculateSimulationTime();
+  tm.update();
   if (options.propagate) {
     tm.synchronize();
   }

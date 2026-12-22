@@ -199,6 +199,18 @@ export function restoreOptionalScenery(snapshot: OptionalScenerySnapshot): void 
   bus.events[EventBusEvent.drawOptionalScenery] = [...(snapshot.handlers as typeof current), ...current.filter((h) => !snapshot.callbacks.has(h.cb))];
 }
 
+/**
+ * Let the clouds fade out near the ground (the default), or keep them at full strength at every camera height.
+ * No-op before the earth exists.
+ */
+export function setCloudAltitudeFade(isOn: boolean): void {
+  const earth = earth_();
+
+  if (earth) {
+    earth.isCloudAltitudeFade = isOn;
+  }
+}
+
 let surfaceEarth_: Earth | null = null;
 let surfaceHandle_: EarthSurfaceHandle | null = null;
 

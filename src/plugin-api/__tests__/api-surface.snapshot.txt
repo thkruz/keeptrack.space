@@ -911,6 +911,7 @@ restoreOptionalScenery value
 setAccountApiKey value
 setAccountIdentityReader value
 setAnalyticsSink value
+setCloudAltitudeFade value
 setDebugMobilePicking value
 setDebugPickingOverlay value
 setEarthAtmosphere value

@@ -171,6 +171,21 @@ describe('Earth.update', () => {
     expect(earth.politicalFade_).toBeLessThanOrEqual(1);
   });
 
+  it('hides the clouds from a low Earth-locked camera unless the altitude fade is off', () => {
+    camera.getCamPosEarthCentered = () => [WGS84_A_KM + 500, 0, 0];
+    settingsManager.cloudMaxOpacity = 0.8;
+    earth.update();
+    expect(earth.cloudOpacity_).toBe(0);
+
+    earth.isCloudAltitudeFade = false;
+    earth.update();
+    expect(earth.cloudOpacity_).toBe(0.8);
+
+    earth.isCloudAltitudeFade = true;
+    earth.update();
+    expect(earth.cloudOpacity_).toBe(0);
+  });
+
   it('pins the cloud position to 0 while cloud evolution is on', () => {
     settingsManager.cloudEvolutionStrength = 0.5;
     earth.update();

@@ -6,6 +6,7 @@ declare global {
   const __VERSION_DATE__: string;
   const __COMMIT_HASH__: string;
   const __IS_PRO__: boolean;
+  const __GLB_MESH_NAMES__: readonly string[];
   const __EDITION__: string;
   const __PROPAGATOR_BACKEND__: 'sgp4' | 'sgp4-wasm' | 'sgp4-xp-wasm';
   /** KEEPTRACK_DEV_API_KEY for dev/watch/test builds; always '' in production builds. */

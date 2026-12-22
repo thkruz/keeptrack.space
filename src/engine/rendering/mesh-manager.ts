@@ -1,11 +1,11 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
-import { EciArr3, GetSatType } from '@app/engine/core/interfaces';
+import { EciArr3 } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
-import { Layout, Mesh } from 'webgl-obj-loader';
+import type { Mesh } from 'webgl-obj-loader';
 import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
@@ -18,16 +18,22 @@ import { OcclusionProgram } from './draw-manager/post-processing';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
+import { applyEarthPointingAttitude } from './mesh/earth-pointing-attitude';
 import { computeEarthshine, type EarthshineResult } from './mesh/earthshine';
+import { GLBLoader } from './mesh/loaders/glb-loader';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
+import { meshAssetUrls } from './mesh/mesh-assets';
 import type { MeshBounds } from './mesh/mesh-bounds';
+import type { MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { MeshRenderer } from './mesh/mesh-renderer';
+import type { PbrGpu } from './mesh/pbr-material';
+
 export interface Geometry {
   positions: Float32Array;
   normals: Float32Array;
   uvs?: Float32Array;
-  indices: Uint16Array;
+  indices: Uint16Array | Uint32Array;
   boundingBox?: { min: Vec3; max: Vec3 };
   boundingSphere?: { center: Vec3; radius: number };
   attributes: Record<string, BufferAttribute>;
@@ -65,7 +71,8 @@ export type MeshModel = {
   buffers?: KeepTrackMeshBuffer;
   geometry?: Geometry;
   material?: Material;
-  layout?: Layout;
+  pbr?: PbrGpu;
+  layout?: MeshVertexLayout;
   /** Model-space bounds (km) computed once at load; drives the flag decal size and centre. */
   bounds?: MeshBounds;
 };
@@ -148,6 +155,7 @@ export class MeshManager {
       this.meshRegistry_ = new MeshRegistry();
       this.meshRenderer_ = new MeshRenderer(this, gl);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
+      this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`), ['.glb']);
 
       settingsManager.selectedColor = [0.0, 0.0, 0.0, 0.0];
 
@@ -169,7 +177,7 @@ export class MeshManager {
    * rejection. Because the dispatch happens once, this also logs once.
    */
   private loadMesh_(meshName: string): void {
-    this.meshRegistry_.load(meshName, `${settingsManager.installDirectory}meshes/${meshName}.obj`, this.gl_).catch(() => {
+    this.meshRegistry_.load(meshName, meshAssetUrls(meshName, settingsManager.installDirectory), this.gl_).catch(() => {
       errorManagerInstance.debug(`Failed to load mesh model: ${meshName}`);
     });
   }
@@ -207,7 +215,7 @@ export class MeshManager {
 
     this.setCurrentModel(resolvedMesh);
 
-    if (!this.currentMeshObject.model?.mesh && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
+    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
       this.loadMesh_(modelName);
     }
 
@@ -266,11 +274,6 @@ export class MeshManager {
         this.earthshine = { direction: [eye[0] / len, eye[1] / len, eye[2] / len], strength: 0.82, color: [1, 0.96, 0.91] };
       }
     }
-    let drawPosition = [position.x, position.y, position.z] as EciArr3;
-
-    // We need to avoid zero values. They break mat4.targetTo
-    drawPosition = drawPosition.map((coord) => coord / 1e11) as EciArr3;
-
     // Move the mesh to its shifted-world location. When the frame shift is the
     // classic satellite-centered one this is exactly [0,0,0]; when a 2D main
     // camera resolves the shift to zero (multi-view), the mesh must sit at its
@@ -280,7 +283,7 @@ export class MeshManager {
     this.mvMatrix_ = mat4.create();
     mat4.translate(this.mvMatrix_, this.mvMatrix_, [position.x + worldShift[0], position.y + worldShift[1], position.z + worldShift[2]]);
 
-    this.orientMesh_(sat, drawPosition);
+    this.orientMesh_(sat, renderedPos);
 
     // Assign the normal matrix the opposite of the this.mvMatrix_
     this.nMatrix_ = mat3.create();
@@ -290,25 +293,35 @@ export class MeshManager {
   private loadCurrentMeshIfNeeded_(): void {
     const meshName = this.currentMeshObject.model?.name;
 
-    if (!this.currentMeshObject.model?.mesh && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
       this.loadMesh_(meshName);
     }
   }
 
   private orientMesh_(sat: Satellite | OemObject | MissileObject, drawPosition: EciArr3): void {
     if (sat.isMissile()) {
-      // A missile is not tumbling debris: point the model's nose along its
-      // trajectory so it reads as a vehicle flying its arc.
-      this.updateRotationAlongTrajectory_(drawPosition, sat as MissileObject);
-    } else if (
-      this.currentMeshObject.isRotationStable ||
-      (sat.type === SpaceObjectType.PAYLOAD && (sat as Satellite).status === PayloadStatus.OPERATIONAL) ||
-      (sat as OemObject).isStable ||
-      // A model a plugin forced (Santa's sleigh) flies upright and nose-forward, never tumbling.
-      FeatureProviders.meshModel?.hasModelOverride?.(sat) === true
-    ) {
-      // Rotate the Satellite to Face Nadir if needed
-      this.updateRotationToNadir_(drawPosition);
+      // The trajectory path expects a near-origin eye for targetTo.
+      const eye = drawPosition.map((coord) => coord / 1e11) as EciArr3;
+
+      this.updateRotationAlongTrajectory_(eye, sat as MissileObject);
+    } else if (this.isEarthPointing_(sat as Satellite | OemObject)) {
+      const velocities = ServiceLocator.getDotsManager().velocityData;
+      const offset = Number(sat.id) * 3;
+      const velocity = (sat as Satellite).velocity;
+      const v = this.orbitVelocity_;
+
+      if (velocities && offset >= 0 && offset + 2 < velocities.length) {
+        vec3.set(v, velocities[offset], velocities[offset + 1], velocities[offset + 2]);
+      } else {
+        vec3.set(v, 0, 0, 0);
+      }
+      if (!(vec3.squaredLength(v) > 1e-16) || !Number.isFinite(vec3.squaredLength(v))) {
+        vec3.set(v, velocity?.x ?? 0, velocity?.y ?? 0, velocity?.z ?? 0);
+      }
+      applyEarthPointingAttitude(this.mvMatrix_, drawPosition, v);
+      this.applyManualRotation_();
+
+      return;
     } else {
       // If unstable then add some tumbling rotation
       const dt = ServiceLocator.getRenderer().dtAdjusted;
@@ -331,7 +344,10 @@ export class MeshManager {
       mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, this.currentMeshObject.rotation.z * DEG2RAD);
     }
 
-    // Allow Manual Rotation of Meshes
+    this.applyManualRotation_();
+  }
+
+  private applyManualRotation_(): void {
     mat4.rotateX(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.x * DEG2RAD);
     mat4.rotateY(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.y * DEG2RAD);
     mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, settingsManager.meshRotation.z * DEG2RAD);
@@ -381,29 +397,22 @@ export class MeshManager {
     }
   }
 
-  private updateRotationToNadir_(drawPosition: EciArr3) {
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const sat = catalogManagerInstance.getObject(this.currentMeshObject.id, GetSatType.POSITION_ONLY);
+  private readonly orbitVelocity_ = vec3.create();
 
-    if (sat === null) {
-      return;
+  private isEarthPointing_(sat: Satellite | OemObject): boolean {
+    // A model a plugin forced (Santa's sleigh) flies upright and nose-forward, never tumbling.
+    if (FeatureProviders.meshModel?.hasModelOverride?.(sat)) {
+      return true;
+    }
+    if (this.currentMeshObject.model?.name === 'iss' || this.currentMeshObject.isRotationStable) {
+      return true;
+    }
+    if ('isStable' in sat) {
+      return sat.isStable;
     }
 
-    const satWithVel = sat as unknown as { velocity: TemeVec3 };
-
-    // Calculate a position to look at along the satellite's velocity vector
-    const lookAtPos = [drawPosition[0] + satWithVel.velocity.x, drawPosition[1] + satWithVel.velocity.y, drawPosition[2] + satWithVel.velocity.z];
-
-    let up: vec3;
-
-    if (sat.isSatellite()) {
-      up = vec3.normalize(vec3.create(), drawPosition);
-    } else {
-      // Up is perpendicular to the velocity vector
-      up = vec3.cross(vec3.create(), vec3.fromValues(0, 1, 0), vec3.fromValues(satWithVel.velocity.x, satWithVel.velocity.y, satWithVel.velocity.z));
-    }
-
-    mat4.targetTo(this.mvMatrix_, drawPosition, lookAtPos, up);
+    // External TLEs often omit status. Use the nominal payload pose in that case.
+    return sat.type === SpaceObjectType.PAYLOAD && sat.status !== PayloadStatus.NONOPERATIONAL && sat.status !== PayloadStatus.DECAYED;
   }
 
   /**

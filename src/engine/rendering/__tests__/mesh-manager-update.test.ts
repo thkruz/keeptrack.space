@@ -4,7 +4,6 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
 import { PayloadStatus, SpaceObjectType } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 
 type Internals = {
@@ -23,7 +22,6 @@ describe('MeshManager.update', () => {
   let renderedPos: number[];
   let dtAdjusted: number;
   let camera: { state: { minDistanceFromTarget: number | null; camDistBuffer: number }; fov: number; getAspectRatio: () => number } | null;
-  let catalogObj: unknown;
   let worldShift: number[];
   const internals = () => mm as unknown as Internals;
 
@@ -40,7 +38,7 @@ describe('MeshManager.update', () => {
 
   beforeEach(() => {
     mm = new MeshManager();
-    registry = { get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {} }), isLoadingOrFailed: vi.fn().mockReturnValue(false) };
+    registry = { get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {}, buffers: { vertexBuffer: {} } }), isLoadingOrFailed: vi.fn().mockReturnValue(false) };
     loadSpy = vi.fn();
     mm.currentMeshObject.model = { id: 1, name: 'sat2', mesh: {} as never };
     internals().meshRegistry_ = registry;
@@ -49,7 +47,6 @@ describe('MeshManager.update', () => {
     renderedPos = [7000, 0, 0];
     dtAdjusted = 2;
     camera = null;
-    catalogObj = null;
     worldShift = [0, 0, 0];
     settingsManager.meshRotation = { x: 0, y: 0, z: 0 } as never;
     settingsManager.modelsOnSatelliteViewOverride = false;
@@ -58,7 +55,7 @@ describe('MeshManager.update', () => {
     vi.spyOn(ServiceLocator, 'getScene').mockImplementation(() => ({ earth: { lightDirection: [1, 0, 0] } }) as never);
     vi.spyOn(ServiceLocator, 'getRenderer').mockImplementation(() => ({ dtAdjusted }) as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation(() => camera as never);
-    vi.spyOn(ServiceLocator, 'getCatalogManager').mockImplementation(() => ({ getObject: () => catalogObj }) as never);
+    vi.spyOn(ServiceLocator, 'getCatalogManager').mockImplementation(() => ({ getObject: () => null }) as never);
     vi.spyOn(Scene, 'getInstance').mockImplementation(() => ({ worldShift, sun: { eci: { x: 1e8, y: 0, z: 0 } } }) as never);
   });
 
@@ -144,6 +141,14 @@ describe('MeshManager.update', () => {
     expect(loadSpy).not.toHaveBeenCalled();
   });
 
+  it('does not redispatch a loaded GLB without an OBJ mesh object', () => {
+    registry.get.mockReturnValue({ id: 1, name: 'sat2', buffers: { vertexBuffer: {} } });
+    mm.update(new Date(), makeSat() as never);
+    mm.update(new Date(), makeSat() as never);
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
   it('tumbles an unstable satellite using the frame time and its inclination', () => {
     mm.update(new Date(), makeSat() as never);
 
@@ -168,41 +173,33 @@ describe('MeshManager.update', () => {
     expect(manual[12]).toBeCloseTo(base[12], 6);
   });
 
-  it('rotates the matrix about X when the stored rotation has an x component', () => {
-    mm.currentMeshObject.rotation = { x: 90, y: 0, z: 0 } as never;
-    // Stable but the catalog lookup returns null, so only the stored x rotation is applied.
-    mm.update(new Date(), makeSat({ isStable: true }) as never);
-    const ref = mat4.fromTranslation(mat4.create(), [7000, 0, 0]);
+  it.each([PayloadStatus.OPERATIONAL, PayloadStatus.UNKNOWN, undefined])('aligns the payload deck to Earth for status %s and ignores previous tumble', (status) => {
+    mm.update(new Date(), makeSat() as never);
+    expect(mm.currentMeshObject.rotation.z).not.toBe(0);
+    worldShift = [-6999, 2, 3];
+    mm.update(
+      new Date(),
+      makeSat({
+        type: SpaceObjectType.PAYLOAD,
+        status,
+        velocity: { x: 6, y: 4, z: 0 },
+      }) as never
+    );
 
-    mat4.rotateX(ref, ref, Math.PI / 2);
-
-    for (let i = 0; i < 16; i++) {
-      expect(mm.mvMatrix_[i]).toBeCloseTo(ref[i], 5);
-    }
+    expect(Array.from(mm.mvMatrix_.slice(4, 7))).toEqual([1, 0, 0]);
+    expect(-mm.mvMatrix_[9]).toBeCloseTo(1, 6);
+    expect(Array.from(mm.mvMatrix_.slice(12, 15))).toEqual([1, 2, 3]);
   });
 
-  it('faces a stable satellite along its velocity vector', () => {
-    catalogObj = { isSatellite: () => true, velocity: { x: 0, y: 1, z: 0 } };
-    mm.update(new Date(), makeSat({ isStable: true }) as never);
-
-    // targetTo puts the eye (the scaled draw position) in the translation column.
-    expect(mm.mvMatrix_[13]).toBeCloseTo(0, 6);
-    expect(mm.mvMatrix_[12]).toBeCloseTo(7000 / 1e11, 12);
-    expect(mm.currentMeshObject.rotation.z).toBe(0);
+  it('preserves explicit tumble on a retired payload', () => {
+    mm.update(new Date(), makeSat({ type: SpaceObjectType.PAYLOAD, status: PayloadStatus.NONOPERATIONAL }) as never);
+    expect(mm.currentMeshObject.rotation.z).toBeCloseTo(20, 6);
   });
 
-  it('faces an operational payload to nadir without tumbling', () => {
-    catalogObj = { isSatellite: () => false, velocity: { x: 0, y: 0, z: 1 } };
-    mm.update(new Date(), makeSat({ type: SpaceObjectType.PAYLOAD, status: PayloadStatus.OPERATIONAL }) as never);
-
-    expect(mm.currentMeshObject.rotation.z).toBe(0);
-    expect(mm.mvMatrix_[12]).toBeCloseTo(7000 / 1e11, 12);
-  });
-
-  it('keeps the translation-only matrix when the stable object is missing from the catalog', () => {
-    catalogObj = null;
-    mm.update(new Date(), makeSat({ isStable: true }) as never);
-
+  it('applies a manual roll after aligning the stable mesh', () => {
+    settingsManager.meshRotation = { x: 0, y: 0, z: 90 } as never;
+    mm.update(new Date(), makeSat({ isStable: true, velocity: { x: 0, y: 1, z: 0 } }) as never);
+    expect(mm.mvMatrix_[0]).toBeCloseTo(1, 6);
     expect(mm.mvMatrix_[12]).toBeCloseTo(7000, 6);
   });
 
@@ -337,7 +334,7 @@ describe('MeshManager.updateForBody', () => {
 
   it('does not load a model whose mesh is already registered', () => {
     mm.isReady = true;
-    registry.get.mockReturnValue({ id: 2, name: 'probe', mesh: {} });
+    registry.get.mockReturnValue({ id: 2, name: 'probe', buffers: { vertexBuffer: {} } });
     mm.updateForBody([0, 0, 0], 'probe');
 
     expect(loadSpy).not.toHaveBeenCalled();

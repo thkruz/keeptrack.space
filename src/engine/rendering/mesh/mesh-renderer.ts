@@ -4,14 +4,18 @@ import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4 } from 'gl-matrix';
-import { OBJ } from 'webgl-obj-loader';
 import { DepthManager } from '../depth-manager';
 import { OcclusionProgram } from '../draw-manager/post-processing';
 import type { MeshManager, MeshModel } from '../mesh-manager';
+import { MESH_ATTRIBUTES } from './mesh-layout';
+import { PbrBindings } from './pbr-bindings';
+import { PBR_SHADER } from './pbr-shader';
+
 export class MeshRenderer {
   private readonly gl_: WebGL2RenderingContext;
   private readonly meshManager_: MeshManager;
   private program_: WebGLProgram;
+  private pbrBindings_: PbrBindings;
 
   private attrIndices_ = {};
   private attribs_: {
@@ -96,7 +100,18 @@ export class MeshRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.meshManager_.currentMeshObject.model.buffers.indexBuffer);
     const indexType = this.meshManager_.currentMeshObject.model.buffers.useUint32Indices ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
 
-    gl.drawElements(gl.TRIANGLES, this.meshManager_.currentMeshObject.model.buffers.indexCount, indexType, 0);
+    const model = this.meshManager_.currentMeshObject.model;
+    this.pbrBindings_.view(camMatrix);
+    if (model.pbr) {
+      for (const group of model.pbr.groups) {
+        this.pbrBindings_.bind(group.material, model.pbr);
+        gl.drawElements(gl.TRIANGLES, group.count, indexType, group.start * (model.buffers.useUint32Indices ? 4 : 2));
+      }
+      this.pbrBindings_.bind(null);
+    } else {
+      this.pbrBindings_.bind(null);
+      gl.drawElements(gl.TRIANGLES, model.buffers.indexCount, indexType, 0);
+    }
 
     this.changeVertexAttribArrays(false);
     gl.disable(gl.BLEND);
@@ -183,7 +198,7 @@ export class MeshRenderer {
       return;
     }
 
-    if (!this.meshManager_.currentMeshObject?.model?.mesh) {
+    if (!this.meshManager_.currentMeshObject?.model?.buffers?.vertexBuffer) {
       return;
     }
     if (typeof this.meshManager_.currentMeshObject?.id === 'undefined' || this.meshManager_.currentMeshObject?.id === -1) {
@@ -196,7 +211,7 @@ export class MeshRenderer {
       gl.useProgram(occlusionPrgm.program);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
 
-      occlusionPrgm.attrSetup(this.meshManager_.currentMeshObject.model.buffers!.vertexBuffer, 80);
+      occlusionPrgm.attrSetup(this.meshManager_.currentMeshObject.model.buffers!.vertexBuffer, this.meshManager_.currentMeshObject.model.layout!.stride);
 
       // Set the uniforms
       occlusionPrgm.uniformSetup(this.meshManager_.mvMatrix_, pMatrix, camMatrix);
@@ -248,15 +263,7 @@ export class MeshRenderer {
     }
     gl.useProgram(this.program_);
 
-    this.attribs_ = {
-      aVertexPosition: OBJ.Layout.POSITION.key,
-      aVertexNormal: OBJ.Layout.NORMAL.key,
-      aTextureCoord: OBJ.Layout.UV.key,
-      aAmbient: OBJ.Layout.AMBIENT.key,
-      aDiffuse: OBJ.Layout.DIFFUSE.key,
-      aSpecular: OBJ.Layout.SPECULAR.key,
-      aSpecularExponent: OBJ.Layout.SPECULAR_EXPONENT.key,
-    };
+    this.attribs_ = MESH_ATTRIBUTES;
 
     this.uniforms_.uPMatrix = gl.getUniformLocation(this.program_, 'uPMatrix') as WebGLUniformLocation;
     this.uniforms_.uCamMatrix = gl.getUniformLocation(this.program_, 'uCamMatrix') as WebGLUniformLocation;
@@ -283,10 +290,11 @@ export class MeshRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.flagPlaceholder_);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     gl.bindTexture(gl.TEXTURE_2D, null);
+    this.pbrBindings_ = new PbrBindings(gl, this.program_, this.flagPlaceholder_);
   }
 
   private applyAttributePointers_(model: MeshModel) {
-    if (!model.mesh || !model.layout) {
+    if (!model.layout) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.meshModelUndefined'));
 
       return;
@@ -363,10 +371,15 @@ export class MeshRenderer {
 
     out vec4 fragColor;
 
+    ${PBR_SHADER}
+
     void main(void) {
       float lightAmt = max(dot(vTransformedNormal, vLightDirection), 0.0);
 
       vec3 baseColor = vDiffuse;
+      if (uPbrEnabled && uPbrMaps.x > 0.5) {
+        baseColor *= texture(uPbrBase, vTextureCoord).rgb;
+      }
       vec3 ambientTint = vAmbient;
 
       if (uFlagEnabled > 0.5) {
@@ -377,6 +390,7 @@ export class MeshRenderer {
         vec2 flagUv = uFlagCell.xy + clamp(vec2(du, -dv) * 0.5 + 0.5, 0.0, 1.0) * uFlagCell.zw;
         // Sampled before the per-fragment test so the lookup stays in uniform control flow.
         vec3 flagColor = texture(uFlagAtlas, flagUv).rgb;
+        if (uPbrEnabled) flagColor = srgbToLinear(flagColor);
         float inside = step(abs(du), 1.0) * step(abs(dv), 1.0) * step(0.25, dot(normalize(vModelNormal), uDecalDir));
         float a = uFlagAlpha * inside;
 
@@ -400,7 +414,7 @@ export class MeshRenderer {
 
       vec3 color = ambientColor + dirColor + specColor + earthshineColor;
 
-      fragColor = vec4(color, 1.0);
+      fragColor = vec4(uPbrEnabled ? shadePbr(baseColor) : color, 1.0);
 
       ${DepthManager.getLogDepthFragCode()}
     }

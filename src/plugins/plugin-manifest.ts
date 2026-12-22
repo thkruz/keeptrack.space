@@ -216,6 +216,12 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'TiledEarth',
     defaultConfig: { enabled: true },
   },
+  {
+    configKey: 'EarthCapture',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/earth-capture/earth-capture') : undefined,
+    proClassName: 'EarthCapture',
+    defaultConfig: { enabled: true },
+  },
 
   // ── Bottom Menu Plugins ────────────────────────────────────────────────────
   {

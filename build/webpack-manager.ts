@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildDirectory } from './lib/build-directory';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,18 @@ export class WebpackManager {
   private static config: BuildConfig;
   private static versionDefine_: DefinePluginOptions;
   private static versionInfo_: { version: string; commit: string };
+
+  private static glbMeshNames_(dirName: string): string[] {
+    const directories = [resolve(dirName, '../public/meshes')];
+
+    if (this.config.isPro) {
+      directories.push(resolve(dirName, '../src/plugins-pro/public/meshes'));
+    }
+
+    return [...new Set(directories.flatMap((directory) => readdirSync(directory, { withFileTypes: true, throwIfNoEntry: false })
+      ?.filter((entry) => entry.isFile() && entry.name.endsWith('.glb'))
+      .map((entry) => entry.name.slice(0, -4)) ?? []))].sort((a, b) => a.localeCompare(b, 'en'));
+  }
 
   /**
    * Copies the Solar System Pack's textures into the build.
@@ -70,11 +82,10 @@ export class WebpackManager {
   /**
    * Copies the Pro satellite mesh packs into the build.
    *
-   * Same arrangement as the Solar System Pack above, for the same reason: these OBJ/MTL pairs
-   * are Pro content so they cannot sit in `public/`, but the mesh manager loads every model
-   * from one flat `meshes/` path (`meshes/<name>.obj`) and must not care which build it is in.
-   * `src/plugins-pro/public/meshes` is the canonical home; `scripts/mesh-gen` writes every
-   * model tagged `tier: 'pro'` there.
+   * The Pro assets stay in the private pack. The mesh manager loads GLB and OBJ/MTL
+   * from the same flat `meshes/` path as the base assets.
+   * `src/plugins-pro/public/meshes` is the canonical home; `scripts/mesh-gen` writes
+   * the OBJ/MTL source for every model tagged `tier: 'pro'` there.
    *
    * An OSS build copies nothing, and the pack that would route to these models is not
    * registered either (see `mesh-packs.ts`), so those spacecraft keep their generic meshes
@@ -115,6 +126,7 @@ export class WebpackManager {
       __VERSION_DATE__: JSON.stringify(new Date().toISOString()),
       __COMMIT_HASH__: JSON.stringify(commitHash),
       __IS_PRO__: JSON.stringify(this.config.isPro),
+      __GLB_MESH_NAMES__: JSON.stringify(this.glbMeshNames_(dirName)),
       __EDITION__: JSON.stringify(this.config.edition),
       __PROPAGATOR_BACKEND__: JSON.stringify(this.config.propagatorBackend),
       __DEV_API_KEY__: JSON.stringify(resolveDevApiKey(config.mode ?? 'development', isWatch || config.isWatch, `./${config.envFilePath}`)),
@@ -484,6 +496,7 @@ export class WebpackManager {
       bestPassWorker: ['./src/webworker/bestPassWorker.ts'],
       closeObjectsWorker: ['./src/webworker/closeObjectsWorker.ts'],
       proximityOpsWorker: ['./src/plugins/proximity-ops/proximityOpsWorker.ts'],
+      glbDecodeWorker: ['./src/webworker/glbDecodeWorker.ts'],
       time2lonWorker: ['./src/plugins/plot-analysis/time2lonWorker.ts'],
       azRangeHeatmapWorker: ['./src/webworker/azRangeHeatmapWorker.ts'],
     };

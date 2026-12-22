@@ -226,6 +226,19 @@
         "reason": "First-party graphics hook: the Pro graphics menu re-inits the earth and skybox after a quality change, checks texture downloads and resets the frame-time history."
       },
       {
+        "file": "src/plugins-pro/earth-capture/earth-capture.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getHostRenderer",
+          "renderHostFrame",
+          "restoreOptionalScenery",
+          "setCloudAltitudeFade",
+          "snapshotOptionalScenery",
+          "suspendOptionalScenery"
+        ],
+        "reason": "First-party graphics hook: the spacecraft camera draws the scene from its own view matrix between main-loop frames and reads the pixels back, so it takes the host renderer and suspends the optional scenery for the capture."
+      },
+      {
         "file": "src/plugins-pro/optical-simulation/exposure-simulator.ts",
         "kind": "graphics-hook",
         "symbols": [

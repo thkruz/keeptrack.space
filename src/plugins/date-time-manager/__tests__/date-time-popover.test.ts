@@ -53,6 +53,7 @@ describe('DateTimeManager picker helpers', () => {
   describe('datetimeTextClick', () => {
     const timeManager = {
       calculateSimulationTime: vi.fn(),
+      update: vi.fn(),
       synchronize: vi.fn(),
       simulationTimeObj: new Date('2026-01-02T03:04:05Z'),
     };

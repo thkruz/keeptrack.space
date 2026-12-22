@@ -2,7 +2,19 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.2.0](https://github.com/thkruz/keeptrack.space/compare/v14.1.0...v14.2.0)
+
+- feat(santa-tracker): update Pro plugins for the realistic Santa model [`#1609`](https://github.com/thkruz/keeptrack.space/pull/1609)
+- feat(earth-capture): :sparkles: register the EarthCapture plugin [`#1608`](https://github.com/thkruz/keeptrack.space/pull/1608)
+- feat(earth-capture): :sparkles: register the EarthCapture plugin and keep the sidereal angle in step with the clock [`26b9ab2`](https://github.com/thkruz/keeptrack.space/commit/26b9ab2003017b3e2328db715189d020813be553)
+- feat(plugin-api): :sparkles: let a capture keep clouds at full strength at low altitude [`d146ee0`](https://github.com/thkruz/keeptrack.space/commit/d146ee066c0d011972b152ffe15d74ef8b922cff)
+- test(earth): :white_check_mark: check the cloud fade switch at low altitude [`11dd496`](https://github.com/thkruz/keeptrack.space/commit/11dd496c6958a0273163b4fd079dcf68ba722015)
+- chore(submodule): point plugins-pro at main with the new Santa model [`7282115`](https://github.com/thkruz/keeptrack.space/commit/728211534b832664862473c3fd10fce6bab0c4db)
+- test(date-time): :white_check_mark: give the mocked clock its update method [`338950a`](https://github.com/thkruz/keeptrack.space/commit/338950a982f047fa28735a4dccf9ff978c836027)
+
 #### [v14.1.0](https://github.com/thkruz/keeptrack.space/compare/v14.0.0...v14.1.0)
+
+>  
 
 - Release v14.1.0 with direct Santa tracking from the announcement [`#1597`](https://github.com/thkruz/keeptrack.space/pull/1597)
 - fix: adapt WebGL startup and recover in low graphics for 14.1.0 [`#1604`](https://github.com/thkruz/keeptrack.space/pull/1604)
@@ -22,6 +34,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - fix: adapt WebGL startup to device limits and offer low graphics recovery [`f3e922d`](https://github.com/thkruz/keeptrack.space/commit/f3e922d6a829f655857b95bd2782a7328c2d37ce)
 - refactor(confidence): :recycle: band lookup and split color data builder to pass CRAP [`b27604c`](https://github.com/thkruz/keeptrack.space/commit/b27604caecccc94524546266473c2399381e2577)
 - fix(sensors): :bug: address review findings on multi-sensor look angles [`1f51156`](https://github.com/thkruz/keeptrack.space/commit/1f51156549e4ad5aaddb5bfe06793d752dd903d6)
+- chore(release): :bookmark: 14.1.0 [skip ci] [`555b0c0`](https://github.com/thkruz/keeptrack.space/commit/555b0c0791817ffb94171e5eb31e66ce1e7c3329)
 - test(confidence): :white_check_mark: cover confidence scheme, worker band logic and color data builder [`d740a7a`](https://github.com/thkruz/keeptrack.space/commit/d740a7ada1617884461310c62e9c950bd95f624f)
 - fix(rendering): :bug: handle mid-frame WebGL loss and offer scene recovery [`2f91826`](https://github.com/thkruz/keeptrack.space/commit/2f91826813f763bf9e7785c0bf1bb61093a6c88d)
 - fix(catalog): :bug: handle missing organization maps and unavailable orbit solutions [`2753778`](https://github.com/thkruz/keeptrack.space/commit/275377817c3e49354e0ed013365e9c3a6f25892a)
@@ -42,15 +55,15 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(plugin-api): :sparkles: document and version the orbit confidence API [`63ca0a0`](https://github.com/thkruz/keeptrack.space/commit/63ca0a0f81585db1959e23716df94189c3610b8b)
 - test(rendering): :white_check_mark: preserve the runner browser for GPU performance checks [`1206de3`](https://github.com/thkruz/keeptrack.space/commit/1206de351657b068ad8b0fd814978275668e1e2f)
 - fix(rendering): :bug: isolate recovery keys from application shortcuts [`c1d342e`](https://github.com/thkruz/keeptrack.space/commit/c1d342ec165ed30056afc9f6cb21bafdc7f8e303)
+- perf(santa): skip satellite catalog downloads for focused flights [`c654777`](https://github.com/thkruz/keeptrack.space/commit/c654777d25107584aebef0c3e9dfd7693b5a4ccc)
+- test: cover Visible Tonight in all three menu baseline manifests [`6f1fe94`](https://github.com/thkruz/keeptrack.space/commit/6f1fe942694d9f67cf359825aae63ef5e21a7d5a)
+- feat(visible-tonight): :sparkles: integrate the contributor branch with the v14.1 API [`239c8bc`](https://github.com/thkruz/keeptrack.space/commit/239c8bcdd6e40b56f6b82b950da2e559620e577c)
+- test(plugin-api): :white_check_mark: check incompatible majors across minor releases [`41de3f2`](https://github.com/thkruz/keeptrack.space/commit/41de3f22f80b2bd6d2d99ebddd60e97bdaf94d38)
+- chore(deps): :wrench: integrate compatible test dependencies and Biome formatting [`9f07d0d`](https://github.com/thkruz/keeptrack.space/commit/9f07d0d39fce98b77cbb9f7694341f0b2aaba3a7)
 - fix(charts): :bug: finish scatter painting before disposal [`5725aee`](https://github.com/thkruz/keeptrack.space/commit/5725aee648da8a8bfb246c9ac596df36666f4d7a)
 - feat(std-mag): :sparkles: Tiangong (CSS) standard magnitude 0.0 from Heavens-Above [`9f869b2`](https://github.com/thkruz/keeptrack.space/commit/9f869b25c6b238fac1482819ddba3cf66eb93382)
 - feat(plugin-api): :sparkles: register Visible Tonight in plugin configuration [`4d5e6c4`](https://github.com/thkruz/keeptrack.space/commit/4d5e6c4d2632d2958fefd740f2e0db0a0cbee086)
-- perf(santa): skip satellite catalog downloads for focused flights [`c654777`](https://github.com/thkruz/keeptrack.space/commit/c654777d25107584aebef0c3e9dfd7693b5a4ccc)
-- test(plugin-api): :white_check_mark: check incompatible majors across minor releases [`41de3f2`](https://github.com/thkruz/keeptrack.space/commit/41de3f22f80b2bd6d2d99ebddd60e97bdaf94d38)
 - test(plugin-api): :white_check_mark: check incompatible majors across minor releases [`38f8eec`](https://github.com/thkruz/keeptrack.space/commit/38f8eec75b7af7d4b74b34a3517cf69224b4d7fb)
-- test: cover Visible Tonight in all three menu baseline manifests [`6f1fe94`](https://github.com/thkruz/keeptrack.space/commit/6f1fe942694d9f67cf359825aae63ef5e21a7d5a)
-- feat(visible-tonight): :sparkles: integrate the contributor branch with the v14.1 API [`239c8bc`](https://github.com/thkruz/keeptrack.space/commit/239c8bcdd6e40b56f6b82b950da2e559620e577c)
-- chore(deps): :wrench: integrate compatible test dependencies and Biome formatting [`9f07d0d`](https://github.com/thkruz/keeptrack.space/commit/9f07d0d39fce98b77cbb9f7694341f0b2aaba3a7)
 - feat(observations): :sparkles: enable horizontal and mixed angle fits in Observation Reader [`ad67336`](https://github.com/thkruz/keeptrack.space/commit/ad673366c4685bf32225336730fb0083a7f19aa5)
 - fix(visible-tonight): :bug: integrate the pass planner with the v14 plugin API [`60cfdf0`](https://github.com/thkruz/keeptrack.space/commit/60cfdf0f4b65b5099c25bd24aca1777b00ce2660)
 - fix(confidence): :bug: preserve v14 mission categories and plugin APIs [`ec7cd45`](https://github.com/thkruz/keeptrack.space/commit/ec7cd4504a01ed81ecee8ba2f4d67cf160313a03)
@@ -3847,7 +3860,9 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
+
+#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
 
 >  
 
@@ -4176,7 +4191,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
 
 >  
 
@@ -4184,6 +4199,8 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
+
+#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

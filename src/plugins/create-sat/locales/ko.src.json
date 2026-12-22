@@ -84,7 +84,7 @@
         "calcSubSurface": "계산값 숨김: 이 궤도는 지표면 아래를 지납니다. 평균 운동 또는 이심률을 낮추세요.",
         "invalidArgPe": "잘못된 근지점 편각입니다. NNN.NNNN 형식이어야 합니다 (예: 000.0000).",
         "invalidMeanAnomaly": "잘못된 평균 근점 이각입니다. NNN.NNNN 형식이어야 합니다 (예: 000.0000).",
-        "invalidMeanMotion": "잘못된 평균 운동입니다. NN.NNNNN 형식이어야 합니다 (예: 16.00000).",
+        "invalidMeanMotion": "평균 운동과 이심률을 확인하세요. 고도 800km 태양동기궤도 프리셋을 사용해 보세요.",
         "invalidPeriod": "잘못된 주기입니다. NN.NNNN에서 NNNN.NNNN 형식이어야 합니다 (예: 90.0000, 9999.9999), 총 8자리.",
         "invalidSource": "잘못된 소스입니다. 비워둘 수 없습니다.",
         "invalidName": "잘못된 이름입니다. 비워둘 수 없습니다.",

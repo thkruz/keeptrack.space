@@ -134,6 +134,17 @@ describe('EventBus.emit listener isolation', () => {
     expect(errorSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('attributes a startup error without reporting arbitrary owner text', () => {
+    bus.on(EventBusEvent.onCruncherReady, vi.fn());
+    bus.runAs('private-owner', () =>
+      bus.on(EventBusEvent.onCruncherReady, () => {
+        throw new Error('out of memory');
+      })
+    );
+    bus.emit(EventBusEvent.onCruncherReady);
+    expect(errorSpy.mock.calls[0][1]).toBe('EventBus.emit(onCruncherReady) [plugin listener 2]');
+  });
+
   it('reports each throwing listener separately and wraps non-Error throws', () => {
     bus.on(EventBusEvent.updateLoop, () => {
       throw new Error('a');

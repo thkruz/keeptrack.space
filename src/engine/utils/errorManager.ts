@@ -207,6 +207,26 @@ export class ErrorManager {
     return err;
   }
 
+  /** Parse errors can arrive without frames. Keep bundle coordinates, never URLs or query data. */
+  private static syntaxLocation_(ctx: ErrorContext): string {
+    let script = 'unknown';
+
+    if (ctx.source) {
+      try {
+        const url = new URL(ctx.source, window.location.href);
+
+        script = url.origin === window.location.origin ? 'local' : 'external';
+        if (script === 'local' && /^\/js\/(?:main|runtime|vendors|[0-9]+)(?:\.[a-f0-9]+)?\.js$/iu.test(url.pathname)) {
+          script = url.pathname.slice(4);
+        }
+      } catch {
+        // Do not forward an unparseable filename.
+      }
+    }
+
+    return `${ctx.funcName} [${script}:${ctx.line ?? '?'}:${ctx.col ?? '?'}]`;
+  }
+
   private toError_(e: unknown, message?: string, source?: string, line?: number, col?: number): Error {
     if (e instanceof Error) {
       return e;
@@ -282,7 +302,9 @@ export class ErrorManager {
       (err as { skipAutoFile?: boolean }).skipAutoFile = true;
     }
 
-    EventBus.getInstance().emit(EventBusEvent.error, err, ctx.funcName);
+    const location = err.name === 'SyntaxError' && ctx.source ? ErrorManager.syntaxLocation_(ctx) : ctx.funcName;
+
+    EventBus.getInstance().emit(EventBusEvent.error, err, location);
 
     // eslint-disable-next-line no-console
     console.error(this.formatMsg_(LogLevel.ERROR, `${ctx.funcName}: ${err.message}`), err);

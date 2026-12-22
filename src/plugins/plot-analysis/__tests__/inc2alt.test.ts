@@ -349,6 +349,7 @@ describe('Inc2AltPlots_class', () => {
 
       expect(series).toHaveLength(2);
       expect(series[0].type).toBe('scatter');
+      expect(series[0].progressive).toBe(0);
       expect(series[0].name).toBe('Starlink');
       expect(series[0].data).toEqual([{ name: 'STARLINK-1', id: 44713, value: [550.4, 53.05, 95.6], raan: 120.55, ecc: 0.00012, country: 'US', constellation: 'Starlink' }]);
       expect(series[1].data).toEqual([]);

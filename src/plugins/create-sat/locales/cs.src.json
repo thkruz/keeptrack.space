@@ -84,7 +84,7 @@
         "calcSubSurface": "Vypočtené hodnoty skryty: tato dráha prochází pod povrchem Země. Snižte střední pohyb nebo excentricitu.",
         "invalidArgPe": "Neplatný argument perigea. Musí být ve formátu NNN.NNNN (např. 000.0000).",
         "invalidMeanAnomaly": "Neplatná střední anomálie. Musí být ve formátu NNN.NNNN (např. 000.0000).",
-        "invalidMeanMotion": "Neplatný střední pohyb. Musí být ve formátu NN.NNNNN (např. 16.00000).",
+        "invalidMeanMotion": "Zkontrolujte střední pohyb a excentricitu. Zkuste předvolbu slunečně synchronní dráhy v 800 km.",
         "invalidPeriod": "Neplatná perioda. Musí být ve formátu NN.NNNN až NNNN.NNNN (např. 90.0000, 9999.9999) s celkem 8 číslicemi.",
         "invalidSource": "Neplatný zdroj. Nesmí být prázdný.",
         "invalidName": "Neplatný název. Nesmí být prázdný.",

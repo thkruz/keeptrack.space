@@ -12,8 +12,10 @@
 /* eslint-disable max-lines */
 
 import { CameraType } from '../engine/camera/camera-type';
+import { CONFIDENCE_KEYS_BY_RANK, CONFIDENCE_THRESHOLDS } from '../engine/data/orbit-confidence';
 import { ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '../engine/rendering/color-worker/color-data-arrays';
 import { ColorWorkerInMsg, ColorWorkerMsgType, FilterState, SettingsFlags } from '../engine/rendering/color-worker/color-worker-messages';
+import { isBufferAllocationFailure } from './shared/buffer-allocation';
 
 // ─── Worker State ────────────────────────────────────────────────────────────
 
@@ -1061,6 +1063,23 @@ function rcsScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   }
 }
 
+const CONFIDENCE_DEFAULT_COLORS: number[][] = [
+  [1, 0, 0, 1],
+  [1, 1, 0, 1],
+  [0, 1, 0, 1],
+];
+
+/** Colors a marker, sensor or missile (shared by the schemes that draw these before their own rules). */
+function markerSensorMissileColor(cd: Float32Array, pd: Int8Array, i: number, flags: number): void {
+  if (flags & ObjFlags.IS_MARKER) {
+    writeColor(cd, pd, i, 1, 0, 0, 1, PICKABLE_NO);
+  } else if (flags & ObjFlags.IS_SENSOR) {
+    writeColorArr(cd, pd, i, colorTheme.sensor ?? [0, 0, 1, 1], PICKABLE_YES);
+  } else {
+    missileColor(cd, pd, i);
+  }
+}
+
 /** Colors objects by their TLE confidence level (high, medium, low). */
 function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   if (!catalogData) {
@@ -1081,35 +1100,19 @@ function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   }
 
   if (flags & (ObjFlags.IS_MARKER | ObjFlags.IS_SENSOR | ObjFlags.IS_MISSILE)) {
-    if (flags & ObjFlags.IS_MARKER) {
-      writeColor(cd, pd, i, 1, 0, 0, 1, PICKABLE_NO);
-    } else if (flags & ObjFlags.IS_SENSOR) {
-      writeColorArr(cd, pd, i, colorTheme.sensor ?? [0, 0, 1, 1], PICKABLE_YES);
-    } else {
-      missileColor(cd, pd, i);
-    }
+    markerSensorMissileColor(cd, pd, i, flags);
 
     return;
   }
 
   const conf = catalogData.tle1Confidence[i];
+  const rank = conf >= CONFIDENCE_THRESHOLDS.high ? 2 : conf >= CONFIDENCE_THRESHOLDS.medium ? 1 : 0;
+  const key = CONFIDENCE_KEYS_BY_RANK[rank];
 
-  if (conf >= 7) {
-    if (objectTypeFlags.confidenceHi === false) {
-      writeDeselected(cd, pd, i);
-    } else {
-      writeColorArr(cd, pd, i, colorTheme.confidenceHi ?? [0, 1, 0, 1], PICKABLE_YES);
-    }
-  } else if (conf >= 4) {
-    if (objectTypeFlags.confidenceMed === false) {
-      writeDeselected(cd, pd, i);
-    } else {
-      writeColorArr(cd, pd, i, colorTheme.confidenceMed ?? [1, 1, 0, 1], PICKABLE_YES);
-    }
-  } else if (objectTypeFlags.confidenceLow === false) {
+  if (objectTypeFlags[key] === false) {
     writeDeselected(cd, pd, i);
   } else {
-    writeColorArr(cd, pd, i, colorTheme.confidenceLow ?? [1, 0, 0, 1], PICKABLE_YES);
+    writeColorArr(cd, pd, i, colorTheme[key] ?? CONFIDENCE_DEFAULT_COLORS[rank], PICKABLE_YES);
   }
 }
 
@@ -1746,14 +1749,27 @@ function resolveSchemeFn_(): SchemeUpdateFn {
 // ─── Main Calculation ────────────────────────────────────────────────────────
 
 /** Computes colors and pickability for all objects and transfers the buffers to the main thread. */
-function calculateAllColors(): void {
+function calculateAllColors(retry = true): void {
   if (!catalogData || catalogData.numObjects === 0) {
     return;
   }
 
   const n = Math.min(dotsOnScreen || catalogData.numObjects, catalogData.numObjects);
-  const colorData = new Float32Array(catalogData.numObjects * 4);
-  const pickableData = new Int8Array(catalogData.numObjects);
+  let colorData: Float32Array;
+  let pickableData: Int8Array;
+
+  try {
+    colorData = new Float32Array(catalogData.numObjects * 4);
+    pickableData = new Int8Array(catalogData.numObjects);
+  } catch (error) {
+    if (!retry || !isBufferAllocationFailure(error)) {
+      throw error;
+    }
+    // Use the existing debounce timer so a newer catalog supersedes the retry.
+    scheduleRecalc(false);
+
+    return;
+  }
 
   const updateFn = getUpdateFn();
 
@@ -1777,13 +1793,13 @@ function calculateAllColors(): void {
 }
 
 /** Debounces color recalculation to avoid redundant recomputation within a single frame. */
-function scheduleRecalc(): void {
+function scheduleRecalc(retry = true): void {
   if (recalcTimer !== null) {
     clearTimeout(recalcTimer);
   }
   recalcTimer = setTimeout(() => {
     recalcTimer = null;
-    calculateAllColors();
+    calculateAllColors(retry);
   }, DEBOUNCE_MS);
 }
 

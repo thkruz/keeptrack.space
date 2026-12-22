@@ -158,6 +158,17 @@ describe('ErrorManager.reportEvent', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    ['/js/123.abcd.js?private=1', '123.abcd.js'],
+    ['/custom/private.js', 'local'],
+    ['https://example.invalid/js/main.js', 'external'],
+  ])('limits syntax error attribution for %s', (source, label) => {
+    const error = new SyntaxError('unexpected token');
+
+    expect(() => errorManager.reportEvent({ error, source, line: 7, col: 12, funcName: 'trap' })).toThrow(error);
+    expect(captured[0].funcName).toBe(`trap [${label}:7:12]`);
+  });
+
   it('suppresses cross-origin script errors (no throw, no toast, just warn)', () => {
     expect(() =>
       errorManager.reportEvent({

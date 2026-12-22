@@ -30,6 +30,7 @@
       },
       "noRposToDownload": "Žádné RPO ke stažení.",
       "noRposFound": "Nebyly nalezeny žádné RPO!",
+      "positionUnavailable": "Poloha hlavní družice není dostupná. Změňte čas nebo družici.",
       "satNotFound": "Satelit s NORAD ID {sccNum} nebyl nalezen",
       "geoOrbitsEcf": "GEO orbity zobrazeny v ECF",
       "vimpelNotSupported": "Satelity Vimpel nejsou podporovány",

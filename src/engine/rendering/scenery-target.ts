@@ -340,6 +340,10 @@ export class SceneryTarget {
 
     const saved = this.saveState_();
 
+    if (!saved) {
+      return;
+    }
+
     try {
       const settings = hook.getSettings();
       const info = this.ensureResolveProgram_(hook);
@@ -493,8 +497,15 @@ export class SceneryTarget {
   private saveState_() {
     const gl = this.gl_;
 
+    // Context loss between begin and resolve can invalidate the viewport before the canvas event.
+    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array | null;
+
+    if (!viewport) {
+      return null;
+    }
+
     return {
-      viewport: gl.getParameter(gl.VIEWPORT) as Int32Array,
+      viewport,
       scissor: gl.isEnabled(gl.SCISSOR_TEST),
       blend: gl.isEnabled(gl.BLEND),
       depthTest: gl.isEnabled(gl.DEPTH_TEST),
@@ -503,7 +514,7 @@ export class SceneryTarget {
     };
   }
 
-  private restoreState_(s: ReturnType<SceneryTarget['saveState_']>): void {
+  private restoreState_(s: NonNullable<ReturnType<SceneryTarget['saveState_']>>): void {
     const gl = this.gl_;
 
     gl.viewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);

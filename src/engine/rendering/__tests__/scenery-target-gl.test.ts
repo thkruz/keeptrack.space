@@ -505,6 +505,18 @@ describe('SceneryTarget', () => {
       expect(raw.bindFramebuffer).toHaveBeenLastCalledWith(CONSTS.FRAMEBUFFER, null);
     });
 
+    it('skips resolve when context loss clears the viewport mid-frame', () => {
+      const { gl, raw } = makeGl();
+      const t = new SceneryTarget(gl);
+      const hook = makeHook();
+
+      t.begin(hook, CLEAR);
+      raw.getParameter.mockReturnValueOnce(null);
+      raw.viewport.mockClear();
+      t.resolve(hook);
+      expect(raw.viewport).not.toHaveBeenCalled();
+    });
+
     it('reads back only the viewport and active unit with getParameter', () => {
       const { gl, raw } = makeGl();
       const t = new SceneryTarget(gl);

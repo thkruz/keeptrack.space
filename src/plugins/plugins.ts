@@ -27,6 +27,10 @@ import {
 import type { PluginDescriptor } from './plugin-descriptor';
 import { pluginManifest } from './plugin-manifest';
 import { externalPluginManifest, externalPluginMeta } from './plugin-manifest.external.generated';
+import { isSantaFlight, mountSantaFlightControls } from './santa-flight/santa-flight';
+
+// A shared Santa flight needs the sleigh, its readout and the scenery. Leave the stored configuration intact.
+const SANTA_FLIGHT_PLUGINS = new Set(['SantaTrackerPlugin', 'SatInfoBoxCore', 'ThemeSwitcher', 'TiledEarth', 'EarthAtmosphere', 'StarsPlugin']);
 
 /** First-party plugin ids that differ from the exported class name. */
 const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-profile'];
@@ -220,12 +224,15 @@ export class PluginManager {
     plugin.init();
   }
 
-  private static selectEnabledDescriptors_(plugins: KeepTrackPluginsConfiguration): PluginDescriptor[] {
+  private static selectEnabledDescriptors_(plugins: KeepTrackPluginsConfiguration, santaFlight = isSantaFlight(plugins)): PluginDescriptor[] {
     const enabledDescriptors: PluginDescriptor[] = [];
 
     for (const descriptor of pluginManifest) {
       const config = descriptor.alwaysEnabled ? { enabled: true } : (plugins as Record<string, { enabled: boolean } | undefined>)[descriptor.configKey];
 
+      if (santaFlight && !descriptor.alwaysEnabled && !SANTA_FLIGHT_PLUGINS.has(descriptor.configKey)) {
+        continue;
+      }
       if (config?.enabled) {
         enabledDescriptors.push(descriptor);
       }
@@ -296,6 +303,9 @@ export class PluginManager {
       EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
         this.uiManagerFinal_();
         KeepTrackPlugin.hideUnusedMenuModes();
+        if (isSantaFlight(plugins)) {
+          mountSantaFlightControls();
+        }
       });
     } catch (e) {
       errorManagerInstance.info(loaderMsg_('stoppedEarly').replace('{error}', () => (e as Error).message));

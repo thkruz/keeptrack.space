@@ -25,7 +25,12 @@ const SAMPLE_MS = 10_000;
 
 // Headless Chromium falls back to SwiftShader (~12 fps), which measures the CPU
 // rasterizer rather than the frame pipeline. Ask ANGLE for the real GPU instead.
-test.use({ launchOptions: { args: ['--enable-webgl', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } });
+// Preserve the runner's browser executable when overriding the GPU flags.
+test.use({
+  launchOptions: async ({ launchOptions }, use) => {
+    await use({ ...launchOptions, args: ['--enable-webgl', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+  },
+});
 
 const percentile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 

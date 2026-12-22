@@ -24,6 +24,22 @@ describe('OrgDataService (before remote load)', () => {
 });
 
 describe('OrgDataService (after remote load)', () => {
+  it.each([null, {}, { orgs: {} }, { ownerCodeMap: {}, orgs: null }, { ownerCodeMap: [], orgs: {} }])('rejects malformed successful responses (%j)', async (data) => {
+    window.settingsManager = settingsManager;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: () => Promise.resolve(data) } as Response);
+
+    try {
+      await orgDataService['fetchOrgData_']();
+      expect(orgDataService.isLoaded).toBe(false);
+      for (const code of ['NASA', 'GSFC', 'INTEL', 'USGS/GSFC']) {
+        expect(orgDataService.resolveCode(code, { [code]: 'bundled' })).toBe('bundled');
+        expect(orgDataService.getOrg(code)).toBeUndefined();
+      }
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('loads the database and resolves codes from it', async () => {
     // fetchOrgData_ reads window.settingsManager.dataSources.orgs outside its
     // try/catch; the global env setup is async, so wire it up explicitly.

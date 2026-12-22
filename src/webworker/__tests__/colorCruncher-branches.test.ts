@@ -10,6 +10,7 @@ interface Obj {
   vmag?: number;
   temp?: number;
   active?: number;
+  conf?: number;
 }
 
 const catalogOf = (objs: Obj[]): ColorDataArrays => {
@@ -30,7 +31,7 @@ const catalogOf = (objs: Obj[]): ColorDataArrays => {
     mission: Uint8Array.from(objs.map(() => MissionCategory.UNKNOWN)),
     tle1EpochYear: new Uint8Array(n),
     tle1EpochDay: new Float32Array(n),
-    tle1Confidence: new Uint8Array(n),
+    tle1Confidence: Uint8Array.from(objs.map((o) => o.conf ?? 0)),
     starColorTemp: Float32Array.from(objs.map((o) => o.temp ?? 0)),
     specialColor: new Float32Array(n * 4),
     active: Uint8Array.from(objs.map((o) => o.active ?? 1)),
@@ -59,13 +60,23 @@ const settingsWith = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-const THEME = { facility: [0.1, 0.2, 0.3, 1], missile: [0.4, 0.5, 0.6, 1], missileInview: [0.7, 0.8, 0.9, 1], deselected: [0.25, 0.25, 0.25, 0.5] };
+const THEME = {
+  confidenceHi: [0, 1, 0, 1],
+  confidenceMed: [1, 1, 0, 1],
+  confidenceLow: [1, 0, 0, 1],
+  sensor: [0, 0, 1, 1],
+  facility: [0.1, 0.2, 0.3, 1],
+  missile: [0.4, 0.5, 0.6, 1],
+  missileInview: [0.7, 0.8, 0.9, 1],
+  deselected: [0.25, 0.25, 0.25, 0.5],
+};
 
 /** Load the worker, push a catalog + state, recolor and return the output. */
-const colorize = async (objs: Obj[], opts: { settings?: Record<string, unknown>; flags?: Record<string, boolean>; inView?: number[] } = {}) => {
+const colorize = async (objs: Obj[], opts: { settings?: Record<string, unknown>; flags?: Record<string, boolean>; inView?: number[]; scheme?: string } = {}) => {
   await import('@app/webworker/colorCruncher');
   dispatch({ typ: MSG.INIT_CATALOG, catalogData: catalogOf(objs), seqNum: 1 });
   dispatch({ typ: MSG.UPDATE_SETTINGS, settingsFlags: settingsWith(opts.settings ?? {}) });
+  dispatch({ typ: 1, schemeId: opts.scheme ?? 'ObjectTypeColorScheme', isGroupScheme: false });
   dispatch({ typ: MSG.UPDATE_OBJ_TYPE_FLAGS, objectTypeFlags: opts.flags ?? {} });
   dispatch({ typ: MSG.UPDATE_COLOR_THEME, colorTheme: THEME });
   dispatch({
@@ -203,6 +214,52 @@ describe('colorCruncher branches', () => {
       const { px } = await colorize([star(5800, 1), star(5800, 4), star(5800, 5)], { flags: { starLow: false, starMed: false, starHi: false } });
 
       expect([px(0).pick, px(1).pick, px(2).pick]).toEqual([0, 0, 0]);
+    });
+  });
+
+  describe('confidenceScheme', () => {
+    const conf = (c: number, extra: Partial<Obj> = {}): Obj => ({ type: 1, conf: c, ...extra });
+    const run = (objs: Obj[], flags: Record<string, boolean> = {}, settings: Record<string, unknown> = {}) => colorize(objs, { scheme: 'ConfidenceColorScheme', flags, settings });
+
+    it('splits objects into high (7+), medium (4-6) and low (0-3) bands at the shared thresholds', async () => {
+      const { px } = await run([conf(9), conf(7), conf(6), conf(4), conf(3), conf(0)]);
+
+      expect(px(0)).toEqual({ rgba: [0, 1, 0, 1], pick: 1 });
+      expect(px(1)).toEqual({ rgba: [0, 1, 0, 1], pick: 1 });
+      expect(px(2)).toEqual({ rgba: [1, 1, 0, 1], pick: 1 });
+      expect(px(3)).toEqual({ rgba: [1, 1, 0, 1], pick: 1 });
+      expect(px(4)).toEqual({ rgba: [1, 0, 0, 1], pick: 1 });
+      expect(px(5)).toEqual({ rgba: [1, 0, 0, 1], pick: 1 });
+    });
+
+    it('deselects each band when its flag is off', async () => {
+      const { px } = await run([conf(8), conf(5), conf(1)], { confidenceHi: false, confidenceMed: false, confidenceLow: false });
+
+      expect([px(0).pick, px(1).pick, px(2).pick]).toEqual([0, 0, 0]);
+      expect(px(0).rgba).toEqual([0.25, 0.25, 0.25, 0.5]);
+    });
+
+    it('colors stars, markers, sensors and missiles by their own rules, not confidence', async () => {
+      const { px } = await run(
+        [
+          conf(8, { flags: ObjFlags.IS_MARKER }),
+          conf(8, { flags: ObjFlags.IS_SENSOR }),
+          conf(8, { flags: ObjFlags.IS_MISSILE }),
+          conf(8, { flags: ObjFlags.IS_STAR, temp: 5800, vmag: 1 }),
+        ],
+        { missile: true, starLow: true, starMed: true, starHi: true }
+      );
+
+      expect(px(0)).toEqual({ rgba: [1, 0, 0, 1], pick: 0 });
+      expect(px(1)).toEqual({ rgba: [0, 0, 1, 1], pick: 1 });
+      expect(px(2)).toEqual({ rgba: [0.4, 0.5, 0.6, 1], pick: 1 });
+      expect(px(3).pick).toBe(1);
+    });
+
+    it('hides launch-site facility types', async () => {
+      const { px } = await run([{ type: 15, conf: 8 }]);
+
+      expect(px(0).pick).toBe(0);
     });
   });
 });

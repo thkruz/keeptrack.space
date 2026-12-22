@@ -141,6 +141,7 @@
       "uniformNotFound": "Uniform {uniform} non trovato nel programma {program}",
       "contextLost": "Contesto WebGL perso",
       "contextLostRefresh": "Contesto WebGL perso. Ricarica la pagina per ripristinarlo.",
+      "restartLowGraphics": "Riavvia con qualità grafica ridotta",
       "contextRestored": "Contesto WebGL ripristinato",
       "pickingResizeFailed": "Ridimensionamento del framebuffer di selezione non riuscito in resizeCanvas; rinviato al ripristino del contesto. {error}",
       "godraysResizeFailed": "Ridimensionamento dei godrays non riuscito in resizeCanvas; nuovo tentativo al prossimo ridimensionamento. {error}",

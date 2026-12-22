@@ -56,6 +56,7 @@ import { toCacheIndex } from './cache-index';
 import { PosCruncherCachedObject, PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from './constants';
 import { setupTimeVariables } from './positionCruncher/calculations';
 import { resetPosition, resetVelocity } from './positionCruncher/satCache';
+import { isBufferAllocationFailure } from './shared/buffer-allocation';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
 
 export interface CruncherSat {
@@ -1162,12 +1163,28 @@ export const resetInactiveMarkers = (i: number) => {
   }
 };
 
+let missedTransfer = false;
+
 export const sendDataToSatSet = () => {
   // satPos/satVel are live propagation state reused every tick; transferring
   // them directly would detach the worker's own buffers. Copy into per-send
   // buffers so those (and only those) can be transferred instead of cloned.
-  const sendPos = satPos.slice();
-  const sendVel = satVel.slice();
+  let sendPos: Float32Array;
+  let sendVel: Float32Array;
+
+  try {
+    sendPos = satPos.slice();
+    sendVel = satVel.slice();
+    missedTransfer = false;
+  } catch (error) {
+    // Return to the propagation scheduler. Surface sustained pressure instead of spinning.
+    if (missedTransfer || !isBufferAllocationFailure(error)) {
+      throw error;
+    }
+    missedTransfer = true;
+
+    return;
+  }
 
   const postMessageArray = <PositionCruncherOutgoingMsg>{
     satPos: sendPos,

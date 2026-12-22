@@ -31,8 +31,7 @@ export interface EngineSensor {
 export type EngineLine = object;
 
 export type EngineLineSpec =
-  | { kind: 'objToObj'; fromId: number; toId: number; color?: EmbedColor }
-  | { kind: 'sensorToObj'; sensor: EngineSensor; objectId: number; fovOnly: boolean; color?: EmbedColor };
+  { kind: 'objToObj'; fromId: number; toId: number; color?: EmbedColor } | { kind: 'sensorToObj'; sensor: EngineSensor; objectId: number; fovOnly: boolean; color?: EmbedColor };
 
 /** Earth-fixed polylines on the surface (degrees). Each strip is one connected polyline. */
 export interface EngineSurfaceSpec {

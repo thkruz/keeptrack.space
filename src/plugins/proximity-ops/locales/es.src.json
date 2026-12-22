@@ -30,6 +30,7 @@
       },
       "noRposToDownload": "No hay RPOs para descargar.",
       "noRposFound": "¡No se encontraron RPOs!",
+      "positionUnavailable": "La posición del satélite principal no está disponible. Elija otra hora u otro satélite.",
       "satNotFound": "Satélite con ID NORAD {sccNum} no encontrado",
       "geoOrbitsEcf": "Órbitas GEO mostradas en ECF",
       "vimpelNotSupported": "Los satélites Vimpel no son compatibles",

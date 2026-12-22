@@ -177,6 +177,23 @@ describe('ProximityOps lifecycle / search orchestration', () => {
       expect(request.mode).toBe('ava-leo');
     });
 
+    it('clears stale GEO results when position is unavailable and accepts a retry without neighbours', () => {
+      (getEl('proximity-ops-ava') as HTMLInputElement).checked = false;
+      (getEl('proximity-ops-type') as HTMLInputElement).value = 'GEO';
+      (getEl('proximity-ops-norad') as HTMLInputElement).value = '5';
+      const lla = vi.fn().mockReturnValueOnce(null).mockReturnValue({ lon: 0 });
+      const primary = cloneSat({ id: 5, lla });
+
+      ServiceLocator.getCatalogManager().sccNum2Id = vi.fn(() => 5) as never;
+      ServiceLocator.getCatalogManager().getSat = vi.fn(() => primary) as never;
+      vi.spyOn(p(), 'getFilteredSatellites').mockReturnValue([primary]);
+      plugin.RPOs = [rpoEvent()];
+      expect(p().gatherSearch_()).toBeNull();
+      expect(plugin.RPOs).toHaveLength(0);
+      expect(getEl('proximity-ops-count')?.textContent).toContain('position');
+      expect(p().gatherSearch_().sats).toEqual([primary]);
+    });
+
     it('returns a single-mode request resolving the typed NORAD id', () => {
       (getEl('proximity-ops-ava') as HTMLInputElement).checked = false;
       (getEl('proximity-ops-type') as HTMLInputElement).value = 'GEO';

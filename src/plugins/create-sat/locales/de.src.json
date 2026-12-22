@@ -84,7 +84,7 @@
         "calcSubSurface": "Berechnete Werte ausgeblendet: Diese Bahn verläuft unter der Erdoberfläche. Mittlere Bewegung oder Exzentrizität verringern.",
         "invalidArgPe": "Ungültiges Argument des Perigäums. Muss im Format NNN.NNNN sein (z.B. 000.0000).",
         "invalidMeanAnomaly": "Ungültige mittlere Anomalie. Muss im Format NNN.NNNN sein (z.B. 000.0000).",
-        "invalidMeanMotion": "Ungültige mittlere Bewegung. Muss im Format NN.NNNNN sein (z.B. 16.00000).",
+        "invalidMeanMotion": "Prüfen Sie die mittlere Bewegung und die Exzentrizität. Versuchen Sie die sonnensynchrone Voreinstellung für 800 km.",
         "invalidPeriod": "Ungültige Periode. Muss im Format NN.NNNN bis NNNN.NNNN sein (z.B. 90.0000, 9999.9999) mit insgesamt 8 Ziffern.",
         "invalidSource": "Ungültige Quelle. Darf nicht leer sein.",
         "invalidName": "Ungültiger Name. Darf nicht leer sein.",

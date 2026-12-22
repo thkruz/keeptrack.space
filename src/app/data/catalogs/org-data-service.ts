@@ -35,6 +35,8 @@ interface OrgDatabase {
   orgs: Record<string, GcatOrg>;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
 class OrgDataService {
   private db_: OrgDatabase | null = null;
   private loadPromise_: Promise<void> | null = null;
@@ -89,9 +91,16 @@ class OrgDataService {
       const response = await fetch(url);
 
       if (response.ok) {
-        this.db_ = await response.json();
+        const data: OrgDatabase = await response.json();
+
+        if (!data || !isRecord(data.ownerCodeMap) || !isRecord(data.orgs)) {
+          errorManagerInstance.debug('Invalid org data, using bundled fallback');
+
+          return;
+        }
+        this.db_ = data;
         this.loaded_ = true;
-        errorManagerInstance.debug(`Loaded ${this.db_!.count} org records from R2`);
+        errorManagerInstance.debug(`Loaded ${this.db_.count} org records from R2`);
 
         return;
       }

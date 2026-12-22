@@ -141,6 +141,7 @@
       "uniformNotFound": "Uniform {uniform} nebyl v programu {program} nalezen",
       "contextLost": "Kontext WebGL ztracen",
       "contextLostRefresh": "Kontext WebGL byl ztracen. Obnovte stránku.",
+      "restartLowGraphics": "Restartovat s nižší kvalitou grafiky",
       "contextRestored": "Kontext WebGL obnoven",
       "pickingResizeFailed": "Změna velikosti framebufferu pro výběr v resizeCanvas selhala; odkládá se do obnovení kontextu. {error}",
       "godraysResizeFailed": "Změna velikosti efektu paprsků v resizeCanvas selhala; zopakuje se při další změně velikosti. {error}",

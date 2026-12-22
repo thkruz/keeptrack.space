@@ -23,6 +23,7 @@ import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
+import { GraphicsStartup, recoveryUrl, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
@@ -31,6 +32,9 @@ export class WebGLRenderer {
   private satLabelModeLastTime_ = 0;
   private settings_: EngineSettings;
   isContextLost = false;
+  private startup_?: GraphicsStartup;
+  private booting_ = false;
+  private lostDuringBoot_ = false;
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
   private static readonly CONTEXT_LOST_RECOVERY_TIMEOUT_MS = 5000;
@@ -156,6 +160,7 @@ export class WebGLRenderer {
     e.preventDefault(); // allows the context to be restored
     errorManagerInstance.info(t7e('errorMsgs.Rendering.contextLost'));
     this.isContextLost = true;
+    this.lostDuringBoot_ = this.booting_;
 
     // The browser owns context restoration — there's no API to force it. If `webglcontextrestored`
     // never fires, surface a one-shot prompt so the user knows a refresh is the only path forward.
@@ -165,25 +170,73 @@ export class WebGLRenderer {
     this.contextLostRecoveryTimeoutId_ = window.setTimeout(() => {
       this.contextLostRecoveryTimeoutId_ = null;
       if (this.isContextLost) {
+        this.showReloadPrompt_();
         // Emit the error event directly so telemetry's sendErrorData_ fires (warn() only toasts).
         // We avoid errorManagerInstance.error() because it auto-opens a GitHub issue URL, which is
         // too invasive for a "please refresh" prompt triggered by a GPU/driver event.
-        EventBus.getInstance().emit(EventBusEvent.error, new Error('WebGL context lost — refresh the page to recover.'), 'WebGLRenderer.onContextLost_');
+        EventBus.getInstance().emit(
+          EventBusEvent.error,
+          new Error(`WebGL context lost (${this.lostDuringBoot_ ? 'startup' : 'runtime'}, last texture: ${this.startup_?.lastUpload ?? 'unknown'})`),
+          'WebGLRenderer.onContextLost_'
+        );
         errorManagerInstance.warn(t7e('errorMsgs.Rendering.contextLostRefresh'));
       }
     }, WebGLRenderer.CONTEXT_LOST_RECOVERY_TIMEOUT_MS);
   }
 
-  private onContextRestore_() {
-    errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
-    this.resetGLState_();
-    this.isContextLost = false;
+  private showReloadPrompt_(): void {
+    // Outside the canvas stacking context so boot notifications cannot hide the recovery action.
+    const root = document.body;
 
+    if (root.querySelector('.kt-context-recovery')) {
+      return;
+    }
+    const notice = document.createElement('div');
+    const button = document.createElement('button');
+
+    notice.className = 'kt-context-recovery';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = t7e('errorMsgs.Rendering.contextLostRefresh');
+    button.type = 'button';
+    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics) {
+      button.textContent = t7e('errorMsgs.Rendering.restartLowGraphics');
+      button.addEventListener('click', () => {
+        rememberLowGraphics(true);
+        globalThis.location.assign(recoveryUrl());
+      });
+    } else {
+      button.textContent = t7e('staleVersion.reload');
+      button.addEventListener('click', () => globalThis.location.reload());
+    }
+    // Keep native button activation, but do not start application shortcuts behind a modal.
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      button.addEventListener(type, (event) => event.stopPropagation());
+    }
+    notice.appendChild(button);
+    root.appendChild(notice);
+  }
+
+  private onContextRestore_() {
     if (this.contextLostRecoveryTimeoutId_ !== null) {
       window.clearTimeout(this.contextLostRecoveryTimeoutId_);
       this.contextLostRecoveryTimeoutId_ = null;
     }
 
+    // The browser restores the context, but not the scene's programs and buffers.
+    // Keep drawing paused when they are stale. Never discard an in-progress session automatically.
+    const program = ServiceLocator.getDotsManager()?.programs?.dots?.program;
+
+    if (this.lostDuringBoot_ || (program && !this.gl.isProgram(program))) {
+      this.isContextLost = true;
+      this.showReloadPrompt_();
+
+      return;
+    }
+
+    errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
+    document.querySelector('.kt-context-recovery')?.remove();
+    this.resetGLState_();
+    this.isContextLost = false;
     if (this.isResizePendingAfterContextRestore_) {
       this.isResizePendingAfterContextRestore_ = false;
       this.resizeCanvas();
@@ -255,6 +308,13 @@ export class WebGLRenderer {
     }
 
     this.gl = gl;
+    this.booting_ = true;
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      this.booting_ = false;
+    });
+    if (!isThisNode()) {
+      this.startup_ = new GraphicsStartup(gl, settingsManager);
+    }
 
     this.resizeCanvas();
 
@@ -558,7 +618,7 @@ export class WebGLRenderer {
      * (clamped to 3). High-DPR phones render at native resolution instead of
      * upscaling a 1/2–1/3 size buffer. CSS size is pinned so layout never moves.
      */
-    const ratio = WebGLRenderer.getBackingScale_();
+    const ratio = Math.min(WebGLRenderer.getBackingScale_(), (this.startup_?.maxBufferSize ?? Infinity) / Math.max(1, vw, vh));
     const bw = Math.round(vw * ratio);
     const bh = Math.round(vh * ratio);
 

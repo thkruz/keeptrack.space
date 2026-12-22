@@ -1,0 +1,41 @@
+/* Shared Santa flights keep the map, zoom controls and flight readout. */
+.santa-flight :is(#plugin-drawer, #drawer-overlay, #drawer-utility-footer, #drawer-hamburger, #nav-footer, #sat-info-copy-values, #sat-infobox-fi, .sat-watchlist-icon) {
+  display: none !important;
+}
+
+#santa-flight-controls {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) 16px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 101;
+}
+
+#santa-flight-controls :is(#santa-tracker-follow, a) {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: auto;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #ffe7ad85;
+  border-radius: 24px;
+  background: #0b301fee;
+  color: white;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  box-shadow: 0 3px 14px #0005;
+}
+
+#santa-flight-controls #santa-tracker-follow {
+  background: #a41929;
+}
+
+#santa-flight-controls :is(button, a):is(:hover, :focus-visible) {
+  outline: 2px solid #ffe7ad;
+  outline-offset: 2px;
+}

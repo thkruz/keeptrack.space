@@ -2,7 +2,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  *
  * screenshots.ts is a plugin that allows users to take high-resolution screenshots
- * of the canvas with optional logos and classification text overlaid.
+ * of the canvas with the primary logo in the bottom-right corner.
  *
  * https://keeptrack.space
  *
@@ -23,30 +23,22 @@
  */
 
 import {
-  Classification,
-  drawBrandUrl,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
-  formatCatalogSourceName,
   getContainerRoot,
-  getSensors,
   html,
   type ICommandPaletteCommand,
   type IContextMenuConfig,
   isSquareScreenshotRequested,
   KeepTrackPlugin,
-  keepTrackApi,
   MenuMode,
-  SatSelection,
   settingsManager,
   t7e,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
 import { requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
-
-type CaptionSat_ = { name?: string; sccNum?: string; source?: string };
 
 export class Screenshot extends KeepTrackPlugin {
   readonly id = 'Screenshot';
@@ -62,7 +54,6 @@ export class Screenshot extends KeepTrackPlugin {
   };
 
   logo: HTMLImageElement;
-  secondaryLogo: HTMLImageElement;
 
   constructor() {
     super();
@@ -72,14 +63,6 @@ export class Screenshot extends KeepTrackPlugin {
         errorManagerInstance.warn(this.t_('errorMsgs.primaryLogoFailed'));
       };
       this.logo.src = `${settingsManager.installDirectory}img/logo-primary.png`;
-
-      if (settingsManager.isShowSecondaryLogo) {
-        this.secondaryLogo = new Image();
-        this.secondaryLogo.onerror = () => {
-          errorManagerInstance.warn(this.t_('errorMsgs.secondaryLogoFailed'));
-        };
-        this.secondaryLogo.src = `${settingsManager.installDirectory}img/logo-secondary.png`;
-      }
     } catch {
       // If the logo fails to load, we will still continue without it.
     }
@@ -230,22 +213,7 @@ export class Screenshot extends KeepTrackPlugin {
       outCtx = srcCtx;
     }
 
-    const ow = outCanvas.width;
-    const oh = outCanvas.height;
-
-    const padding = shouldCrop ? 100 : 50;
-
-    // Stage 2b: Provenance caption (object, simulation time, site, catalog source)
-    this.drawCaption_(outCtx, ow, padding, this.gatherCaptionLines_());
-
-    this.drawLogos_(outCtx, ow, oh, padding);
-
-    // Stage 3b: KeepTrack URL (top-right; logos sit bottom, classification top/bottom centre)
-    if (!settingsManager.copyrightOveride) {
-      drawBrandUrl(outCtx, ow, oh, Math.max(1, ow / 1600), 'top-right');
-    }
-
-    Screenshot.drawClassification_(outCtx, ow, oh);
+    this.drawLogo_(outCtx, outCanvas.width, outCanvas.height);
 
     getContainerRoot().appendChild(outCanvas);
     const image = outCanvas.toDataURL();
@@ -255,183 +223,16 @@ export class Screenshot extends KeepTrackPlugin {
     return image;
   }
 
-  private drawLogos_(outCtx: CanvasRenderingContext2D, ow: number, oh: number, padding: number): void {
-    // Stage 3: Draw logos onto the final output canvas
-    const logoHeight = (200 * (settingsManager.hiResWidth ?? 3840)) / 3840;
-    let logoWidth: number;
-
-    if (settingsManager.isShowSecondaryLogo && this.secondaryLogo) {
-      // Draw secondary logo on the left
-      logoWidth = this.secondaryLogo.width * (logoHeight / this.secondaryLogo.height);
-      outCtx.drawImage(this.secondaryLogo, padding, oh - logoHeight - padding, logoWidth, logoHeight);
-      // Draw primary logo to the right of secondary logo
-      logoWidth = this.logo.width * (logoHeight / this.logo.height);
-      outCtx.drawImage(this.logo, padding + logoWidth + padding, oh - logoHeight - padding, logoWidth, logoHeight);
-    } else {
-      // Draw only primary logo on the right
-      logoWidth = this.logo.width * (logoHeight / this.logo.height);
-      outCtx.drawImage(this.logo, ow - logoWidth - padding, oh - logoHeight - padding, logoWidth, logoHeight);
-    }
-  }
-
-  private static drawClassification_(outCtx: CanvasRenderingContext2D, ow: number, oh: number): void {
-    // Stage 4: Draw classification text
-    const { classificationstr, classificationColor } = Screenshot.calculateClassificationText_();
-
-    if (classificationstr !== '') {
-      outCtx.font = '24px nasalization';
-      outCtx.globalAlpha = 1.0;
-      outCtx.fillStyle = classificationColor;
-
-      const textWidth = outCtx.measureText(classificationstr).width;
-
-      outCtx.fillText(classificationstr, ow / 2 - textWidth, oh - 20);
-      outCtx.fillText(classificationstr, ow / 2 - textWidth, 34);
-    }
-  }
-
-  /**
-   * Builds the caption lines: selected object, simulation time (UTC), active site and catalog source.
-   * Each line is omitted when its data is missing; a failure to read any of it yields fewer lines, never an error.
-   */
-  gatherCaptionLines_(): string[] {
-    const lines: string[] = [];
-
-    try {
-      const sat = SatSelection.getInstance().primarySatObj as CaptionSat_ | undefined;
-
-      this.pushNoradLine_(lines, sat);
-
-      const simTime = keepTrackApi.getTimeManager().simulationTimeObj;
-
-      this.pushUtcLine_(lines, simTime);
-      this.pushSiteLine_(lines);
-      this.pushElsetAgeLine_(lines, sat, simTime);
-      this.pushSourceLine_(lines, sat);
-    } catch {
-      // Caption data is best effort; the image still exports.
-    }
-
-    return lines;
-  }
-
-  private pushNoradLine_(lines: string[], sat: CaptionSat_ | undefined): void {
-    if (sat?.name && sat.sccNum) {
-      lines.push(this.t_('caption.norad').replace('{name}', sat.name).replace('{id}', sat.sccNum));
-    }
-  }
-
-  private pushUtcLine_(lines: string[], simTime: Date): void {
-    if (simTime instanceof Date && !Number.isNaN(simTime.getTime())) {
-      lines.push(this.t_('caption.utc').replace('{time}', simTime.toISOString().slice(0, 19)));
-    }
-  }
-
-  private pushSiteLine_(lines: string[]): void {
-    const sensor = getSensors().getSensor() as { uiName?: string; name?: string } | null;
-    const site = sensor?.uiName || sensor?.name;
-
-    if (site) {
-      lines.push(this.t_('caption.site').replace('{site}', site));
-    }
-  }
-
-  private pushElsetAgeLine_(lines: string[], sat: CaptionSat_ | undefined, simTime: Date): void {
-    const ageOfElset = (sat as { ageOfElset?: (date: Date) => number } | undefined)?.ageOfElset;
-
-    if (sat?.name && typeof ageOfElset === 'function' && simTime instanceof Date) {
-      const ageDays = ageOfElset.call(sat, simTime);
-
-      if (Number.isFinite(ageDays)) {
-        const ageText = Math.abs(ageDays) >= 1 ? `${Math.abs(ageDays).toFixed(1)} d` : `${Math.abs(ageDays * 24).toFixed(1)} h`;
-        // Negative age: sim time precedes the element epoch, so say so instead of printing "-145.4 d old".
-        const key = ageDays < 0 ? 'caption.computedBeforeEpoch' : 'caption.computed';
-
-        lines.push(this.t_(key).replace('{age}', ageText));
-      }
-    }
-  }
-
-  private pushSourceLine_(lines: string[], sat: CaptionSat_ | undefined): void {
-    if (sat?.name && sat.source) {
-      lines.push(this.t_('caption.source').replace('{source}', formatCatalogSourceName(sat.source)));
-    }
-  }
-
-  /** Draws the caption top-left on a translucent black box, below the classification banner when one is set. */
-  drawCaption_(ctx: CanvasRenderingContext2D, outputWidth: number, padding: number, lines: string[]): void {
-    if (lines.length === 0) {
+  private drawLogo_(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    if (!this.logo?.naturalWidth || !this.logo.naturalHeight) {
       return;
     }
 
-    const scale = (settingsManager.hiResWidth ?? 3840) / 3840;
-    const fontPx = Math.max(12, Math.round(36 * scale));
-    const gap = Math.round(fontPx * 0.4);
-    const boxPad = Math.round(fontPx * 0.5);
-    const lineHeight = fontPx + gap;
+    const padding = Math.round((height * 50) / 2160);
+    const scale = Math.min((height * 200) / 2160 / this.logo.naturalHeight, (width - 2 * padding) / this.logo.naturalWidth);
+    const logoWidth = Math.round(this.logo.naturalWidth * scale);
+    const logoHeight = Math.round(this.logo.naturalHeight * scale);
 
-    ctx.save();
-    ctx.font = `${fontPx}px nasalization`;
-
-    let top = padding;
-    let maxWidth = outputWidth - 2 * padding;
-    const { classificationstr } = Screenshot.calculateClassificationText_();
-
-    if (classificationstr !== '') {
-      ctx.font = '24px nasalization';
-      const classificationWidth = ctx.measureText(classificationstr).width;
-
-      ctx.font = `${fontPx}px nasalization`;
-      top = Math.max(padding, 34 + gap);
-      maxWidth = outputWidth / 2 - classificationWidth - padding;
-    }
-
-    const textWidthLimit = Math.max(0, maxWidth - 2 * boxPad);
-    const fitted = lines.map((line) => Screenshot.fitText_(ctx, line, textWidthLimit));
-    const boxWidth = Math.max(...fitted.map((line) => ctx.measureText(line).width)) + 2 * boxPad;
-    const boxHeight = fitted.length * lineHeight + 2 * boxPad - gap;
-
-    // #325: reset every canvas state that can hide or tint the box, so each capture gets the identical backdrop
-    ctx.globalAlpha = 1.0;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = 'transparent';
-    ctx.filter = 'none';
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    ctx.fillRect(padding, top, boxWidth, boxHeight);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = Math.max(1, Math.round(fontPx / 18));
-    ctx.strokeRect(padding, top, boxWidth, boxHeight);
-    ctx.fillStyle = '#ffffff';
-    ctx.textBaseline = 'top';
-    fitted.forEach((line, i) => {
-      ctx.fillText(line, padding + boxPad, top + boxPad + i * lineHeight);
-    });
-    ctx.restore();
-  }
-
-  private static fitText_(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-    if (ctx.measureText(text).width <= maxWidth) {
-      return text;
-    }
-
-    let end = text.length;
-
-    while (end > 1 && ctx.measureText(`${text.slice(0, end)}…`).width > maxWidth) {
-      end--;
-    }
-
-    return `${text.slice(0, end)}…`;
-  }
-
-  private static calculateClassificationText_(): { classificationstr: string; classificationColor: string } {
-    if (settingsManager.classificationStr === '') {
-      return { classificationstr: '', classificationColor: '' };
-    }
-
-    return {
-      classificationstr: settingsManager.classificationStr ?? '',
-      classificationColor: Classification.getColors(settingsManager.classificationStr).backgroundColor,
-    };
+    ctx.drawImage(this.logo, width - logoWidth - padding, height - logoHeight - padding, logoWidth, logoHeight);
   }
 }

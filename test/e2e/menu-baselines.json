@@ -57,6 +57,7 @@
       "menu-TheSpaceDevLaunchCalendarPlugin",
       "menu-Time2LonPlots",
       "menu-VideoDirectorPlugin",
+      "menu-VisibleTonight",
       "menu-WatchlistPlugin"
     ],
     "flaky": [
@@ -136,6 +137,7 @@
       "menu-TheSpaceDevLaunchCalendarPlugin",
       "menu-Time2LonPlots",
       "menu-VideoDirectorPlugin",
+      "menu-VisibleTonight",
       "menu-WatchlistPlugin"
     ],
     "flaky": [
@@ -181,6 +183,7 @@
       "menu-SettingsMenuPlugin",
       "menu-ShareMenuPlugin",
       "menu-TheSpaceDevLaunchCalendarPlugin",
+      "menu-VisibleTonight",
       "menu-WatchlistPlugin"
     ],
     "flaky": [

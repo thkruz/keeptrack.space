@@ -30,6 +30,7 @@
       },
       "noRposToDownload": "ダウンロードできる RPO はありません。",
       "noRposFound": "RPOが見つかりませんでした！",
+      "positionUnavailable": "主衛星の位置を取得できません。別の時刻または衛星を選択してください。",
       "satNotFound": "NORAD ID {sccNum} の衛星が見つかりません",
       "geoOrbitsEcf": "GEO軌道をECFで表示",
       "vimpelNotSupported": "Vimpel衛星はサポートされていません",

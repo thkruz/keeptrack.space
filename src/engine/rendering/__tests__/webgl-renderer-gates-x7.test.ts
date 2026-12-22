@@ -128,6 +128,46 @@ describe('WebGLRenderer gates x7', () => {
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
 
+    it('offers low graphics on startup loss even when restoration arrives before scene programs exist', () => {
+      internals().booting_ = true;
+      internals().onContextLost_({ preventDefault: vi.fn() });
+      internals().onContextRestore_();
+      expect(renderer.isContextLost).toBe(true);
+      expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/low graphics|restartLowGraphics/iu);
+    });
+
+    it('keeps a single manual reload action after a second failure in low graphics', () => {
+      internals().booting_ = true;
+      internals().startup_ = { lowGraphics: true };
+      internals().onContextLost_({ preventDefault: vi.fn() });
+      vi.advanceTimersByTime(5000);
+      internals().onContextRestore_();
+      expect(document.querySelectorAll('.kt-context-recovery button')).toHaveLength(1);
+      expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/reload/iu);
+    });
+
+    it('offers a reload without resuming drawing when the old scene program is invalid', () => {
+      setContainerRoot(undefined);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ programs: { dots: { program: {} } } } as never);
+      renderer.gl = { isProgram: () => false } as never;
+      internals().onContextLost_({ preventDefault: vi.fn() });
+      internals().onContextRestore_();
+      expect(renderer.isContextLost).toBe(true);
+      expect(internals().contextLostRecoveryTimeoutId_).toBeNull();
+      internals().onContextRestore_();
+      expect(document.querySelectorAll('.kt-context-recovery button')).toHaveLength(1);
+      const button = document.querySelector('.kt-context-recovery button')!;
+      const shortcut = vi.fn();
+
+      window.addEventListener('keydown', shortcut);
+      try {
+        expect(button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, cancelable: true }))).toBe(true);
+        expect(shortcut).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener('keydown', shortcut);
+      }
+    });
+
     it('re-runs resizeCanvas on restore only when one was deferred', () => {
       renderer.gl = { bindFramebuffer: vi.fn(), bindBuffer: vi.fn(), bindTexture: vi.fn(), useProgram: vi.fn() } as never;
       const resize = vi.spyOn(renderer, 'resizeCanvas').mockImplementation(() => undefined);

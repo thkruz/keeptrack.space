@@ -177,7 +177,8 @@ test.describe('Plan 04 perf gate @local @perf', () => {
     test.info().annotations.push({ type: 'perf', description: JSON.stringify(result) });
     console.log(`PERF ${JSON.stringify(result)}`);
 
-    expect(result.onP50 - result.offP50).toBeLessThanOrEqual(0.2);
+    // Browser timers step in 0.1 ms, so allow for rounding: 0.2 can read as 0.2000000000007.
+    expect(result.onP50 - result.offP50).toBeLessThanOrEqual(0.2 + 1e-6);
     expect(result.onP99 - result.offP99).toBeLessThanOrEqual(2.0);
   });
 });

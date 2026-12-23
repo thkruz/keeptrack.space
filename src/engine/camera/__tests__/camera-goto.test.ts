@@ -122,6 +122,8 @@ describe('Camera programmatic go-to', () => {
   ])('snapToGroundPoint puts %s, %s at screen center at %s', (lat, lon, iso) => {
     const date = new Date(iso);
 
+    settingsManager.isAutoRotateL = true;
+    camera.autoRotate(true);
     camera.snapToGroundPoint(lat as Degrees, lon as Degrees, date);
     converge();
 

@@ -1070,15 +1070,14 @@ export class Camera {
       this.changeZoom(zoom);
     }
 
-    // Leftover pan, tilt and auto-rotate would leave the point off center.
-    this.autoRotate(false);
+    // Leftover pan and tilt would leave the point off center.
     this.resetRotation();
     this.snapToGroundPoint(lat, lon, date);
   }
 
   /**
    * Turn the orbit camera so that a point on the ground is under the screen center. Keeps the camera mode, zoom,
-   * pan and tilt.
+   * pan and tilt. Stops auto-rotate, which would carry the point away from the center.
    */
   snapToGroundPoint(lat: Degrees, lon: Degrees, date: Date): void {
     // The screen center ray runs through the center of the Earth, so aim along the geocentric latitude of the point.
@@ -1086,6 +1085,7 @@ export class Camera {
     // Same yaw-from-ECI relation as snapToSat(): right ascension (longitude + GMST) plus a quarter turn.
     const yaw = <Radians>(lon * DEG2RAD + SatMath.calculateTimeVariables(date).gmst + TAU / 4);
 
+    this.autoRotate(false);
     this.camSnap(lat2pitch(geocentricLat), yaw);
   }
 

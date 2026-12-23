@@ -87,6 +87,7 @@ export class PluginDrawer {
    */
   /** Body class mirroring the drawer rail-mode class, so CSS does not need a root-level :has(). */
   static readonly RAIL_BODY_CLASS = 'kt-drawer-rail';
+  private static readonly OPEN_BODY_CLASS = 'plugin-drawer-open';
   private static readonly RAIL_HOVER_INTENT_MS = 150;
   /** A press older than this is not used to resolve a click. */
   private static readonly PRESS_MEMORY_MS = 1000;
@@ -187,6 +188,7 @@ export class PluginDrawer {
     this.drawerEl_?.classList.add('open');
     this.overlayEl_?.classList.add('open');
     this.hamburgerEl_?.classList.add('open');
+    document.body.classList.add(PluginDrawer.OPEN_BODY_CLASS);
   }
 
   close(): void {
@@ -197,6 +199,7 @@ export class PluginDrawer {
     this.drawerEl_?.classList.remove('open');
     this.overlayEl_?.classList.remove('open');
     this.hamburgerEl_?.classList.remove('open');
+    document.body.classList.remove(PluginDrawer.OPEN_BODY_CLASS);
 
     // Re-enter rail mode after closing on tablet+ (rail is always active)
     if (this.isRailMode_ && !this.isMobileMode_) {

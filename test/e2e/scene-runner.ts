@@ -121,6 +121,14 @@ export async function lookAt(page: Page, lat: number, lon: number, zoom: number)
     [lat, lon, zoom] as const
   );
   await page.waitForTimeout(2_500);
+  // The turn eases in and is still a few degrees short here. Two shots can match during a slow frame,
+  // so finish the turn instead of relying on stillShot to notice it.
+  await page.evaluate(() => {
+    const { state } = (window as unknown as { keepTrack: { api: KtApi } }).keepTrack.api.getMainCamera();
+
+    state.camPitch = state.camPitchTarget;
+    state.camYaw = state.camYawTarget;
+  });
 }
 
 /** Set a Graphics menu control by id through the plugin's own control list (the same set() the menu calls). */

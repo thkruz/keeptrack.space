@@ -40,7 +40,7 @@
         "enterTargetNumber": "Inserisci un numero di catalogo del bersaglio.",
         "targetNotFound": "Satellite bersaglio non trovato nel catalogo.",
         "targetSameAsSource": "Il satellite bersaglio non può coincidere con quello di origine.",
-        "fovRange": "Il campo visivo deve essere un numero compreso tra 0 e 180 gradi.",
+        "fovRange": "Il campo visivo deve essere un numero compreso tra 0 e 90 gradi.",
         "redRange": "Il valore del colore rosso deve essere un numero compreso tra 0 e 1.",
         "greenRange": "Il valore del colore verde deve essere un numero compreso tra 0 e 1.",
         "blueRange": "Il valore del colore blu deve essere un numero compreso tra 0 e 1.",

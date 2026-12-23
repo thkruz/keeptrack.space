@@ -40,7 +40,7 @@
         "enterTargetNumber": "Zadejte katalogové číslo cíle.",
         "targetNotFound": "Cílový satelit nebyl v katalogu nalezen.",
         "targetSameAsSource": "Cílový satelit nesmí být stejný jako zdrojový.",
-        "fovRange": "Zorné pole musí být číslo mezi 0 a 180 stupni.",
+        "fovRange": "Zorné pole musí být číslo mezi 0 a 90 stupni.",
         "redRange": "Hodnota červené barvy musí být číslo mezi 0 a 1.",
         "greenRange": "Hodnota zelené barvy musí být číslo mezi 0 a 1.",
         "blueRange": "Hodnota modré barvy musí být číslo mezi 0 a 1.",

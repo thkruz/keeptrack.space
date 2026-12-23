@@ -40,7 +40,7 @@
         "enterTargetNumber": "Geben Sie eine Zielkatalognummer ein.",
         "targetNotFound": "Zielsatellit wurde im Katalog nicht gefunden.",
         "targetSameAsSource": "Der Zielsatellit darf nicht mit dem Quellsatelliten identisch sein.",
-        "fovRange": "Das Sichtfeld muss eine Zahl zwischen 0 und 180 Grad sein.",
+        "fovRange": "Das Sichtfeld muss eine Zahl zwischen 0 und 90 Grad sein.",
         "redRange": "Der Rot-Farbwert muss eine Zahl zwischen 0 und 1 sein.",
         "greenRange": "Der Grün-Farbwert muss eine Zahl zwischen 0 und 1 sein.",
         "blueRange": "Der Blau-Farbwert muss eine Zahl zwischen 0 und 1 sein.",

@@ -78,8 +78,10 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
     it('holds the orientation target across an action, also when it throws', () => {
       camera.state.camPitchTarget = 0.1 as Radians;
       camera.state.isAutoPitchYawToTarget = false;
+      camera.state.isAutoRotate = true;
       const result = holdCameraOrientation(() => {
         camera.camSnap(1 as Radians, 1 as Radians);
+        camera.state.isAutoRotate = false;
 
         return 'ok';
       });
@@ -87,6 +89,7 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
       expect(result).toBe('ok');
       expect(camera.state.camPitchTarget).toBe(0.1);
       expect(camera.state.isAutoPitchYawToTarget).toBe(false);
+      expect(camera.state.isAutoRotate).toBe(true);
       expect(() =>
         holdCameraOrientation(() => {
           camera.state.camPitchTarget = 2 as Radians;

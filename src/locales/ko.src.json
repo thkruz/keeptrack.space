@@ -377,11 +377,11 @@
     "cameraSatFirstPerson": "위성 1인칭 카메라 모드",
     "cameraAstronomy": "천문 카메라 모드",
     "cameraFlatMap": "평면 지도 카메라 모드",
+    "cameraPolarView": "극좌표 보기 카메라 모드",
     "propagationSpeed": "전파 속도: {rate}x",
     "timeSetToRealTime": "시간을 실시간으로 설정했습니다",
     "noValidFov": "그릴 수 있는 유효한 시야가 없습니다! 여러 심우주 센서를 동시에 그릴 수 없습니다.",
     "colorSchemeChanged": "색 구성표를 {scheme}(으)로 변경했습니다",
-    "mobileFullVersionUnavailable": "KeepTrack 정식 버전은 모바일 기기에서 사용할 수 없습니다. 정식 버전을 사용하려면 데스크톱 브라우저를 이용하세요.",
     "objectInsideEarth": "객체가 지구 내부에 있습니다!",
     "propagationRate": "전파 속도: {rate}x"
   },

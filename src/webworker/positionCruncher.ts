@@ -303,7 +303,7 @@ const buildCacheEntry_ = (obj: CruncherSat): void => {
   // Sensors, Missiles, and Markers don't have TLEs
   if (!tle1 || !tle2) {
     // Sensors Start Active; Markers and Missiles Start Inactive
-    obj.active = Boolean(obj.lat);
+    obj.active = typeof obj.lat === 'number';
     objCache.push({ ...obj, ...{ active: obj.active } });
 
     return;
@@ -798,7 +798,7 @@ export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSidereal
     } else if (objCache[i].ra) {
       updateStar(i, now, gmst);
       resetVelocity(satVel, i);
-    } else if (objCache[i].lat) {
+    } else if (typeof objCache[i].lat === 'number') {
       updateLandObject(i, gmst);
       resetVelocity(satVel, i);
     } else if (objCache[i].latList) {

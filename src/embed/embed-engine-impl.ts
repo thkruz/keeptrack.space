@@ -470,6 +470,7 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
       earthCenteredPitch: state.earthCenteredPitch,
       earthCenteredYaw: state.earthCenteredYaw,
       isAutoPitchYawToTarget: state.isAutoPitchYawToTarget,
+      isAutoRotate: state.isAutoRotate,
     };
 
     fn();

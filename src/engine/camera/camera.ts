@@ -30,14 +30,14 @@ import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
+import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM, ZOOM_EXP } from '@app/engine/utils/constants';
 import {
   DEG2RAD,
   Degrees,
-  eci2lla,
   GreenwichMeanSiderealTime,
   Kilometers,
   Milliseconds,
+  RAD2DEG,
   Radians,
   Satellite,
   SpaceObjectType,
@@ -55,7 +55,7 @@ import { DepthManager } from '../rendering/depth-manager';
 import { CelestialBody } from '../rendering/draw-manager/celestial-bodies/celestial-body';
 import { Earth } from '../rendering/draw-manager/earth';
 import { errorManagerInstance } from '../utils/errorManager';
-import { alt2zoom, lat2pitch, lon2yaw, normalizeAngle } from '../utils/transforms';
+import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
@@ -696,6 +696,8 @@ export class Camera {
     if (zoom > 1 || zoom < 0) {
       throw new Error('Invalid Zoom Value');
     }
+    // updateZoom_ cancels any target that disagrees with the last zoom direction that was asked for.
+    this.state.isZoomIn = zoom < this.state.zoomLevel;
     this.state.zoomTarget = zoom;
   }
 
@@ -1067,20 +1069,38 @@ export class Camera {
     if (zoom) {
       this.changeZoom(zoom);
     }
-    this.camSnap(lat2pitch(lat), lon2yaw(lon, date));
+
+    // Leftover pan and tilt would leave the point off center.
+    this.resetRotation();
+    this.snapToGroundPoint(lat, lon, date);
   }
 
-  lookAtPosition(pos: TemeVec3, isFaceEarth: boolean, selectedDate: Date): void {
-    const gmst = SatMath.calculateTimeVariables(selectedDate).gmst;
-    const lla = eci2lla(pos, gmst);
-    const latModifier = isFaceEarth ? 1 : -1;
-    const lonModifier = isFaceEarth ? 0 : 180;
+  /**
+   * Turn the orbit camera so that a point on the ground is under the screen center. Keeps the camera mode, zoom,
+   * pan and tilt. Stops auto-rotate, which would carry the point away from the center.
+   */
+  snapToGroundPoint(lat: Degrees, lon: Degrees, date: Date): void {
+    // The screen center ray runs through the center of the Earth, so aim along the geocentric latitude of the point.
+    const geocentricLat = <Degrees>(Math.atan((WGS84_B_KM / WGS84_A_KM) ** 2 * Math.tan(lat * DEG2RAD)) * RAD2DEG);
+    // Same yaw-from-ECI relation as snapToSat(): right ascension (longitude + GMST) plus a quarter turn.
+    const yaw = <Radians>(lon * DEG2RAD + SatMath.calculateTimeVariables(date).gmst + TAU / 4);
 
-    this.camSnap(lat2pitch(<Degrees>(lla.lat * latModifier)), lon2yaw(<Degrees>(lla.lon + lonModifier), selectedDate));
+    this.autoRotate(false);
+    this.camSnap(lat2pitch(geocentricLat), yaw);
+  }
+
+  /**
+   * Put a TEME position at the screen center, from the near side (`isFaceEarth`) or through the Earth from the far side.
+   */
+  lookAtPosition(pos: TemeVec3, isFaceEarth: boolean): void {
+    // TEME is already the camera's frame, so no time is needed: aim along the direction from the Earth's center.
+    const declination = <Degrees>(Math.atan2(pos.z, Math.hypot(pos.x, pos.y)) * RAD2DEG);
+    const yaw = <Radians>(Math.atan2(pos.y, pos.x) + TAU / 4 + (isFaceEarth ? 0 : TAU / 2));
+
+    this.camSnap(lat2pitch(isFaceEarth ? declination : <Degrees>-declination), yaw);
   }
 
   lookAtStar(c: Star): void {
-    const timeManagerInstance = ServiceLocator.getTimeManager();
     const dotsManagerInstance = ServiceLocator.getDotsManager();
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
     const lineManagerInstance = ServiceLocator.getLineManager();
@@ -1095,7 +1115,7 @@ export class Camera {
 
     lineManagerInstance.clear();
     this.cameraType = CameraType.FIXED_TO_EARTH; // Earth will block the view of the star
-    this.lookAtPosition((sat as unknown as { position: TemeVec3 }).position, false, timeManagerInstance.selectedDate);
+    this.lookAtPosition((sat as unknown as { position: TemeVec3 }).position, false);
   }
 
   setCameraType(val: CameraType) {
@@ -2017,18 +2037,21 @@ export class Camera {
 
   /** Translate the FPS position from the current forward/vertical/side speeds. */
   private applyFpsPositionMovement_(fpsElapsed: Milliseconds): void {
-    if (this.state.fpsForwardSpeed !== 0) {
-      this.state.fpsPos[0] -= Math.sin(this.state.fpsYaw * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[1] -= Math.cos(this.state.fpsYaw * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[2] += Math.sin(this.state.fpsPitch * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
+    if (this.state.fpsForwardSpeed !== 0 || this.state.fpsSideSpeed !== 0) {
+      this.moveFpsPos_(this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed, this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed);
     }
     if (this.state.fpsVertSpeed !== 0) {
       this.state.fpsPos[2] -= this.state.fpsVertSpeed * this.state.fpsRun * fpsElapsed;
     }
-    if (this.state.fpsSideSpeed !== 0) {
-      this.state.fpsPos[0] -= Math.cos(-this.state.fpsYaw * DEG2RAD) * this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[1] -= Math.sin(-this.state.fpsYaw * DEG2RAD) * this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed;
-    }
+  }
+
+  /** Move the FPS position by a distance along the view heading (forward) and across it (side). */
+  private moveFpsPos_(forward: number, side: number): void {
+    const yaw = this.state.fpsYaw * DEG2RAD;
+
+    this.state.fpsPos[0] -= Math.sin(yaw) * forward + Math.cos(-yaw) * side;
+    this.state.fpsPos[1] -= Math.cos(yaw) * forward + Math.sin(-yaw) * side;
+    this.state.fpsPos[2] += Math.sin(this.state.fpsPitch * DEG2RAD) * forward;
   }
 
   /** Apply friction to unlocked speeds and snap near-zero speeds to zero. */
@@ -2304,11 +2327,12 @@ export class Camera {
     this.state.panSpeed.x = (this.state.panCurrent.x - this.state.panTarget.x) * this.panMovementSpeed_ * this.state.zoomLevel;
     this.state.panSpeed.x -= this.state.panSpeed.x * dt * this.panMovementSpeed_ * this.state.zoomLevel;
     this.state.panCurrent.x += panResetModifier * this.panMovementSpeed_ * this.state.panDif.x;
-    // If we are moving like an FPS then Y and Z are based on the angle of the this
+    // If we are moving like an FPS then the drag moves along the FPS forward and side vectors
     if (this.state.isWorldPan) {
-      this.state.fpsPos[1] = <Radians>(this.state.fpsPos[1] - Math.cos(this.state.localRotateCurrent.yaw) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.y);
-      this.state.fpsPos[2] = <Radians>(this.state.fpsPos[1] + Math.sin(this.state.localRotateCurrent.pitch) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.y);
-      this.state.fpsPos[1] = <Radians>(this.state.fpsPos[1] - Math.sin(-this.state.localRotateCurrent.yaw) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.x);
+      const step = panResetModifier * this.panMovementSpeed_;
+
+      // panDif is start minus mouse, so x is negated: a drag right strafes right and a drag up moves forward
+      this.moveFpsPos_(step * this.state.panDif.y, -step * this.state.panDif.x);
     }
     // If we are moving the screen then Z is always up and Y is not relevant
     if (this.state.isScreenPan || this.state.isPanReset) {

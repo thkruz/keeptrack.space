@@ -97,9 +97,9 @@ export abstract class GlUtils {
   /**
    * Init a texture and load an image.
    *
-   * Retries transient failures (5xx, network errors) up to TEXTURE_RETRY_MAX_ATTEMPTS - 1 times
-   * with exponential backoff. 4xx and AbortError fail immediately. Honors Retry-After when
-   * present and within TEXTURE_RETRY_AFTER_CAP_MS.
+   * Retries transient failures (5xx, 408, 429, network errors) up to TEXTURE_RETRY_MAX_ATTEMPTS - 1
+   * times with exponential backoff. Other 4xx and AbortError fail immediately. Honors Retry-After,
+   * capped at TEXTURE_RETRY_AFTER_CAP_MS.
    */
   static async initTexture(gl: WebGL2RenderingContext, url: string): Promise<WebGLTexture> {
     const texture = gl.createTexture();
@@ -142,8 +142,8 @@ export abstract class GlUtils {
 
           lastErr = new Error(`Failed to fetch image: ${url} (${resp.status})`);
 
-          // 4xx: don't retry, the asset isn't going to magically appear
-          if (resp.status >= 400 && resp.status < 500) {
+          // 4xx: don't retry, the asset isn't going to magically appear. 408 and 429 ask for a retry.
+          if (resp.status >= 400 && resp.status < 500 && resp.status !== 408 && resp.status !== 429) {
             break;
           }
         } catch (err) {

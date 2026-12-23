@@ -351,13 +351,12 @@ describe('Camera gates W7', () => {
 
   describe('lookAtPosition', () => {
     const pos = { x: 7000, y: 0, z: 0 } as never;
-    const date = new Date('2024-01-01T00:00:00Z');
 
     it('faces the position when isFaceEarth is true', () => {
       const snap = vi.spyOn(camera, 'camSnap');
 
-      camera.lookAtPosition(pos, true, date);
-      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, true, date);
+      camera.lookAtPosition(pos, true);
+      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, true);
 
       expect(snap.mock.calls[0][0]).toBeCloseTo(0, 5);
       expect(snap.mock.calls[1][0]).toBeCloseTo(Math.PI / 2, 5);
@@ -366,9 +365,9 @@ describe('Camera gates W7', () => {
     it('looks at the opposite side of the Earth when isFaceEarth is false', () => {
       const snap = vi.spyOn(camera, 'camSnap');
 
-      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, false, date);
-      camera.lookAtPosition(pos, true, date);
-      camera.lookAtPosition(pos, false, date);
+      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, false);
+      camera.lookAtPosition(pos, true);
+      camera.lookAtPosition(pos, false);
 
       // north pole viewed from the far side flips the latitude sign
       expect(snap.mock.calls[0][0]).toBeCloseTo(-Math.PI / 2, 5);
@@ -767,15 +766,34 @@ describe('Camera gates W7', () => {
         expect(Array.from(camera.state.fpsPos)).toEqual([0, 0, 0]);
       });
 
-      it('moves the FPS position for a world pan', () => {
+      it('a world pan drag to the right strafes right like D and a drag up moves forward like W', () => {
         camera.state.isWorldPan = true;
+        camera.state.fpsYaw = 0 as never;
+        camera.state.fpsPitch = 0 as never;
 
         cam.integratePan_(0);
 
-        // yaw 0: fpsPos[1] -= cos(0) * 0.5 * 4 = -2; pitch 0 so fpsPos[2] stays at fpsPos[1]
+        // panDif is start minus mouse: x = 2 is a drag left (strafe like A), y = 4 a drag up (forward like W).
+        // At yaw 0 the world shifts +x (camera goes left) and -y (camera goes forward); pitch 0 leaves height alone
+        expect(camera.state.fpsPos[0]).toBeCloseTo(1);
         expect(camera.state.fpsPos[1]).toBeCloseTo(-2);
-        expect(camera.state.fpsPos[2]).toBeCloseTo(-2);
+        expect(camera.state.fpsPos[2]).toBeCloseTo(0);
         expect(camera.state.panCurrent.z).toBe(1);
+      });
+
+      it('world pan follows the FPS heading and pitch without losing the height', () => {
+        camera.state.isWorldPan = true;
+        camera.state.fpsPos = [10, 20, 30] as never;
+        camera.state.fpsYaw = 30 as never;
+        camera.state.fpsPitch = 45 as never;
+
+        cam.integratePan_(0);
+
+        const [sin, cos] = [0.5, Math.sqrt(3) / 2];
+
+        expect(camera.state.fpsPos[0]).toBeCloseTo(10 - (sin * 2 - cos * 1), 4);
+        expect(camera.state.fpsPos[1]).toBeCloseTo(20 - (cos * 2 + sin * 1), 4);
+        expect(camera.state.fpsPos[2]).toBeCloseTo(30 + Math.SQRT1_2 * 2, 4);
       });
 
       it('moves z for a screen pan', () => {

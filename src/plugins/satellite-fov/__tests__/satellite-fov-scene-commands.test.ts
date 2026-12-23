@@ -137,6 +137,42 @@ describe('SatelliteFov through the scene FOV commands', () => {
     expect(used()).toBe(false);
   });
 
+  it.each([
+    ['sat-fov-fov-angle', '90'],
+    ['sat-fov-fov-angle', '120'],
+    ['sat-fov-fov-angle', ''],
+    ['sat-fov-fov-angle', '1e9'],
+    ['sat-fov-opacity', ''],
+    ['sat-fov-red', '1e9'],
+  ])('handleFormChange_ leaves the cone unchanged and toasts when %s is "%s"', (inputId, value) => {
+    setFovCone(defaultSat.id);
+    const before = { ...listFovMeshes('cone')[0] };
+    const toast = vi.fn();
+
+    ServiceLocator.getUiManager().toast = toast as never;
+
+    (getEl('sat-fov-fov-angle') as HTMLInputElement).value = '5';
+    (getEl(inputId) as HTMLInputElement).value = value;
+
+    p().handleFormChange_();
+
+    expect(listFovMeshes('cone')[0]).toEqual(before);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['90', '120', '', '1e9'])('the default cone form resets an angle of "%s" and toasts', (value) => {
+    const toast = vi.fn();
+
+    ServiceLocator.getUiManager().toast = toast as never;
+    const input = getEl('sat-fov-default-fov-angle') as HTMLInputElement;
+
+    input.value = value;
+    p().handleDefaultFormChange_();
+
+    expect(input.value).toBe('3');
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
   describe('cone list rendering', () => {
     // setInnerHtml defers the DOM write via requestIdleCallback (polyfilled as setTimeout).
     const flush = () => vi.advanceTimersByTimeAsync(1);

@@ -142,7 +142,7 @@ export class SatLinkManager {
       this.wgsUsers.push(user);
     }
     if (entry.linkIridium) {
-      this.wgsUsers.push(user);
+      this.iridiumUsers.push(user);
     }
     if (entry.linkGalileo) {
       this.galileoUsers.push(user);

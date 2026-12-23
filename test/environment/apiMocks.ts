@@ -166,6 +166,7 @@ export const keepTrackApiStubs = {
         set: vi.fn(),
       },
       camSnap: vi.fn(),
+      snapToGroundPoint: vi.fn(),
       changeCameraType: vi.fn(),
       changeZoom: vi.fn(),
       lat2pitch: vi.fn(),

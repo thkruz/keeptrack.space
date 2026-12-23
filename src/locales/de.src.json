@@ -660,11 +660,11 @@
     "cameraSatFirstPerson": "Satelliten-Ego-Perspektive",
     "cameraAstronomy": "Astronomie-Kameramodus",
     "cameraFlatMap": "Kameramodus flache Karte",
+    "cameraPolarView": "Kameramodus Polaransicht",
     "propagationSpeed": "Propagationsgeschwindigkeit: {rate}x",
     "timeSetToRealTime": "Zeit auf Echtzeit gesetzt",
     "noValidFov": "Kein gültiges Sichtfeld zum Zeichnen! Mehrere Deep-Space-Sensoren können nicht gleichzeitig gezeichnet werden.",
     "colorSchemeChanged": "Farbschema geändert zu {scheme}",
-    "mobileFullVersionUnavailable": "Die Vollversion von KeepTrack ist auf Mobilgeräten nicht verfügbar. Bitte verwenden Sie einen Desktop-Browser, um auf die Vollversion zuzugreifen.",
     "objectInsideEarth": "Objekt befindet sich im Erdinneren!",
     "propagationRate": "Propagationsrate: {rate}x"
   },

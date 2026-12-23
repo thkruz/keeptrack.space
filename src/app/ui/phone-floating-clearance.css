@@ -372,3 +372,16 @@
     box-sizing: border-box;
   }
 }
+
+/*
+ * #646: a toast over the open phone drawer took the taps meant for the items under it until it faded. While the drawer is
+ * open the card lets taps through; its own button or link stays usable. !important beats the inline pointer-events set by
+ * UiManager.makeToastClickThrough_.
+ */
+body.is-mobile-mode.plugin-drawer-open #toast-container .toast {
+  pointer-events: none !important;
+}
+
+body.is-mobile-mode.plugin-drawer-open #toast-container .toast :is(button, a) {
+  pointer-events: auto !important;
+}

@@ -44,6 +44,7 @@ export const withCameraCommandMocks = <T extends Record<string, unknown>>(camera
     }
   });
   add('lookAtLatLon');
+  add('snapToGroundPoint');
   add('autoRotate');
   add('resetRotation');
   add('setFieldOfView');

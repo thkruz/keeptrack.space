@@ -376,7 +376,6 @@
     "timeSetToRealTime": "Time Set to Real Time",
     "noValidFov": "No valid FOV to draw! We can't draw multiple Deep Space sensors at once.",
     "colorSchemeChanged": "Color Scheme Changed to {scheme}",
-    "mobileFullVersionUnavailable": "Full Version of KeepTrack is not available on mobile devices. Please use a desktop browser to access the full version.",
     "objectInsideEarth": "Object is inside the earth!",
     "propagationRate": "Propagation Rate: {rate}x"
   },

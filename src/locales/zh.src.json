@@ -381,7 +381,6 @@
     "timeSetToRealTime": "时间已设为实时",
     "noValidFov": "没有可绘制的有效视场！无法同时绘制多个深空传感器。",
     "colorSchemeChanged": "配色方案已更改为 {scheme}",
-    "mobileFullVersionUnavailable": "KeepTrack 完整版无法在移动设备上使用。请使用桌面浏览器访问完整版。",
     "objectInsideEarth": "对象位于地球内部！",
     "propagationRate": "推演速度：{rate}x"
   },

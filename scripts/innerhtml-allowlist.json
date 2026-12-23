@@ -290,7 +290,7 @@
     "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
   },
   "src/plugins-pro/best-pass/best-pass.ts": {
-    "count": 3,
+    "count": 5,
     "status": "safe-static",
     "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
   },

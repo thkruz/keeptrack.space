@@ -122,23 +122,22 @@ export class CameraInputHandler {
     const keysDown = ['Shift', 'ShiftRight', 'W', 'A', 'S', 'D', 'Q', 'E', 'r', 'v', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     const keysUp = ['Shift', 'ShiftRight', 'W', 'A', 'S', 'D', 'Q', 'E', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
-    keysDown.forEach((keyForFunc) => {
-      EventBus.getInstance().on(EventBusEvent.KeyDown, (key: string) => {
-        if (key === keyForFunc) {
-          this[`keyDown${key}_`].bind(this)();
-        } else if (['w', 'a', 's', 'd', 'q', 'e'].includes(key)) {
-          this[`keyDown${key.toUpperCase()}_`].bind(this)();
-        }
-      });
+    // One listener per event type, so each key event runs its handler once. The movement letters match either case.
+    const toKeyName = (key: string) => (['w', 'a', 's', 'd', 'q', 'e'].includes(key) ? key.toUpperCase() : key);
+
+    EventBus.getInstance().on(EventBusEvent.KeyDown, (key: string) => {
+      const name = toKeyName(key);
+
+      if (keysDown.includes(name)) {
+        this[`keyDown${name}_`].bind(this)();
+      }
     });
-    keysUp.forEach((keyForFunc) => {
-      EventBus.getInstance().on(EventBusEvent.KeyUp, (key: string) => {
-        if (key === keyForFunc) {
-          this[`keyUp${key}_`].bind(this)();
-        } else if (['w', 'a', 's', 'd', 'q', 'e'].includes(key)) {
-          this[`keyUp${key.toUpperCase()}_`].bind(this)();
-        }
-      });
+    EventBus.getInstance().on(EventBusEvent.KeyUp, (key: string) => {
+      const name = toKeyName(key);
+
+      if (keysUp.includes(name)) {
+        this[`keyUp${name}_`].bind(this)();
+      }
     });
 
     ['Numpad8', 'Numpad2', 'Numpad4', 'Numpad6', 'NumpadAdd', 'NumpadSubtract'].forEach((codeForFunc) => {

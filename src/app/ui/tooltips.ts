@@ -266,6 +266,10 @@ export class Tooltips {
 
     el.addEventListener('mouseleave', () => {
       state.isHovered = false;
+      // A touch tap emulates mouseleave on the previously tapped element just after the new target's tip opens (#663)
+      if (this.shownFor_ && this.shownFor_ !== el) {
+        return;
+      }
       this.dismiss_();
     });
 

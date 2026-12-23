@@ -285,6 +285,32 @@ describe('TooltipsPlugin behavior', () => {
     expect(div.classList.contains('kt-tooltip-visible')).toBe(false);
   });
 
+  it('a mouseleave from the previously tapped label does not hide the newly tapped tip (#663)', () => {
+    const div = document.createElement('div');
+
+    div.id = 'tooltip';
+    document.body.appendChild(div);
+    const label = document.createElement('label');
+    const circle = document.createElement('span');
+
+    label.setAttribute('kt-tooltip', 'Row');
+    circle.setAttribute('kt-tooltip', 'Explain');
+    circle.setAttribute('kt-tooltip-tap', '');
+    document.body.append(label, circle);
+    plugin.createTooltip(label);
+    plugin.createTooltip(circle);
+    const up = new Event('pointerup');
+
+    Object.defineProperty(up, 'pointerType', { value: 'touch' });
+    circle.dispatchEvent(up);
+    label.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(div.classList.contains('kt-tooltip-visible')).toBe(true);
+
+    // The target's own mouseleave still hides it
+    circle.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(div.classList.contains('kt-tooltip-visible')).toBe(false);
+  });
+
   it('a tap elsewhere hides a tap-shown tooltip', () => {
     const div = document.createElement('div');
 

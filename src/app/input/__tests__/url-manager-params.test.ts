@@ -393,13 +393,19 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     });
 
     it.each(['canvas', 'planets', 'plugins', 'gp', 'limitSats', 'ecf', 'regime', 'sun', 'dots', 'color'])(
-      '%s is applied before load but is not in the consumed set, so the ready pass logs it as unknown (recorded behavior)',
+      '%s is applied before load and does not log an unknown parameter on the ready pass',
       (key) => {
         parse(`?${key}=1`);
         ready();
-        expect(infoSpy).toHaveBeenCalledWith(`Unknown URL parameter: ${key}`);
+        expect(infoSpy).not.toHaveBeenCalledWith(expect.stringContaining('Unknown URL parameter'));
       }
     );
+
+    it('logs only the unknown key, once, beside pre-load keys', () => {
+      parse('?canvas=true&sun=off&notAKey=1');
+      ready();
+      expect(infoSpy.mock.calls.filter(([msg]) => String(msg).startsWith('Unknown URL parameter'))).toEqual([['Unknown URL parameter: notAKey']]);
+    });
   });
 
   describe('unknown keys and the parsed-variables flag', () => {

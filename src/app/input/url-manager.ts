@@ -375,6 +375,17 @@ export abstract class UrlManager {
     'external-only',
     'bottomMenu',
     'earth',
+    // Applied before load by applyPreLoadParam_, so the ready pass has nothing left to do
+    'canvas',
+    'planets',
+    'plugins',
+    'gp',
+    'limitSats',
+    'ecf',
+    'regime',
+    'sun',
+    'dots',
+    'color',
     // debugFail* are read in texture-load-registry for dev-only texture failure injection
     'debugFailTexture',
     'debugFailStatus',

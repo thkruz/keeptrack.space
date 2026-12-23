@@ -150,6 +150,23 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   lastOverlayUpdateTime = 0;
 
   isRequireSensorSelected = true;
+  isIconDisabledOnLoad = true;
+
+  getDisabledReason(): string | null {
+    return this.isWatchlistEmpty_() ? t7e('pluginDrawer.reasonAddToWatchlist') : null;
+  }
+
+  /** The overlay needs satellites as well as a sensor, so choosing a sensor alone must not enable the icon. */
+  setBottomIconToEnabled(): void {
+    if (this.isWatchlistEmpty_()) {
+      return;
+    }
+    super.setBottomIconToEnabled();
+  }
+
+  private isWatchlistEmpty_(): boolean {
+    return (this.requirePlugin_('WatchlistPlugin')?.watchlistList.length ?? 0) === 0;
+  }
 
   addHtml(): void {
     super.addHtml();

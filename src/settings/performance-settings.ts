@@ -97,7 +97,7 @@ export class PerformanceSettings {
    * and the plugin symbology shader does not yet carry the extrapolation, so it is bypassed
    * while active. See DotsManager.isGpuInterpActive_.
    */
-  isGpuSatInterpolation = true;
+  isGpuSatInterpolation = false;
 
   // Canvas
   /** Used to disable the canvas for debugging purposes */

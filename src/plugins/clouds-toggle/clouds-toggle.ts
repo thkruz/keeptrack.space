@@ -42,6 +42,14 @@ export class CloudsToggle extends KeepTrackPlugin {
         this.setBottomIconToSelected();
       }
     });
+    // An Earth preset changes the setting directly; without this the next toggle repeats the state it already has.
+    EventBus.getInstance().on(EventBusEvent.earthLookApplied, () => {
+      if (settingsManager.isDrawCloudsMap) {
+        this.setBottomIconToSelected();
+      } else {
+        this.setBottomIconToUnselected(false);
+      }
+    });
   }
 
   getKeyboardShortcuts(): IKeyboardShortcut[] {

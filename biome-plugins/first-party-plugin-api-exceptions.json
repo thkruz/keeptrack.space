@@ -353,6 +353,14 @@
         "reason": "First-party graphics hook: the earth look presets switch the earth texture style, which rebuilds the earth textures."
       },
       {
+        "file": "src/plugins/gamepad/gamepad.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "ControllerPanel"
+        ],
+        "reason": "Composition root: the gamepad plugin reads the pad and installs the app's controller menus. The controller menus drive the drawer, camera, clock and catalog, so they are app UI next to the plugin drawer; community plugins get input through registerCameraInputSource."
+      },
+      {
         "file": "src/plugins/graphics-menu/graphics-menu.ts",
         "kind": "earth-shader",
         "symbols": [

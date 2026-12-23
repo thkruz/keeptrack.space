@@ -81,4 +81,15 @@ describe('CloudsToggle methods', () => {
 
     expect(spy).toHaveBeenCalled();
   });
+
+  it('follows an Earth preset, so the next toggle changes the clouds', () => {
+    plugin.setBottomIconToSelected();
+    settingsManager.isDrawCloudsMap = false;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(false);
+
+    settingsManager.isDrawCloudsMap = true;
+    EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    expect(plugin.isMenuButtonActive).toBe(true);
+  });
 });

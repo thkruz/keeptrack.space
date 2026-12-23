@@ -1,5 +1,3 @@
-/* eslint-disable no-console */
-/* eslint-disable class-methods-use-this */
 import {
   type CameraMotionFrame,
   CameraType,
@@ -9,8 +7,6 @@ import {
   errorManagerInstance,
   keepTrackApi,
   registerCameraInputSource,
-  resetCameraRotation,
-  SatSelection,
   setCameraAutoRotate,
   settingsManager,
   ToastMsgType,
@@ -18,337 +14,369 @@ import {
   toDisposable,
   updateCameraSettings,
 } from '@keeptrack/plugin-api';
+import { ControllerPanel } from '@keeptrack/plugin-api/internal';
 
+const LB = 4;
+const LT = 6;
+const RT = 7;
+const VIEW = 8;
+const MENU = 9;
+/** Hold time that turns View or Menu into its second action. */
+const HOLD_MS = 550;
+/** A shorter LB press still means "previous satellite". */
+const WHEEL_HOLD_MS = 180;
+/** Stick deflection that counts as a direction in menus. */
+const MENU_STICK = 0.55;
+
+/** Reads the pad and passes camera motion to the camera and button presses to the controller menus. */
 export class GamepadPlugin {
   readonly id = 'GamepadPlugin';
   dependencies_: string[] = [];
   currentController: Gamepad | null = null;
-  deadzone = 0.55;
-  buttonsPressedHistory: number[] = [];
-  buttonsPressed: boolean[] = [];
-  previouslyReportedGamepads = [] as string[];
+  deadzone = 0.16;
+  private buttonsPressed_: boolean[] = [];
+  private previouslyReportedGamepads = [] as string[];
+  private readonly panel_ = new ControllerPanel();
+  private direction_ = -1;
+  private repeatAt_ = 0;
+  private hold_: { key: number; since: number } | null = null;
+  private wheelSince_: number | null = null;
+  private isWheelHeld_ = false;
+  /** Set when the wheel closes: ignore sticks and D-pad until they are let go, so the aim does not carry on into the next screen. */
+  private isWaitingForNeutral_ = false;
+  private active_ = false;
+  private suspended_ = false;
   /** Window listeners, the button poll and the camera input source; released by destroy(). */
   private readonly disposables_ = new DisposableStore();
   /** True once the first controller connected and the per-frame work is registered. */
   private isPolling_ = false;
-  /** Zoom target a button asked for, applied through the input source on the next frame. */
-  private pendingZoomTarget_: number | null = null;
 
   init(): void {
-    const onConnected = (e: GamepadEvent) => {
+    // A connection can arrive between UI initialization and catalog readiness; polling waits for the catalog.
+    this.listen_('gamepadconnected', (e) => this.initializeGamepad((e as GamepadEvent).gamepad));
+    this.listen_('gamepaddisconnected', (e) => {
+      const { gamepad } = e as GamepadEvent;
+
+      if (!this.currentController || (gamepad && gamepad.index !== this.currentController.index)) {
+        return;
+      }
+      this.reset_();
+      this.currentController = null;
       if (settingsManager.cruncherReady) {
-        this.initializeGamepad(e.gamepad);
-      } else {
-        EventBus.getInstance().once(EventBusEvent.uiManagerInit, () => this.initializeGamepad(e.gamepad));
+        keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.normal);
+      }
+    });
+    this.listen_('blur', () => {
+      this.suspended_ = true;
+      this.reset_();
+    });
+    this.listen_('focus', () => {
+      this.suspended_ = false;
+    });
+    const desktop = (event: Event) => {
+      if (this.active_ && event.isTrusted) {
+        this.reset_();
       }
     };
-    const onDisconnected = () => {
-      keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.disconnected'), ToastMsgType.critical);
-      this.currentController = null;
-    };
 
-    window.addEventListener('gamepadconnected', onConnected);
-    window.addEventListener('gamepaddisconnected', onDisconnected);
-    this.disposables_.add(
-      toDisposable(() => {
-        window.removeEventListener('gamepadconnected', onConnected);
-        window.removeEventListener('gamepaddisconnected', onDisconnected);
-      })
-    );
+    this.listen_('pointermove', desktop, true);
+    this.listen_('pointerdown', desktop, true);
+    this.listen_('keydown', desktop, true);
+    this.listen_('focusin', (event) => this.panel_.onFocus(event.target));
+    const connected = GamepadPlugin.connected_();
+
+    if (connected) {
+      this.initializeGamepad(connected);
+    }
   }
 
-  /** Releases the window listeners, the button poll and the camera input source. */
+  private listen_(type: string, handler: (event: Event) => void, isCapture = false): void {
+    window.addEventListener(type, handler, isCapture);
+    this.disposables_.add(toDisposable(() => window.removeEventListener(type, handler, isCapture)));
+  }
+
+  /** Releases the window listeners, the button poll, the camera input source and the controller menus. */
   destroy(): void {
+    this.reset_();
+    this.panel_.destroy();
     this.disposables_.dispose();
     this.isPolling_ = false;
     this.currentController = null;
   }
 
-  initializeGamepad(gamepad: Gamepad): void {
-    keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
+  private reset_(): void {
+    this.panel_.hide();
+    this.active_ = false;
+    this.direction_ = -1;
+    this.buttonsPressed_ = [];
+    this.hold_ = null;
+    this.wheelSince_ = null;
+    this.isWheelHeld_ = false;
+    this.isWaitingForNeutral_ = false;
+  }
 
+  initializeGamepad(gamepad: Gamepad): void {
+    if (!gamepad || !this.validateController(gamepad)) {
+      return;
+    }
     // Register the per-frame work once: a reconnect reuses it
     if (!this.isPolling_) {
       this.isPolling_ = true;
-      const poll = () => this.updateGamepad();
+      const poll = () => {
+        if (this.currentController && !this.suspended_) {
+          this.updateGamepad();
+        }
+      };
 
       // Buttons run on the update loop, outside the input source's motion window, so the commands they call
-      // (selection, auto-rotate, reset rotation) are not overwritten by the motion frame.
+      // (selection, auto-rotate, zoom) are not overwritten by the motion frame.
       EventBus.getInstance().on(EventBusEvent.updateLoop, poll);
       this.disposables_.add(toDisposable(() => EventBus.getInstance().unregister(EventBusEvent.updateLoop, poll)));
       this.disposables_.add(registerCameraInputSource({ name: 'gamepad', onFrame: (motion) => this.updateMotion_(motion) }));
     }
-
+    this.reset_();
     this.currentController = gamepad;
-  }
-
-  /** Camera input source: triggers and sticks of the current controller as motion intents. */
-  private updateMotion_(motion: CameraMotionFrame): void {
-    if (this.pendingZoomTarget_ !== null) {
-      motion.zoomTarget = this.pendingZoomTarget_;
-      this.pendingZoomTarget_ = null;
+    if (settingsManager.cruncherReady) {
+      keepTrackApi.getUiManager().toast(t7e('plugins.GamepadPlugin.connected'), ToastMsgType.normal);
     }
-    this.updateZoom_(motion);
-    this.updateLeftStick_(motion);
-    this.updateRightStick_(motion);
   }
 
-  updateGamepad(index?: number): void {
-    index ??= 0; // Assume first gamepad if not specified
+  updateGamepad(index = this.currentController?.index ?? 0): void {
     const controller = GamepadPlugin.getController(index);
 
-    if (controller === null) {
-      return;
-    } // No controller anymore - give up
-
-    if (!this.validateController(controller)) {
+    if (!controller || !this.validateController(controller)) {
       return;
     }
-
     this.currentController = controller;
+    if (!settingsManager.cruncherReady) {
+      return;
+    }
+    const isMoving = this.isMoving_();
+    const isPressed = controller.buttons.some((b) => b.pressed || b.value > 0.05);
+
+    if (!this.active_ && !isMoving && !isPressed) {
+      return;
+    }
+    const isLimited = settingsManager.isLimitedGamepadControls;
+
+    if (!this.active_ && !isLimited) {
+      this.panel_.show();
+    }
+    this.active_ = true;
+    if (!isLimited) {
+      this.panel_.update();
+    }
+    const wasWheelOpen = this.panel_.isWheelOpen;
+
     this.updateButtons_();
+    if (this.panel_.isWheelOpen) {
+      const [lx, ly, rx, ry] = controller.axes;
+
+      this.panel_.aimWheel(lx, ly, rx, ry);
+
+      return;
+    }
+    if (wasWheelOpen) {
+      this.isWaitingForNeutral_ = true;
+    }
+    if (this.isWaitingForNeutral_) {
+      this.isWaitingForNeutral_ = isMoving || [12, 13, 14, 15].some((i) => controller.buttons[i].pressed);
+
+      return;
+    }
+    const dt = Math.min(keepTrackApi.getRenderer().dt, 50);
+
+    if (isLimited || this.panel_.globe) {
+      this.panel_.zoom((controller.buttons[LT].value - controller.buttons[RT].value) * dt * 1.6);
+    }
+    if (!isLimited) {
+      const [x, y] = this.stick_(2);
+
+      if (x || y) {
+        this.panel_.move(x, y, dt);
+      }
+    }
+  }
+
+  private isMoving_(): boolean {
+    const [lx, ly, rx, ry] = this.currentController!.axes;
+
+    return Math.hypot(lx, ly) > this.deadzone || Math.hypot(rx, ry) > this.deadzone;
   }
 
   private validateController(controller: Gamepad): boolean {
-    if (controller.buttons.length < 17) {
-      // Check if this gamepad has already been reported
-      if (!this.previouslyReportedGamepads.includes(controller.id)) {
-        errorManagerInstance.warn(t7e('plugins.GamepadPlugin.notSupported'));
-        this.previouslyReportedGamepads.push(controller.id);
-      }
-
-      return false;
+    if (controller.buttons.length >= 16 && controller.axes.length >= 4) {
+      return true;
     }
-    if (controller.axes.length < 4) {
-      if (!this.previouslyReportedGamepads.includes(controller.id)) {
-        errorManagerInstance.warn(t7e('plugins.GamepadPlugin.notSupported'));
-        this.previouslyReportedGamepads.push(controller.id);
-      }
-
-      return false;
+    // Report each pad once
+    if (!this.previouslyReportedGamepads.includes(controller.id)) {
+      errorManagerInstance.warn(t7e('plugins.GamepadPlugin.notSupported'));
+      this.previouslyReportedGamepads.push(controller.id);
     }
 
-    return true;
+    return false;
   }
 
   private updateButtons_(): void {
-    if (!this.currentController) {
-      return;
-    }
+    const pad = this.currentController!;
+    const now = performance.now();
+    const isLimited = settingsManager.isLimitedGamepadControls;
+    let direction = -1;
 
-    const buttons = this.currentController.buttons;
+    for (let i = 0; i < 16; i++) {
+      const down = pad.buttons[i].pressed;
+      const previous = this.buttonsPressed_[i] ?? false;
 
-    buttons.forEach((button, index) => {
-      // if the button is pressed and wasnt pressed before
-      if (button.pressed && !this.buttonsPressed[index]) {
-        // button state is now pressed
-        this.buttonsPressed[index] = true;
-        this.buttonsPressedHistory.push(index);
-        // Maximum of 20 in the history
-        if (this.buttonsPressedHistory.length > 8) {
-          this.buttonsPressedHistory.shift();
+      this.buttonsPressed_[i] = down;
+      if (down && (i >= 12 || (!isLimited && this.panel_.inTimeline && (i === LT || i === RT)))) {
+        direction = i;
+      } else if (isLimited || i === LT || i === RT) {
+        // Limited controls keep only the D-pad; the triggers are read as analog values.
+      } else if (i === LB) {
+        this.updateWheelButton_(down, previous, now);
+      } else if (i === VIEW || i === MENU) {
+        if (down && !previous) {
+          this.hold_ = { key: i, since: now };
+        } else if (this.hold_?.key === i && (!down || now - this.hold_.since >= HOLD_MS)) {
+          this.panel_.press(i, now - this.hold_.since >= HOLD_MS);
+          this.hold_ = null;
         }
-
-        // Perform action
-        switch (index) {
-          case 0:
-            this.btnA_();
-            break;
-          case 1:
-            this.btnB_();
-            break;
-          case 2:
-            this.btnX_();
-            break;
-          case 3:
-            this.btnY_();
-            break;
-          case 4:
-            this.btnLeftBumper();
-            break;
-          case 5:
-            this.btnRightBumper_();
-            break;
-          case 8:
-            this.btnHome_();
-            break;
-          case 9:
-            this.btnStart_();
-            break;
-          case 10:
-            this.btnLeftStick_();
-            break;
-          case 11:
-            this.btnRightStick_();
-            break;
-          case 12:
-            this.btnDpadUp_();
-            break;
-          case 13:
-            this.btnDpadDown_();
-            break;
-          case 14:
-            this.btnDpadLeft_();
-            break;
-          case 15:
-            this.btnDpadRight_();
-            break;
-          case 16:
-            this.btnXbox();
-            break;
-          default:
-            /*
-             * DEBUG:
-             * console.debug(`Button ${index}`);
-             */
-            break;
-        }
-        // if the button is not pressed and was pressed before
-      } else if (!button.pressed && this.buttonsPressed[index]) {
-        // button state is now not pressed
-        this.buttonsPressed[index] = false;
+      } else if (down && !previous) {
+        this.panel_.press(i);
       }
-    });
-  }
-
-  private btnA_() {
-    if (settingsManager.isLimitedGamepadControls) {
+    }
+    if (this.isWaitingForNeutral_) {
       return;
     }
-    console.log('A');
-    SatSelection.getInstance().select(keepTrackApi.getHoverManager().hoveringSat);
+    if (direction === -1 && !isLimited && this.panel_.navigating && !this.panel_.isWheelOpen) {
+      direction = this.stickDirection_();
+    }
+    this.updateDirection_(direction, now, isLimited);
   }
 
-  private btnB_() {
-    if (settingsManager.isLimitedGamepadControls) {
+  /** Hold LB for the tool wheel and let go to open the aimed tool. A tap keeps its old meaning. */
+  private updateWheelButton_(down: boolean, previous: boolean, now: number): void {
+    if (this.panel_.isWheelOpen) {
+      if (this.isWheelHeld_ ? !down : down && !previous) {
+        if (this.isWheelHeld_) {
+          this.panel_.releaseWheel();
+        } else {
+          this.panel_.press(1);
+        }
+        this.isWheelHeld_ = false;
+      }
+    } else if (down && !previous) {
+      if (!this.panel_.canOpenWheel) {
+        this.panel_.press(LB);
+      } else if (this.panel_.isWheelOneTouch) {
+        this.panel_.openWheel(false);
+      } else {
+        this.wheelSince_ = now;
+      }
+    } else if (this.wheelSince_ !== null) {
+      if (!down) {
+        this.wheelSince_ = null;
+        this.panel_.press(LB);
+      } else if (now - this.wheelSince_ >= WHEEL_HOLD_MS) {
+        this.wheelSince_ = null;
+        this.isWheelHeld_ = this.panel_.openWheel(true);
+      }
+    }
+  }
+
+  private stickDirection_(): number {
+    const [x, y] = this.currentController!.axes;
+
+    if (Math.max(Math.abs(x), Math.abs(y)) <= MENU_STICK) {
+      return -1;
+    }
+    const isHorizontal = Math.abs(x) > Math.abs(y);
+
+    return (isHorizontal ? 14 : 12) + Number((isHorizontal ? x : y) > 0);
+  }
+
+  private updateDirection_(direction: number, now: number, isLimited: boolean): void {
+    const isChanged = direction !== this.direction_;
+
+    this.direction_ = direction;
+    if (direction < 0 || (!isChanged && (isLimited || now < this.repeatAt_))) {
       return;
     }
-    console.log('B');
-    SatSelection.getInstance().select(-1);
-    this.pendingZoomTarget_ = 0.8;
-  }
-
-  private btnX_() {
-    if (settingsManager.isLimitedGamepadControls) {
-      return;
+    this.repeatAt_ = now + (isChanged ? 400 : 140);
+    if (isLimited) {
+      this.toggleAutoRotate_(direction);
+    } else {
+      this.panel_.press(direction);
     }
-    console.log('X');
-    setCameraAutoRotate();
   }
 
-  private btnY_() {
-    console.log('Y');
-    /*
-     * if (settingsManager.colors.transparent[3] === 0.2) {
-     *   settingsManager.colors.transparent = [1, 1, 1, 0];
-     *   settingsManager.dotsPerColor = null;
-     * } else {
-     *   settingsManager.colors.transparent = [1, 1, 1, 0.2];
-     *   settingsManager.dotsPerColor = 100;
-     * }
-     * uiManager?.keyHandler({ key: 'C' });
-     */
-  }
-
-  private btnLeftBumper() {
-    if (settingsManager.isLimitedGamepadControls) {
-      return;
+  private toggleAutoRotate_(direction: number): void {
+    if (direction === 12) {
+      updateCameraSettings({ isAutoRotateD: false, isAutoRotateU: !settingsManager.isAutoRotateU });
+    } else if (direction === 13) {
+      updateCameraSettings({ isAutoRotateU: false, isAutoRotateD: !settingsManager.isAutoRotateD });
+    } else if (direction === 14) {
+      updateCameraSettings({ isAutoRotateR: false, isAutoRotateL: !settingsManager.isAutoRotateL });
+    } else {
+      updateCameraSettings({ isAutoRotateL: false, isAutoRotateR: !settingsManager.isAutoRotateR });
     }
-    console.log('Left Bumper');
-
-    SatSelection.getInstance().selectPrev();
-  }
-
-  private btnRightBumper_() {
-    if (settingsManager.isLimitedGamepadControls) {
-      return;
-    }
-    console.log('Right Bumper');
-
-    SatSelection.getInstance().selectNext();
-  }
-
-  private btnHome_() {
-    if (settingsManager.isLimitedGamepadControls) {
-      return;
-    }
-    console.log('Home');
-    resetCameraRotation();
-  }
-
-  private btnXbox() {
-    console.log('Xbox Button');
-  }
-
-  private btnStart_() {
-    console.log('Start');
-  }
-
-  private btnLeftStick_() {
-    console.log('Left Stick');
-  }
-
-  private btnRightStick_() {
-    console.log('Right Stick');
-  }
-
-  private btnDpadUp_() {
-    console.log('D-Pad Up');
-    updateCameraSettings({ isAutoRotateD: false });
-    updateCameraSettings({ isAutoRotateU: !settingsManager.isAutoRotateU });
     setCameraAutoRotate(true);
   }
 
-  private btnDpadDown_() {
-    console.log('D-Pad Down');
-    updateCameraSettings({ isAutoRotateU: false });
-    updateCameraSettings({ isAutoRotateD: !settingsManager.isAutoRotateD });
-    setCameraAutoRotate(true);
-  }
-
-  private btnDpadLeft_() {
-    console.log('D-Pad Left');
-    updateCameraSettings({ isAutoRotateR: false });
-    updateCameraSettings({ isAutoRotateL: !settingsManager.isAutoRotateL });
-    setCameraAutoRotate(true);
-  }
-
-  private btnDpadRight_() {
-    console.log('Right');
-    updateCameraSettings({ isAutoRotateL: false });
-    updateCameraSettings({ isAutoRotateR: !settingsManager.isAutoRotateR });
-    setCameraAutoRotate(true);
-  }
-
-  private updateZoom_(motion: CameraMotionFrame): void {
-    if (!this.currentController) {
+  /** Camera input source: the left stick, and the triggers in the views that fly instead of orbit. */
+  private updateMotion_(motion: CameraMotionFrame): void {
+    if (!this.currentController || !this.active_ || this.suspended_ || this.isWaitingForNeutral_) {
       return;
     }
-
-    const zoomOut = this.currentController.buttons[6].value;
-    const zoomIn = this.currentController.buttons[7].value;
-
-    if (zoomOut === 0 && zoomIn === 0) {
+    if (!settingsManager.isLimitedGamepadControls && !this.panel_.globe) {
       return;
-    } // Not Zooming
+    }
+    this.updateVerticalSpeed_(motion);
+    this.updateLeftStick_(motion);
+  }
+
+  private updateVerticalSpeed_(motion: CameraMotionFrame): void {
+    switch (motion.cameraType) {
+      case CameraType.FPS:
+      case CameraType.SATELLITE_FIRST_PERSON:
+      case CameraType.PLANETARIUM:
+      case CameraType.ASTRONOMY: {
+        const { buttons } = this.currentController!;
+
+        motion.verticalSpeed += ((buttons[LT].value * 2) ** 3 - (buttons[RT].value * 2) ** 3) * motion.dtMs * settingsManager.cameraMovementSpeed;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private updateLeftStick_(motion: CameraMotionFrame): void {
+    const [x, y] = this.stick_(0);
+
+    if (x === 0 && y === 0) {
+      return;
+    }
+    setCameraAutoRotate(false);
     const dt = motion.dtMs;
 
     switch (motion.cameraType) {
       case CameraType.FIXED_TO_EARTH:
       case CameraType.FIXED_TO_SAT_LVLH:
       case CameraType.FIXED_TO_SAT_ECI:
-        // The input source releases the satellite snap and sets the zoom direction for a changed target
-        motion.zoomTarget = motion.zoomLevel + (zoomOut / 500) * dt - (zoomIn / 500) * dt;
+      case CameraType.SATELLITE_FIRST_PERSON:
+        // A changed rate releases the satellite snap and auto-pan (input source bookkeeping)
+        motion.pitchRate -= (y ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
+        motion.yawRate += (x ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
         break;
       case CameraType.FPS:
-      case CameraType.SATELLITE_FIRST_PERSON:
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
-        if (zoomOut !== 0) {
-          motion.verticalSpeed += (zoomOut * 2) ** 3 * dt * settingsManager.cameraMovementSpeed;
+        if (y !== 0) {
+          motion.forwardSpeed = -(y ** 3) * dt;
         }
-        if (zoomIn !== 0) {
-          motion.verticalSpeed -= (zoomIn * 2) ** 3 * dt * settingsManager.cameraMovementSpeed;
+        if (x !== 0) {
+          motion.sideSpeed = x ** 3 * dt;
         }
         break;
       default:
@@ -356,103 +384,43 @@ export class GamepadPlugin {
     }
   }
 
-  private updateLeftStick_(motion: CameraMotionFrame): void {
-    if (!this.currentController) {
-      return;
-    }
+  /** A stick with the dead zone removed and the rest stretched back to 0..1. */
+  private stick_(offset: number): [number, number] {
+    const axes = this.currentController!.axes;
+    const x = axes[offset];
+    const y = axes[offset + 1];
+    const length = Math.hypot(x, y);
+    const scale = length > this.deadzone ? (Math.min(length, 1) - this.deadzone) / ((1 - this.deadzone) * length) : 0;
 
-    const x = this.currentController.axes[0];
-    const y = this.currentController.axes[1];
-
-    if (x > this.deadzone || x < -this.deadzone || y > this.deadzone || y < -this.deadzone) {
-      setCameraAutoRotate(false);
-      const dt = motion.dtMs;
-
-      switch (motion.cameraType) {
-        case CameraType.FIXED_TO_EARTH:
-        case CameraType.FIXED_TO_SAT_LVLH:
-        case CameraType.FIXED_TO_SAT_ECI:
-          // A changed rate releases the satellite snap and auto-pan (input source bookkeeping)
-          motion.pitchRate -= (y ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
-          motion.yawRate += (x ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
-          break;
-        case CameraType.FPS:
-        case CameraType.SATELLITE_FIRST_PERSON:
-        case CameraType.PLANETARIUM:
-        case CameraType.ASTRONOMY:
-          if (y > this.deadzone || y < -this.deadzone) {
-            motion.forwardSpeed = -(y ** 3) * dt;
-          }
-          if (x > this.deadzone || x < -this.deadzone) {
-            motion.sideSpeed = x ** 3 * dt;
-          }
-          break;
-        default:
-          break;
-      }
-    }
-  }
-
-  private updateRightStick_(motion: CameraMotionFrame): void {
-    if (settingsManager.isLimitedGamepadControls || !this.currentController) {
-      return;
-    }
-
-    const x = this.currentController.axes[2];
-    const y = this.currentController.axes[3];
-    const dt = motion.dtMs;
-
-    motion.isLocalRotateHeld = false;
-    if (y > this.deadzone || y < -this.deadzone || x > this.deadzone || x < -this.deadzone) {
-      setCameraAutoRotate(false);
-      switch (motion.cameraType) {
-        case CameraType.FIXED_TO_EARTH:
-        case CameraType.FIXED_TO_SAT_LVLH:
-        case CameraType.FIXED_TO_SAT_ECI:
-          motion.isLocalRotateHeld = true;
-          motion.localRotatePitch = -y * 200;
-          motion.localRotateYaw = -x * 200;
-          break;
-        case CameraType.FPS:
-        case CameraType.SATELLITE_FIRST_PERSON:
-        case CameraType.PLANETARIUM:
-        case CameraType.ASTRONOMY:
-          motion.pitchRate += (y / 100) * dt * settingsManager.cameraMovementSpeed;
-          motion.yawRate -= (x / 100) * dt * settingsManager.cameraMovementSpeed;
-          break;
-        default:
-          break;
-      }
-    }
+    return [x * scale, y * scale];
   }
 
   vibrate(vibrateTime?: number): void {
-    if (!this.currentController) {
-      return;
-    }
-
-    this.currentController.vibrationActuator.playEffect('dual-rumble', {
-      duration: vibrateTime ?? 300,
-      strongMagnitude: 1.0,
-      weakMagnitude: 1.0,
-      startDelay: 0,
-    });
+    this.currentController?.vibrationActuator
+      ?.playEffect?.('dual-rumble', {
+        duration: vibrateTime ?? 300,
+        strongMagnitude: 1.0,
+        weakMagnitude: 1.0,
+        startDelay: 0,
+      })
+      ?.catch(() => undefined);
   }
 
-  /** The index-th connected gamepad, or null. Walks the list without allocating (called every frame). */
-  static getController(index = 0): Gamepad | null {
-    const gamepads = navigator.getGamepads();
-    let seen = 0;
-
-    for (const gamepad of gamepads) {
-      if (gamepad !== null) {
-        if (seen === index) {
-          return gamepad;
-        }
-        seen++;
-      }
+  // A host embedding the globe can disable the Gamepad API via Permissions Policy.
+  private static connected_(): Gamepad | undefined {
+    try {
+      return navigator.getGamepads?.().find((pad): pad is Gamepad => pad?.mapping === 'standard');
+    } catch {
+      return undefined;
     }
+  }
 
-    return null;
+  /** The pad in the browser's slot `index`, or null. */
+  static getController(index = 0): Gamepad | null {
+    try {
+      return navigator.getGamepads?.()[index] ?? null;
+    } catch {
+      return null;
+    }
   }
 }

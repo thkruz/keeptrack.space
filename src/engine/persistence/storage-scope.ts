@@ -166,6 +166,7 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SENSOR_TIMELINE_ENABLED_SENSORS]: StorageScope.Device,
   [StorageKey.ACCESS_TIMELINE_ENABLED_SENSORS]: StorageScope.Device,
   [StorageKey.DRAWER_RAIL_MODE]: StorageScope.Device,
+  [StorageKey.CONTROLLER_WHEEL_ONE_TOUCH]: StorageScope.Device,
   [StorageKey.COMMAND_PALETTE_RECENT]: StorageScope.Device,
   [StorageKey.LAST_CONSTELLATION]: StorageScope.Device,
   [StorageKey.DOPPLER_REF_FREQUENCY]: StorageScope.Device,

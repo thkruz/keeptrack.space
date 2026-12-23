@@ -85,6 +85,33 @@ export class EarthPresetsPlugin extends KeepTrackPlugin {
 
   private static appliedPresetId_: EarthPresetId | null = null;
 
+  /** Snapshot the whole Earth look, custom settings included. The returned function puts it back. */
+  captureLook(): () => void {
+    const id = EarthPresetsPlugin.lastAppliedPresetId;
+    const look: EarthPresetLook = {
+      texture: settingsManager.earthTextureStyle,
+      isNight: settingsManager.isDrawNightAsDay,
+      isDrawCloudsMap: settingsManager.isDrawCloudsMap,
+      isDrawBumpMap: settingsManager.isDrawBumpMap,
+      isDrawSpecMap: settingsManager.isDrawSpecMap,
+      isDrawAtmosphere: settingsManager.isDrawAtmosphere,
+      isDrawPoliticalMap: settingsManager.isDrawPoliticalMap,
+      isEarthGrayScale: settingsManager.isEarthGrayScale,
+      isEarthAmbientLighting: settingsManager.isEarthAmbientLighting,
+    };
+
+    return () => {
+      applyLook_(look);
+      EarthPresetsPlugin.appliedPresetId_ = id;
+      if (id) {
+        PersistenceManager.getInstance().saveItem(StorageKey.EARTH_PRESET, id);
+      } else {
+        PersistenceManager.getInstance().removeItem(StorageKey.EARTH_PRESET);
+      }
+      EventBus.getInstance().emit(EventBusEvent.earthLookApplied);
+    };
+  }
+
   /**
    * The preset in effect, or null for "Custom". A preset stops being in effect
    * as soon as any of the settings it wrote is changed by hand.

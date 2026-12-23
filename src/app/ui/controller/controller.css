@@ -1,0 +1,220 @@
+#kt-gamepad {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  color: var(--kt-text-primary);
+  font: 500 clamp(16px, 2.41vh, 52px)/1.35 system-ui, sans-serif;
+}
+#kt-gamepad[hidden],
+#kt-gamepad:is([data-screen="globe"], [data-screen="cursor"], [data-screen="details"], [data-screen="timeline"], [data-screen="tool"]) .gp-panel,
+#kt-gamepad.gp-wheel-open :is(.gp-panel, .gp-pointer),
+#kt-gamepad:not([data-screen="globe"], [data-screen="cursor"]) .gp-pointer {
+  display: none;
+}
+.gp-panel, .gp-hint {
+  position: absolute;
+  left: 50%;
+  background: var(--kt-bg-elevated);
+  border: 1px solid var(--kt-border-strong);
+  box-shadow: 0 12px 60px #0009;
+  border-radius: 16px;
+}
+.gp-panel {
+  width: min(90vw, 32em);
+  top: 46%;
+  transform: translate(-50%, -50%);
+  padding: 1em;
+}
+.gp-panel strong {
+  display: block;
+  font-size: 1.25em;
+  margin: 0 .25em .65em;
+  overflow-wrap: anywhere;
+}
+.gp-list {
+  display: grid;
+  gap: .4em;
+  max-height: 57vh;
+  overflow-y: auto;
+  padding: .25em;
+}
+.gp-list > div {
+  background: var(--kt-bg-surface);
+  border-radius: 7px;
+  padding: .55em .8em;
+  overflow-wrap: anywhere;
+}
+.gp-list .gp-selected {
+  background: var(--kt-accent);
+  color: var(--kt-on-accent);
+  font-weight: 700;
+  outline: 2px solid var(--kt-text-primary);
+}
+#kt-gamepad:is([data-screen="finder"], [data-screen="entry"]) .gp-panel { width: min(94vw, 44em); }
+#kt-gamepad:is([data-screen="finder"], [data-screen="entry"]) .gp-list { grid-template-columns: repeat(10, minmax(0, 1fr)); text-align: center; }
+#kt-gamepad:is([data-screen="finder"], [data-screen="entry"]) .gp-list > div { padding: .55em 0; }
+#kt-gamepad:is([data-screen="finder"], [data-screen="entry"]) .gp-list > div:nth-child(n+41) { grid-column: span 2; }
+.gp-hint {
+  bottom: 6%;
+  transform: translateX(-50%);
+  padding: .55em 1.1em;
+  width: max-content;
+  max-width: 94vw;
+  white-space: pre-wrap;
+  text-align: center;
+}
+.gp-pointer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border: 2px solid var(--kt-text-primary);
+  border-radius: 50%;
+  box-shadow: 0 0 4px #000, inset 0 0 4px #000;
+}
+.gp-pointer::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  margin: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--kt-accent);
+  border-radius: 50%;
+}
+#kt-gamepad[data-screen="cursor"] .gp-pointer { border-color: var(--kt-accent-light); }
+/* Keep the focused control and the end of the panel clear of the hint bar. */
+.kt-controller-active .side-menu-parent .gp-focus { scroll-margin-block: 90px 20vh; }
+.kt-controller-active .side-menu-parent .side-menu { padding-bottom: 20vh; }
+.gp-focus { outline: 3px solid var(--kt-text-primary) !important; outline-offset: 1px; box-shadow: 0 0 0 7px var(--kt-accent) !important; }
+
+/* Keep desktop drawer state intact while the pad owns navigation. */
+.kt-controller-active :is(#plugin-drawer, #drawer-overlay, #drawer-hamburger, #drawer-utility-footer) {
+  display: none !important;
+}
+
+#kt-gamepad:not([data-screen="finder"], [data-screen="entry"], [data-screen="results"], [data-screen="watchlist"], [data-screen="actions"]) .gp-panel {
+  left: clamp(10px, 2vw, 40px);
+  width: min(90vw, 23em);
+  transform: translateY(-50%);
+  box-sizing: border-box;
+}
+
+#kt-gamepad[data-screen="home"] .gp-list > div::after {
+  content: "›";
+  float: right;
+  font-weight: 700;
+}
+#kt-gamepad[data-screen="home"] .gp-list {
+  max-height: 66vh;
+  gap: .23em;
+}
+#kt-gamepad[data-screen="home"] .gp-list > div {
+  padding: clamp(4px, .7vh, 12px) .75em;
+}
+
+#kt-gamepad[data-screen="details"] .gp-hint {
+  left: 2vw;
+  transform: none;
+  max-width: 45vw;
+}
+body:has(#kt-gamepad:not([hidden])[data-screen="details"]) #sat-infobox {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  box-shadow: inset 4px 0 var(--kt-accent);
+}
+body:has(#kt-gamepad:not([hidden])[data-screen="timeline"]) #access-timeline {
+  box-shadow: 0 3px var(--kt-accent);
+}
+#access-timeline .gp-timeline-focus {
+  outline: 2px solid var(--kt-text-primary);
+  outline-offset: -2px;
+  background: var(--kt-accent);
+  color: var(--kt-on-accent);
+  z-index: 2;
+}
+#access-timeline .access-timeline__pass.gp-timeline-focus {
+  min-width: 6px;
+  outline-offset: 1px;
+}
+#kt-gamepad[data-screen="timeline"] .gp-hint {
+  border-top: 3px solid var(--kt-accent);
+  line-height: 1.6;
+}
+
+.gp-editing { outline-style: dashed !important; outline-width: 4px !important; }
+
+/* Tool wheel. Sizes are in em so both rings fit from 720p to 4K; slot text is 26 px at 1080p. */
+.gp-wheels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding-bottom: 5vh;
+  font-size: min(2.6vh, 1.75vw);
+  line-height: 1.12;
+  background: #000d;
+}
+.gp-wheels[hidden] { display: none; }
+.gp-wheel {
+  position: relative;
+  width: 27em;
+  height: 25em;
+  flex: none;
+}
+.gp-slot, .gp-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.gp-slot {
+  --angle: calc(var(--slot) * 45deg - 90deg);
+  box-sizing: border-box;
+  width: 6.9em;
+  height: 4.7em;
+  gap: .2em;
+  padding: .2em .3em;
+  transform: translate(-50%, -50%) translate(calc(cos(var(--angle)) * 10em), calc(sin(var(--angle)) * 10em));
+  background: var(--kt-bg-elevated);
+  border: 2px solid var(--kt-border-strong);
+  border-radius: .6em;
+}
+.gp-slot span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.gp-slot img:not([hidden]) {
+  width: 1.5em;
+  height: 1.5em;
+  filter: brightness(0) invert(1);
+}
+.gp-slot.gp-empty { opacity: .3; }
+.gp-slot.gp-dim { border-style: dashed; color: var(--kt-text-secondary); }
+.gp-slot.gp-aimed {
+  background: var(--kt-accent);
+  color: var(--kt-on-accent);
+  font-weight: 700;
+  outline: 4px solid var(--kt-text-primary);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.gp-slot.gp-aimed.gp-dim { background: var(--kt-bg-surface); color: var(--kt-text-primary); }
+.gp-hub {
+  width: 11em;
+  gap: .4em;
+  transform: translate(-50%, -50%);
+}
+.gp-hub b { font-size: 1.2em; }
+#kt-gamepad.gp-wheel-open .gp-hint { z-index: 1; }

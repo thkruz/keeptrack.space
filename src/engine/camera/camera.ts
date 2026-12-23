@@ -30,7 +30,7 @@ import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { MissileObject } from '@app/engine/objects/MissileObject';
-import { RADIUS_OF_EARTH, ZOOM_EXP } from '@app/engine/utils/constants';
+import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM, ZOOM_EXP } from '@app/engine/utils/constants';
 import {
   DEG2RAD,
   Degrees,
@@ -38,6 +38,7 @@ import {
   GreenwichMeanSiderealTime,
   Kilometers,
   Milliseconds,
+  RAD2DEG,
   Radians,
   Satellite,
   SpaceObjectType,
@@ -1069,7 +1070,13 @@ export class Camera {
     if (zoom) {
       this.changeZoom(zoom);
     }
-    this.camSnap(lat2pitch(lat), lon2yaw(lon, date));
+
+    // The screen center ray runs through the center of the Earth, so aim along the geocentric latitude of the point.
+    const geocentricLat = <Degrees>(Math.atan((WGS84_B_KM / WGS84_A_KM) ** 2 * Math.tan(lat * DEG2RAD)) * RAD2DEG);
+    // Same yaw-from-ECI relation as snapToSat(): right ascension (longitude + GMST) plus a quarter turn.
+    const yaw = <Radians>(lon * DEG2RAD + SatMath.calculateTimeVariables(date).gmst + TAU / 4);
+
+    this.camSnap(lat2pitch(geocentricLat), yaw);
   }
 
   lookAtPosition(pos: TemeVec3, isFaceEarth: boolean, selectedDate: Date): void {

@@ -285,7 +285,7 @@ describe('TooltipsPlugin behavior', () => {
     expect(div.classList.contains('kt-tooltip-visible')).toBe(false);
   });
 
-  it('a mouseleave from the previously tapped label does not hide the newly tapped tip (#663)', () => {
+  it('a mouseleave or blur from the previously tapped label does not hide the newly tapped tip (#663)', () => {
     const div = document.createElement('div');
 
     div.id = 'tooltip';
@@ -304,6 +304,8 @@ describe('TooltipsPlugin behavior', () => {
     Object.defineProperty(up, 'pointerType', { value: 'touch' });
     circle.dispatchEvent(up);
     label.dispatchEvent(new MouseEvent('mouseleave'));
+    // ...and so does the focus leaving it
+    label.dispatchEvent(new FocusEvent('blur'));
     expect(div.classList.contains('kt-tooltip-visible')).toBe(true);
 
     // The target's own mouseleave still hides it

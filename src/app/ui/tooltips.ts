@@ -266,11 +266,7 @@ export class Tooltips {
 
     el.addEventListener('mouseleave', () => {
       state.isHovered = false;
-      // A touch tap emulates mouseleave on the previously tapped element just after the new target's tip opens (#663)
-      if (this.shownFor_ && this.shownFor_ !== el) {
-        return;
-      }
-      this.dismiss_();
+      this.onTargetLeft_(el);
     });
 
     // Keyboard users reach tooltipped controls with Tab: show on keyboard focus, hide on blur.
@@ -278,7 +274,7 @@ export class Tooltips {
       this.onFocus_(el);
     });
     el.addEventListener('blur', () => {
-      this.dismiss_();
+      this.onTargetLeft_(el);
     });
 
     /*
@@ -303,6 +299,17 @@ export class Tooltips {
     });
 
     el.style.cursor = 'pointer';
+  }
+
+  /**
+   * mouseleave or blur. A touch tap fires both on the previously tapped element just after the new target's tip opens, so
+   * only the element that owns a tap-shown tip may close it (#663).
+   */
+  private onTargetLeft_(el: HTMLElement): void {
+    if (this.shownFor_ && this.shownFor_ !== el) {
+      return;
+    }
+    this.dismiss_();
   }
 
   private dismiss_(): void {

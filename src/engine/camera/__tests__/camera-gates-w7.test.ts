@@ -769,13 +769,31 @@ describe('Camera gates W7', () => {
 
       it('moves the FPS position for a world pan', () => {
         camera.state.isWorldPan = true;
+        camera.state.fpsYaw = 0 as never;
+        camera.state.fpsPitch = 0 as never;
 
         cam.integratePan_(0);
 
-        // yaw 0: fpsPos[1] -= cos(0) * 0.5 * 4 = -2; pitch 0 so fpsPos[2] stays at fpsPos[1]
+        // yaw 0: fpsPos[1] -= 0.5 * 4 (forward), fpsPos[0] -= 0.5 * 2 (side); pitch 0 leaves height alone
+        expect(camera.state.fpsPos[0]).toBeCloseTo(-1);
         expect(camera.state.fpsPos[1]).toBeCloseTo(-2);
-        expect(camera.state.fpsPos[2]).toBeCloseTo(-2);
+        expect(camera.state.fpsPos[2]).toBeCloseTo(0);
         expect(camera.state.panCurrent.z).toBe(1);
+      });
+
+      it('world pan follows the FPS heading and pitch without losing the height', () => {
+        camera.state.isWorldPan = true;
+        camera.state.fpsPos = [10, 20, 30] as never;
+        camera.state.fpsYaw = 30 as never;
+        camera.state.fpsPitch = 45 as never;
+
+        cam.integratePan_(0);
+
+        const [sin, cos] = [0.5, Math.sqrt(3) / 2];
+
+        expect(camera.state.fpsPos[0]).toBeCloseTo(10 - (sin * 2 + cos * 1), 4);
+        expect(camera.state.fpsPos[1]).toBeCloseTo(20 - (cos * 2 - sin * 1), 4);
+        expect(camera.state.fpsPos[2]).toBeCloseTo(30 + Math.SQRT1_2 * 2, 4);
       });
 
       it('moves z for a screen pan', () => {

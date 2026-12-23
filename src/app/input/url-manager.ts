@@ -929,13 +929,25 @@ export abstract class UrlManager {
     ServiceLocator.getUiManager().toast(t7e('urlManager.deepSpaceNoEphemeris').replace('{name}', entry.displayName), ToastMsgType.caution, true);
   }
 
+  /** `?misl=type,attacker,target`: fills the missile simulator form and submits it. */
   private static handleMislParam_(val: string) {
-    const subVal = val.split(',');
+    const [type, attacker, target] = val.split(',');
+    const typeSelect = <HTMLSelectElement | null>getEl('ms-type', true);
+    const attackerSelect = <HTMLSelectElement | null>getEl('ms-attacker', true);
+    const targetSelect = <HTMLSelectElement | null>getEl('ms-target', true);
+    const launchButton = getEl('MissileSimulatorPlugin-submit', true);
 
-    (<HTMLSelectElement>getEl('ms-type')).value = subVal[0].toString();
-    (<HTMLSelectElement>getEl('ms-attacker')).value = subVal[1].toString();
-    (<HTMLSelectElement>getEl('ms-target')).value = subVal[2].toString();
-    (<HTMLButtonElement>getEl('missile')).click();
+    // The form is absent when the missile simulator is not loaded
+    if (!typeSelect || !attackerSelect || !targetSelect || !launchButton || target === undefined) {
+      errorManagerInstance.info('Ignoring the misl URL parameter: it needs three values and the missile simulator');
+
+      return;
+    }
+
+    typeSelect.value = type;
+    attackerSelect.value = attacker;
+    targetSelect.value = target;
+    launchButton.click();
 
     ServiceLocator.getUiManager().toast(t7e('urlManager.missileLaunched'), ToastMsgType.normal, false);
   }

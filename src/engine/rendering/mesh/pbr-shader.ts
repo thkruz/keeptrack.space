@@ -13,6 +13,7 @@ uniform sampler2D uPbrNormal;
 uniform sampler2D uPbrAO;
 const float PI = 3.14159265359;
 const float SUN_IRRADIANCE = 3.5;
+const float ECLIPSE_FILL = 0.07;
 vec3 srgbToLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -72,6 +73,9 @@ vec3 shadePbr(vec3 base) {
   color += ao * earthLight * ((1.0 - metal) * base * earthDiffuse + fresnel(nv, f0) * earthReflection * (1.0 - 0.55 * rough));
   // Small readability floor; kept separate from the directional Sun/eclipsing term.
   color += ao * base * (1.0 - metal) * 0.025;
+  // In eclipse, a stronger fill keeps the model readable, as the OBJ shader does. It includes metals, which have
+  // nothing else to reflect there, and leans slightly toward the Sun side so the shape still shows.
+  color += ao * base * ECLIPSE_FILL * (0.75 + 0.25 * nl) * (1.0 - clamp(vInSun, 0.0, 1.0));
   // Filmic highlight compression, then output encoding. All lighting above is linear.
   color = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
   return linearToSrgb(color);

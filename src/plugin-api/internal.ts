@@ -27,6 +27,8 @@
 export { CatalogLoader } from '@app/app/data/catalog-loader';
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
+/** Controller menus, tool wheel and panel control; the gamepad plugin creates it and feeds it button presses. */
+export { ControllerPanel } from '@app/app/ui/controller/controller-panel';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 export { SatSelection } from '@app/app/ui/sat-selection';

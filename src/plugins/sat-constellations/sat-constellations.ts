@@ -371,6 +371,17 @@ export class SatConstellations extends KeepTrackPlugin {
 
   // ── Private: Constellation Selection ────────────────────────────────
 
+  /** Resolve members without opening the desktop table, changing the search or deselecting a satellite. */
+  getMemberIds(groupName: string): readonly number[] {
+    const groups = getGroups();
+
+    if (!groups.groupList[groupName]) {
+      this.createConstellationGroup_(groupName);
+    }
+
+    return groups.groupList[groupName]?.ids ?? [];
+  }
+
   private constellationMenuClick_(groupName: string, skipCloseMenus = false): void {
     const groupManagerInstance = getGroups();
 

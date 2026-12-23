@@ -181,7 +181,7 @@ function upperOrEmpty_(value: string | undefined): string {
  * Run a regular (text) search over the catalog, returning at most
  * {@link settingsManager.searchLimit} results plus the total number found.
  */
-export function runRegularSearch(searchString: string): { results: SearchResult[]; totalFound: number } {
+export function runRegularSearch(searchString: string, remember = true): { results: SearchResult[]; totalFound: number } {
   const state: RegularSearchState = {
     normal: [],
     boosted: [],
@@ -200,7 +200,9 @@ export function runRegularSearch(searchString: string): { results: SearchResult[
   const searchList = searchString.split(/,/u);
 
   // Update last search with the most recent search results
-  settingsManager.lastSearch = searchList;
+  if (remember) {
+    settingsManager.lastSearch = searchList;
+  }
 
   // Initialize search results
   const satData = getSearchableObjects();
@@ -541,7 +543,7 @@ function isSearchableType(obj: BaseObject): boolean {
 }
 
 /** Run the fast numeric (NORAD-only) search path. */
-export function runNumOnlySearch(searchString: string): { results: SearchResult[]; totalFound: number } {
+export function runNumOnlySearch(searchString: string, remember = true): { results: SearchResult[]; totalFound: number } {
   const state: NumSearchState = { results: [], totalFound: 0, limit: settingsManager.searchLimit, seenIds: new Set<number>() };
 
   // Split string into array using comma
@@ -551,7 +553,9 @@ export function runNumOnlySearch(searchString: string): { results: SearchResult[
   searchList = searchList.sort((a, b) => Number.parseInt(a) - Number.parseInt(b));
 
   // Update last search with the most recent search results
-  settingsManager.lastSearch = searchList;
+  if (remember) {
+    settingsManager.lastSearch = searchList;
+  }
 
   // Skip sats with no catalog number (briefly possible after a reload).
   const satData = (getSearchableObjects(true) as Satellite[])

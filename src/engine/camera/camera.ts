@@ -696,6 +696,8 @@ export class Camera {
     if (zoom > 1 || zoom < 0) {
       throw new Error('Invalid Zoom Value');
     }
+    // updateZoom_ cancels any target that disagrees with the last zoom direction that was asked for.
+    this.state.isZoomIn = zoom < this.state.zoomLevel;
     this.state.zoomTarget = zoom;
   }
 

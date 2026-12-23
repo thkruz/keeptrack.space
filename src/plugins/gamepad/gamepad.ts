@@ -160,7 +160,7 @@ export class GamepadPlugin {
     const isLimited = settingsManager.isLimitedGamepadControls;
 
     if (!this.active_ && !isLimited) {
-      this.panel_.show();
+      this.panel_.show(controller.id);
     }
     this.active_ = true;
     if (!isLimited) {
@@ -228,7 +228,7 @@ export class GamepadPlugin {
       const previous = this.buttonsPressed_[i] ?? false;
 
       this.buttonsPressed_[i] = down;
-      if (down && (i >= 12 || (!isLimited && this.panel_.inTimeline && (i === LT || i === RT)))) {
+      if (down && i >= 12) {
         direction = i;
       } else if (isLimited || i === LT || i === RT) {
         // Limited controls keep only the D-pad; the triggers are read as analog values.
@@ -254,7 +254,7 @@ export class GamepadPlugin {
     this.updateDirection_(direction, now, isLimited);
   }
 
-  /** Hold LB for the tool wheel and let go to open the aimed tool. A tap keeps its old meaning. */
+  /** Hold LB for the wheel and let go to choose the aimed item. A tap keeps its old meaning. */
   private updateWheelButton_(down: boolean, previous: boolean, now: number): void {
     if (this.panel_.isWheelOpen) {
       if (this.isWheelHeld_ ? !down : down && !previous) {
@@ -333,6 +333,7 @@ export class GamepadPlugin {
     }
     this.updateVerticalSpeed_(motion);
     this.updateLeftStick_(motion);
+    this.updateLook_(motion);
   }
 
   private updateVerticalSpeed_(motion: CameraMotionFrame): void {
@@ -364,14 +365,11 @@ export class GamepadPlugin {
       case CameraType.FIXED_TO_EARTH:
       case CameraType.FIXED_TO_SAT_LVLH:
       case CameraType.FIXED_TO_SAT_ECI:
-      case CameraType.SATELLITE_FIRST_PERSON:
         // A changed rate releases the satellite snap and auto-pan (input source bookkeeping)
         motion.pitchRate -= (y ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
         motion.yawRate += (x ** 3 / 200) * dt * settingsManager.cameraMovementSpeed;
         break;
       case CameraType.FPS:
-      case CameraType.PLANETARIUM:
-      case CameraType.ASTRONOMY:
         if (y !== 0) {
           motion.forwardSpeed = -(y ** 3) * dt;
         }
@@ -381,6 +379,24 @@ export class GamepadPlugin {
         break;
       default:
         break;
+    }
+  }
+
+  /** Views from a point have nothing to aim at, so the right stick turns the view; the left one does too unless it flies. */
+  private updateLook_(motion: CameraMotionFrame): void {
+    const isFlying = motion.cameraType === CameraType.FPS;
+
+    if (!isFlying && ![CameraType.PLANETARIUM, CameraType.ASTRONOMY, CameraType.SATELLITE_FIRST_PERSON].includes(motion.cameraType)) {
+      return;
+    }
+    const [rx, ry] = this.stick_(2);
+    const [lx, ly] = isFlying ? [0, 0] : this.stick_(0);
+    const rate = (motion.dtMs * settingsManager.cameraMovementSpeed) / 200;
+
+    if (rx || ry || lx || ly) {
+      // Push right to look right and up to look up: the opposite sign of orbiting around a target.
+      motion.pitchRate += (ry ** 3 + ly ** 3) * rate;
+      motion.yawRate -= (rx ** 3 + lx ** 3) * rate;
     }
   }
 

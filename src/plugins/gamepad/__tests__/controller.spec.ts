@@ -2,22 +2,22 @@ import { expect, test } from '@test/e2e/coverage';
 import { isProBuild } from '@test/e2e/keeptrack-fixtures';
 
 type PadWindow = Window & {
-  settingsManager: { theme: string; centerBody: string; isDrawCloudsMap: boolean; isDrawBumpMap: boolean };
+  settingsManager: { centerBody: string; isDrawCloudsMap: boolean; isDrawBumpMap: boolean };
   padButton: (button: number, hold: number) => Promise<void>;
   padSet: (button: number, isDown: boolean, axes: number[]) => Promise<void>;
   keepTrack: {
     api: {
       getGroupsManager(): { selectedGroup?: { ids: number[] } };
       getColorSchemeManager(): { currentColorScheme: { id: string } };
-      getTimeManager(): { propRate: number; simulationTimeObj: Date; staticOffset: number };
-      getMainCamera(): { cameraType: number; state: { camDistBuffer: number; camZoomSnappedOnSat: boolean } };
-      getPluginByName(name: string): { selectedSat: number; watchlistList: { id: number }[] };
+      getTimeManager(): { propRate: number; staticOffset: number };
+      getMainCamera(): { cameraType: number };
+      getPluginByName(name: string): { selectedSat: number };
       getCatalogManager(): { sccNum2Id(scc: string): number };
     };
   };
 };
 
-async function launch(page: import('@playwright/test').Page) {
+async function launch(page: import('@playwright/test').Page, padId = 'Test pad') {
   test.setTimeout(120000);
   const errors: string[] = [];
 
@@ -27,13 +27,13 @@ async function launch(page: import('@playwright/test').Page) {
   await page.route('**/v4/sats/brief*', (route) => route.fulfill({ status: 429, json: { error: 'Rate limited' }, headers: { 'access-control-allow-origin': '*' } }));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start-app-btn')).toBeVisible({ timeout: 60000 });
-  await page.evaluate(() => {
+  await page.evaluate((id) => {
     const pad = {
       index: 2,
       mapping: 'standard',
       connected: true,
       axes: [0, 0, 0, 0],
-      id: 'Test pad',
+      id,
       buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false, touched: false })),
     };
     let polls = 0;
@@ -69,26 +69,28 @@ async function launch(page: import('@playwright/test').Page) {
         }
       }
     };
-  });
+  }, padId);
   const press = (key: number, hold = 0) => page.evaluate(([button, ms]) => (window as unknown as PadWindow).padButton(button, ms), [key, hold]);
   const setPad = (button: number, isDown: boolean, axes = [0, 0, 0, 0]) =>
     page.evaluate(([b, down, sticks]) => (window as unknown as PadWindow).padSet(b, down, sticks), [button, isDown, axes] as [number, boolean, number[]]);
   const selected = page.locator('#kt-gamepad .gp-selected');
   const state = () =>
     page.evaluate(() => {
-      const api = (window as unknown as PadWindow).keepTrack.api;
-      const tm = api.getTimeManager();
-      const iss = api.getCatalogManager().sccNum2Id('25544');
+      const w = window as unknown as PadWindow;
+      const { api } = w.keepTrack;
+      const clock = api.getTimeManager();
 
       return {
-        tracking: api.getPluginByName('SelectSatManager').selectedSat === iss,
+        selected: api.getPluginByName('SelectSatManager').selectedSat,
+        iss: api.getCatalogManager().sccNum2Id('25544'),
         camera: api.getMainCamera().cameraType,
-        distance: api.getMainCamera().state.camDistBuffer,
-        snapped: api.getMainCamera().state.camZoomSnappedOnSat,
-        watched: api.getPluginByName('WatchlistPlugin').watchlistList.some(({ id }) => id === iss),
-        rate: tm.propRate,
-        time: tm.simulationTimeObj.getTime(),
-        offset: tm.staticOffset,
+        body: w.settingsManager.centerBody,
+        group: api.getGroupsManager().selectedGroup?.ids ?? [],
+        scheme: api.getColorSchemeManager().currentColorScheme.id,
+        clouds: w.settingsManager.isDrawCloudsMap,
+        bump: w.settingsManager.isDrawBumpMap,
+        rate: clock.propRate,
+        offset: clock.staticOffset,
       };
     });
 
@@ -129,89 +131,57 @@ async function launch(page: import('@playwright/test').Page) {
     await press(0);
   };
 
-  return { press, setPad, state, title, items, choose, selected, errors };
+  const aim = (slot: number) => [Math.sin((slot * Math.PI) / 4), -Math.cos((slot * Math.PI) / 4)];
+  /** Hold LB, point both sticks, let them return to center, let go. */
+  const wheel = async (category: number, item: number) => {
+    await setPad(4, true);
+    await page.waitForTimeout(300);
+    await setPad(4, true, [...aim(category), ...aim(item)]);
+    await setPad(4, true);
+    await setPad(4, false);
+  };
+  const icons = () => page.locator('#kt-gamepad .gp-hint svg').evaluateAll((all) => all.map((icon) => (icon as SVGElement).dataset.key));
+
+  return { press, setPad, wheel, icons, state, title, items, choose, selected, errors };
 }
 
-const menu = [
-  'Find satellites',
-  /Watchlist/u,
-  'Satellite groups',
-  'Simulation time',
-  'Camera & views',
-  'Map layers',
-  'Colors & appearance',
-  'Catalog filters',
-  'Observer & passes',
-  'Explore',
-  'Tool wheel',
-  'Virtual cursor',
-  /^LB opens tools/u,
-];
+/** Camera types as the visitor sees them. */
+const VIEW = { orbit: 1, follow: 3, ride: 4, eye: 6, stand: 7, fly: 9 };
 
-test('Xbox only from a fresh launch through tracking and time controls', async ({ page }) => {
-  const { press, state, title, items, choose, selected, errors } = await launch(page);
-  const earth = (await state()).camera;
+test('Controller camera views, with the D-pad and with the wheel', async ({ page }) => {
+  const { press, wheel, icons, state, errors } = await launch(page);
+  const isPro = await isProBuild(page);
+  const camera = async () => (await state()).camera;
+  const views = [VIEW.follow, VIEW.ride, VIEW.eye, ...(isPro ? [VIEW.stand] : []), VIEW.fly, VIEW.orbit];
 
-  await press(2);
-  await expect(title).toHaveText('Globe actions');
-  await expect(items).toHaveText([/Earth rotation/u, 'Reset camera orientation', 'Center aiming ring']);
-  await press(13);
-  await press(0);
-  await expect(page.locator('#kt-gamepad')).toHaveAttribute('data-screen', 'globe');
-  await press(9);
-  await expect(title).toHaveText('Side menu');
-  await expect(items).toHaveText(menu);
-  const drawer = page.locator('#plugin-drawer');
-
-  await expect(drawer).toBeHidden();
-  await choose(/^Map layers$/u);
-  await expect(title).toHaveText('Map layers');
-  await expect(items).toHaveCount((await isProBuild(page)) ? 6 : 5);
-  const checkToggle = async (key: string) => {
-    const read = () =>
-      page.evaluate((field) => {
-        const settings = (window as unknown as { settingsManager: Record<string, boolean> & { filter: Record<string, boolean> } }).settingsManager;
-
-        return field.startsWith('isDraw') ? settings[field] : settings.filter[field];
-      }, key);
-    const before = await read();
-
-    expect(typeof before, key).toBe('boolean');
-    await press(0);
-    expect(await read(), key).toBe(!before);
-    await expect(selected).toContainText(before ? 'Off' : 'On');
-    await press(0);
-    expect(await read(), key).toBe(before);
-    await press(13);
-  };
-
-  await checkToggle('isDrawGraticule');
-  await checkToggle('isDrawNightAsDay');
-  await checkToggle('isDrawCloudsMap');
-  await checkToggle('isDrawPoliticalMap');
-  await checkToggle('isDrawPoliticalLabels');
-  if (await isProBuild(page)) {
-    await expect(selected).toContainText('Star constellations');
-    const original = await selected.innerText();
-
-    await press(0);
-    await expect(selected).not.toHaveText(original);
-    await press(0);
-    await expect(selected).toHaveText(original);
+  expect(await camera()).toBe(VIEW.orbit);
+  for (const view of views) {
+    // biome-ignore lint/performance/noAwaitInLoops: Each press starts from the view before it.
+    await press(15);
+    await expect.poll(camera).toBe(view);
   }
+  await wheel(0, 5);
+  await expect.poll(camera).toBe(VIEW.fly);
+  // Free flight has its own prompts: stick, stick, triggers.
+  expect((await icons()).slice(0, 4)).toEqual(['leftStick', 'rightStick', 'lt', 'rt']);
   await press(1);
-  await expect(selected).toHaveText('Map layers');
-  await choose(/^Catalog filters$/u);
-  await expect(title).toHaveText('Catalog filters');
-  await checkToggle('debris');
-  await checkToggle('rocketBodies');
-  await checkToggle('starlinkSatellites');
-  await checkToggle('lEOSatellites');
-  await checkToggle('mEOSatellites');
-  await checkToggle('gEOSatellites');
-  await checkToggle('hEOSatellites');
+  await expect.poll(camera).toBe(VIEW.follow);
   await press(1);
-  await press(1);
+  await expect.poll(camera).toBe(VIEW.orbit);
+  expect((await state()).selected).toBe(-1);
+  expect(errors).toEqual([]);
+});
+
+test('Controller satellites, search, groups and planets', async ({ page }) => {
+  const { press, wheel, state, title, selected, choose, errors } = await launch(page);
+
+  await wheel(1, 0);
+  let now = await state();
+
+  expect(now.selected).toBe(now.iss);
+  expect(now.camera).toBe(VIEW.follow);
+  await press(5);
+  expect((await state()).selected).not.toBe(now.iss);
 
   await press(3);
   await expect(selected).toHaveText('1');
@@ -220,306 +190,74 @@ test('Xbox only from a fresh launch through tracking and time controls', async (
     // biome-ignore lint/performance/noAwaitInLoops: A controller types one key at a time.
     await press(button);
   }
-  await expect(selected).toContainText('25544');
+  await expect(selected).toContainText('ISS');
   await press(0);
-  await expect(page.locator('#sat-infobox')).toContainText('ISS');
-  expect((await state()).tracking).toBe(true);
-  expect((await state()).camera).not.toBe(earth);
-  await press(11);
-  const details = page.locator('#sat-infobox');
-  const scroll = () => details.evaluate((box) => box.scrollTop);
-  const initial = await scroll();
+  expect((await state()).selected).toBe(now.iss);
 
+  await press(9);
+  await choose(/^Groups$/u);
+  await expect(title).toHaveText('Groups');
+  await choose(/^GPS$/u);
+  now = await state();
+  expect(now.group.length).toBeGreaterThan(10);
   await press(5);
-  await expect.poll(scroll).toBeGreaterThan(initial);
-  await press(4);
+  now = await state();
+  expect(now.group).toContain(now.selected);
   await press(1);
-  if (await page.locator('#access-timeline-main').isVisible()) {
-    await press(10);
-    await expect(page.locator('#access-timeline')).toHaveClass(/access-timeline--expanded/u);
-    const active = page.locator('.access-timeline__mode-btn--active');
-    const mode = await active.innerText();
+  await press(1);
+  expect((await state()).group).toEqual([]);
 
-    await press(2);
-    await expect(active).not.toHaveText(mode);
-    await press(2);
-    await press(8);
-    const before = await state();
+  await wheel(2, 2);
+  await expect.poll(async () => (await state()).body).toBe('Mars');
+  await press(1);
+  await expect.poll(async () => (await state()).body).toBe('Earth');
+  expect(errors).toEqual([]);
+});
 
-    await press(7);
-    expect((await state()).time).toBe(before.time + 60000);
-    await press(8, 700);
-    await press(1);
-    await expect(page.locator('.gp-timeline-focus')).toHaveCount(0);
-    await expect(page.locator('#access-timeline')).not.toHaveClass(/access-timeline--expanded/u);
-  }
-  const distance = (await state()).distance;
+test('Controller looks, layers, time and Start over', async ({ page }) => {
+  const { press, wheel, state, choose, selected, errors } = await launch(page);
+  const { selected: _none, ...before } = await state();
 
-  await press(6, 200);
-  expect((await state()).distance).toBeGreaterThan(distance);
-  expect((await state()).snapped).toBe(true);
+  await wheel(6, 1);
+  expect((await state()).scheme).toBe('CountryColorScheme');
+  await wheel(4, 3);
+  expect(await state()).toMatchObject({ clouds: false, bump: false });
+  await press(9);
+  await choose(/^Layers$/u);
+  await choose(/^Clouds$/u);
+  expect((await state()).clouds).toBe(true);
+  await expect(selected).toHaveAttribute('data-state', 'On');
+  await press(9);
+
+  await press(12);
+  expect((await state()).rate).toBe(10);
   await press(8);
-  const paused = await state();
-
-  expect(paused.rate).toBe(0);
-  await press(15);
-  expect((await state()).time).toBe(paused.time + 60000);
-  await press(14);
-  expect((await state()).time).toBe(paused.time);
+  expect((await state()).rate).toBe(0);
   await press(8, 700);
   expect(await state()).toMatchObject({ rate: 1, offset: 0 });
   await press(2);
-  await expect(title).toContainText('ISS');
-  await expect(items).toHaveText([/watchlist/u, 'Isolate satellite', 'Follow satellite', 'Scroll details', 'Deselect']);
-  if (!(await isProBuild(page))) {
-    await expect(selected).toHaveText('Add to watchlist');
-    await press(0);
-    await expect(selected).toHaveText('Remove from watchlist');
-    expect((await state()).watched).toBe(true);
-    await press(1);
-    await press(1);
-    await press(9);
-    await press(13);
-    await press(0);
-    await expect(selected).toContainText('25544');
-    await press(0);
-    expect((await state()).tracking).toBe(true);
-    await press(2);
-    await press(0);
-    expect((await state()).watched).toBe(false);
-  } else {
-    await expect(page.locator('.gp-list')).toContainText('Sign in');
-    expect((await state()).watched).toBe(false);
-  }
-  await press(9);
-  await press(9);
-  await expect(title).toHaveText('Side menu');
-  await expect(items).toHaveText(menu);
-  await choose(/^Camera & views$/u);
-  await expect(title).toHaveText('Camera & views');
-  await expect(items).toHaveCount(5);
-  const originalCamera = (await state()).camera;
+  expect((await state()).selected).toBeGreaterThanOrEqual(0);
 
-  if ((await selected.textContent())?.includes('Active')) {
-    await press(13);
-  }
-  await press(0);
-  expect((await state()).camera).not.toBe(originalCamera);
-  expect((await state()).tracking).toBe(true);
   await press(9);
-  await choose(/^Simulation time$/u);
-  await press(13);
-  await press(13);
-  await press(0);
-  await press(0);
-  expect((await state()).rate).toBe(-1);
-  await press(12);
-  await press(0);
-  expect((await state()).rate).toBe(1);
-  await press(9);
-  await press(9, 700);
-  await expect(page.locator('#kt-gamepad')).toHaveAttribute('data-screen', 'cursor');
-  // Move the pointer using the simulated stick and activate a real DOM control.
-  await page.evaluate(async () => {
-    const axes = navigator.getGamepads()[2]!.axes as number[];
-    const pointer = document.querySelector<HTMLElement>('.gp-pointer')!;
-    const before = pointer.getBoundingClientRect().x;
-
-    axes[2] = 0.7;
-    for (let frame = 0; frame < 6; frame++) {
-      // biome-ignore lint/performance/noAwaitInLoops: Sample consecutive animation frames.
-      await new Promise(requestAnimationFrame);
-    }
-    axes[2] = 0;
-    const rect = pointer.getBoundingClientRect();
-
-    if (rect.x <= before) {
-      throw new Error('The right stick did not move the cursor');
-    }
-    const button = document.createElement('button');
-
-    button.id = 'test-cursor-button';
-    Object.assign(button.style, { position: 'fixed', zIndex: '2147483645', top: `${rect.top}px`, left: `${rect.left}px`, width: '40px', height: '40px' });
-    button.onclick = () => button.remove();
-    document.body.append(button);
-  });
-  await expect(page.locator('#test-cursor-button')).toBeVisible();
-  await press(0);
-  await expect(page.locator('#test-cursor-button')).toHaveCount(0);
-  await press(1);
-  await expect(page.locator('#kt-gamepad')).toHaveAttribute('data-screen', 'globe');
-  await press(3);
-  await press(12);
-  await expect(selected).toHaveText('ISS');
-  await press(0);
-  await expect(selected).toContainText('25544');
-  await page.evaluate(() => {
-    const pad = navigator.getGamepads()[2];
-
-    window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: pad }));
-    window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
-  });
-  await expect(page.locator('#kt-gamepad')).toBeHidden();
-  await expect(drawer).toBeVisible();
-  await press(9);
-  await expect(selected).toHaveText('Find satellites');
+  await choose(/^Start over$/u);
+  await expect.poll(state).toMatchObject({ ...before, selected: -1 });
   expect(errors).toEqual([]);
 });
 
-test('Controller satellite groups, isolation and first person', async ({ page }) => {
-  const { press, state, title, choose, selected, errors } = await launch(page);
-
-  await press(9);
-  await choose(/^Satellite groups$/u);
-  await choose(/GPS/iu);
-  await expect(title).toContainText('GPS');
-  await expect(selected).not.toContainText('No matches');
-  await press(0);
-  const selection = () =>
-    page.evaluate(() => {
-      const api = (window as unknown as PadWindow).keepTrack.api;
-
-      return api.getPluginByName('SelectSatManager').selectedSat;
-    });
-  const first = await selection();
-
-  expect(first).toBeGreaterThanOrEqual(0);
-  await press(5);
-  expect(await selection()).not.toBe(first);
-  await press(4);
-  expect(await selection()).toBe(first);
-  const group = () => page.evaluate(() => (window as unknown as PadWindow).keepTrack.api.getGroupsManager().selectedGroup?.ids ?? []);
-
-  await press(2);
-  await choose(/^Isolate satellite$/u);
-  expect(await group()).toEqual([first]);
-  await press(1);
-  expect(await group()).toEqual([]);
-  expect(await selection()).toBe(first);
-  const before = (await state()).camera;
-
-  await press(9);
-  await choose(/^Camera & views$/u);
-  await choose(/^First person/u);
-  expect((await state()).camera).toBe(6);
-  await press(1);
-  expect((await state()).camera).toBe(before);
-  expect(await selection()).toBe(first);
-  expect(errors).toEqual([]);
-});
-
-test('Controller appearance, themes and Earth presets', async ({ page }) => {
-  const { press, choose, errors } = await launch(page);
-  const look = () =>
-    page.evaluate(() => {
-      const w = window as unknown as PadWindow;
-
-      return {
-        scheme: w.keepTrack.api.getColorSchemeManager().currentColorScheme.id,
-        theme: w.settingsManager.theme,
-        clouds: w.settingsManager.isDrawCloudsMap,
-        bump: w.settingsManager.isDrawBumpMap,
-      };
-    });
-  const before = await look();
-
-  await press(9);
-  await choose(/^Colors & appearance$/u);
-  await choose(/^Satellite colors$/u);
-  await choose(/Country/iu);
-  expect((await look()).scheme).toBe('CountryColorScheme');
-  await choose(/Restore original colors/u);
-  await press(1);
-  await choose(/^Interface theme$/u);
-  await choose(/contrast/iu);
-  expect((await look()).theme).toBe('high-contrast');
-  await choose(/night vision/iu);
-  expect((await look()).theme).toBe('night-vision');
-  await choose(/Restore original theme/u);
-  await press(1);
-  await choose(/^Earth presets$/u);
-  await choose(/Engineering/iu);
-  expect(await look()).toMatchObject({ clouds: false, bump: false });
-  await press(9);
-  await press(9);
-  await choose(/^Map layers$/u);
-  await choose(/^Clouds.*Off/u);
-  expect((await look()).clouds).toBe(true);
-  await press(1);
-  await choose(/^Colors & appearance$/u);
-  await choose(/^Earth presets$/u);
-  await choose(/Restore original Earth/u);
-  expect(await look()).toEqual(before);
-  expect(errors).toEqual([]);
-});
-
-test('Controller Explore and observer workflow', async ({ page }) => {
-  const { press, choose, title, selected, errors } = await launch(page);
-  const body = () => page.evaluate(() => (window as unknown as PadWindow).settingsManager.centerBody);
-  const earth = await body();
-
-  await press(9);
-  await choose(/^Explore$/u);
-  await choose(/Mars/iu);
-  expect(await body()).not.toBe(earth);
-  await press(1);
-  expect(await body()).toBe(earth);
-  await press(3);
-  await press(12);
-  await press(0);
-  await press(0);
-  await press(9);
-  await choose(/^Observer & passes$/u);
-  await choose(/^Choose observer$/u);
-  await press(0);
-  await expect(title).toContainText('Observer');
-  await choose(/Next passes/u);
-  await expect(title).toContainText('UTC');
-  await expect(selected).toHaveText(/No passes|\d{4}-\d{2}-\d{2}/u);
-  expect(errors).toEqual([]);
-});
-
-test('the LB wheel opens Sensors tools and their panels work from the pad', async ({ page }) => {
-  const { press, setPad, errors } = await launch(page);
+test('Controller mode hides analysis until the mouse moves, and draws the connected pad', async ({ page }) => {
+  const { press, title, items, errors } = await launch(page, 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)');
   const root = page.locator('#kt-gamepad');
-  const hint = root.locator('.gp-hint');
-  const wheels = root.locator('.gp-wheels');
-  const tool = root.locator('.gp-hub').nth(1);
-  const SENSORS = [1, 0];
-  const aim = async (x: number, y: number) => {
-    await setPad(4, true);
-    await expect(wheels).toBeVisible();
-    await setPad(4, true, [...SENSORS, x, y]);
-    await setPad(4, true);
-  };
 
-  // Look Angles needs a sensor: it stays in place and says so.
-  await aim(1, 0);
-  await expect(tool).toContainText('Look Angles');
-  await expect(tool).toContainText(/sensor/iu);
-  await press(1);
-  await expect(wheels).toBeHidden();
-  await setPad(4, false);
-  await expect(root).toHaveAttribute('data-screen', 'globe');
-
-  await aim(0, -1);
-  await setPad(4, false);
-  await expect(root).toHaveAttribute('data-screen', 'tool');
-  await expect(page.locator('#sensor-list-menu')).toBeVisible();
-  await expect(hint).toContainText('Eglin AFB');
-  await press(13);
-  await expect(hint).not.toContainText('Eglin AFB');
-  await press(12);
-  await press(0);
-  await expect(page.locator('#sensor-selected')).toContainText('Eglin');
-  await press(1);
-  await expect(root).toHaveAttribute('data-screen', 'globe');
-
-  // With a sensor chosen, Sensor Info opens.
-  await aim(0.7, -0.7);
-  await setPad(4, false);
-  await expect(page.locator('#sensor-info-menu')).toBeVisible();
-  await press(1);
-  await expect(root).toHaveAttribute('data-screen', 'globe');
+  await expect(root).toHaveAttribute('data-pad', 'playstation');
+  await expect(page.locator('#plugin-drawer')).toBeHidden();
+  await expect(page.locator('#status-bar')).toBeHidden();
+  await expect(page.locator('#nav-top-right')).toBeHidden();
+  await press(9);
+  await expect(title).toHaveText('Menu');
+  await expect(items).toHaveText(['Find a satellite', 'Cameras', 'Satellites', 'Planets', 'Groups', 'Earth looks', 'Layers', 'Colors', 'Time', 'Wheel opens', 'Start over']);
+  await page.mouse.move(300, 300);
+  await page.mouse.move(340, 340);
+  await expect(root).toBeHidden();
+  await expect(page.locator('#nav-top-right')).toBeVisible();
   expect(errors).toEqual([]);
 });

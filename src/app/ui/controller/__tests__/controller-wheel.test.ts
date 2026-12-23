@@ -1,8 +1,5 @@
 import { ControllerWheel, WHEEL_SLOTS, wheelSlot } from '@app/app/ui/controller/controller-wheel';
-import * as drawer from '@app/app/ui/plugin-drawer-helpers';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const at = (degrees: number, length = 1): [number, number] => {
   const angle = (degrees * Math.PI) / 180;
@@ -31,80 +28,90 @@ describe('wheelSlot', () => {
 
 describe('ControllerWheel', () => {
   const choose = vi.fn();
-  const more = vi.fn();
   const closed = vi.fn();
   let wheel: ControllerWheel;
 
-  const items = (count: number, disabled = -1) =>
-    Array.from({ length: count }, (_, i) => ({ id: `tool-${i}`, label: `Tool ${i}`, imgSrc: '', order: i, isDisabled: i === disabled }));
+  const category = (id: string, count: number, unavailable = -1) => ({
+    id,
+    label: id,
+    icon: '',
+    items: Array.from({ length: count }, (_, i) => ({ id: `${id}-${i}`, label: `${id} ${i}`, reason: i === unavailable ? 'Not available here' : '', run: vi.fn() })),
+  });
 
-  const setUp = (count: number, disabled = -1) => {
-    vi.spyOn(drawer, 'collectDrawerItems').mockReturnValue({ menuGroups: { [`mode-${MenuMode.SENSORS}`]: { items: items(count, disabled) } } } as never);
-    vi.spyOn(drawer, 'drawerDisabledReasonText').mockReturnValue('Select a sensor first');
-    wheel = new ControllerWheel({ choose, more, closed });
-    wheel.open(document.body, true);
+  const open = (unavailable = -1) => wheel.open(document.body, [category('views', 6), category('planets', 8, unavailable)], true, 'xbox');
+  const setUp = (unavailable = -1) => {
+    wheel = new ControllerWheel({ choose, closed });
+    open(unavailable);
   };
   const text = () => document.querySelectorAll('.gp-hub')[1].textContent;
 
   beforeEach(() => {
-    setupStandardEnvironment();
     document.body.innerHTML = '';
     vi.clearAllMocks();
   });
-  afterEach(() => vi.restoreAllMocks());
 
-  it('opens the aimed tool after both sticks return to center', () => {
-    setUp(8);
-    wheel.aim(...at(90), ...at(135));
+  it('chooses the aimed item after both sticks return to center', () => {
+    setUp();
+    wheel.aim(...at(45), ...at(135));
     wheel.aim(0, 0, 0, 0);
     wheel.commit();
 
-    expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'tool-3' }));
+    expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'planets-3' }));
     expect(wheel.isOpen).toBe(false);
   });
 
-  it('closes without opening anything when no tool was aimed at', () => {
-    setUp(8);
+  it('keeps the right wheel closed until the left stick picks a category', () => {
+    setUp();
+    const items = document.querySelector('[data-wheel="items"]')!;
+
+    wheel.aim(0, 0, ...at(90));
+    wheel.press(13);
+    expect(items.classList).toContain('gp-closed');
+    wheel.aim(...at(45), 0, 0);
+    expect(items.classList).not.toContain('gp-closed');
+    expect(document.querySelectorAll('[data-wheel="categories"] .gp-slice.gp-aimed')).toHaveLength(1);
+    wheel.commit();
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('closes without choosing when nothing was aimed at', () => {
+    setUp();
     wheel.commit();
 
     expect(choose).not.toHaveBeenCalled();
     expect(wheel.isOpen).toBe(false);
   });
 
-  it('drops the aimed tool when the category changes', () => {
-    setUp(8);
-    wheel.aim(...at(90), ...at(0));
+  it('drops the aimed item when the category changes', () => {
+    setUp();
+    wheel.aim(...at(45), ...at(0));
     wheel.aim(0, 0, 0, 0);
-    wheel.aim(...at(135), 0, 0);
+    wheel.aim(...at(0), 0, 0);
     wheel.commit();
 
     expect(choose).not.toHaveBeenCalled();
   });
 
-  it('puts everything past seven tools behind More', () => {
-    setUp(9);
-    wheel.aim(...at(90), ...at(315));
+  it('keeps an unavailable item in its place, says why, and does not choose it', () => {
+    setUp(2);
+    wheel.aim(...at(45), ...at(90));
+    expect(text()).toContain('Not available here');
     wheel.commit();
 
     expect(choose).not.toHaveBeenCalled();
-    expect(more).toHaveBeenCalledOnce();
-  });
-
-  it('keeps an unavailable tool in its place and says why', () => {
-    setUp(8, 2);
-    wheel.aim(...at(90), ...at(90));
-
-    expect(text()).toContain('Select a sensor first');
   });
 
   it('works with the D-pad alone, and B leaves without choosing', () => {
-    setUp(8);
+    setUp();
+    wheel.press(15);
     wheel.press(13);
     wheel.press(0);
-    expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'tool-0' }));
+    expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'views-0' }));
 
     choose.mockClear();
-    wheel.open(document.body, true);
+    open();
+    wheel.press(15);
     wheel.press(13);
     wheel.press(1);
     expect(choose).not.toHaveBeenCalled();

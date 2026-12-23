@@ -1,39 +1,22 @@
-import { collectDrawerItems, type DrawerItemData, drawerDisabledReasonText } from '@app/app/ui/plugin-drawer-helpers';
-import { MenuMode } from '@app/engine/core/interfaces';
-import { PluginRegistry } from '@app/engine/core/plugin-registry';
-
-export interface WheelTool {
-  /** Bottom icon id, the same id the plugin drawer opens. */
-  id: string;
-  label: string;
-  icon: string;
-  /** Why the tool cannot be used now; empty when it can. */
-  reason: string;
-}
-
-interface WheelCategory {
-  id: string;
-  label: string;
-  tools: WheelTool[];
-}
+import type { DemoCategory, DemoItem } from './controller-demo';
+import { type PadKind, type Prompt, renderPrompts } from './controller-glyphs';
 
 export const WHEEL_SLOTS = 8;
 const AIM_THRESHOLD = 0.5;
 /** Extra angle past a slot's edge before the aim moves to the next slot, so a shaky thumb does not flip between two. */
 const EDGE_HOLD = 0.14;
 const TURN = Math.PI * 2;
+/** Ring size, in the wheel's own units (the SVG viewBox and the CSS em). */
+const RADIUS = 13;
+const HOLE = 5.2;
 
-// Slot order never changes: position is what the player learns. Conjunctions share the Events slot.
-const CATEGORIES: { id: string; label: string; modes: MenuMode[] }[] = [
-  { id: 'favorites', label: 'Favorites', modes: [] },
-  { id: 'catalog', label: 'Catalog', modes: [MenuMode.CATALOG] },
-  { id: 'sensors', label: 'Sensors', modes: [MenuMode.SENSORS] },
-  { id: 'analysis', label: 'Analysis', modes: [MenuMode.ANALYSIS] },
-  { id: 'events', label: 'Events', modes: [MenuMode.EVENTS, MenuMode.CONJUNCTIONS] },
-  { id: 'display', label: 'Display', modes: [MenuMode.DISPLAY] },
-  { id: 'create', label: 'Create', modes: [MenuMode.CREATE] },
-  { id: 'tools', label: 'Tools', modes: [MenuMode.TOOLS] },
-];
+/** One slice of the ring between two radii, centered on its slot's direction. */
+function slicePath(slot: number, inner: number, outer: number): string {
+  const [from, to] = [slot - 0.5, slot + 0.5].map((edge) => (edge * TURN) / WHEEL_SLOTS);
+  const at = (angle: number, radius: number) => `${(Math.sin(angle) * radius).toFixed(3)} ${(-Math.cos(angle) * radius).toFixed(3)}`;
+
+  return `M${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}Z`;
+}
 
 /** Slot under a stick, 0 at the top and clockwise, or -1 while the stick is near its center. */
 export function wheelSlot(x: number, y: number, current = -1): number {
@@ -54,49 +37,19 @@ export function wheelSlot(x: number, y: number, current = -1): number {
   return Math.round(angle / width) % WHEEL_SLOTS;
 }
 
-const reason_ = (item: DrawerItemData): string => {
-  if (item.isDisabled) {
-    return drawerDisabledReasonText(item.id) || 'Not available right now';
-  }
-
-  return PluginRegistry.plugins.find((plugin) => plugin.bottomIconElementName === item.id)?.isGateOpen() === false ? 'Sign in to use this' : '';
-};
-
-const toTool_ = (item: DrawerItemData): WheelTool => ({
-  id: item.id,
-  label: item.label.replace(/\s+/gu, ' ').trim(),
-  icon: item.imgSrc,
-  reason: reason_(item),
-});
-
-export function wheelCategories(): WheelCategory[] {
-  const groups = collectDrawerItems().menuGroups;
-  const all = Object.values(groups).flatMap((group) => group.items);
-  // Pro draws the player's favorites into the drawer; read the same rows.
-  const favorites = Array.from(document.querySelectorAll<HTMLElement>('#plugin-drawer [data-favorite-plugin-id]'), (row) => row.dataset.favoritePluginId);
-
-  return CATEGORIES.map(({ id, label, modes }) => {
-    const items =
-      id === 'favorites'
-        ? favorites.flatMap((favorite) => all.find((item) => item.id === favorite) ?? [])
-        : modes.flatMap((mode) => [...(groups[`mode-${mode}`]?.items ?? [])].sort((a, b) => a.order - b.order));
-
-    return { id, label, tools: items.map(toTool_) };
-  });
-}
-
 interface WheelActions {
-  choose: (tool: WheelTool) => void;
-  more: (label: string, tools: WheelTool[]) => void;
+  choose: (item: DemoItem) => void;
   closed: () => void;
 }
 
-/** Two rings side by side: the left stick picks a category while the right stick picks a tool in it. */
+/** Two rings side by side. The left stick picks a category, which opens the right ring for the right stick. */
 export class ControllerWheel {
   private root_?: HTMLElement;
-  private categories_: WheelCategory[] = [];
-  private category_ = 2;
-  private tool_ = -1;
+  private categories_: DemoCategory[] = [];
+  /** -1 until the left stick picks one. The right ring stays closed until then. */
+  private category_ = -1;
+  private item_ = -1;
+  private kind_: PadKind = 'xbox';
   private isOpen_ = false;
   private isHeld_ = true;
 
@@ -106,11 +59,13 @@ export class ControllerWheel {
     return this.isOpen_;
   }
 
-  /** @param isHeld true when letting go of LB will open the aimed tool. */
-  open(parent: HTMLElement, isHeld: boolean): void {
+  /** @param isHeld true when letting go of LB will open the aimed item. */
+  open(parent: HTMLElement, categories: DemoCategory[], isHeld: boolean, kind: PadKind): void {
     this.root_ ??= this.build_(parent);
-    this.categories_ = wheelCategories();
-    this.tool_ = -1;
+    this.categories_ = categories;
+    this.kind_ = kind;
+    this.category_ = -1;
+    this.item_ = -1;
     this.isHeld_ = isHeld;
     this.isOpen_ = true;
     this.root_.hidden = false;
@@ -129,19 +84,19 @@ export class ControllerWheel {
   /** Both sticks, every frame. A centered stick keeps its last aim. */
   aim(lx: number, ly: number, rx: number, ry: number): void {
     const category = wheelSlot(lx, ly, this.category_);
-    const isNewCategory = category >= 0 && category !== this.category_;
+    const isNewCategory = category >= 0 && category !== this.category_ && category < this.categories_.length;
 
     if (isNewCategory) {
       this.category_ = category;
-      this.tool_ = -1;
+      this.item_ = -1;
     }
-    const tool = wheelSlot(rx, ry, this.tool_);
-    const isNewTool = tool >= 0 && tool !== this.tool_ && tool < this.slots_().length;
+    const item = wheelSlot(rx, ry, this.item_);
+    const isNewItem = item >= 0 && item !== this.item_ && item < this.slots_().length;
 
-    if (isNewTool) {
-      this.tool_ = tool;
+    if (isNewItem) {
+      this.item_ = item;
     }
-    if (isNewCategory || isNewTool) {
+    if (isNewCategory || isNewItem) {
       this.render_();
     }
   }
@@ -152,8 +107,11 @@ export class ControllerWheel {
     } else if (key === 1) {
       this.close();
     } else if (key === 14 || key === 15) {
-      this.category_ = (this.category_ + (key === 14 ? -1 : 1) + WHEEL_SLOTS) % WHEEL_SLOTS;
-      this.tool_ = -1;
+      const size = this.categories_.length;
+      const first = key === 14 ? size - 1 : 0;
+
+      this.category_ = this.category_ < 0 ? first : (this.category_ + (key === 14 ? -1 : 1) + size) % size;
+      this.item_ = -1;
       this.render_();
     } else if (key === 12 || key === 13) {
       const size = this.slots_().length;
@@ -161,29 +119,24 @@ export class ControllerWheel {
       if (size) {
         const first = key === 12 ? size - 1 : 0;
 
-        this.tool_ = this.tool_ < 0 ? first : (this.tool_ + (key === 12 ? -1 : 1) + size) % size;
+        this.item_ = this.item_ < 0 ? first : (this.item_ + (key === 12 ? -1 : 1) + size) % size;
         this.render_();
       }
     }
   }
 
-  /** Open the aimed tool, or just close when nothing is aimed. */
+  /** Choose the aimed item, or just close when nothing is aimed. An unavailable item does nothing. */
   commit(): void {
-    const category = this.categories_[this.category_];
-    const slot = this.slots_()[this.tool_];
+    const item = this.slots_()[this.item_];
 
     this.close();
-    if (slot === 'more') {
-      this.actions_.more(category.label, category.tools);
-    } else if (slot) {
-      this.actions_.choose(slot);
+    if (item && !item.reason) {
+      this.actions_.choose(item);
     }
   }
 
-  private slots_(): (WheelTool | 'more')[] {
-    const tools = this.categories_[this.category_]?.tools ?? [];
-
-    return tools.length > WHEEL_SLOTS ? [...tools.slice(0, WHEEL_SLOTS - 1), 'more'] : tools;
+  private slots_(): DemoItem[] {
+    return this.categories_[this.category_]?.items.slice(0, WHEEL_SLOTS) ?? [];
   }
 
   private build_(parent: HTMLElement): HTMLElement {
@@ -191,20 +144,36 @@ export class ControllerWheel {
 
     root.className = 'gp-wheels';
     root.hidden = true;
-    for (const name of ['categories', 'tools']) {
+    for (const name of ['categories', 'items']) {
       const wheel = document.createElement('div');
 
       wheel.className = 'gp-wheel';
       wheel.dataset.wheel = name;
-      wheel.innerHTML = '<div class="gp-hub"><b></b><span></span></div>';
-      for (let i = WHEEL_SLOTS - 1; i >= 0; i--) {
+      wheel.innerHTML = '<div class="gp-hub"><b></b><span></span><div></div></div>';
+      const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
+      ring.setAttribute('viewBox', `${-RADIUS - 0.5} ${-RADIUS - 0.5} ${RADIUS * 2 + 1} ${RADIUS * 2 + 1}`);
+      ring.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < WHEEL_SLOTS; i++) {
+        const slice = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+        slice.classList.add('gp-slice');
+        // The slice itself, and a band on its outer edge that marks the aim.
+        for (const d of [slicePath(i, HOLE, RADIUS), slicePath(i, RADIUS - 0.45, RADIUS)]) {
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+          path.setAttribute('d', d);
+          slice.append(path);
+        }
+        ring.append(slice);
         const slot = document.createElement('div');
 
         slot.className = 'gp-slot';
-        slot.innerHTML = '<img alt=""><span></span>';
+        slot.innerHTML = '<img alt=""><i></i><span></span>';
         slot.style.setProperty('--slot', String(i));
-        wheel.prepend(slot);
+        wheel.append(slot);
       }
+      wheel.prepend(ring);
       root.append(wheel);
     }
     parent.append(root);
@@ -214,54 +183,43 @@ export class ControllerWheel {
 
   private render_(): void {
     const category = this.categories_[this.category_];
-    const slots = this.slots_();
-    const slot = slots[this.tool_];
-    const open = this.isHeld_ ? 'Release LB to open' : 'A to open';
+    const items = this.slots_();
+    const item = items[this.item_];
+    const open: Prompt = this.isHeld_ ? ['lb', 'Let go'] : ['south', 'Choose'];
 
-    this.fill_('categories', this.category_, (i) => ({ label: this.categories_[i].label, isDim: !this.categories_[i].tools.length }), category.label, 'Left stick');
-    let name = category.tools.length ? 'Choose a tool' : 'Nothing here yet';
-    let note = category.tools.length ? 'Right stick' : '';
-
-    if (category.id === 'favorites' && !category.tools.length) {
-      note = 'Star tools in the desktop menu to add them';
-    }
-    if (slot === 'more') {
-      name = 'More…';
-      note = `All ${category.tools.length} tools. ${open}`;
-    } else if (slot) {
-      name = slot.label;
-      note = slot.reason || open;
-    }
-    this.fill_(
-      'tools',
-      this.tool_,
-      (i) => {
-        const tool = slots[i];
-
-        return tool === 'more' ? { label: 'More…' } : tool && { label: tool.label, icon: tool.icon, isDim: Boolean(tool.reason) };
-      },
-      name,
-      note
-    );
+    this.root_!.querySelector('[data-wheel="items"]')!.classList.toggle('gp-closed', !category);
+    this.fill_('categories', this.category_, (i) => this.categories_[i], category?.label ?? 'Pick one', ['leftStick', 'Turn']);
+    this.fill_('items', this.item_, (i) => items[i], item?.label ?? 'Pick one', item ? open : ['rightStick', 'Turn'], item?.reason);
   }
 
-  private fill_(wheel: string, selected: number, slotAt: (i: number) => { label: string; icon?: string; isDim?: boolean } | undefined, name: string, note: string): void {
+  private fill_(wheel: string, selected: number, slotAt: (i: number) => Partial<DemoItem> | undefined, name: string, prompt: Prompt, reason = ''): void {
     const root = this.root_!.querySelector<HTMLElement>(`[data-wheel="${wheel}"]`)!;
+
+    const slices = root.querySelectorAll('.gp-slice');
 
     root.querySelectorAll<HTMLElement>('.gp-slot').forEach((el, i) => {
       const slot = slotAt(i);
       const img = el.querySelector('img')!;
+      const swatch = el.querySelector('i')!;
 
-      el.classList.toggle('gp-empty', !slot);
-      el.classList.toggle('gp-dim', Boolean(slot?.isDim));
-      el.classList.toggle('gp-aimed', i === selected && Boolean(slot));
+      for (const part of [el, slices[i]]) {
+        part.classList.toggle('gp-empty', !slot);
+        part.classList.toggle('gp-dim', Boolean(slot?.reason));
+        part.classList.toggle('gp-aimed', i === selected && Boolean(slot));
+      }
+      el.classList.toggle('gp-on', Boolean(slot?.isActive));
       el.querySelector('span')!.textContent = slot?.label ?? '';
       img.hidden = !slot?.icon;
       if (slot?.icon && img.getAttribute('src') !== slot.icon) {
         img.src = slot.icon;
       }
+      swatch.hidden = !slot?.color;
+      swatch.style.background = slot?.color ?? '';
     });
+    const note = root.querySelector<HTMLElement>('.gp-hub span')!;
+
     root.querySelector('.gp-hub b')!.textContent = name;
-    root.querySelector('.gp-hub span')!.textContent = note;
+    note.textContent = reason;
+    renderPrompts(root.querySelector<HTMLElement>('.gp-hub div')!, reason ? [] : [[prompt]], this.kind_);
   }
 }

@@ -766,15 +766,16 @@ describe('Camera gates W7', () => {
         expect(Array.from(camera.state.fpsPos)).toEqual([0, 0, 0]);
       });
 
-      it('moves the FPS position for a world pan', () => {
+      it('a world pan drag to the right strafes right like D and a drag up moves forward like W', () => {
         camera.state.isWorldPan = true;
         camera.state.fpsYaw = 0 as never;
         camera.state.fpsPitch = 0 as never;
 
         cam.integratePan_(0);
 
-        // yaw 0: fpsPos[1] -= 0.5 * 4 (forward), fpsPos[0] -= 0.5 * 2 (side); pitch 0 leaves height alone
-        expect(camera.state.fpsPos[0]).toBeCloseTo(-1);
+        // panDif is start minus mouse: x = 2 is a drag left (strafe like A), y = 4 a drag up (forward like W).
+        // At yaw 0 the world shifts +x (camera goes left) and -y (camera goes forward); pitch 0 leaves height alone
+        expect(camera.state.fpsPos[0]).toBeCloseTo(1);
         expect(camera.state.fpsPos[1]).toBeCloseTo(-2);
         expect(camera.state.fpsPos[2]).toBeCloseTo(0);
         expect(camera.state.panCurrent.z).toBe(1);
@@ -790,8 +791,8 @@ describe('Camera gates W7', () => {
 
         const [sin, cos] = [0.5, Math.sqrt(3) / 2];
 
-        expect(camera.state.fpsPos[0]).toBeCloseTo(10 - (sin * 2 + cos * 1), 4);
-        expect(camera.state.fpsPos[1]).toBeCloseTo(20 - (cos * 2 - sin * 1), 4);
+        expect(camera.state.fpsPos[0]).toBeCloseTo(10 - (sin * 2 - cos * 1), 4);
+        expect(camera.state.fpsPos[1]).toBeCloseTo(20 - (cos * 2 + sin * 1), 4);
         expect(camera.state.fpsPos[2]).toBeCloseTo(30 + Math.SQRT1_2 * 2, 4);
       });
 

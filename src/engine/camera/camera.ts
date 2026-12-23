@@ -2331,7 +2331,8 @@ export class Camera {
     if (this.state.isWorldPan) {
       const step = panResetModifier * this.panMovementSpeed_;
 
-      this.moveFpsPos_(step * this.state.panDif.y, step * this.state.panDif.x);
+      // panDif is start minus mouse, so x is negated: a drag right strafes right and a drag up moves forward
+      this.moveFpsPos_(step * this.state.panDif.y, -step * this.state.panDif.x);
     }
     // If we are moving the screen then Z is always up and Y is not relevant
     if (this.state.isScreenPan || this.state.isPanReset) {

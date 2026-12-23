@@ -2,13 +2,25 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.3.0](https://github.com/thkruz/keeptrack.space/compare/v14.2.1...v14.3.0)
+
+- feat(gamepad): add a hands-on controller mode with two-stick wheels [`#1620`](https://github.com/thkruz/keeptrack.space/pull/1620)
+- fix(santa): :bug: count presents delivered through the Christmas flight [`#1619`](https://github.com/thkruz/keeptrack.space/pull/1619)
+- fix(rendering): :bug: keep detailed satellite models visible in Earth's shadow [`#1618`](https://github.com/thkruz/keeptrack.space/pull/1618)
+- feat(gamepad): :sparkles: add controller menus, the LB tool wheel and pad control of tool panels [`65d377b`](https://github.com/thkruz/keeptrack.space/commit/65d377b6684e77f0b81dc52bd091eb4953bf3609)
+- feat(gamepad): :sparkles: turn controller mode into a hands-on demo [`f56c595`](https://github.com/thkruz/keeptrack.space/commit/f56c59579f397553a27e499023a691d87aaab9e0)
+- test(plugin-api): :white_check_mark: record the controller panel export and wheel setting key [`4e746ee`](https://github.com/thkruz/keeptrack.space/commit/4e746eef8a1b7dc07bf6b6e4f20e231bf6793303)
+
 #### [v14.2.1](https://github.com/thkruz/keeptrack.space/compare/v14.2.0...v14.2.1)
+
+>  
 
 - Release v14.2.1 with Santa's running counts [`#1617`](https://github.com/thkruz/keeptrack.space/pull/1617)
 - chore(release): prepare 14.2.1 [`#1616`](https://github.com/thkruz/keeptrack.space/pull/1616)
 - fix(santa): hide ground site dots and count stops and cookies through the day [`#1615`](https://github.com/thkruz/keeptrack.space/pull/1615)
 - test(e2e): finish the camera turn before scene pictures and allow for timer rounding [`#1614`](https://github.com/thkruz/keeptrack.space/pull/1614)
 - chore: update plugins-pro for the detailed ISS model [`#1613`](https://github.com/thkruz/keeptrack.space/pull/1613)
+- chore(release): :bookmark: 14.2.1 [skip ci] [`d48d61e`](https://github.com/thkruz/keeptrack.space/commit/d48d61e7dfab18209a1849d79a73130f55872273)
 
 #### [v14.2.0](https://github.com/thkruz/keeptrack.space/compare/v14.1.0...v14.2.0)
 

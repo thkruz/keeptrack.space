@@ -1,6 +1,6 @@
 {
   "name": "keeptrack.space",
-  "version": "14.2.1",
+  "version": "14.3.0",
   "private": true,
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",

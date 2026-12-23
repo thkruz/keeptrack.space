@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.3.0](https://github.com/thkruz/keeptrack.space/compare/v14.2.1...v14.3.0)
 
+- Release v14.3.0 with controller mode and Santa's presents counter [`#1622`](https://github.com/thkruz/keeptrack.space/pull/1622)
+- chore(release): prepare 14.3.0 [`#1621`](https://github.com/thkruz/keeptrack.space/pull/1621)
 - feat(gamepad): add a hands-on controller mode with two-stick wheels [`#1620`](https://github.com/thkruz/keeptrack.space/pull/1620)
 - fix(santa): :bug: count presents delivered through the Christmas flight [`#1619`](https://github.com/thkruz/keeptrack.space/pull/1619)
 - fix(rendering): :bug: keep detailed satellite models visible in Earth's shadow [`#1618`](https://github.com/thkruz/keeptrack.space/pull/1618)

@@ -381,7 +381,6 @@
     "timeSetToRealTime": "Tempo impostato in tempo reale",
     "noValidFov": "Nessun campo visivo valido da disegnare! Non è possibile disegnare più sensori di spazio profondo contemporaneamente.",
     "colorSchemeChanged": "Schema colori cambiato in {scheme}",
-    "mobileFullVersionUnavailable": "La versione completa di KeepTrack non è disponibile sui dispositivi mobili. Usa un browser desktop per accedere alla versione completa.",
     "objectInsideEarth": "L'oggetto è all'interno della Terra!",
     "propagationRate": "Velocità di propagazione: {rate}x"
   },

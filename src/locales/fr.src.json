@@ -381,7 +381,6 @@
     "timeSetToRealTime": "Heure réglée sur le temps réel",
     "noValidFov": "Aucun champ de vision valide à afficher ! Impossible d'afficher plusieurs capteurs d'espace lointain à la fois.",
     "colorSchemeChanged": "Jeu de couleurs changé en {scheme}",
-    "mobileFullVersionUnavailable": "La version complète de KeepTrack n'est pas disponible sur les appareils mobiles. Veuillez utiliser un navigateur de bureau pour accéder à la version complète.",
     "objectInsideEarth": "L'objet est à l'intérieur de la Terre !",
     "propagationRate": "Vitesse de propagation : {rate}x"
   },

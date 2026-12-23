@@ -381,7 +381,6 @@
     "timeSetToRealTime": "時刻をリアルタイムに設定しました",
     "noValidFov": "描画できる有効な視野がありません。複数の深宇宙センサーを同時に描画することはできません。",
     "colorSchemeChanged": "配色を {scheme} に変更しました",
-    "mobileFullVersionUnavailable": "KeepTrack のフルバージョンはモバイル端末では利用できません。フルバージョンを使用するにはデスクトップブラウザをご利用ください。",
     "objectInsideEarth": "オブジェクトが地球の内部にあります！",
     "propagationRate": "伝搬速度: {rate}x"
   },

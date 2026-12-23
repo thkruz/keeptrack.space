@@ -350,9 +350,7 @@ describe('MobileManager logo settings (j2)', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('checkMobileMode on a phone keeps the logos on a wide root and shows no toast, because mobile mode is already on', () => {
-    // The "full version unavailable" toast needs isMobileModeEnabled to be false, but
-    // applyMobileCoreSettings_ sets it to true first, so that branch is unreachable from here.
+  it('checkMobileMode on a phone keeps the logos on a wide root and shows no toast (#640)', () => {
     const toast = vi.fn();
 
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as Any);

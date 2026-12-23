@@ -20,7 +20,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
-import { eciToFlatMapPosition } from '../utils/transforms';
+import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
 import { GraphicsStartup, recoveryUrl, rememberLowGraphics } from './graphics-startup';
@@ -103,6 +103,14 @@ export class WebGLRenderer {
     }
 
     const mainCamera = ServiceLocator.getMainCamera();
+
+    /*
+     * The flat map owns its orthographic projection. Replacing it with a perspective matrix here would
+     * leave the wrong one in place between frames, when pointer handlers project and unproject.
+     */
+    if (mainCamera.cameraType === CameraType.FLAT_MAP) {
+      return;
+    }
 
     mainCamera.projectionMatrix = Camera.calculatePMatrix(this.gl, mainCamera);
   }
@@ -526,6 +534,16 @@ export class WebGLRenderer {
     return isFlatMap ? isInsideViewport : isInsideViewport && pos.z >= 0 && pos.z <= 1;
   }
 
+  private static getGroundPosition_(obj: BaseObject): TemeVec3 | null {
+    const { lat, lon, alt } = obj as unknown as { lat?: number; lon?: number; alt?: number };
+
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      return null;
+    }
+
+    return llaDegToEciWgs84(lat, lon, alt ?? 0, ServiceLocator.getTimeManager().gmst);
+  }
+
   getScreenCoords(obj: BaseObject): {
     x: number;
     y: number;
@@ -540,7 +558,8 @@ export class WebGLRenderer {
 
     try {
       const objWithPos = obj as unknown as { position: TemeVec3 };
-      const pos = objWithPos.position;
+      // Sensors and other ground objects that the cruncher never positioned only know their geodetic location
+      const pos = objWithPos.position ?? WebGLRenderer.getGroundPosition_(obj);
 
       if (!pos) {
         throw new Error(`No Position for Sat ${obj.id}`);
@@ -549,13 +568,15 @@ export class WebGLRenderer {
       // We need to account for Scene.getInstance().worldShift and modify x, y, z accordingly
       // Work on local copies: writing the shift back into obj.position corrupts catalog objects
       // (it accumulates every call whenever worldShift is non-zero).
-      const worldShift = Scene.getInstance().worldShift;
+      // The flat-map shaders do not apply it
+      const isFlatMap = mainCamera.cameraType === CameraType.FLAT_MAP;
+      const worldShift = isFlatMap ? [0, 0, 0] : Scene.getInstance().worldShift;
       let px = (pos.x as number) + worldShift[0];
       let py = (pos.y as number) + worldShift[1];
       let pz = (pos.z as number) + worldShift[2];
 
       // In flat map mode, convert ECI to flat map coordinates (must match the shader)
-      if (mainCamera.cameraType === CameraType.FLAT_MAP) {
+      if (isFlatMap) {
         const eciDist = Math.sqrt(px * px + py * py + pz * pz);
 
         if (eciDist > 1e7) {
@@ -581,7 +602,7 @@ export class WebGLRenderer {
       // In flat map (ortho) mode the z check is meaningless: the ortho projection maps
       // the tiny positive z (altitude above the map plane) to a slightly negative NDC z,
       // which would always fail the z >= 0 test meant for perspective projections.
-      screenPos.error = !WebGLRenderer.isOnScreen_(screenPos, mainCamera.cameraType === CameraType.FLAT_MAP);
+      screenPos.error = !WebGLRenderer.isOnScreen_(screenPos, isFlatMap);
     } catch {
       screenPos.error = true;
     }

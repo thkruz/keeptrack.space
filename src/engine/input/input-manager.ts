@@ -4,7 +4,7 @@ import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
-import { Degrees, Kilometers, Milliseconds, rayEllipsoidIntersection } from '@ootk/src/main';
+import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
@@ -20,11 +20,13 @@ import {
 import { ContextMenuGroupId, RmbMenuContext } from '../plugins/core/plugin-capabilities';
 import type { PickBox } from '../rendering/dots-manager';
 import { lineManagerInstance } from '../rendering/line-manager';
+import { RADIUS_OF_EARTH } from '../utils/constants';
 import { html } from '../utils/development/formatter';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
+import { wrapLon } from '../utils/transforms';
 import { AsyncPickReader } from './input-manager/async-pick-reader';
 import { KeyboardInput } from './input-manager/keyboard-input';
 import { MouseInput } from './input-manager/mouse-input';
@@ -395,6 +397,10 @@ export class InputManager {
       throw new Error('x and y must be numbers');
     }
 
+    if (camera.cameraType === CameraType.FLAT_MAP) {
+      return InputManager.getFlatMapEarthPoint_(x, y, camera);
+    }
+
     // Where is the camera
     const rayOrigin = camera.getForwardVector();
     // What did we click on
@@ -409,6 +415,26 @@ export class InputManager {
     const ptEc = [ptThru[0] - shift[0], ptThru[1] - shift[1], ptThru[2] - shift[2]];
 
     return <Kilometers[]>(<unknown>InputManager.intersectEarthEllipsoid(originEc, ptEc));
+  }
+
+  /**
+   * The flat map is a plate carree drawn orthographically (x = lon * R, y = geodetic lat * R), so there
+   * is no ray to intersect: read lat/lon from the map coordinates and return that point on the ellipsoid.
+   * @returns ECI position (km), or [NaN, NaN, NaN] above or below the map
+   */
+  private static getFlatMapEarthPoint_(x: number, y: number, camera: Camera): Kilometers[] {
+    const [mapX, mapY] = InputManager.unProject(x, y, camera);
+    const lat = mapY / RADIUS_OF_EARTH;
+
+    if (!(Math.abs(lat) <= Math.PI / 2)) {
+      return <Kilometers[]>[Number.NaN, Number.NaN, Number.NaN];
+    }
+
+    // The map repeats horizontally, so longitude may run past +/-180 degrees
+    const lon = wrapLon(mapX / RADIUS_OF_EARTH);
+    const eci = llaRad2eci({ lat: lat as Radians, lon: lon as Radians, alt: 0 as Kilometers }, ServiceLocator.getTimeManager().gmst);
+
+    return <Kilometers[]>[eci.x, eci.y, eci.z];
   }
 
   /**

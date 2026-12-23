@@ -2026,18 +2026,21 @@ export class Camera {
 
   /** Translate the FPS position from the current forward/vertical/side speeds. */
   private applyFpsPositionMovement_(fpsElapsed: Milliseconds): void {
-    if (this.state.fpsForwardSpeed !== 0) {
-      this.state.fpsPos[0] -= Math.sin(this.state.fpsYaw * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[1] -= Math.cos(this.state.fpsYaw * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[2] += Math.sin(this.state.fpsPitch * DEG2RAD) * this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed;
+    if (this.state.fpsForwardSpeed !== 0 || this.state.fpsSideSpeed !== 0) {
+      this.moveFpsPos_(this.state.fpsForwardSpeed * this.state.fpsRun * fpsElapsed, this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed);
     }
     if (this.state.fpsVertSpeed !== 0) {
       this.state.fpsPos[2] -= this.state.fpsVertSpeed * this.state.fpsRun * fpsElapsed;
     }
-    if (this.state.fpsSideSpeed !== 0) {
-      this.state.fpsPos[0] -= Math.cos(-this.state.fpsYaw * DEG2RAD) * this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed;
-      this.state.fpsPos[1] -= Math.sin(-this.state.fpsYaw * DEG2RAD) * this.state.fpsSideSpeed * this.state.fpsRun * fpsElapsed;
-    }
+  }
+
+  /** Move the FPS position by a distance along the view heading (forward) and across it (side). */
+  private moveFpsPos_(forward: number, side: number): void {
+    const yaw = this.state.fpsYaw * DEG2RAD;
+
+    this.state.fpsPos[0] -= Math.sin(yaw) * forward + Math.cos(-yaw) * side;
+    this.state.fpsPos[1] -= Math.cos(yaw) * forward + Math.sin(-yaw) * side;
+    this.state.fpsPos[2] += Math.sin(this.state.fpsPitch * DEG2RAD) * forward;
   }
 
   /** Apply friction to unlocked speeds and snap near-zero speeds to zero. */
@@ -2313,11 +2316,11 @@ export class Camera {
     this.state.panSpeed.x = (this.state.panCurrent.x - this.state.panTarget.x) * this.panMovementSpeed_ * this.state.zoomLevel;
     this.state.panSpeed.x -= this.state.panSpeed.x * dt * this.panMovementSpeed_ * this.state.zoomLevel;
     this.state.panCurrent.x += panResetModifier * this.panMovementSpeed_ * this.state.panDif.x;
-    // If we are moving like an FPS then Y and Z are based on the angle of the this
+    // If we are moving like an FPS then the drag moves along the FPS forward and side vectors
     if (this.state.isWorldPan) {
-      this.state.fpsPos[1] = <Radians>(this.state.fpsPos[1] - Math.cos(this.state.localRotateCurrent.yaw) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.y);
-      this.state.fpsPos[2] = <Radians>(this.state.fpsPos[1] + Math.sin(this.state.localRotateCurrent.pitch) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.y);
-      this.state.fpsPos[1] = <Radians>(this.state.fpsPos[1] - Math.sin(-this.state.localRotateCurrent.yaw) * panResetModifier * this.panMovementSpeed_ * this.state.panDif.x);
+      const step = panResetModifier * this.panMovementSpeed_;
+
+      this.moveFpsPos_(step * this.state.panDif.y, step * this.state.panDif.x);
     }
     // If we are moving the screen then Z is always up and Y is not relevant
     if (this.state.isScreenPan || this.state.isPanReset) {

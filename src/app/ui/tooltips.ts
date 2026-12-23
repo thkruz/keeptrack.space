@@ -312,8 +312,9 @@ export class Tooltips {
   }
 
   private onMouseEnter_(el: HTMLElement, state: TooltipHandlerState): void {
-    // Touch screens emulate mouseenter after a tap; hover tooltips would then stick over neighbouring labels (#217).
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches && !el.hasAttribute(this.tapAttr)) {
+    // Touch screens emulate mouseenter after a tap, and again when a menu opens under the last tap position; hover
+    // tooltips would then stick over neighbouring labels (#217, #663). Tap-to-toggle targets show on tap instead.
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches) {
       return;
     }
 
@@ -658,8 +659,16 @@ export class Tooltips {
     const customMenuEl = customSensorEl?.closest<HTMLElement>('.side-menu-parent') ?? null;
 
     if (customMenuEl) {
+      const menuRect = customMenuEl.getBoundingClientRect();
+
+      // Settings on a phone has no room beside the menu; below the row would cover the next row's control, so keep the
+      // default position above it (#663)
+      if (customSensorEl?.id === 'settings-menu' && menuRect.right + tooltipRect.width + 16 > viewportWidth) {
+        return;
+      }
+
       const placed = computeSideTooltipPlacement({
-        menu: customMenuEl.getBoundingClientRect(),
+        menu: menuRect,
         target: targetRect,
         tip: tooltipRect,
         viewport: { width: viewportWidth, height: viewportHeight },

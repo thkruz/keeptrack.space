@@ -111,6 +111,50 @@ describe('TooltipsPlugin behavior', () => {
     }
   });
 
+  it('ignores the emulated mouseenter on a tap-to-toggle row too, so a menu opened under a tap shows no tip (#663)', () => {
+    plugin.addHtml();
+    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
+
+    document.body.insertAdjacentHTML('beforeend', '<label kt-tooltip="Display ECI" kt-tooltip-tap id="tt-row">Row</label>');
+    const el = document.getElementById('tt-row') as HTMLElement;
+    const original = window.matchMedia;
+
+    window.matchMedia = ((query: string) => ({ matches: query === '(hover: none)', media: query })) as unknown as typeof window.matchMedia;
+    try {
+      plugin.createTooltip(el);
+      el.dispatchEvent(new Event('mouseenter'));
+      vi.advanceTimersByTime(500);
+      expect(document.getElementById('tooltip')!.classList.contains('kt-tooltip-visible')).toBe(false);
+
+      // A deliberate tap still shows it
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(document.getElementById('tooltip')!.classList.contains('kt-tooltip-visible')).toBe(true);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('places a Settings tip above its row when there is no room beside the menu, clear of the next row (#663)', () => {
+    plugin.addHtml();
+    EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
+    document.body.insertAdjacentHTML('beforeend', '<div class="side-menu-parent" id="settings-menu"><label id="tt-set">Row</label></div>');
+    const menu = document.getElementById('settings-menu') as HTMLElement;
+    const el = document.getElementById('tt-set') as HTMLElement;
+    const tip = document.getElementById('tooltip') as HTMLElement;
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
+    window.innerWidth = 390;
+    window.innerHeight = 844;
+    menu.getBoundingClientRect = () => rect(0, 100, 390, 700);
+    el.getBoundingClientRect = () => rect(20, 400, 340, 40);
+    tip.getBoundingClientRect = () => rect(0, 0, 200, 50);
+
+    plugin.showTooltip(el, 'Display ECI');
+
+    expect(parseFloat(tip.style.top) + 50).toBeLessThanOrEqual(400);
+    menu.remove();
+  });
+
   it('resolves a string id and warns when the element is missing', () => {
     // Browser branch so getEl returns null instead of throwing; warn would hit console.trace there.
     vi.spyOn(isThisNodeMod, 'isThisNode').mockReturnValue(false);

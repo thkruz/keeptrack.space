@@ -660,6 +660,7 @@
     "cameraSatFirstPerson": "Satelliten-Ego-Perspektive",
     "cameraAstronomy": "Astronomie-Kameramodus",
     "cameraFlatMap": "Kameramodus flache Karte",
+    "cameraPolarView": "Kameramodus Polaransicht",
     "propagationSpeed": "Propagationsgeschwindigkeit: {rate}x",
     "timeSetToRealTime": "Zeit auf Echtzeit gesetzt",
     "noValidFov": "Kein gültiges Sichtfeld zum Zeichnen! Mehrere Deep-Space-Sensoren können nicht gleichzeitig gezeichnet werden.",

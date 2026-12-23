@@ -377,6 +377,7 @@
     "cameraSatFirstPerson": "Režim kamery z pohledu družice",
     "cameraAstronomy": "Astronomický režim kamery",
     "cameraFlatMap": "Režim kamery ploché mapy",
+    "cameraPolarView": "Režim kamery polárního pohledu",
     "propagationSpeed": "Rychlost propagace: {rate}x",
     "timeSetToRealTime": "Čas nastaven na reálný čas",
     "noValidFov": "Žádné platné zorné pole k vykreslení! Nelze vykreslit více senzorů hlubokého vesmíru najednou.",

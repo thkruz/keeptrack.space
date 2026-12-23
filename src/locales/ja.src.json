@@ -377,6 +377,7 @@
     "cameraSatFirstPerson": "衛星一人称カメラモード",
     "cameraAstronomy": "天文カメラモード",
     "cameraFlatMap": "平面地図カメラモード",
+    "cameraPolarView": "ポーラービューカメラモード",
     "propagationSpeed": "伝搬速度: {rate}x",
     "timeSetToRealTime": "時刻をリアルタイムに設定しました",
     "noValidFov": "描画できる有効な視野がありません。複数の深宇宙センサーを同時に描画することはできません。",

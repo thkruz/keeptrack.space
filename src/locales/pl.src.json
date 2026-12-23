@@ -377,6 +377,7 @@
     "cameraSatFirstPerson": "Tryb kamery z perspektywy satelity",
     "cameraAstronomy": "Tryb kamery astronomicznej",
     "cameraFlatMap": "Tryb kamery płaskiej mapy",
+    "cameraPolarView": "Tryb kamery widoku biegunowego",
     "propagationSpeed": "Prędkość propagacji: {rate}x",
     "timeSetToRealTime": "Ustawiono czas rzeczywisty",
     "noValidFov": "Brak prawidłowego pola widzenia do narysowania! Nie można rysować kilku czujników dalekiego kosmosu jednocześnie.",

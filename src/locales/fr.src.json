@@ -377,6 +377,7 @@
     "cameraSatFirstPerson": "Mode caméra à la première personne du satellite",
     "cameraAstronomy": "Mode caméra astronomie",
     "cameraFlatMap": "Mode caméra carte plane",
+    "cameraPolarView": "Mode caméra vue polaire",
     "propagationSpeed": "Vitesse de propagation : {rate}x",
     "timeSetToRealTime": "Heure réglée sur le temps réel",
     "noValidFov": "Aucun champ de vision valide à afficher ! Impossible d'afficher plusieurs capteurs d'espace lointain à la fois.",

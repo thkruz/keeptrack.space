@@ -377,6 +377,7 @@
     "cameraSatFirstPerson": "Modalità camera in prima persona del satellite",
     "cameraAstronomy": "Modalità camera astronomia",
     "cameraFlatMap": "Modalità camera mappa piana",
+    "cameraPolarView": "Modalità camera vista polare",
     "propagationSpeed": "Velocità di propagazione: {rate}x",
     "timeSetToRealTime": "Tempo impostato in tempo reale",
     "noValidFov": "Nessun campo visivo valido da disegnare! Non è possibile disegnare più sensori di spazio profondo contemporaneamente.",

@@ -372,6 +372,7 @@
     "cameraSatFirstPerson": "Satellite First Person Camera Mode",
     "cameraAstronomy": "Astronomy Camera Mode",
     "cameraFlatMap": "Flat Map Camera Mode",
+    "cameraPolarView": "Polar View Camera Mode",
     "propagationSpeed": "Propagation Speed: {rate}x",
     "timeSetToRealTime": "Time Set to Real Time",
     "noValidFov": "No valid FOV to draw! We can't draw multiple Deep Space sensors at once.",

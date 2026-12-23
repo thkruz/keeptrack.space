@@ -220,6 +220,7 @@ export class CameraInputHandler {
     [CameraType.SATELLITE_FIRST_PERSON]: 'toasts.cameraSatFirstPerson',
     [CameraType.ASTRONOMY]: 'toasts.cameraAstronomy',
     [CameraType.FLAT_MAP]: 'toasts.cameraFlatMap',
+    [CameraType.POLAR_VIEW]: 'toasts.cameraPolarView',
   };
 
   keyDownv_() {

@@ -314,6 +314,7 @@ export class UiManager {
     };
 
     toastEl.style.setProperty('--kt-toast-accent', accents[type] ?? '#56f000');
+    toastEl.classList.toggle('kt-toast-error', type === ToastMsgType.error || type === ToastMsgType.critical);
     ServiceLocator.getSoundManager()?.play(type === ToastMsgType.error ? SoundNames.ERROR : SoundNames.WARNING);
   }
 

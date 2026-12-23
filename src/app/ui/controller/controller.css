@@ -1,0 +1,251 @@
+#kt-gamepad {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  color: var(--kt-text-primary);
+  font: 500 clamp(14px, 1.76vh, 38px)/1.35 system-ui, sans-serif;
+}
+#kt-gamepad[hidden],
+#kt-gamepad[data-screen="globe"] .gp-panel,
+#kt-gamepad.gp-wheel-open :is(.gp-panel, .gp-pointer),
+#kt-gamepad:not([data-screen="globe"]) .gp-pointer,
+#kt-gamepad.gp-look .gp-pointer {
+  display: none;
+}
+.gp-panel, .gp-hint {
+  position: absolute;
+  left: 50%;
+  background: var(--kt-bg-elevated);
+  border: 1px solid var(--kt-border-strong);
+  box-shadow: 0 12px 60px #0009;
+  border-radius: 16px;
+}
+.gp-panel {
+  width: min(90vw, 32em);
+  top: 46%;
+  transform: translate(-50%, -50%);
+  padding: 1em;
+}
+.gp-panel strong {
+  display: block;
+  font-size: 1.25em;
+  margin: 0 .25em .65em;
+  overflow-wrap: anywhere;
+}
+.gp-list {
+  display: grid;
+  gap: .4em;
+  max-height: 57vh;
+  overflow-y: auto;
+  padding: .25em;
+}
+.gp-list > div {
+  background: var(--kt-bg-surface);
+  border-radius: 7px;
+  padding: .55em .8em;
+  overflow-wrap: anywhere;
+}
+.gp-list .gp-selected {
+  background: var(--kt-accent);
+  color: var(--kt-on-accent);
+  font-weight: 700;
+  outline: 2px solid var(--kt-text-primary);
+}
+#kt-gamepad[data-screen="finder"] .gp-panel { width: min(94vw, 44em); }
+#kt-gamepad[data-screen="finder"] .gp-list { grid-template-columns: repeat(10, minmax(0, 1fr)); text-align: center; }
+#kt-gamepad[data-screen="finder"] .gp-list > div { padding: .55em 0; }
+#kt-gamepad[data-screen="finder"] .gp-list > div:nth-child(n+41) { grid-column: span 2; }
+.gp-hint {
+  bottom: 2.5%;
+  font-size: .95em;
+  transform: translateX(-50%);
+  padding: .55em 1.1em;
+  width: max-content;
+  max-width: 94vw;
+  text-align: center;
+}
+.gp-status { font-weight: 700; }
+.gp-status:empty { display: none; }
+.gp-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .25em 1.3em;
+  margin-top: .3em;
+}
+.gp-prompts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  white-space: nowrap;
+}
+.gp-glyph {
+  height: 1.55em;
+  width: auto;
+  flex: none;
+}
+.gp-pointer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border: 2px solid var(--kt-text-primary);
+  border-radius: 50%;
+  box-shadow: 0 0 4px #000, inset 0 0 4px #000;
+}
+.gp-pointer::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  margin: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--kt-accent);
+  border-radius: 50%;
+}
+.gp-focus { outline: 3px solid var(--kt-text-primary) !important; outline-offset: 1px; box-shadow: 0 0 0 7px var(--kt-accent) !important; }
+
+/* Keep desktop drawer state intact while the pad owns navigation. */
+.kt-controller-active :is(#plugin-drawer, #drawer-overlay, #drawer-hamburger, #drawer-utility-footer) {
+  display: none !important;
+}
+/* The status line says what a press did; confirmations and keyboard tips would only repeat or contradict it. */
+.kt-controller-active #toast-container .toast:not(.kt-toast-error) { display: none !important; }
+/* Data panels are for analysis. Hidden, not closed, so the mouse finds them as they were. */
+.kt-controller-active :is(#sat-infobox, #access-timeline, #jday, .ground-view-overlay, #epoch-age-badge, #status-bar, #vcr-container, #nav-top-right) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+#kt-gamepad:not([data-screen="finder"], [data-screen="results"]) .gp-panel {
+  left: clamp(10px, 2vw, 40px);
+  width: min(90vw, 23em);
+  transform: translateY(-50%);
+  box-sizing: border-box;
+}
+
+/* State of a row, or the arrow of a row that opens a list. */
+.gp-list > div[data-state]::after {
+  content: attr(data-state);
+  float: right;
+  font-weight: 700;
+}
+#kt-gamepad[data-screen="home"] .gp-list {
+  max-height: 66vh;
+  gap: .23em;
+}
+#kt-gamepad[data-screen="home"] .gp-list > div {
+  padding: clamp(4px, .7vh, 12px) .75em;
+}
+
+/* Wheel. Sizes are in em so both rings fit from 720p to 4K; text is about 20 px at 1080p, like other PC games. */
+.gp-wheels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding-bottom: 5vh;
+  font-size: max(14px, min(1.9vh, 1.3vw));
+  line-height: 1.12;
+  background: #000d;
+}
+.gp-wheels[hidden] { display: none; }
+.gp-wheel {
+  position: relative;
+  width: 27em;
+  height: 27em;
+  flex: none;
+}
+.gp-wheel svg:not(.gp-glyph) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gp-slice path {
+  fill: var(--kt-bg-elevated);
+  stroke: var(--kt-border-strong);
+  stroke-width: .08;
+}
+.gp-slice path + path { fill: none; stroke: none; }
+.gp-slice.gp-empty path:first-child { opacity: .35; }
+.gp-slice.gp-aimed path:first-child { fill: var(--kt-accent); }
+.gp-slice.gp-aimed.gp-dim path:first-child { fill: var(--kt-bg-surface); }
+.gp-slice.gp-aimed path + path { fill: var(--kt-text-primary); }
+/* The right ring opens once the left stick has picked a category. */
+.gp-wheel[data-wheel="items"] { transition: opacity .12s, transform .12s; }
+.gp-wheel.gp-closed {
+  opacity: .25;
+  transform: scale(.8);
+}
+.gp-wheel.gp-closed :is(.gp-slot, .gp-hub) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .gp-wheel[data-wheel="items"] { transition: none; }
+}
+.gp-slot, .gp-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.gp-slot {
+  --angle: calc(var(--slot) * 45deg - 90deg);
+  box-sizing: border-box;
+  width: 6.7em;
+  gap: .2em;
+  transform: translate(-50%, -50%) translate(calc(cos(var(--angle)) * 9.3em), calc(sin(var(--angle)) * 9.3em));
+}
+.gp-slot span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.gp-slot img:not([hidden]) {
+  width: 1.5em;
+  height: 1.5em;
+  filter: brightness(0) invert(1);
+}
+.gp-slot i {
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  border: 2px solid var(--kt-text-primary);
+  box-sizing: border-box;
+}
+.gp-slot i[hidden] { display: none; }
+/* The check mark, not color alone, says what is on. */
+.gp-slot.gp-on::after {
+  content: "✓";
+  position: absolute;
+  top: -.35em;
+  right: 1.2em;
+  width: 1.3em;
+  height: 1.3em;
+  line-height: 1.3em;
+  border-radius: 50%;
+  background: var(--kt-text-primary);
+  color: var(--kt-bg-elevated);
+  font-weight: 700;
+}
+.gp-slot.gp-dim { color: var(--kt-text-secondary); }
+.gp-slot.gp-dim img { opacity: .5; }
+.gp-slot.gp-aimed { color: var(--kt-on-accent); font-weight: 700; }
+.gp-slot.gp-aimed.gp-dim { color: var(--kt-text-primary); }
+.gp-hub {
+  width: 8.6em;
+  gap: .4em;
+  transform: translate(-50%, -50%);
+}
+.gp-hub b { font-size: 1.2em; }
+.gp-hub span:empty { display: none; }
+#kt-gamepad.gp-wheel-open .gp-hint { z-index: 1; }

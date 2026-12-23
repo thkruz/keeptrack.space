@@ -131,6 +131,7 @@ export enum StorageKey {
   DRAWER_GROUP_STATES = 'v2-keepTrack-drawerGroupStates',
   DRAWER_RECENT_PLUGINS = 'v2-keepTrack-drawerRecentPlugins',
   DRAWER_RAIL_MODE = 'v2-keepTrack-drawerRailMode',
+  CONTROLLER_WHEEL_ONE_TOUCH = 'v2-keepTrack-controllerWheelOneTouch',
 
   // Status Bar
   STATUS_BAR_VISIBLE = 'v2-keepTrack-statusBarVisible',

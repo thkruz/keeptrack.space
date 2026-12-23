@@ -645,8 +645,17 @@ export class SatSelection {
     });
   }
 
-  private switchToSatCenteredCamera_(target?: Satellite | MissileObject) {
-    if (!settingsManager.isFocusOnSatelliteWhenSelected || !this.isRecenter_) {
+  /** Center the camera on the selected satellite or missile, even when selecting does not normally move it. */
+  followSelected(): void {
+    const target = this.getSelectedSat();
+
+    if (this.selectedSat >= 0 && target) {
+      this.switchToSatCenteredCamera_(target, true);
+    }
+  }
+
+  private switchToSatCenteredCamera_(target?: Satellite | MissileObject, isForced = false) {
+    if (!isForced && (!settingsManager.isFocusOnSatelliteWhenSelected || !this.isRecenter_)) {
       return;
     }
 

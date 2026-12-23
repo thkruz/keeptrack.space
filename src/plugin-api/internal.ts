@@ -27,12 +27,13 @@
 export { CatalogLoader } from '@app/app/data/catalog-loader';
 export { ScenarioWindow } from '@app/app/data/scenario-window';
 export { WatchlistStore } from '@app/app/data/watchlist-store';
-/** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
+/** Controller menus, tool wheel and panel control; the gamepad plugin creates it and feeds it button presses. */
 export { ControllerPanel } from '@app/app/ui/controller/controller-panel';
 /** Host slot the selected-object info box plugin fills; facade helpers and search call it when present. */
 export { attachSatInfoBoxHost } from '@app/app/ui/sat-info-box-host';
 export { SatSelection } from '@app/app/ui/sat-selection';
 export { Tooltips } from '@app/app/ui/tooltips';
+/** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw

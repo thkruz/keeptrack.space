@@ -804,6 +804,7 @@ CoWorkerInMsg type
 CoWorkerMsgType type
 CoWorkerOutMsg type
 CoWorkerOutMsgType type
+ControllerPanel value
 CustomMesh value
 DepthManager value
 DotsShaderProviderConfig type

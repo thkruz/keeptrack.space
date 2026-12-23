@@ -351,13 +351,12 @@ describe('Camera gates W7', () => {
 
   describe('lookAtPosition', () => {
     const pos = { x: 7000, y: 0, z: 0 } as never;
-    const date = new Date('2024-01-01T00:00:00Z');
 
     it('faces the position when isFaceEarth is true', () => {
       const snap = vi.spyOn(camera, 'camSnap');
 
-      camera.lookAtPosition(pos, true, date);
-      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, true, date);
+      camera.lookAtPosition(pos, true);
+      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, true);
 
       expect(snap.mock.calls[0][0]).toBeCloseTo(0, 5);
       expect(snap.mock.calls[1][0]).toBeCloseTo(Math.PI / 2, 5);
@@ -366,9 +365,9 @@ describe('Camera gates W7', () => {
     it('looks at the opposite side of the Earth when isFaceEarth is false', () => {
       const snap = vi.spyOn(camera, 'camSnap');
 
-      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, false, date);
-      camera.lookAtPosition(pos, true, date);
-      camera.lookAtPosition(pos, false, date);
+      camera.lookAtPosition({ x: 0, y: 0, z: 7000 } as never, false);
+      camera.lookAtPosition(pos, true);
+      camera.lookAtPosition(pos, false);
 
       // north pole viewed from the far side flips the latitude sign
       expect(snap.mock.calls[0][0]).toBeCloseTo(-Math.PI / 2, 5);

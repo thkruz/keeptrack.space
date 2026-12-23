@@ -2,8 +2,9 @@ import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { SatMath } from '@app/engine/math/sat-math';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
-import { DEG2RAD, Degrees, Milliseconds, RAD2DEG } from '@ootk/src/main';
+import { DEG2RAD, Degrees, Milliseconds, RAD2DEG, TemeVec3 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { mat4, vec3 } from 'gl-matrix';
 
 /* Programmatic go-to, driven through the real per-frame update until it converges. */
 describe('Camera programmatic go-to', () => {
@@ -68,5 +69,59 @@ describe('Camera programmatic go-to', () => {
 
     expect(Math.abs(center.lat - lat)).toBeLessThan(0.01);
     expect(Math.abs(((center.lon - lon + 540) % 360) - 180) * Math.cos(lat * DEG2RAD)).toBeLessThan(0.01);
+  });
+
+  /** Angle in degrees between the drawn screen-center ray and a world-space direction from the camera. */
+  const centerRay = () => {
+    camera.draw(null);
+    const world = mat4.invert(mat4.create(), camera.matrixWorldInverse)!;
+    const origin = vec3.fromValues(world[12], world[13], world[14]);
+    // +Y of view space is straight into the screen (the Earth sits there when nothing is offset).
+    const dir = vec3.normalize(vec3.create(), vec3.fromValues(world[4], world[5], world[6]));
+
+    return { origin, dir };
+  };
+
+  /** Degrees between a surface point and the point where the screen-center ray meets the ellipsoid. */
+  const centerError = (lat: number, lon: number, date: Date) => {
+    const { origin, dir } = centerRay();
+    const scale = [1 / WGS84_A_KM, 1 / WGS84_A_KM, 1 / WGS84_B_KM];
+    const o = vec3.multiply(vec3.create(), origin, scale as vec3);
+    const d = vec3.multiply(vec3.create(), dir, scale as vec3);
+    const a = vec3.dot(d, d);
+    const b = 2 * vec3.dot(o, d);
+    const t = (-b - Math.sqrt(b * b - 4 * a * (vec3.dot(o, o) - 1))) / (2 * a);
+    const [x, y, z] = vec3.scaleAndAdd(vec3.create(), origin, dir, t);
+    const hitLat = Math.atan((Math.tan(Math.atan2(z, Math.hypot(x, y))) * WGS84_A_KM ** 2) / WGS84_B_KM ** 2);
+    const hitLon = Math.atan2(y, x) - SatMath.calculateTimeVariables(date).gmst;
+    const cosAngle = Math.sin(hitLat) * Math.sin(lat * DEG2RAD) + Math.cos(hitLat) * Math.cos(lat * DEG2RAD) * Math.cos(hitLon - lon * DEG2RAD);
+
+    return Math.acos(Math.min(1, cosAngle)) * RAD2DEG;
+  };
+
+  it.each([
+    [45, 90, '2026-01-02T00:30:00Z'],
+    [-33.9, 151.2, '2026-07-20T23:59:00Z'],
+    [64.3, -149.2, '2026-11-25T12:00:00Z'],
+  ])('snapToGroundPoint puts %s, %s at screen center at %s', (lat, lon, iso) => {
+    const date = new Date(iso);
+
+    camera.snapToGroundPoint(lat as Degrees, lon as Degrees, date);
+    converge();
+
+    expect(centerError(lat, lon, date)).toBeLessThan(0.01);
+  });
+
+  it.each(['2026-01-02T00:30:00Z', '2026-07-20T23:59:00Z', '2026-11-25T12:00:00Z'])('lookAtPosition points the screen center at a distant position at %s', (iso) => {
+    const date = new Date(iso);
+    const pos = { x: 3e8, y: -5e8, z: 4e8 } as TemeVec3;
+
+    camera.lookAtPosition(pos, false);
+    converge();
+
+    const want = vec3.normalize(vec3.create(), vec3.fromValues(pos.x, pos.y, pos.z));
+    const angle = Math.acos(Math.min(1, vec3.dot(centerRay().dir, want))) * RAD2DEG;
+
+    expect(angle).toBeLessThan(0.5);
   });
 });

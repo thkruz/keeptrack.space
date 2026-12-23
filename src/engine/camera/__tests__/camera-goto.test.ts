@@ -2,7 +2,7 @@ import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { SatMath } from '@app/engine/math/sat-math';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
-import { DEG2RAD, Degrees, Milliseconds, RAD2DEG, TemeVec3 } from '@ootk/src/main';
+import { DEG2RAD, Degrees, Milliseconds, RAD2DEG, Radians, TemeVec3 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { mat4, vec3 } from 'gl-matrix';
 
@@ -98,6 +98,22 @@ describe('Camera programmatic go-to', () => {
 
     return Math.acos(Math.min(1, cosAngle)) * RAD2DEG;
   };
+
+  it('lookAtLatLon centers the point after the user panned, tilted and left auto-rotate on', () => {
+    const date = new Date('2026-11-25T12:00:00Z');
+
+    camera.state.panCurrent = { x: 400, y: 0, z: -300 };
+    camera.state.localRotateCurrent = { pitch: 0.05 as Radians, roll: 0.02 as Radians, yaw: -0.08 as Radians };
+    camera.state.localRotateTarget = { ...camera.state.localRotateCurrent };
+    camera.autoRotate(true);
+    settingsManager.isAutoRotateL = true;
+
+    camera.lookAtLatLon(45 as Degrees, 90 as Degrees, 0.5, date);
+    converge();
+
+    expect(camera.state.isAutoRotate).toBe(false);
+    expect(centerError(45, 90, date)).toBeLessThan(0.01);
+  });
 
   it.each([
     [45, 90, '2026-01-02T00:30:00Z'],

@@ -1070,6 +1070,9 @@ export class Camera {
       this.changeZoom(zoom);
     }
 
+    // Leftover pan, tilt and auto-rotate would leave the point off center.
+    this.autoRotate(false);
+    this.resetRotation();
     this.snapToGroundPoint(lat, lon, date);
   }
 

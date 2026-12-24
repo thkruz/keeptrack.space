@@ -87,7 +87,8 @@ async function runPushTests() {
   if (process.env.PREPUSH_FULL || changed.some(f => BROAD.test(f))) {
     console.log(`pre-push: running every test reachable from the changes since ${base} (full import-graph walk)`);
     // The whole suite loads the machine, so allow each test and hook the 30 s that CI does (vitest.config.ts).
-    return runVitest(['--changed', base, '--passWithNoTests', '--testTimeout=30000', '--hookTimeout=30000']);
+    process.env.KEEPTRACK_FULL_TEST_RUN = '1';
+    return runVitest(['--changed', base, '--passWithNoTests']);
   }
   const paths = nearbyTests(changed).map(f => `./${f}`);
   if (!paths.length) {

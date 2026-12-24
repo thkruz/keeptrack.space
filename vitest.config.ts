@@ -23,6 +23,10 @@ try {
 
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
+// A full run loads the machine, so tests and hooks get more time. This is an environment variable
+// because Vitest does not pass --hookTimeout on to the projects.
+const isLoadedRun = Boolean(process.env.CI || process.env.KEEPTRACK_FULL_TEST_RUN);
+
 export const baseConfig = defineConfig({
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
@@ -74,8 +78,8 @@ export const baseConfig = defineConfig({
      * that take well under a second here take 4-9 s there and trip the 5 s
      * default. Keep the defaults locally so a real hang still fails fast.
      */
-    testTimeout: process.env.CI ? 30_000 : 5_000,
-    hookTimeout: process.env.CI ? 30_000 : 10_000,
+    testTimeout: isLoadedRun ? 30_000 : 5_000,
+    hookTimeout: isLoadedRun ? 30_000 : 10_000,
     environment: 'jsdom',
     environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,

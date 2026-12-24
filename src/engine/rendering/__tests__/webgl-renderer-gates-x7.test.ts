@@ -148,9 +148,20 @@ describe('WebGLRenderer gates x7', () => {
       internals().booting_ = true;
       internals().onContextLost_({ preventDefault: vi.fn() });
       expect(remember).toHaveBeenCalledTimes(times);
-      // A plain reload already returns with the low resolution Earth, so low graphics are not offered yet.
+    });
+
+    it.each([
+      [true, /reload/iu],
+      [false, /low graphics|restartLowGraphics/iu],
+    ] as const)('offers a plain reload only when the next load is sure to use the low resolution Earth (saved: %s)', (isSaved, label) => {
+      vi.spyOn(graphicsStartup, 'isHighResEarthActive').mockReturnValue(true);
+      vi.spyOn(graphicsStartup, 'rememberHighResEarthFailed').mockImplementation(() => undefined);
+      vi.spyOn(graphicsStartup, 'isHighResEarthFailureSaved').mockReturnValue(isSaved);
+
+      internals().booting_ = true;
+      internals().onContextLost_({ preventDefault: vi.fn() });
       internals().onContextRestore_();
-      expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/reload/iu);
+      expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(label);
     });
 
     it('keeps a single manual reload action after a second failure in low graphics', () => {

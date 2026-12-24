@@ -148,6 +148,9 @@ describe('high resolution Earth on phones', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(sessionStorage.getItem(key)).toBeNull();
+    // A page restored into a background tab is not on screen either.
+    window.dispatchEvent(new Event('pageshow'));
+    expect(sessionStorage.getItem(key)).toBeNull();
   });
 
   it('remembers a lost graphics context for the tab, whatever the page does next', async () => {

@@ -178,6 +178,15 @@ describe('SatSelection camera switch, sensor pick and addJs events', () => {
       expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_ECI);
     });
 
+    it('returns to the LVLH mode a user chose for the satellite before such an object', () => {
+      (manager as any).primarySatObj = { id: 5 };
+      useCamera(CameraType.FIXED_TO_SAT_LVLH);
+      run(lvlhObject());
+      (manager as any).primarySatObj = lvlhObject();
+      run(defaultSat);
+      expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_LVLH);
+    });
+
     it('leaves the LVLH mode a user chose for an ordinary satellite alone', () => {
       useCamera(CameraType.FIXED_TO_SAT_LVLH);
       (manager as any).primarySatObj = { id: 5 };

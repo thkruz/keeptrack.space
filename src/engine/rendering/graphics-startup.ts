@@ -67,6 +67,9 @@ const writeHighResState = (state: 'running' | 'failed' | null): void => {
 /** True while this page uses the high resolution Earth on a phone. */
 export const isHighResEarthActive = (): boolean => highResEarth === true;
 
+/** True when the next load in this tab is sure to use the low resolution maps; false when storage is blocked. */
+export const isHighResEarthFailureSaved = (): boolean => readHighResState() === 'failed';
+
 /** The high resolution Earth broke in this tab: later loads in it use the low resolution maps. */
 export function rememberHighResEarthFailed(): void {
   writeHighResState('failed');
@@ -98,7 +101,7 @@ export function startHighResEarth(): boolean {
   mark(document.visibilityState !== 'hidden');
   document.addEventListener('visibilitychange', () => mark(document.visibilityState !== 'hidden'));
   window.addEventListener('pagehide', () => mark(false));
-  window.addEventListener('pageshow', () => mark(true));
+  window.addEventListener('pageshow', () => mark(document.visibilityState !== 'hidden'));
 
   return true;
 }

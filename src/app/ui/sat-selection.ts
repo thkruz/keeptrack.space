@@ -740,6 +740,9 @@ export class SatSelection {
     const wanted = SatSelection.followCameraTypeOf_(target);
 
     if (wanted !== null) {
+      if (SatSelection.followCameraTypeOf_(this.primarySatObj) === null) {
+        this.lastSatCameraType = cam.cameraType;
+      }
       cam.cameraType = wanted;
     } else if (SatSelection.followCameraTypeOf_(this.primarySatObj) !== null) {
       cam.cameraType = this.lastSatCameraType;

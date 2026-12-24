@@ -5,12 +5,11 @@ vi.mock('@app/engine/locales/keys', () => ({ t7e: (k: string) => k }));
 vi.mock('../mobile-zoom-buttons.css', () => ({}));
 
 describe('MobileZoomButtons', () => {
-  const camera = { zoomIn: vi.fn(), zoomOut: vi.fn() };
+  const camera = { zoomButton: vi.fn() };
 
   beforeEach(() => {
     document.body.innerHTML = '';
-    camera.zoomIn.mockClear();
-    camera.zoomOut.mockClear();
+    camera.zoomButton.mockClear();
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue(camera as never);
   });
 
@@ -27,8 +26,7 @@ describe('MobileZoomButtons', () => {
     expect(document.querySelectorAll('#mobile-zoom-buttons').length).toBe(1);
     document.getElementById('mobile-zoom-in')?.click();
     document.getElementById('mobile-zoom-out')?.click();
-    expect(camera.zoomIn).toHaveBeenCalledTimes(1);
-    expect(camera.zoomOut).toHaveBeenCalledTimes(1);
+    expect(camera.zoomButton.mock.calls).toEqual([[true], [false]]);
   });
 
   it('hides the buttons while a side menu is open and shows them after it closes', async () => {

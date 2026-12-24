@@ -34,6 +34,7 @@ import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { GLSL3 } from '@app/engine/rendering/material';
 import { Mesh } from '@app/engine/rendering/mesh';
 import { ShaderMaterial } from '@app/engine/rendering/shader-material';
@@ -208,6 +209,7 @@ export const getEarthNightTextureBase = (style: string): string | null => {
 
 export class Earth {
   private isListeningForRemoteMap_ = false;
+  private isCloudUpgradeScheduled_ = false;
   private gl_: WebGL2RenderingContext;
   /** Plugin layers drawn over the surface mesh, before atmosphere and aurora (see earth-surface-layers.ts). */
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
@@ -538,6 +540,7 @@ export class Earth {
 
       this.initPlaceholderTexture_();
       this.initTextures_();
+      this.scheduleCloudUpgrade_();
 
       // We only need to make the mesh once
       if (!this.surfaceMesh) {
@@ -1312,6 +1315,29 @@ export class Earth {
         onFail?.();
         errorManagerInstance.warn(t7e('errorMsgs.Rendering.textureLoadFailed').replace('{url}', `${label}: ${url}`), err);
       });
+  }
+
+  /** Phones start with a small cloud map. Once the app runs, try the large one; the small one stays when that fails. */
+  private scheduleCloudUpgrade_(): void {
+    if (this.isCloudUpgradeScheduled_) {
+      return;
+    }
+    this.isCloudUpgradeScheduled_ = true;
+    EventBus.getInstance().once(EventBusEvent.onKeepTrackReady, () => this.upgradeClouds_());
+  }
+
+  private async upgradeClouds_(): Promise<void> {
+    const quality = GraphicsStartup.forContext(this.gl_)?.cloudUpgrade;
+
+    if (!quality || this.textureClouds[quality]) {
+      return;
+    }
+    try {
+      this.textureClouds[quality] = await GlUtils.initTexture(this.gl_, this.getSrc_(this.CLOUDS_SRC_BASE, quality), { maxImageSize: 4096, isMemoryChecked: true });
+      settingsManager.earthCloudTextureQuality = quality;
+    } catch (err) {
+      errorManagerInstance.debug(`Keeping the low resolution clouds: ${String(err)}`);
+    }
   }
 
   private initTextures_(): void {

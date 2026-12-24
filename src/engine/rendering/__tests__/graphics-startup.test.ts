@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineSettings } from '../../core/engine-settings';
 import { GraphicsStartup, lowGraphicsRequested, recoveryUrl, rememberLowGraphics } from '../graphics-startup';
 
@@ -96,5 +96,92 @@ describe('graphics startup', () => {
     expect(lowGraphicsRequested()).toBe(false);
     history.replaceState(null, '', '/?lowperf=1');
     expect(setup().settings).toMatchObject({ earthCloudTextureQuality: '512', isDrawMilkyWay: false, noMeshManager: true });
+  });
+});
+
+describe('high resolution Earth on phones', () => {
+  const key = 'kt-high-res-earth';
+  /** A fresh copy of the module, as a new page load in the same browser tab gets. */
+  const load = () => {
+    vi.resetModules();
+
+    return import('../graphics-startup');
+  };
+  const contextFor = (maxTexture: number) =>
+    ({ MAX_TEXTURE_SIZE: 1, MAX_RENDERBUFFER_SIZE: 2, getParameter: (k: number) => (k === 1 ? maxTexture : 4096) }) as unknown as WebGL2RenderingContext;
+  const phone = () => ({ isMobileModeEnabled: true, earthDayTextureQuality: '4k', earthNightTextureQuality: '4k', earthCloudTextureQuality: '4k' }) as EngineSettings;
+
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    history.replaceState(null, '', '/');
+  });
+
+  it('starts high, and goes low when the last page in this tab died on screen', async () => {
+    const first = await load();
+
+    expect(first.startHighResEarth()).toBe(true);
+    expect(first.startHighResEarth()).toBe(true);
+    expect(first.isHighResEarthActive()).toBe(true);
+    expect(sessionStorage.getItem(key)).toBe('running');
+
+    // The browser killed the page: no pagehide came.
+    const second = await load();
+
+    expect(second.startHighResEarth()).toBe(false);
+    expect(second.isHighResEarthActive()).toBe(false);
+    const third = await load();
+
+    expect(third.startHighResEarth()).toBe(false);
+  });
+
+  it('stays high after an ordinary reload or a page killed in the background', async () => {
+    const first = await load();
+
+    first.startHighResEarth();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sessionStorage.getItem(key)).toBeNull();
+    const second = await load();
+
+    expect(second.startHighResEarth()).toBe(true);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
+  it('remembers a lost graphics context for the tab, whatever the page does next', async () => {
+    const first = await load();
+
+    first.startHighResEarth();
+    first.rememberHighResEarthFailed();
+    window.dispatchEvent(new Event('pagehide'));
+    const second = await load();
+
+    expect(second.startHighResEarth()).toBe(false);
+  });
+
+  it('stays low when low graphics were asked for', async () => {
+    history.replaceState(null, '', '/?lowperf=1');
+    const module = await load();
+
+    expect(module.startHighResEarth()).toBe(false);
+  });
+
+  it('starts with the small cloud map and offers the large one, once, where the phone can hold it', async () => {
+    const module = await load();
+
+    module.startHighResEarth();
+    const gl = contextFor(8192);
+    const settings = phone();
+    const startup = new module.GraphicsStartup(gl, settings);
+
+    expect(settings).toMatchObject({ earthDayTextureQuality: '2k', earthCloudTextureQuality: '1k' });
+    expect(startup.cloudUpgrade).toBe('4k');
+    // The canvas setup runs again on a resize, after the upgrade.
+    settings.earthCloudTextureQuality = '4k' as never;
+    expect(new module.GraphicsStartup(gl, settings).cloudUpgrade).toBe('4k');
+    expect(settings.earthCloudTextureQuality).toBe('4k');
+    expect(new module.GraphicsStartup(contextFor(2048), phone()).cloudUpgrade).toBeNull();
   });
 });

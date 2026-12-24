@@ -23,7 +23,7 @@ import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
-import { GraphicsStartup, recoveryUrl, rememberLowGraphics } from './graphics-startup';
+import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
@@ -161,6 +161,10 @@ export class WebGLRenderer {
     errorManagerInstance.info(t7e('errorMsgs.Rendering.contextLost'));
     this.isContextLost = true;
     this.lostDuringBoot_ = this.booting_;
+    // Phones also drop the context of a page in the background; that says nothing about memory.
+    if (isHighResEarthActive() && document.visibilityState !== 'hidden') {
+      rememberHighResEarthFailed();
+    }
 
     // The browser owns context restoration — there's no API to force it. If `webglcontextrestored`
     // never fires, surface a one-shot prompt so the user knows a refresh is the only path forward.
@@ -198,7 +202,8 @@ export class WebGLRenderer {
     notice.setAttribute('role', 'alert');
     notice.textContent = t7e('errorMsgs.Rendering.contextLostRefresh');
     button.type = 'button';
-    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics) {
+    // With the high resolution Earth on, a plain reload already comes back with the low resolution maps. Try that first.
+    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics && !isHighResEarthActive()) {
       button.textContent = t7e('errorMsgs.Rendering.restartLowGraphics');
       button.addEventListener('click', () => {
         rememberLowGraphics(true);

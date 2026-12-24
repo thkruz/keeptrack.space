@@ -11,6 +11,13 @@ const TEXTURE_RETRY_MAX_ATTEMPTS = 3;
 const TEXTURE_RETRY_BACKOFFS_MS = [500, 1500];
 const TEXTURE_RETRY_AFTER_CAP_MS = 5000;
 
+export interface InitTextureOptions {
+  /** Largest side to upload, in place of the device's normal limit (see GraphicsStartup). */
+  maxImageSize?: number;
+  /** Ask the GPU whether it had memory for the texture, and fail the load when it had not. Waits for the GPU once. */
+  isMemoryChecked?: boolean;
+}
+
 export abstract class GlUtils {
   static isWebglLintEnabled = false;
 
@@ -101,7 +108,7 @@ export abstract class GlUtils {
    * with exponential backoff. 4xx and AbortError fail immediately. Honors Retry-After when
    * present and within TEXTURE_RETRY_AFTER_CAP_MS.
    */
-  static async initTexture(gl: WebGL2RenderingContext, url: string): Promise<WebGLTexture> {
+  static async initTexture(gl: WebGL2RenderingContext, url: string, options: InitTextureOptions = {}): Promise<WebGLTexture> {
     const texture = gl.createTexture();
 
     updateTextureStatus(url, { state: 'loading', attempts: 0, lastError: undefined });
@@ -197,7 +204,7 @@ export abstract class GlUtils {
       const startup = GraphicsStartup.forContext(gl);
 
       if (startup) {
-        imgBitmap = await startup.prepare(imgBitmap);
+        imgBitmap = await startup.prepare(imgBitmap, options.maxImageSize);
       }
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -229,6 +236,11 @@ export abstract class GlUtils {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      }
+
+      if (options.isMemoryChecked && gl.getError() === gl.OUT_OF_MEMORY) {
+        gl.deleteTexture(texture);
+        throw new Error('out of graphics memory');
       }
 
       updateTextureStatus(url, { state: 'loaded', attempts, lastError: undefined });

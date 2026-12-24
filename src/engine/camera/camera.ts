@@ -112,6 +112,11 @@ export class Camera {
    */
   private static readonly ZOOM_OUT_FLOOR_FRACTION_ = 0.245;
 
+  /** How many times closer or farther one press of an on-screen zoom button moves the camera. */
+  static readonly ZOOM_BUTTON_FACTOR = 2.5;
+  /** Wheel notches one press stands for in the modes that do not zoom by distance. */
+  private static readonly ZOOM_BUTTON_NOTCHES_ = 6;
+
   private chaseSpeed_ = 0.0005;
   private wasDragging_ = false;
   private fpsLastTime_ = <Milliseconds>0;
@@ -316,6 +321,63 @@ export class Camera {
 
   zoomOut(): void {
     this.zoomWheel(100);
+  }
+
+  /**
+   * One press of an on-screen zoom button. A wheel notch moves the camera by about a tenth, far too little for a
+   * button, so a press changes the distance {@link Camera.ZOOM_BUTTON_FACTOR} times: the distance to the followed
+   * satellite, or the height above the zoom floor when the camera orbits the center body.
+   */
+  zoomButton(isZoomIn: boolean): void {
+    if (this.cameraType === CameraType.SATELLITE_FIRST_PERSON) {
+      return;
+    }
+
+    const notches = Camera.ZOOM_BUTTON_NOTCHES_;
+    const notch = isZoomIn ? -100 : 100;
+
+    if (Camera.isFovZoomMode_(this.cameraType)) {
+      this.zoomWheel(notch * notches);
+
+      return;
+    }
+    if (this.getModeDelegate_(this.cameraType)) {
+      // The flat map and polar view read only the direction of a wheel event, so send it several times.
+      for (let i = 0; i < notches; i++) {
+        this.zoomWheel(notch);
+      }
+
+      return;
+    }
+
+    this.state.isZoomIn = isZoomIn;
+    if (settingsManager.isZoomStopsRotation) {
+      this.autoRotate(false);
+    }
+
+    const factor = isZoomIn ? 1 / Camera.ZOOM_BUTTON_FACTOR : Camera.ZOOM_BUTTON_FACTOR;
+    const targetDist = this.getFocusedTargetDistance_();
+
+    if (targetDist > 0 && !settingsManager.isZoomStopsSnappedOnSat) {
+      // Unsnapped, measure from the zoom target and not the eased zoom level, so quick presses add up.
+      const standoff = this.state.camZoomSnappedOnSat
+        ? this.state.camDistBuffer
+        : Math.max(this.calcDistanceBasedOnZoom(this.state.zoomTarget) - targetDist, this.state.effectiveMinDistanceFromTarget);
+
+      this.applyStandoffZoom_(targetDist, <Kilometers>(standoff * factor));
+
+      return;
+    }
+
+    // Zoom level is the ZOOM_EXP root of the height above the floor. The minimum lets a press leave the floor itself.
+    const from = isZoomIn ? this.state.zoomTarget : Math.max(this.state.zoomTarget, Camera.zoomOutSensitivityFloor_() / 2);
+
+    this.state.zoomTarget = from * factor ** (1 / ZOOM_EXP);
+  }
+
+  /** Camera modes where zooming changes the field of view. */
+  private static isFovZoomMode_(type: CameraType): boolean {
+    return type === CameraType.PLANETARIUM || type === CameraType.FPS || type === CameraType.ASTRONOMY;
   }
 
   /**
@@ -560,7 +622,7 @@ export class Camera {
   }
 
   private zoomWheelFov_(delta: number) {
-    if (this.cameraType === CameraType.PLANETARIUM || this.cameraType === CameraType.FPS || this.cameraType === CameraType.ASTRONOMY) {
+    if (Camera.isFovZoomMode_(this.cameraType)) {
       this.fov = (this.fov + delta * 0.0002) as Radians;
       if (this.fov > settingsManager.fieldOfViewMax) {
         this.fov = settingsManager.fieldOfViewMax;

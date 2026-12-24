@@ -94,6 +94,7 @@ export const baseConfig = defineConfig({
         'test/**',
         'dist/**',
         'src/engine/ootk/**',
+        'vendor/**',
         '**/*.d.ts',
         '**/*.test.ts',
         '**/*.test.js',
@@ -133,6 +134,7 @@ export const baseConfig = defineConfig({
       // Pro mesh-geometry checks use node:test and run with node --test.
       'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
+      'vendor/**',
       'dist/**',
       'src/admin/**',
       'src/engine/ootk/**',
@@ -172,6 +174,8 @@ export const baseConfig = defineConfig({
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.
       ootk: path.resolve(__dirname, './src/engine/ootk/src/main.ts'),
+      // KLGS runs its own tests; only its source is used here.
+      '@klgs/passes': path.resolve(__dirname, './vendor/klgs/packages/passes/src'),
     },
   },
 });

@@ -28,6 +28,8 @@ describe('check-plugin-api-boundary classify', () => {
     expect(status(oss, '@keeptrack/plugin-api')).toBe('ok');
     expect(status(oss, '@keeptrack/plugin-api/catalog')).toBe('ok');
     expect(status(oss, 'ootk')).toBe('ok');
+    expect(status('src/plugins-pro/foo/foo.ts', '@klgs/passes/conflicts')).toBe('ok');
+    expect(status(oss, '@klgs/passes/conflicts')).toBe('violation');
   });
 
   it('allows relative imports inside the own folder and flags escapes', () => {

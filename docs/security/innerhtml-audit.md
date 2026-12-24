@@ -35,7 +35,7 @@ Status values: `escaped` (external values go through escapeHtml or textContent),
 | src/engine/utils/sanitize-tooltip-html.ts | 1 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/keeptrack.ts | 1 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/access-timeline/access-timeline.ts | 3 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
-| src/plugins-pro/best-pass/best-pass.ts | 3 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
+| src/plugins-pro/best-pass/best-pass.ts | 5 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/bottom-banner-sponsor/bottom-banner-sponsor.ts | 1 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/breakup-analysis-pro/breakup-analysis-pro.ts | 2 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/color-scheme-editor/color-scheme-editor.ts | 2 | safe-static | scheme labels are built-in strings; empty messages are locale strings |

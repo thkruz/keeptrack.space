@@ -260,6 +260,7 @@ export class WebpackManager {
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
           ootk$: `${dirName}/../src/engine/ootk/src/main.ts`,
+          '@klgs/passes': `${dirName}/../vendor/klgs/packages/passes/src`,
         },
       },
       module: {

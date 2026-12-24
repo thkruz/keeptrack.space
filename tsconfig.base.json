@@ -104,6 +104,10 @@
       // Bare `ootk` resolves to the in-tree submodule so plugins share the app's single ootk instance.
       "ootk": [
         "./src/engine/ootk/src/main.ts"
+      ],
+      // KLGS (ground segment logic) is TypeScript source in a submodule; only plugins-pro imports it.
+      "@klgs/passes/*": [
+        "./vendor/klgs/packages/passes/src/*.ts"
       ]
     } /* Re-map imports; paths are relative to this config file (TS 7 removed baseUrl). */,
     // "rootDirs": [],                        /* List of root folders whose combined content represents the structure of the project at runtime. */

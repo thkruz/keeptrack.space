@@ -42,7 +42,8 @@ works across the boundary). Ship your own icon: copy the PNG into your plugin an
 ## First-party boundary (enforced)
 
 Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
-`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder.
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. Pro plugins may also import `@klgs/passes/*`, the ground
+segment logic in the `vendor/klgs` submodule; OSS plugins may not, because OSS checkouts do not fetch it.
 `@keeptrack/plugin-api/internal` is not part of the plugin contract. It is a release gate, not a guideline:
 
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).

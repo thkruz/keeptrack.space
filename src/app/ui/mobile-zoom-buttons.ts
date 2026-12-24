@@ -21,8 +21,8 @@ export class MobileZoomButtons {
 
     container.id = MobileZoomButtons.CONTAINER_ID;
     container.append(
-      MobileZoomButtons.makeButton_('mobile-zoom-in', '+', t7e('mobileZoom.zoomIn'), () => ServiceLocator.getMainCamera().zoomIn()),
-      MobileZoomButtons.makeButton_('mobile-zoom-out', '\u2212', t7e('mobileZoom.zoomOut'), () => ServiceLocator.getMainCamera().zoomOut())
+      MobileZoomButtons.makeButton_('mobile-zoom-in', '+', t7e('mobileZoom.zoomIn'), () => ServiceLocator.getMainCamera().zoomButton(true)),
+      MobileZoomButtons.makeButton_('mobile-zoom-out', '\u2212', t7e('mobileZoom.zoomOut'), () => ServiceLocator.getMainCamera().zoomButton(false))
     );
     const root = document.getElementById('keeptrack-root') ?? document.body;
 

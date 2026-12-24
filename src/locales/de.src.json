@@ -64,6 +64,7 @@
     "resetAndReload": "Zurücksetzen & Neu laden",
     "resetConfirm": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen) und meldet dieses Gerät ab. Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie als Gast erstellt haben, bleiben auf diesem Gerät. Die Listen und Einstellungen Ihres Kontos verlassen dieses Gerät bis zur nächsten Anmeldung; das Konto behält alles, was auf dem Server gespeichert ist, und noch nicht gesendete Änderungen bleiben auf diesem Gerät und werden bei dieser Anmeldung gesendet, außer das Konto hat eine neuere. Fortfahren?",
     "resetConfirmGuest": "Zurücksetzen löscht die auf diesem Gerät gespeicherten Einstellungen (Anzeige-, Filter- und Grafikoptionen). Beobachtungslisten, gespeicherte Suchen, eigene Sensoren, Szenarien und alles andere, was Sie erstellt haben, bleiben auf diesem Gerät. Fortfahren?",
+    "since2016": "Seit 2016",
     "edition": {
       "pro": "Profi",
       "oss": "Open Source",

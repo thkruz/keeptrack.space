@@ -28,6 +28,12 @@ describe('SplashScreen_class', () => {
     KeepTrack.getInstance().containerRoot = previousContainerRoot;
   });
 
+  it('shows the "Since 2016" mark with the logo and hides it with the logo when the app starts', () => {
+    expect(getEl('logo-edition-wrapper')?.contains(getEl('logo-since'))).toBe(true);
+    SplashScreen.hideLoadingScreenElements();
+    expect(getEl('logo-since')?.style.display).toBe('none');
+  });
+
   // Tests that the loading screen is hidden immediately when running on mobile
   it('test_hide_splash_screen_mobile', () => {
     MobileManager.checkMobileMode = vi.fn().mockReturnValue(true);

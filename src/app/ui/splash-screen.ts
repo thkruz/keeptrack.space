@@ -55,6 +55,7 @@ export abstract class SplashScreen {
           <!-- <span id="logo-text" class="logo-font">KEEP TRACK</span> -->
           <img src="${logoPng}" alt="Keep Track" id="logo-text" class="logo-font">
           <!-- <span id="logo-text-version" class="logo-font">10</span> -->
+          <span id="logo-since">${t7e('loadingScreen.since2016' as TranslationKey)}</span>
           ${html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
           </div>
           <div style="height: 50px; min-height: 50px; max-height: 50px; margin-top: 1rem; display: flex; align-items: center;">
@@ -159,6 +160,7 @@ export abstract class SplashScreen {
 
     hideEl('logo-text');
     hideEl('logo-edition');
+    hideEl('logo-since');
     hideEl('loading-hint');
     hideEl('logo-text-version');
     hideEl('copyright-notice');

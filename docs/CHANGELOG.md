@@ -4,9 +4,11 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.3.1](https://github.com/thkruz/keeptrack.space/compare/v14.3.0...v14.3.1)
 
+- fix(santa): phone Earth, camera and zoom [`#1627`](https://github.com/thkruz/keeptrack.space/pull/1627)
 - fix(rendering): try the high resolution Earth and cloud tiles on phones, then fall back [`226b1d8`](https://github.com/thkruz/keeptrack.space/commit/226b1d81c4446d0fbb3a6b4abd5ddb91ff830acf)
 - fix(camera): make the on-screen zoom buttons move 2.5 times closer or farther per press [`5a665d5`](https://github.com/thkruz/keeptrack.space/commit/5a665d5f4be4e61ca9f51138f35966ad0d54073d)
 - fix(santa): follow Santa in LVLH and leave ordinary satellites in their own camera mode [`59c346b`](https://github.com/thkruz/keeptrack.space/commit/59c346b8992744a11e03d22bb5d5f197438ac227)
+- chore(release): prepare 14.3.1 [`6417ece`](https://github.com/thkruz/keeptrack.space/commit/6417ece4b1aa2275151a0170ea63edd2e9a6d82a)
 
 #### [v14.3.0](https://github.com/thkruz/keeptrack.space/compare/v14.2.1...v14.3.0)
 

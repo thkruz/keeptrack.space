@@ -64,6 +64,7 @@
     "resetAndReload": "Reimposta e ricarica",
     "resetConfirm": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica) e disconnette questo dispositivo. Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e le altre cose create come ospite restano su questo dispositivo. Le liste e le impostazioni del tuo account lasciano questo dispositivo fino al prossimo accesso; l'account conserva tutto ciò che è salvato sul server, e le modifiche non ancora inviate restano su questo dispositivo e vengono inviate a quell'accesso, a meno che l'account ne abbia una più recente. Continuare?",
     "resetConfirmGuest": "Il ripristino cancella le impostazioni salvate su questo dispositivo (opzioni di visualizzazione, filtri e grafica). Le liste di osservazione, le ricerche salvate, i sensori personalizzati, gli scenari e tutto ciò che hai creato restano su questo dispositivo. Continuare?",
+    "since2016": "Dal 2016",
     "edition": {
       "pro": "Pro",
       "oss": "Open Source",

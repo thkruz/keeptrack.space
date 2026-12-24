@@ -4,6 +4,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
+import { getCopyrightNotice } from '@app/engine/utils/copyright-notice';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import logoPng from '@public/img/logo.png';
@@ -55,6 +56,7 @@ export abstract class SplashScreen {
           <!-- <span id="logo-text" class="logo-font">KEEP TRACK</span> -->
           <img src="${logoPng}" alt="Keep Track" id="logo-text" class="logo-font">
           <!-- <span id="logo-text-version" class="logo-font">10</span> -->
+          <span id="logo-since">${t7e('loadingScreen.since2016' as TranslationKey)}</span>
           ${html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
           </div>
           <div style="height: 50px; min-height: 50px; max-height: 50px; margin-top: 1rem; display: flex; align-items: center;">
@@ -73,7 +75,7 @@ export abstract class SplashScreen {
         <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${SplashScreen.showHint()}</span></div>
         <div id="version-text">v${__VERSION__}-${__COMMIT_HASH__}</div>
         <div id="copyright-notice">
-        ${settingsManager.isMobileModeEnabled ? t7e('copyright.noticeMobile') : t7e('copyright.notice')}
+        ${getCopyrightNotice()}
         </div>
       </div>`;
 
@@ -159,6 +161,7 @@ export abstract class SplashScreen {
 
     hideEl('logo-text');
     hideEl('logo-edition');
+    hideEl('logo-since');
     hideEl('loading-hint');
     hideEl('logo-text-version');
     hideEl('copyright-notice');

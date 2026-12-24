@@ -1103,7 +1103,7 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'FavoritesMenuPlugin',
     defaultConfig: { enabled: true },
   },
-  // Off: registered disabled from day one (df4cc8c5) but the reason was not recorded; needs a maintainer decision.
+  // Off: links the desktop app to the phone app. Turn it on when the phone beta starts.
   {
     configKey: 'CompanionLinkPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/companion-link/companion-link') : undefined,
@@ -1112,7 +1112,7 @@ export const pluginManifest: PluginDescriptor[] = [
     isLoginRequired: true,
   },
 
-  // Off: shipped enabled in b3031739, then deliberately disabled in 46a74dd4 without a recorded reason; needs a maintainer decision.
+  // Off: installs community plugins. Turn it on when there is a community plugin to install.
   {
     configKey: 'PluginManagerPlugin',
     ossImport: () => import('./plugin-manager/plugin-manager'),

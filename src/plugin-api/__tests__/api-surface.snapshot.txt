@@ -831,8 +831,10 @@ DsWorkerOutMsgType type
 EarthAtmosphereBindContext type
 EarthAtmosphereProgram type
 EarthAtmosphereRenderHook type
+EarthAuroraHook type
 EarthCloudLayerContext type
 EarthCloudLayerHook type
+EarthLayerContext type
 EarthSurfaceDrawContext type
 EarthSurfaceOverlay type
 EarthTextureKind type
@@ -861,6 +863,7 @@ PoliticalMap value
 ProvidedBody type
 SatSelection value
 ScenarioWindow value
+SceneryExposureSettings type
 SceneryTargetHook type
 SceneryTargetSettings type
 ServiceLocator value
@@ -927,12 +930,14 @@ setCloudAltitudeFade value
 setDebugMobilePicking value
 setDebugPickingOverlay value
 setEarthAtmosphere value
+setEarthAuroraHook value
 setEarthCloudLayerHook value
 setEarthCoverageOverlay value
 setEarthTextureStyle value
 setLoginGateBypass value
 setLoginGateToken value
 setPluginLoginRequired value
+setSceneryOnly value
 setSceneryTargetHook value
 setSwathParams value
 setSwathTarget value

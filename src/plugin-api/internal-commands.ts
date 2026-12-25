@@ -8,7 +8,7 @@ import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import type { Mesh } from '@app/engine/rendering/mesh';
@@ -104,6 +104,18 @@ export function setEarthCloudLayerHook(hook: EarthCloudLayerHook | null): boolea
   return true;
 }
 
+/** Fill the earth's single aurora slot (null brings the built-in shell back). False before the earth exists. */
+export function setEarthAuroraHook(hook: EarthAuroraHook | null): boolean {
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  earth.auroraHook = hook;
+
+  return true;
+}
+
 /** Install (or clear) the scenery target hook (HDR resolve). False before the scene exists. */
 export function setSceneryTargetHook(hook: SceneryTargetHook | null): boolean {
   const scene = scene_();
@@ -112,6 +124,18 @@ export function setSceneryTargetHook(hook: SceneryTargetHook | null): boolean {
     return false;
   }
   scene.setSceneryTargetHook(hook);
+
+  return true;
+}
+
+/** Draw only what a camera would see (no dots, labels, orbits, lines or markers). False before the scene exists. */
+export function setSceneryOnly(isSceneryOnly: boolean): boolean {
+  const scene = scene_();
+
+  if (!scene) {
+    return false;
+  }
+  scene.isSceneryOnly = isSceneryOnly;
 
   return true;
 }

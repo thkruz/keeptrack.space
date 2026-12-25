@@ -1,6 +1,9 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 
 type Internals = {
@@ -53,6 +56,30 @@ describe('WebGLRenderer.resizeCanvas', () => {
   afterEach(() => {
     Object.assign(settingsManager, saved);
     vi.restoreAllMocks();
+  });
+
+  it('sets the photo size once while a screenshot holds it, and goes back once', () => {
+    let isHolding = true;
+    const resize = vi.spyOn(renderer, 'resizeCanvas').mockImplementation((isForced) => {
+      Object.assign(dom, isForced ? { width: 3840, height: 2160 } : { width: 800, height: 600 });
+    });
+    const view = { draw: vi.fn(), projectionMatrix: mat4.create(), matrixWorldInverse: mat4.create() };
+
+    settingsManager.hiResWidth = 3840;
+    settingsManager.hiResHeight = 2160;
+    vi.spyOn(EventBus.getInstance().methods, 'altCanvasResize').mockImplementation(() => isHolding);
+    vi.spyOn(ViewportManager.getInstance(), 'applyPassViewport').mockImplementation(() => undefined);
+    vi.spyOn(ServiceLocator, 'getInputManager').mockReturnValue({ isPickingRenderNeeded: () => false } as never);
+    const frame = () => renderer.render({ render: vi.fn() } as never, view as never);
+
+    frame();
+    frame();
+    frame();
+    expect(resize.mock.calls).toEqual([[true]]);
+    isHolding = false;
+    frame();
+    frame();
+    expect(resize.mock.calls).toEqual([[true], [false]]);
   });
 
   describe('early exits', () => {

@@ -64,6 +64,8 @@ export class WebGLRenderer {
   isUpdateTimeThrottle: boolean;
   meshManager = new MeshManager();
   projectionCameraMatrix: mat4;
+  /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
+  steadyProjectionCameraMatrix: mat4 | null = null;
   postProcessingManager: PostProcessingManager;
   /**
    * Whether the GPU picking buffer should be (re)rendered this frame (WP4).
@@ -127,9 +129,14 @@ export class WebGLRenderer {
     let isResized = false;
 
     if (EventBus.getInstance().methods.altCanvasResize()) {
-      this.resizeCanvas(true);
-      this.isAltCanvasSize_ = true;
-      isResized = true;
+      // A screenshot can hold the size for several frames; setting it again would only rebuild the same buffers.
+      const isAlreadySized = this.isAltCanvasSize_ && this.domElement.width === settingsManager.hiResWidth && this.domElement.height === settingsManager.hiResHeight;
+
+      if (!isAlreadySized) {
+        this.resizeCanvas(true);
+        this.isAltCanvasSize_ = true;
+        isResized = true;
+      }
     } else if (this.isAltCanvasSize_) {
       this.resizeCanvas(false);
       this.isAltCanvasSize_ = false;

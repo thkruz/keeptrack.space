@@ -1056,6 +1056,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true },
   },
   {
+    configKey: 'PhotoMode',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/photo-mode/photo-mode') : undefined,
+    proClassName: 'PhotoMode',
+    defaultConfig: { enabled: true, order: 451 },
+  },
+  {
     configKey: 'EarthPresetsPlugin',
     ossImport: () => import('./earth-presets/earth-presets'),
     ossClassName: 'EarthPresetsPlugin',

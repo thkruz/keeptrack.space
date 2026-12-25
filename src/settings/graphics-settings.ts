@@ -79,6 +79,8 @@ export class GraphicsSettings {
   cloudEvolutionStrength = 0.5;
   /** Maximum cloud opacity (0.3..1): multiplies the final opacity and ground shadow of every cloud drawing (painted, lit 2D layer, tiled earth). */
   cloudMaxOpacity = 0.95;
+  /** Pro: rays spent on the simulated volumetric clouds. They need WebGPU; without it, or when 'off', the lit 2D layer draws. */
+  cloudSimQuality: 'off' | 'low' | 'medium' | 'high' = 'medium';
   /** Pro: lit 2D cloud layer (sunlight through the atmosphere, relief shading, ground shadows) while volumetric clouds are off. */
   cloudLayer2d = true;
   /** Pro 2D cloud layer: how dark a full cloud's ground shadow is (0..1). */
@@ -275,6 +277,11 @@ export class GraphicsSettings {
    * as-is (clamped to 3). Fill-rate cost scales with the square of this value.
    */
   canvasPixelRatio = 1;
+  /**
+   * Graphics API. 'auto' uses WebGPU where the browser and GPU support it and WebGL2 everywhere else; the other two
+   * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
+   */
+  rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context
    * creation). True (default) lets the Screenshot/ScreenRecorder plugins read the

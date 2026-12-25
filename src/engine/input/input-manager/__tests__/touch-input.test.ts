@@ -69,6 +69,7 @@ describe('TouchInput', () => {
       openRmbMenu: vi.fn(),
       pickAfterRotation: vi.fn(() => false),
       getSatIdFromCoord: vi.fn(() => 5),
+      requestSatIdFromCoord: vi.fn((_x: number, _y: number, select: (id: number) => void) => select(5)),
       getSatIdFromCoordNeighborhood: vi.fn(() => ({ id: 5, offsetX: 0, offsetY: 0, hitCount: 1, patchData: 'x' })),
       mouse: {},
     };
@@ -113,11 +114,11 @@ describe('TouchInput', () => {
     it('waits for the refreshed picking buffer when a tap follows a pinch within one frame', () => {
       inputManager.isPickBufferStaleAfterPinch = true;
       touch.tap({ x: 12, y: 34 });
-      expect(inputManager.getSatIdFromCoord).not.toHaveBeenCalled();
+      expect(inputManager.requestSatIdFromCoord).not.toHaveBeenCalled();
 
       inputManager.isPickBufferStaleAfterPinch = false;
       EventBus.getInstance().emit(EventBusEvent.endOfDraw, 16 as never);
-      expect(inputManager.getSatIdFromCoord).toHaveBeenCalledWith(12, 34);
+      expect(inputManager.requestSatIdFromCoord).toHaveBeenCalledWith(12, 34, expect.any(Function));
       expect(selectSat).toHaveBeenCalledWith(5);
     });
 
@@ -129,7 +130,7 @@ describe('TouchInput', () => {
       touch.touchStartTime = Date.now() - elapsed;
       touch.canvasTouchEnd(touchEvt([]), camera as never);
 
-      expect(inputManager.getSatIdFromCoord).not.toHaveBeenCalled();
+      expect(inputManager.requestSatIdFromCoord).not.toHaveBeenCalled();
       expect(inputManager.openRmbMenu).not.toHaveBeenCalled();
 
       touch.canvasTouchStart(touchEvt([finger]));
@@ -146,7 +147,7 @@ describe('TouchInput', () => {
 
       touch.canvasTouchEnd(touchEvt([]), camera as never);
 
-      expect(inputManager.getSatIdFromCoord).toHaveBeenCalledWith(10, 20);
+      expect(inputManager.requestSatIdFromCoord).toHaveBeenCalledWith(10, 20, expect.any(Function));
       expect(selectSat).toHaveBeenCalledWith(5);
     });
 
@@ -293,7 +294,7 @@ describe('TouchInput', () => {
 
       touch.press(touchEvt([]));
 
-      expect(inputManager.getSatIdFromCoord).toHaveBeenCalledWith(15, 25);
+      expect(inputManager.requestSatIdFromCoord).toHaveBeenCalledWith(15, 25, expect.any(Function));
       expect(earthPointSpy).toHaveBeenCalledWith(15, 25);
       expect(inputManager.mouse.latLon).toBeDefined();
       expect(inputManager.openRmbMenu).toHaveBeenCalledWith(5);

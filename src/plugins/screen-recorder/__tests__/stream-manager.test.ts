@@ -76,6 +76,18 @@ describe('recording lifecycle', () => {
     expect(manager.state).toBe('recording');
   });
 
+  it('reports unsupported capture and returns to idle when display media is unavailable', () => {
+    const onError = vi.fn();
+
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+    manager = new StreamManager(1000000, onStop, onMinorError, onError);
+    manager.start();
+
+    expect(onError).toHaveBeenCalledOnce();
+    expect(manager.state).toBe('idle');
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
   it('returns to idle after permission denial and permits retry', async () => {
     getDisplayMedia.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
     manager.start();

@@ -163,6 +163,8 @@ export interface EarthCloudLayerContext {
   logDepthBufFC: number;
   /** True while drawing into the floating-point scenery target (colour may exceed 1.0). */
   isHdrTarget: boolean;
+  /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
+  isSecondaryPane: boolean;
 }
 
 /**
@@ -1075,6 +1077,7 @@ export class Earth {
         politicalFade: this.politicalFade_,
         logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
         isHdrTarget: this.isHdrSceneTarget,
+        isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
       });
     } catch (error) {
       // One failure turns the layer off for good: the painted clouds come back on the next frame.

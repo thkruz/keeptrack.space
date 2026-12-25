@@ -27,6 +27,8 @@ import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEart
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
 import { ViewportManager } from './viewport-manager';
+import { createWebGpuContext, isWebGpuWanted } from './webgpu/webgpu-backend';
+import { asWebGpu } from './webgpu/webgpu-gl-context';
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
@@ -256,7 +258,6 @@ export class WebGLRenderer {
     }
   }
 
-  // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync GL/context setup throws surfacing as rejections to awaiting callers
   async glInit(): Promise<WebGL2RenderingContext> {
     // Ensure the canvas is available
     this.domElement = <HTMLCanvasElement>getEl('keeptrack-canvas');
@@ -290,9 +291,16 @@ export class WebGLRenderer {
       this.domElement.addEventListener('webglcontextrestored', this.onContextRestore_.bind(this));
     }
 
+    // Later calls (each field of view step makes one) reuse the context and must not wait for anything.
+    let webGpu = asWebGpu(this.gl) ? this.gl : null;
+
+    if (!this.gl && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
+      webGpu = await createWebGpuContext(this.domElement, settingsManager.installDirectory);
+    }
     const gl: WebGL2RenderingContext = isThisNode()
       ? global.mocks.glMock
-      : this.domElement.getContext('webgl2', {
+      : (webGpu ??
+        this.domElement.getContext('webgl2', {
           alpha: false,
           premultipliedAlpha: false,
           desynchronized: false, // Setting to true causes flickering on mobile devices
@@ -302,7 +310,7 @@ export class WebGLRenderer {
           // them (e.g. the companion embed) set false to skip the per-frame copy.
           preserveDrawingBuffer: settingsManager.isPreserveDrawingBuffer ?? true,
           stencil: false,
-        });
+        }));
 
     // Check for WebGL Issues
     if (gl === null) {

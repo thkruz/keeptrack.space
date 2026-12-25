@@ -183,6 +183,7 @@ export interface EngineSettings {
   isFlagDecalsFeatureEnabled: boolean;
   isGraySkybox: boolean;
   isPreserveDrawingBuffer: boolean;
+  rendererBackend: 'auto' | 'webgpu' | 'webgl2';
   isSkipTleInterpolation: boolean;
   isUseSunTexture: boolean;
   meshEarthshineStrength: number;

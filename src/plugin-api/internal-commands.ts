@@ -13,6 +13,7 @@ import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-qual
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
+import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
 import type { SwathParams } from './rendering-types';
 
@@ -125,6 +126,14 @@ export function getMainGlContext(): WebGL2RenderingContext | null {
   return ServiceLocator.getRenderer()?.gl ?? null;
 }
 
+/**
+ * Native WebGPU access for passes WebGL2 cannot express, or null when the app runs on WebGL2. A plugin that uses it must
+ * keep a WebGL2 path (or draw nothing) for that case.
+ */
+export function getNativeGpu(): NativeGpu | null {
+  return asWebGpu(getMainGlContext())?.gpu ?? null;
+}
+
 /** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
 export function requireMainGl(): WebGL2RenderingContext {
   const gl = getMainGlContext();
@@ -150,6 +159,43 @@ export function requireMainCanvas(): HTMLCanvasElement {
   }
 
   return canvas;
+}
+
+/**
+ * Makes sure the main canvas holds the last drawn picture. Call it right before copying the canvas: a WebGPU canvas is
+ * empty again once the browser has shown it. Does nothing on WebGL2, which keeps its picture.
+ */
+export function presentMainCanvas(): void {
+  asWebGpu(getMainGlContext())?.present();
+}
+
+/**
+ * The main view's pixels (RGBA, bottom row first) as drawn when this is called. WebGL2 waits for the GPU; WebGPU delivers
+ * them a moment later.
+ */
+export async function readMainViewPixels(width: number, height: number): Promise<Uint8Array> {
+  const gl = requireMainGl();
+  const pixels = new Uint8Array(width * height * 4);
+  const webGpu = asWebGpu(gl);
+
+  if (!webGpu) {
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  } else if (!(await webGpu.readPixelsAsync(0, 0, width, height, gl.UNSIGNED_BYTE, pixels))) {
+    throw new Error('The main view could not be read');
+  }
+
+  return pixels;
+}
+
+/** Which graphics API draws the main view. */
+export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
+  const gl = getMainGlContext();
+
+  if (asWebGpu(gl)) {
+    return 'webgpu';
+  }
+
+  return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
 }
 
 /** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */

@@ -844,6 +844,7 @@ HostEventBus value
 IDotsShaderProvider type
 KeepTrackApi value
 Mesh value
+NativeGpu type
 NotificationHistoryStore value
 OptionalScenerySnapshot type
 PersistenceManager value
@@ -875,12 +876,14 @@ enforceLoginGatesAfterNextUpdate value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
+getGraphicsApiName value
 getHostColorData value
 getHostRenderer value
 getLoadedPluginInstances value
 getMainCanvas value
 getMainGlContext value
 getMainPostProcessingBuffer value
+getNativeGpu value
 getSwathTargetId value
 getTopMenuNavItems value
 hasLoginGateToken value
@@ -896,6 +899,8 @@ isSceneryTargetUsable value
 markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value
+presentMainCanvas value
+readMainViewPixels value
 refreshSwath value
 registerBodyProvider value
 registerDotsShaderProvider value

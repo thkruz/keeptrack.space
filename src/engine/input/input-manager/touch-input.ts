@@ -363,7 +363,7 @@ export class TouchInput {
     };
 
     if (!inputManager.pickAfterRotation(evt.x, evt.y, select)) {
-      select(inputManager.getSatIdFromCoord(evt.x, evt.y));
+      inputManager.requestSatIdFromCoord(evt.x, evt.y, select);
     }
   }
 
@@ -479,7 +479,7 @@ export class TouchInput {
     };
 
     if (!inputManager.pickAfterRotation(x, y, openMenu)) {
-      openMenu(inputManager.getSatIdFromCoord(x, y));
+      inputManager.requestSatIdFromCoord(x, y, openMenu);
     }
   }
 

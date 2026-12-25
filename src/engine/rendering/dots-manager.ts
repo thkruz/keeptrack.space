@@ -1899,6 +1899,13 @@ export class DotsManager {
                 gl_Position = position;
                 ${DepthManager.getLogDepthVertCode()}
 
+                // Stars share one depth, the farthest. The squares of a close double star cover each
+                // other completely, and rounding noise in the depth would choose which one the mouse
+                // finds. With equal depth the one drawn last wins, and the catalog has the brightest last.
+                if (!u_flatMapMode && !u_polarViewMode && gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2) {
+                    gl_Position.z = gl_Position.w;
+                }
+
                 float pickSize;
                 if (u_polarViewMode) {
                     pickSize = ${settingsManager.pickingDotSize} * sqrt(u_polarZoom);

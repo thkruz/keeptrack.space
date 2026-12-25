@@ -50,7 +50,7 @@ Use **Node.js 24+**, **pnpm 10+**, and **Git**. The exact pnpm version is record
 `package.json`. A browser with **WebGL 2** support is required.
 
 ```bash
-git clone https://github.com/thkruz/keeptrack.space
+git clone --filter=blob:none https://github.com/thkruz/keeptrack.space
 cd keeptrack.space
 
 # Initialize the public orbital mechanics library.
@@ -134,6 +134,12 @@ Thanks to the contributors who have helped build and test KeepTrack:
 
 KeepTrack began with James Yoder's [Stuff in Space](https://github.com/jeyoder/StuffInSpace/),
 originally released under the MIT License.
+
+### Imagery credits
+
+The high-resolution Earth in the hosted app uses NASA Earth Observatory imagery
+(Blue Marble Next Generation and Black Marble) and elevation data from NOAA NCEI
+(ETOPO 2022). NASA and NOAA do not endorse KeepTrack.
 
 ## License and trademarks
 

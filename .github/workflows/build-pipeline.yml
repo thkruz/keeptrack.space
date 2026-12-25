@@ -26,6 +26,22 @@ jobs:
         with:
           file_or_dir: .github/workflows/build-pipeline.yml
         continue-on-error: true
+  large-files:
+    name: Large File Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check for new large binary files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-large-files.mjs --base "$BASE_SHA"
   compliance:
     needs: lint-yml
     name: NPM Audit Report
@@ -476,6 +492,7 @@ jobs:
   pipeline-complete:
     if: always()
     needs:
+      - large-files
       - lint-and-test
       - lint-and-test-oss
       - unit-coverage
@@ -488,7 +505,8 @@ jobs:
     steps:
       - name: Check job results
         run: |
-          if [[ "${{ needs.lint-and-test.result }}" == "failure" || \
+          if [[ "${{ needs.large-files.result }}" == "failure" || \
+                "${{ needs.lint-and-test.result }}" == "failure" || \
                 "${{ needs.unit-coverage.result }}" == "failure" || \
                 "${{ needs.lint-and-test-oss.result }}" == "failure" || \
                 "${{ needs.boot-smoke.result }}" == "failure" || \

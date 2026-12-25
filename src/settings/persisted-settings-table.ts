@@ -155,6 +155,7 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         cloudAmount: sm.hqCloudAmount,
         cloudEvolution: sm.cloudEvolutionStrength,
         cloudMaxOpacity: sm.cloudMaxOpacity,
+        cloudSim: sm.cloudSimQuality,
         cloudLayer2d: sm.cloudLayer2d,
         cloudLayer2dShadow: sm.cloudLayer2dShadowStrength,
         cloudLayer2dShading: sm.cloudLayer2dShadingStrength,
@@ -172,6 +173,7 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         sm.cloudEvolutionStrength = unit01(v.cloudEvolution, 0.5);
         // Same range as CLOUD_MAX_OPACITY in cloud-visibility.ts.
         sm.cloudMaxOpacity = clampedOr_(v.cloudMaxOpacity, 0.3, 1, 0.95);
+        sm.cloudSimQuality = oneOfOrNull_(v.cloudSim, ['off', 'low', 'medium', 'high'] as const) ?? 'medium';
         sm.cloudLayer2d = v.cloudLayer2d !== false;
         sm.cloudLayer2dShadowStrength = unit01(v.cloudLayer2dShadow, 0.5);
         sm.cloudLayer2dShadingStrength = unit01(v.cloudLayer2dShading, 1);

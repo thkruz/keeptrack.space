@@ -93,6 +93,7 @@ export { Mesh } from '@app/engine/rendering/mesh';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
+export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**
@@ -195,16 +196,20 @@ export {
   type EarthTextureKind,
   getEarthMapTextures,
   getEarthSurface,
+  getGraphicsApiName,
   getHostColorData,
   getMainCanvas,
   getMainGlContext,
   getMainPostProcessingBuffer,
+  getNativeGpu,
   getSwathTargetId,
   isEarthReady,
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
   type OptionalScenerySnapshot,
+  presentMainCanvas,
+  readMainViewPixels,
   refreshSwath,
   registerEarthSurfaceOverlay,
   reinitEarth,

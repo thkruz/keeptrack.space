@@ -230,6 +230,7 @@
         "kind": "graphics-hook",
         "symbols": [
           "getHostRenderer",
+          "readMainViewPixels",
           "renderHostFrame",
           "restoreOptionalScenery",
           "setCloudAltitudeFade",
@@ -244,6 +245,7 @@
         "symbols": [
           "OptionalScenerySnapshot",
           "getHostRenderer",
+          "readMainViewPixels",
           "renderHostFrame",
           "restoreOptionalScenery",
           "snapshotOptionalScenery",
@@ -280,6 +282,7 @@
         "file": "src/plugins-pro/telemetry/telemetry.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainCanvas",
           "getMainGlContext",
           "requireMainCanvas",
@@ -485,6 +488,7 @@
         "file": "src/plugins-pro/debug/debug-environment.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainGlContext"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -493,6 +497,7 @@
         "file": "src/plugins-pro/debug/debug-performance.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainGlContext"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -570,6 +575,7 @@
         "file": "src/plugins/screenshot/screenshot.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "presentMainCanvas",
           "requireMainCanvas"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -780,6 +786,23 @@
           "EarthCloudLayerHook"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-sim/gpu-pass-timer.ts",
+        "kind": "cloud",
+        "symbols": ["NativeGpu"],
+        "reason": "Times the simulated clouds' GPU passes with a timestamp query, so it needs the GPU device type that is not public."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-sim/cloud-sim-hook.ts",
+        "kind": "cloud",
+        "symbols": [
+          "EarthCloudLayerContext",
+          "EarthCloudLayerHook",
+          "NativeGpu",
+          "getNativeGpu"
+        ],
+        "reason": "First-party cloud layer: marches the simulated clouds with native WebGPU passes and composites them through the earth cloud hook, so it needs the GPU device and the hook types that are not public."
       },
       {
         "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",

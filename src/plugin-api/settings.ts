@@ -105,6 +105,8 @@ export interface SettingsView {
   readonly cloudLayer2dShadowStrength: number;
   /** Read by plugins (read and written). */
   readonly cloudMaxOpacity: number;
+  /** Read by plugins (read and written). */
+  readonly cloudSimQuality: 'off' | 'low' | 'medium' | 'high';
   /** Read by plugins. */
   readonly colorSchemeInstances: DeepReadonly<{
     ObjectTypeColorScheme: { enabled: boolean };
@@ -815,6 +817,7 @@ const VIEW_KEYS_ = new Set<string>([
   'cloudLayer2dShadingStrength',
   'cloudLayer2dShadowStrength',
   'cloudMaxOpacity',
+  'cloudSimQuality',
   'colorSchemeInstances',
   'colors',
   'copyrightOveride',

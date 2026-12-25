@@ -37,7 +37,7 @@ import {
   t7e,
   updateGraphicsSettings,
 } from '@keeptrack/plugin-api';
-import { requireMainCanvas } from '@keeptrack/plugin-api/internal';
+import { presentMainCanvas, requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
 export class Screenshot extends KeepTrackPlugin {
@@ -188,6 +188,7 @@ export class Screenshot extends KeepTrackPlugin {
       return '';
     }
 
+    presentMainCanvas();
     srcCtx.drawImage(canvas, 0, 0);
 
     // Allow plugins to draw overlays (e.g. polar view labels) onto the screenshot

@@ -18,6 +18,7 @@ import type { Line } from '@app/engine/rendering/line-manager/line';
 import { SensorMarkerLine } from '@app/engine/rendering/line-manager/sensor-marker-line';
 import { SurfaceLine } from '@app/engine/rendering/line-manager/surface-line';
 import type { ExtraLabelSpec } from '@app/engine/rendering/sat-label-manager';
+import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { SatLabelMode } from '@app/settings/ui-settings';
@@ -793,6 +794,8 @@ export class KeepTrackEmbedEngine implements EmbedEngine {
 
           return;
         }
+        // A WebGPU canvas is empty again once the browser has shown it.
+        asWebGpu(ServiceLocator.getRenderer().gl)?.present();
         ctx.drawImage(src, 0, 0);
         EventBus.getInstance().emit(EventBusEvent.screenshotComposite, ctx, out.width, out.height);
         out.toBlob((blob) => (blob ? resolve(blob) : reject(new EmbedError('INTERNAL', 'Screenshot encoding failed'))), 'image/png');

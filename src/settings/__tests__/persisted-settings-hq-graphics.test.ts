@@ -22,6 +22,7 @@ describe('HQ graphics persisted setting', () => {
         cloudAmount: 0.4,
         cloudEvolution: 0.25,
         cloudMaxOpacity: 0.6,
+        cloudSim: 'high',
         cloudLayer2d: false,
         cloudLayer2dShadow: 0.2,
         cloudLayer2dShading: 0.7,
@@ -36,6 +37,7 @@ describe('HQ graphics persisted setting', () => {
     expect(s.hqCloudAmount).toBe(0.4);
     expect(s.cloudEvolutionStrength).toBe(0.25);
     expect(s.cloudMaxOpacity).toBe(0.6);
+    expect(s.cloudSimQuality).toBe('high');
     expect(s.cloudLayer2d).toBe(false);
     expect(s.cloudLayer2dShadowStrength).toBe(0.2);
     expect(s.cloudLayer2dShadingStrength).toBe(0.7);
@@ -52,6 +54,7 @@ describe('HQ graphics persisted setting', () => {
     expect(s.hqCloudAmount).toBeNull();
     expect(s.cloudEvolutionStrength).toBe(0.5);
     expect(s.cloudMaxOpacity).toBe(0.95);
+    expect(s.cloudSimQuality).toBe('medium');
     // Layer 2D is on unless explicitly false.
     expect(s.cloudLayer2d).toBe(true);
     expect(s.cloudLayer2dShadowStrength).toBe(0.5);

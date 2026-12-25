@@ -20,6 +20,7 @@ import {
 import { ContextMenuGroupId, RmbMenuContext } from '../plugins/core/plugin-capabilities';
 import type { PickBox } from '../rendering/dots-manager';
 import { lineManagerInstance } from '../rendering/line-manager';
+import { asWebGpu } from '../rendering/webgpu/webgpu-gl-context';
 import { RADIUS_OF_EARTH } from '../utils/constants';
 import { html } from '../utils/development/formatter';
 import { errorManagerInstance } from '../utils/errorManager';
@@ -149,7 +150,7 @@ export class InputManager {
       this.selectionRequest_ = null;
       if (!this.rotationSkipped_.has(camera)) {
         this.selectionNeedsRefresh_.delete(camera);
-        select(this.getSatIdFromCoord(x, y, true));
+        this.requestSatIdFromCoord(x, y, select, true);
       }
     });
 
@@ -607,6 +608,35 @@ export class InputManager {
     const bufferedBox = this.pickBufferBox_ ?? pickBox;
 
     return this.decodePickBox_({ ...bufferedBox, cx: pickBox.cx, cy: pickBox.cy });
+  }
+
+  /**
+   * Finds the object at (x, y) for a tap or a menu and hands its id to `select`. WebGL2 answers before this returns.
+   * WebGPU has no read that waits, so there the answer comes a frame or two later.
+   */
+  requestSatIdFromCoord(x: number, y: number, select: (id: number) => void, sync = false): void {
+    const { gl } = ServiceLocator.getRenderer();
+    const webGpu = asWebGpu(gl);
+
+    if (!webGpu || !this.isPickingSupported || settingsManager.isDisableGpuPicking) {
+      select(this.getSatIdFromCoord(x, y, sync));
+
+      return;
+    }
+    this.forcePickRender_ = true;
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const pickBox = dotsManagerInstance.getPickBox(gl, x, y);
+    const drawBox = dotsManagerInstance.lastPickDrawBox;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
+    webGpu
+      .readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer)
+      .then((isRead) => {
+        this.pickBufferBox_ = isRead ? pickBox : null;
+        this.pickBufferDrawBox_ = isRead ? drawBox : null;
+        select(isRead ? this.decodePickBox_(pickBox) : -1);
+      })
+      .catch((error: unknown) => this.disablePicking_(error));
   }
 
   /**

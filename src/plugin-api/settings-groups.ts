@@ -71,6 +71,7 @@ export const GRAPHICS_SETTING_KEYS = [
   'cloudLayer2dShadingStrength',
   'cloudLayer2dShadowStrength',
   'cloudMaxOpacity',
+  'cloudSimQuality',
   'earthBumpTextureQuality',
   'earthCloudTextureQuality',
   'earthDayTextureQuality',

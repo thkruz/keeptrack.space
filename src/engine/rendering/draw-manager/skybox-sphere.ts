@@ -96,7 +96,7 @@ export class SkyBoxSphere {
     if (!this.isLoaded_) {
       return;
     }
-    if (!this.isTexturesReady_ || settingsManager.isDisableSkybox) {
+    if (settingsManager.isDisableSkybox) {
       return;
     }
 
@@ -115,6 +115,11 @@ export class SkyBoxSphere {
         isSecondaryPass: ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false,
       })
     ) {
+      return;
+    }
+
+    // Only the picture needs its texture.
+    if (!this.isTexturesReady_) {
       return;
     }
 
@@ -163,12 +168,12 @@ export class SkyBoxSphere {
     }
   }
 
-  /** The chosen picture, or the other one that is here while the chosen one loads. */
+  /** The wanted picture, or any other one that is here: the hook may have come or gone since the pictures were loaded. */
   private loadedPicture_(): MilkyWayTextureQuality {
     const chosen = settingsManager.milkyWayTextureQuality;
     const wanted = SkyBoxSphere.pictureQuality(chosen);
 
-    return this.textureMilkyWay[wanted] ? wanted : chosen;
+    return [wanted, chosen, ...Object.values(MilkyWayTextureQuality)].find((quality) => this.textureMilkyWay[quality]) ?? wanted;
   }
 
   init(gl: WebGL2RenderingContext): void {

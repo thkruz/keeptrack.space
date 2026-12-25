@@ -1,5 +1,6 @@
 /* eslint-disable camelcase */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
@@ -109,10 +110,16 @@ export abstract class Line implements LineHandle {
       gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.cameraAnchorWorldOffset);
     }
 
+    // The two points are inertial. While orbits are drawn in ECF the pass turns its vertices with the Earth, which would
+    // fix constellation figures to the ground and pull sensor and satellite lines off their objects.
+    gl.uniform1i(lineManager.uniforms_.u_ecfMode, 0);
+
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vertBuf_);
     gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
 
     gl.drawArrays(gl.LINE_STRIP, 0, 2);
+
+    gl.uniform1i(lineManager.uniforms_.u_ecfMode, settingsManager.isOrbitCruncherInEcf ? 1 : 0);
 
     if (this.isCameraAnchored) {
       gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.passWorldOffset);

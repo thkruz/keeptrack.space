@@ -166,6 +166,23 @@ describe('SkyBoxSphere', () => {
       expect(gl.drawElements).toHaveBeenCalledTimes(1);
     });
 
+    it('draws without the picture, which may have failed to load', () => {
+      const draw = vi.fn(() => true);
+
+      SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
+      sky['isTexturesReady_'] = false;
+      sky.render();
+
+      expect(draw).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the picture that is loaded in place when the hook goes away', () => {
+      settingsManager.milkyWayTextureQuality = MilkyWayTextureQuality.ULTRA;
+      sky['textureMilkyWay'] = { [MilkyWayTextureQuality.MEDIUM]: 'TEX_4K' } as never;
+
+      expect(sky['loadedPicture_']()).toBe(MilkyWayTextureQuality.MEDIUM);
+    });
+
     it('is not asked while the Milky Way is off', () => {
       const draw = vi.fn(() => true);
 

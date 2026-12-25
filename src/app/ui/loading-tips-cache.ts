@@ -17,8 +17,7 @@ export class LoadingTipsCache {
   static fingerprint(): string {
     const enabled = Object.entries(settingsManager.plugins ?? {})
       .filter(([, config]) => (config as { enabled?: boolean } | undefined)?.enabled)
-      .map(([id]) => id)
-      .sort((a, b) => a.localeCompare(b));
+      .map(([id]) => id);
 
     return [__VERSION__, __EDITION__, i18next.language, ...enabled].join('|');
   }

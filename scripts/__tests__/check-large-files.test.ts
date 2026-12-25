@@ -18,7 +18,10 @@ const commit = (path: string, content: Buffer | string) => {
   git('commit', '-q', '-m', path);
 };
 
-describe('check-large-files', () => {
+// Each case starts many real git processes, which is slow on a busy Windows machine.
+const TIMEOUT_MS = 60_000;
+
+describe('check-large-files', { timeout: TIMEOUT_MS }, () => {
   const saved = { ...process.env };
 
   beforeEach(() => {
@@ -29,7 +32,7 @@ describe('check-large-files', () => {
     git('init', '-q', '-b', 'main');
     commit('old.png', Buffer.alloc(TWO_MB));
     git('branch', 'base');
-  });
+  }, TIMEOUT_MS);
 
   afterEach(() => {
     Object.assign(process.env, saved);

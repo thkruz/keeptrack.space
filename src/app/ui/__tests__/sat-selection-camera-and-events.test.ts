@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -140,6 +141,48 @@ describe('SatSelection camera switch, sensor pick and addJs events', () => {
 
       expect(cam.state.camAngleSnappedOnSat).toBe(true);
       expect(cam.state.ftsRotateReset).toBe(false);
+    });
+  });
+
+  describe('objects with their own camera mode', () => {
+    const run = (target?: unknown) => (manager as any).switchToSatCenteredCamera_(target);
+    const lvlhObject = () => {
+      const obj = Object.create(OemSatellite.prototype);
+
+      Object.defineProperty(obj, 'followCameraType', { value: CameraType.FIXED_TO_SAT_LVLH });
+      obj.id = 900;
+
+      return obj;
+    };
+
+    beforeEach(() => {
+      (manager as any).primarySatObj = { id: -1 };
+      manager.lastSatCameraType = CameraType.FIXED_TO_SAT_ECI;
+    });
+
+    it.each([CameraType.FIXED_TO_EARTH, CameraType.FIXED_TO_SAT_ECI])('enters LVLH from mode %s', (type) => {
+      useCamera(type);
+      run(lvlhObject());
+
+      expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_LVLH);
+    });
+
+    it('keeps ECI for an ordinary satellite, also straight after such an object', () => {
+      useCamera(CameraType.FIXED_TO_EARTH);
+      run(defaultSat);
+      expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_ECI);
+
+      (manager as any).primarySatObj = lvlhObject();
+      useCamera(CameraType.FIXED_TO_SAT_LVLH);
+      run(defaultSat);
+      expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_ECI);
+    });
+
+    it('leaves the LVLH mode a user chose for an ordinary satellite alone', () => {
+      useCamera(CameraType.FIXED_TO_SAT_LVLH);
+      (manager as any).primarySatObj = { id: 5 };
+      run(defaultSat);
+      expect(cam.cameraType).toBe(CameraType.FIXED_TO_SAT_LVLH);
     });
   });
 

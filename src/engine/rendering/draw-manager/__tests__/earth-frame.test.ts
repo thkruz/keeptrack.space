@@ -9,6 +9,8 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Earth, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
+import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, mat4 } from 'gl-matrix';
@@ -1028,5 +1030,50 @@ describe('Earth.init', () => {
 
     handler();
     expect(hide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Earth cloud map upgrade on phones', () => {
+  const small = { id: 'small' } as unknown as WebGLTexture;
+  const large = { id: 'large' } as unknown as WebGLTexture;
+  const HIGH = EarthCloudTextureQuality.HIGH;
+
+  /** Runs the start-up hook of an Earth whose phone was offered `cloudUpgrade`. */
+  const ready = async (cloudUpgrade: EarthCloudTextureQuality | null, load: () => Promise<WebGLTexture>) => {
+    const earth = new Earth();
+
+    earth.textureClouds[EarthCloudTextureQuality.LOW] = small;
+    settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.LOW;
+    vi.spyOn(GraphicsStartup, 'forContext').mockReturnValue({ cloudUpgrade } as never);
+    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockImplementation(load);
+
+    await earth['upgradeClouds_']();
+
+    return { earth, initTexture };
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('switches to the large cloud map once it has loaded', async () => {
+    const { earth, initTexture } = await ready(HIGH, () => Promise.resolve(large));
+
+    expect(initTexture).toHaveBeenCalledWith(undefined, expect.stringContaining(HIGH), { maxImageSize: 4096, isMemoryChecked: true });
+    expect(settingsManager.earthCloudTextureQuality).toBe(HIGH);
+    expect(earth.textureClouds[HIGH]).toBe(large);
+  });
+
+  it('keeps the small cloud map when the large one fails', async () => {
+    const { earth } = await ready(HIGH, () => Promise.reject(new Error('out of graphics memory')));
+
+    expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.LOW);
+    expect(earth.textureClouds[HIGH]).toBeFalsy();
+  });
+
+  it('loads nothing when no large map was offered', async () => {
+    const { initTexture } = await ready(null, () => Promise.resolve(large));
+
+    expect(initTexture).not.toHaveBeenCalled();
   });
 });

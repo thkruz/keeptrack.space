@@ -1,3 +1,4 @@
+import type { CameraType } from '@app/engine/camera/camera-type';
 import type { rgbaArray } from '@app/engine/core/interfaces';
 import type { Seconds, SpaceObject } from '@ootk/src/main';
 
@@ -18,6 +19,8 @@ export interface OemObject extends SpaceObject {
   readonly [OEM_OBJECT_BRAND]: true;
   /** Opt in to tracking the rendered low-altitude dot at a constant standoff. */
   readonly followRenderedPosition?: boolean;
+  /** Camera mode used whenever this object is selected, in place of the last satellite mode, which is left as it was for other objects. */
+  readonly followCameraType?: CameraType;
   /** Name of the file/source the ephemeris came from */
   source: string;
   /** Dot colour (rgba, 0-255 rgb) */

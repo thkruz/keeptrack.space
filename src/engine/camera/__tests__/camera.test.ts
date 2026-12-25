@@ -942,3 +942,109 @@ describe('Camera standoff after the zoom snap is cleared', () => {
     expect(standoff).toBeLessThan(0.05);
   });
 });
+
+describe('Camera.zoomButton', () => {
+  let cam: Camera;
+  const targetDist = 6388;
+  const heightKm = () => cam.calcDistanceBasedOnZoom(cam.state.zoomTarget) - settingsManager.minZoomDistance;
+  const follow = (type: CameraType) => {
+    cam.cameraType = type;
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue({ id: 42, position: { x: targetDist, y: 0, z: 0 } } as never);
+  };
+
+  beforeEach(() => {
+    cam = new Camera();
+    cam.cameraType = CameraType.FIXED_TO_EARTH;
+    cam.state.speedModifier = 1;
+    cam.state.camZoomSnappedOnSat = false;
+    cam.state.minDistanceFromTarget = 0.0005 as Kilometers;
+    settingsManager.nearZoomLevel = 25 as Kilometers;
+    settingsManager.minZoomDistance = (WGS84_A + 5) as Kilometers;
+    settingsManager.maxZoomDistance = 1.2e6 as Kilometers;
+    settingsManager.isZoomStopsRotation = false;
+    settingsManager.isZoomStopsSnappedOnSat = false;
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(-1);
+    vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('changes the height above the Earth 2.5 times per press, several times what a wheel notch does', () => {
+    cam.state.zoomTarget = cam.getZoomFromDistance(40000 as Kilometers);
+    cam.state.zoomLevel = cam.state.zoomTarget;
+    const start = heightKm();
+
+    cam.zoomButton(true);
+    expect(start / heightKm()).toBeCloseTo(2.5, 2);
+    cam.zoomButton(false);
+    expect(heightKm() / start).toBeCloseTo(1, 2);
+    cam.zoomWheel(-100);
+    expect(start / heightKm()).toBeLessThan(1.25);
+  });
+
+  it('adds up when pressed again before the camera arrives', () => {
+    cam.state.zoomTarget = cam.getZoomFromDistance(40000 as Kilometers);
+    cam.state.zoomLevel = cam.state.zoomTarget;
+    const start = heightKm();
+
+    cam.zoomButton(true);
+    cam.zoomButton(true);
+    expect(start / heightKm()).toBeCloseTo(6.25, 1);
+  });
+
+  it('can leave the bottom of the range', () => {
+    cam.state.zoomTarget = 0;
+    cam.zoomButton(false);
+    expect(cam.state.zoomTarget).toBeGreaterThan(0);
+  });
+
+  it.each([CameraType.FIXED_TO_SAT_LVLH, CameraType.FIXED_TO_SAT_ECI])('changes the distance to a followed satellite 2.5 times (mode %s, snapped)', (type) => {
+    follow(type);
+    cam.state.camZoomSnappedOnSat = true;
+    cam.state.camDistBuffer = 0.1 as Kilometers;
+
+    cam.zoomButton(false);
+    expect(cam.state.camDistBuffer).toBeCloseTo(0.25, 6);
+    cam.zoomButton(true);
+    cam.zoomButton(true);
+    expect(cam.state.camDistBuffer).toBeCloseTo(0.04, 6);
+  });
+
+  it('measures from the zoom target once the snap is cleared, as it is on phones, and stops at the closest distance', () => {
+    follow(CameraType.FIXED_TO_SAT_LVLH);
+    cam.state.camDistBuffer = 999 as Kilometers;
+    cam.state.zoomTarget = cam.getZoomFromDistance((targetDist + 10) as Kilometers);
+    cam.state.zoomLevel = cam.state.zoomTarget;
+    const standoff = () => cam.calcDistanceBasedOnZoom(cam.state.zoomTarget) - targetDist;
+
+    cam.zoomButton(true);
+    expect(standoff()).toBeCloseTo(4, 1);
+    for (let i = 0; i < 30; i++) {
+      cam.zoomButton(true);
+    }
+    expect(cam.state.camDistBuffer).toBeGreaterThanOrEqual(cam.state.effectiveMinDistanceFromTarget);
+  });
+
+  it('sends six wheel notches to the modes that do not zoom by distance, and none on board a satellite', () => {
+    const wheel = vi.spyOn(cam, 'zoomWheel').mockImplementation(() => undefined);
+
+    cam.cameraType = CameraType.PLANETARIUM;
+    cam.zoomButton(true);
+    expect(wheel.mock.calls).toEqual([[-600]]);
+
+    wheel.mockClear();
+    cam.cameraType = CameraType.FLAT_MAP;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.spyOn(cam as any, 'getModeDelegate_').mockReturnValue({});
+    cam.zoomButton(false);
+    expect(wheel.mock.calls).toEqual(Array.from({ length: 6 }, () => [100]));
+
+    wheel.mockClear();
+    cam.cameraType = CameraType.SATELLITE_FIRST_PERSON;
+    cam.zoomButton(true);
+    expect(wheel).not.toHaveBeenCalled();
+  });
+});

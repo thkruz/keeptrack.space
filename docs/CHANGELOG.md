@@ -2,7 +2,17 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.3.1](https://github.com/thkruz/keeptrack.space/compare/v14.3.0...v14.3.1)
+
+- fix(santa): phone Earth, camera and zoom [`#1627`](https://github.com/thkruz/keeptrack.space/pull/1627)
+- fix(rendering): try the high resolution Earth and cloud tiles on phones, then fall back [`226b1d8`](https://github.com/thkruz/keeptrack.space/commit/226b1d81c4446d0fbb3a6b4abd5ddb91ff830acf)
+- fix(camera): make the on-screen zoom buttons move 2.5 times closer or farther per press [`5a665d5`](https://github.com/thkruz/keeptrack.space/commit/5a665d5f4be4e61ca9f51138f35966ad0d54073d)
+- fix(santa): follow Santa in LVLH and leave ordinary satellites in their own camera mode [`59c346b`](https://github.com/thkruz/keeptrack.space/commit/59c346b8992744a11e03d22bb5d5f197438ac227)
+- chore(release): prepare 14.3.1 [`6417ece`](https://github.com/thkruz/keeptrack.space/commit/6417ece4b1aa2275151a0170ea63edd2e9a6d82a)
+
 #### [v14.3.0](https://github.com/thkruz/keeptrack.space/compare/v14.2.1...v14.3.0)
+
+>  
 
 - Release v14.3.0 with controller mode and Santa's presents counter [`#1622`](https://github.com/thkruz/keeptrack.space/pull/1622)
 - chore(release): prepare 14.3.0 [`#1621`](https://github.com/thkruz/keeptrack.space/pull/1621)
@@ -12,6 +22,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(gamepad): :sparkles: add controller menus, the LB tool wheel and pad control of tool panels [`65d377b`](https://github.com/thkruz/keeptrack.space/commit/65d377b6684e77f0b81dc52bd091eb4953bf3609)
 - feat(gamepad): :sparkles: turn controller mode into a hands-on demo [`f56c595`](https://github.com/thkruz/keeptrack.space/commit/f56c59579f397553a27e499023a691d87aaab9e0)
 - test(plugin-api): :white_check_mark: record the controller panel export and wheel setting key [`4e746ee`](https://github.com/thkruz/keeptrack.space/commit/4e746eef8a1b7dc07bf6b6e4f20e231bf6793303)
+- chore(release): :bookmark: 14.3.0 [skip ci] [`1948a1d`](https://github.com/thkruz/keeptrack.space/commit/1948a1dc0a36d6c8553a2a83fe1fe63edc152282)
 
 #### [v14.2.1](https://github.com/thkruz/keeptrack.space/compare/v14.2.0...v14.2.1)
 

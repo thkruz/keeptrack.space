@@ -8,6 +8,7 @@ import {
   EarthNightTextureQuality,
   EarthTextureStyle,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
+import { startHighResEarth } from '@app/engine/rendering/graphics-startup';
 import { currentKeepTrack } from '@app/keeptrack-instance';
 import { isMobileDevice } from '@app/settings/mobile-device';
 import { Kilometers, Radians } from '@ootk/src/main';
@@ -84,6 +85,12 @@ export class MobileManager {
     'VisibleTonight',
   ];
 
+  /**
+   * The streamed Earth tiles, and the plugin that streams the cloud tiles. Phones try them first; they stay off after
+   * they broke in this browser tab, and the low resolution maps show in their place (see startHighResEarth).
+   */
+  static readonly HIGH_RES_EARTH_PLUGINS: readonly (keyof typeof settingsManager.plugins)[] = ['TiledEarth', 'EarthAtmosphere'];
+
   private static applyMobileCoreSettings_() {
     settingsManager.isMobileModeEnabled = true;
     settingsManager.disableWindowTouchMove = false;
@@ -116,7 +123,9 @@ export class MobileManager {
     if (cachePlugins.SantaTrackerPlugin && new URLSearchParams(window.location.search).get('santa') === 'follow') {
       settingsManager.plugins.ThemeSwitcher = cachePlugins.ThemeSwitcher;
     }
-    for (const key of MobileManager.MOBILE_PLUGINS) {
+    const kept = startHighResEarth() ? [...MobileManager.MOBILE_PLUGINS, ...MobileManager.HIGH_RES_EARTH_PLUGINS] : MobileManager.MOBILE_PLUGINS;
+
+    for (const key of kept) {
       (settingsManager.plugins as Record<string, unknown>)[key] = cachePlugins[key];
     }
   }

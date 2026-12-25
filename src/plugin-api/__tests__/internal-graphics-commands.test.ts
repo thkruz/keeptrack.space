@@ -14,7 +14,9 @@ import {
   reinitSkybox,
   setCloudAltitudeFade,
   setEarthAtmosphere,
+  setEarthAuroraHook,
   setEarthCloudLayerHook,
+  setSceneryOnly,
   setSceneryTargetHook,
   setSwathParams,
   setSwathTarget,
@@ -23,6 +25,7 @@ import {
 const makeEarth = () => ({
   atmosphereHook: null as unknown,
   cloudLayerHook: null as unknown,
+  auroraHook: null as unknown,
   atmosphereMesh: null as unknown,
   shaders: { atmosphereVert: '', atmosphereFrag: '', surfaceVert: 'sv', surfaceFrag: 'sf' },
   surfaceMesh: { id: 'stock' } as unknown,
@@ -84,6 +87,7 @@ describe('first-party graphics commands', () => {
     expect(isEarthReady()).toBe(false);
     expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: null }, { rebuild: false })).toBe(false);
     expect(setEarthCloudLayerHook(null)).toBe(false);
+    expect(setEarthAuroraHook(null)).toBe(false);
     expect(setSceneryTargetHook(null)).toBe(false);
     expect(getEarthSurface()).toBeNull();
     expect(isSceneryTargetUsable()).toBe(true);
@@ -103,11 +107,24 @@ describe('first-party graphics commands', () => {
 
     expect(setEarthCloudLayerHook(cloud as never)).toBe(true);
     expect(earth.cloudLayerHook).toBe(cloud);
+    const aurora = { isActive: () => true, draw: vi.fn() };
+
+    expect(setEarthAuroraHook(aurora as never)).toBe(true);
+    expect(earth.auroraHook).toBe(aurora);
+    expect(setEarthAuroraHook(null)).toBe(true);
+    expect(earth.auroraHook).toBeNull();
     const hdr = { enabled: true };
 
     expect(setSceneryTargetHook(hdr as never)).toBe(true);
     expect(scene.setSceneryTargetHook).toHaveBeenCalledWith(hdr);
     expect(isSceneryTargetUsable()).toBe(false);
+  });
+
+  it('setSceneryOnly hides and shows what lies over the scenery', () => {
+    expect(setSceneryOnly(true)).toBe(true);
+    expect(scene.isSceneryOnly).toBe(true);
+    setSceneryOnly(false);
+    expect(scene.isSceneryOnly).toBe(false);
   });
 
   it('setCloudAltitudeFade switches the fade of the earth', () => {

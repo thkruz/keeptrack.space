@@ -8,6 +8,7 @@ import {
   type ISettingControl,
   type ISettingNumberControl,
   type ISettingQualityRule,
+  type ISettingSelectControl,
   type ISettingsContribution,
   type ISettingToggleControl,
   initMaterialSelects,
@@ -57,6 +58,8 @@ const l = (key: string): string => t7e(`plugins.GraphicsMenuPlugin.${key}` as Pa
 /** Section ids of the menu's own sections. Pro sections use the same prefix. */
 export const GRAPHICS_SECTION_DISPLAY = 'graphics-display';
 export const GRAPHICS_SECTION_ORBITS = 'graphics-orbits';
+
+const SATELLITE_SHADOW_QUALITIES = ['off', 'low', 'high'] as const;
 
 /** Plugins whose bottom/utility icon mirrors a flag this menu also owns. */
 const NIGHT_TOGGLE_ID = 'NightToggle';
@@ -252,6 +255,15 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       this.boolToggle_('politicalMap', 'isDrawPoliticalMap', {
         apply: () => this.syncToggleIcon_(POLITICAL_MAP_TOGGLE_ID, settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels),
       }),
+      this.selectControl_(
+        'satelliteShadows',
+        SATELLITE_SHADOW_QUALITIES,
+        { byLevel: { low: 'low', medium: 'high', high: 'high', ultra: 'high' } },
+        () => settingsManager.satelliteShadowQuality,
+        (next) => {
+          updateGraphicsSettings({ satelliteShadowQuality: next });
+        }
+      ),
     ];
   }
 
@@ -294,13 +306,14 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
     const graphicsDefaults = new GraphicsSettings();
     const orbitalDefaults = new OrbitalSettings();
     const toggles = [...this.displayControls_(), ...this.orbitsControls_()];
-    const defaults: Record<string, boolean | number> = {
+    const defaults: Record<string, string | boolean | number> = {
       blackEarth: graphicsDefaults.isBlackEarth,
       grayscaleEarth: graphicsDefaults.isEarthGrayScale,
       ambientLighting: graphicsDefaults.isEarthAmbientLighting,
       nightAsDay: graphicsDefaults.isDrawNightAsDay,
       graticule: graphicsDefaults.isDrawGraticule,
       politicalMap: graphicsDefaults.isDrawPoliticalMap,
+      satelliteShadows: graphicsDefaults.satelliteShadowQuality,
       dimOrbitInEclipse: orbitalDefaults.isDrawOrbitEclipse,
       orbitEclipseAlpha: orbitalDefaults.orbitEclipseAlpha,
       orbitFadeFactor: orbitalDefaults.orbitFadeFactor,
@@ -424,6 +437,34 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
       get,
       set: (next: number) => {
         apply(Math.min(Math.max(next, min), max));
+        this.persist_();
+      },
+    };
+  }
+
+  /** Select over a fixed list of values, labelled from `options.<value>`. */
+  protected selectControl_<T extends string>(
+    id: string,
+    values: readonly T[],
+    quality: ISettingQualityRule | undefined,
+    get: () => T,
+    apply: (next: T) => void
+  ): ISettingSelectControl {
+    return {
+      type: 'select',
+      id,
+      label: l(`labels.${id}`),
+      helpText: l(`tooltips.${id}`),
+      options: values.map((value) => ({ value, label: l(`options.${value}`) })),
+      quality,
+      get,
+      set: (next: string) => {
+        const value = values.find((known) => known === next);
+
+        if (value === undefined) {
+          return;
+        }
+        apply(value);
         this.persist_();
       },
     };

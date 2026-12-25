@@ -8,6 +8,7 @@ import { hasSignedInState } from '@app/engine/persistence/local-reset';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
 import { getEl } from '@app/engine/utils/get-el';
+import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { KeepTrack } from '@app/keeptrack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +33,14 @@ describe('SplashScreen_class', () => {
     expect(getEl('logo-edition-wrapper')?.contains(getEl('logo-since'))).toBe(true);
     SplashScreen.hideLoadingScreenElements();
     expect(getEl('logo-since')?.style.display).toBe('none');
+  });
+
+  it('credits the engines in the first draw and hides them when the app starts', () => {
+    expect(getEl('loading-engines')?.textContent).toContain('OOTK orbital mechanics');
+    // Unit tests run without the Pro flag, so the ground station engine is not in this build.
+    expect(getEl('loading-engines')?.textContent?.includes('KLGS')).toBe(typeof __IS_PRO__ !== 'undefined' && __IS_PRO__);
+    SplashScreen.hideLoadingScreenElements();
+    expect(getEl('loading-engines')?.style.display).toBe('none');
   });
 
   // Tests that the loading screen is hidden immediately when running on mobile
@@ -120,6 +129,58 @@ describe('SplashScreen_class', () => {
 
       // An uppercase key is pressed with Shift, so the tip names the real chord.
       expect(getEl('loading-hint-text')?.textContent).toBe('Press Shift+L: Toggle orbit lines');
+    });
+
+    describe('tips from the last visit', () => {
+      const orbitLines = { key: 'l', description: 'Toggle orbit lines', callback: () => undefined };
+      const tip = 'Press L: Toggle orbit lines';
+      const visit = () => {
+        document.body.innerHTML = '';
+        // The last hint in the pool, so a stored tip wins when there is one.
+        vi.spyOn(Math, 'random').mockReturnValue(0.999999);
+        SplashScreen.initLoadingScreen(document.body);
+
+        return getEl('loading-hint-text')?.textContent;
+      };
+
+      beforeEach(() => {
+        PersistenceManager.getInstance().removeItem(StorageKey.LOADING_TIPS);
+        KeyboardShortcutRegistry.clear();
+        KeyboardShortcutRegistry.register('OrbitManager', [orbitLines]);
+        EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+        // A new visit starts before any plugin has registered a shortcut.
+        KeyboardShortcutRegistry.clear();
+      });
+
+      afterEach(() => {
+        PersistenceManager.getInstance().removeItem(StorageKey.LOADING_TIPS);
+      });
+
+      it('can start with a shortcut tip', () => {
+        expect(visit()).toBe(tip);
+      });
+
+      it('only uses the static tips on a first visit', () => {
+        PersistenceManager.getInstance().removeItem(StorageKey.LOADING_TIPS);
+        expect(visit()).not.toBe(tip);
+      });
+
+      it('ignores the stored tips after a plugin was turned off', () => {
+        const plugins = settingsManager.plugins;
+        const id = Object.keys(plugins).find((key) => (plugins as Record<string, { enabled?: boolean }>)[key]?.enabled)!;
+
+        expect(id).toBeDefined();
+        settingsManager.plugins = { ...plugins, [id]: { enabled: false } };
+        const hint = visit();
+
+        settingsManager.plugins = plugins;
+        expect(hint).not.toBe(tip);
+      });
+
+      it('ignores a corrupt stored value', () => {
+        PersistenceManager.getInstance().saveItem(StorageKey.LOADING_TIPS, '{not json');
+        expect(visit()?.length).toBeGreaterThan(0);
+      });
     });
 
     it('starts with a nonempty hint and a hidden disabled start button', () => {

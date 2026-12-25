@@ -229,8 +229,50 @@
     0px 0px 8px rgb(0 0 0);
 }
 
+/* The engines in this build, above the hint */
+#loading-engines {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 0;
+  width: 100%;
+  padding: 0 5%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 28px;
+  font-size: 1em;
+  line-height: 1.4;
+  text-shadow:
+    0px 0px 8px rgb(0 0 0),
+    0px 0px 8px rgb(0 0 0);
+}
+
+.loading-engine {
+  white-space: nowrap;
+}
+
+.loading-engine b {
+  margin-right: 6px;
+  font-family: 'nasalization', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+/* Below this width the version number sits in the top left corner (responsive-lg.css moves it down) */
+@media (max-width: 992px) {
+  #loading-engines {
+    top: 40px;
+    font-size: 0.9em;
+  }
+}
+
 /* Phones held sideways: keep a two-line hint clear of the logo */
 @media (max-height: 450px) {
+  #loading-engines {
+    top: 12px;
+    justify-content: flex-end;
+  }
+
   #loading-hint {
     top: 36px;
     font-size: 1em;

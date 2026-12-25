@@ -266,12 +266,12 @@ export const pluginManifest: PluginDescriptor[] = [
     ossClassName: 'LookAnglesPlugin',
     defaultConfig: { enabled: true, order: 20 },
   },
-  // Off because not ready: self-described @experimental and NOT PRODUCTION READY; RF model is first-order and unvalidated, surfaced only in the EXPERIMENTAL menu mode (disabled in cd3af70c).
+  // Listed only in the EXPERIMENTAL menu mode: the RF model is a first-order estimate, and its help says so.
   {
     configKey: 'LinkBudgetPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/link-budget/link-budget') : undefined,
     proClassName: 'LinkBudgetPlugin',
-    defaultConfig: { enabled: false, order: 94 },
+    defaultConfig: { enabled: true, order: 94 },
     isLoginRequired: true,
   },
   {

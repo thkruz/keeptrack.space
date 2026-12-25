@@ -40,6 +40,9 @@ import {
 import { presentMainCanvas, requireMainCanvas } from '@keeptrack/plugin-api/internal';
 import cameraPng from '@public/img/icons/camera.png';
 
+/** Frames drawn at the photo's size before it is saved: edge smoothing starts over at a new size and needs about this many. */
+const SETTLE_FRAMES = 16;
+
 export class Screenshot extends KeepTrackPlugin {
   readonly id = 'Screenshot';
   dependencies_ = [];
@@ -137,6 +140,7 @@ export class Screenshot extends KeepTrackPlugin {
     }
 
     this.queuedScreenshot_ = true;
+    this.framesToSettle_ = settingsManager.temporalAntialiasing === 'off' ? 0 : SETTLE_FRAMES - 1;
   };
 
   addJs(): void {
@@ -146,19 +150,26 @@ export class Screenshot extends KeepTrackPlugin {
     EventBus.getInstance().on(EventBusEvent.altCanvasResize, () => this.queuedScreenshot_);
 
     EventBus.getInstance().on(EventBusEvent.endOfDraw, () => {
-      if (this.queuedScreenshot_) {
-        this.takeScreenShot();
+      if (!this.queuedScreenshot_) {
+        return;
       }
+      if (this.framesToSettle_ > 0) {
+        this.framesToSettle_--;
+
+        return;
+      }
+      this.takeScreenShot();
     });
   }
 
   private queuedScreenshot_ = false;
+  private framesToSettle_ = 0;
 
   /**
    * Take a screenshot of the current canvas
    *
    * Canvas is autoresized if queuedScreenshot_ is true at the start of the draw loop.
-   * Screenshot is then taken at the end of the draw loop
+   * Screenshot is then taken at the end of the draw loop, once the picture has settled at that size
    */
   takeScreenShot() {
     const link = document.createElement('a');
@@ -235,5 +246,11 @@ export class Screenshot extends KeepTrackPlugin {
     const logoHeight = Math.round(this.logo.naturalHeight * scale);
 
     ctx.drawImage(this.logo, width - logoWidth - padding, height - logoHeight - padding, logoWidth, logoHeight);
+  }
+}
+
+declare module '@keeptrack/plugin-api/internal' {
+  interface PluginApiMap {
+    Screenshot: Screenshot;
   }
 }

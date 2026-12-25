@@ -334,6 +334,7 @@ export const createBaseVertShader = (settings: EngineSettings): string => glsl`#
     uniform float u_minSize;
     uniform float u_maxSize;
     uniform float u_starMinSize;
+    uniform float u_dotOpacity;
     uniform vec3 worldOffset;
     uniform mat4 u_pMvCamMatrix;
     uniform float logDepthBufFC;
@@ -595,9 +596,14 @@ export const createBaseVertShader = (settings: EngineSettings): string => glsl`#
         // when the glyph is actually drawn, or a plain body dot would be 40% too big
         drawSize *= 1.0 + 0.4 * step(0.5, glyphDrawn);
 
+        // A size of 0 leaves the dot out; drivers may still draw a zero-size point as one pixel
+        if (drawSize < 0.05) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }
         gl_PointSize = drawSize;
         vPointSize = gl_PointSize;
-        vColor = a_color;
+        // Searched, selected and hovered dots keep their full strength
+        vColor = vec4(a_color.rgb, a_color.a * mix(u_dotOpacity, 1.0, step(0.5, a_size)));
         vSize = a_size * 1.0;
         vDist = dist;
     }

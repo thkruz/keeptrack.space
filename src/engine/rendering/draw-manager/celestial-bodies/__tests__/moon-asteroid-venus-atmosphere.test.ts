@@ -9,7 +9,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { Asteroid } from '../asteroid';
-import { Moon } from '../moon';
+import { Moon, nearSideRotation } from '../moon';
 import type { Venus } from '../venus';
 import { VenusAtmosphere } from '../venus-atmosphere';
 
@@ -243,5 +243,43 @@ describe('VenusAtmosphere draw and texture loading', () => {
 
     expect(init).toHaveBeenCalledTimes(3);
     expect(warn).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('nearSideRotation', () => {
+  const OBLIQUITY = (23.4393 * Math.PI) / 180;
+  /** Equatorial position of a Moon at an ecliptic longitude and latitude (deg). */
+  const moonAt = (longitudeDeg: number, latitudeDeg: number) => {
+    const lon = (longitudeDeg * Math.PI) / 180;
+    const lat = (latitudeDeg * Math.PI) / 180;
+    const x = Math.cos(lat) * Math.cos(lon);
+    const y = Math.cos(lat) * Math.sin(lon);
+    const z = Math.sin(lat);
+
+    return vec3.fromValues(384400 * x, 384400 * (y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY)), 384400 * (y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY)));
+  };
+
+  /** Angle (deg) between the middle of the near side (body +x) and the way back to Earth, rotated as Moon.update does. */
+  const offEarthDeg = (position: vec3) => {
+    const [rx, ry, rz] = nearSideRotation(position);
+    const model = mat4.create();
+
+    mat4.rotateX(model, model, rx);
+    mat4.rotateY(model, model, ry);
+    mat4.rotateZ(model, model, rz);
+    const face = vec3.transformMat4(vec3.create(), [1, 0, 0], model);
+
+    return (vec3.angle(face, vec3.negate(vec3.create(), position)) * 180) / Math.PI;
+  };
+
+  it.each([0, 45, 90, 135, 180, 225, 270, 315])('faces the Earth at ecliptic longitude %i', (longitude) => {
+    expect(offEarthDeg(moonAt(longitude, 0))).toBeLessThan(0.1);
+  });
+
+  it.each([
+    [30, 5.1],
+    [210, -5.1],
+  ])('is off by no more than the latitude of the orbit at longitude %i, latitude %f', (longitude, latitude) => {
+    expect(offEarthDeg(moonAt(longitude, latitude))).toBeLessThan(5.2);
   });
 });

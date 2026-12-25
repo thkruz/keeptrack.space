@@ -35,6 +35,20 @@ export enum MoonTextureQuality {
   ULTRA = '8k',
 }
 
+/** Tilt of Earth's equator to the ecliptic (rad). The Moon's axis stays within 1.6 degrees of the ecliptic pole. */
+const OBLIQUITY = (23.4393 * Math.PI) / 180;
+
+/**
+ * Rotation (rad, about x then y then z) that turns the same side of the Moon to Earth, as in reality. The middle of the
+ * near side is the middle of the texture, which the sphere puts on its +x side.
+ * @param position Moon position as seen from Earth's center, in the equatorial frame.
+ */
+export const nearSideRotation = (position: ArrayLike<number>): [number, number, number] => {
+  const eclipticY = position[1] * Math.cos(OBLIQUITY) + position[2] * Math.sin(OBLIQUITY);
+
+  return [OBLIQUITY, 0, Math.atan2(-eclipticY, -position[0])];
+};
+
 export class Moon extends CelestialBody {
   readonly RADIUS = 1737.4;
   protected readonly NUM_HEIGHT_SEGS = 128;
@@ -71,6 +85,7 @@ export class Moon extends CelestialBody {
       return;
     }
     this.updatePosition(simTime);
+    this.rotation = nearSideRotation(this.position);
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
     if (settingsManager.centerBody !== this.getName() || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;

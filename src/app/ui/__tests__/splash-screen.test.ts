@@ -7,6 +7,7 @@ import { ACCOUNT_KEY_TABLE } from '@app/engine/persistence/account-key-appliers'
 import { hasSignedInState } from '@app/engine/persistence/local-reset';
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { AUTH_SESSION_STORAGE_KEY } from '@app/engine/persistence/stored-session';
+import { getCopyrightLines } from '@app/engine/utils/copyright-notice';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager } from '@app/engine/utils/persistence-manager';
 import { KeepTrack } from '@app/keeptrack';
@@ -41,7 +42,7 @@ describe('SplashScreen_class', () => {
     expect(logos).toEqual(['Kruczek Labs', 'OOTK', 'RFTK', 'KLGS']);
     expect(getEl('loading-engines-legal')?.textContent).toContain('trademarks of Kruczek Labs LLC');
     expect(getEl('loading-engines-legal')?.textContent).toContain('GNU Affero General Public License');
-    expect(getEl('loading-engines-legal')?.querySelectorAll('.legal-line')).toHaveLength(4);
+    expect(getEl('loading-engines-legal')?.querySelectorAll('.legal-line')).toHaveLength(getCopyrightLines().length + 1);
     expect(getEl('loading-screen')?.querySelectorAll('.legal-line br')).toHaveLength(0);
     SplashScreen.hideLoadingScreenElements();
     expect(getEl('loading-engines')?.style.display).toBe('none');

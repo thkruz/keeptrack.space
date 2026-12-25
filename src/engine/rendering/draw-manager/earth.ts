@@ -125,19 +125,30 @@ export interface EarthAtmosphereRenderHook {
   unbind?(gl: WebGL2RenderingContext): void;
 }
 
-/** Per-frame values the engine hands to an {@link EarthCloudLayerHook}. Positions are in the render frame, in km. */
-export interface EarthCloudLayerContext {
+/** Per-frame values the engine hands to a plugin that draws its own layer on the Earth. Positions are in the render frame, in km. */
+export interface EarthLayerContext {
   gl: WebGL2RenderingContext;
   /** Framebuffer the surface was drawn into (null = canvas). Already bound when `draw` runs. */
   targetFramebuffer: WebGLFramebuffer | null;
   /** projection x view, the matrix the surface shader receives as `projectionMatrix`. */
   projectionMatrix: ArrayLike<number>;
+  /** The same without the sub-pixel offset of temporal antialiasing, for a layer that averages its own frames. */
+  steadyProjectionMatrix?: ArrayLike<number>;
   /** Earth model matrix: Earth-fixed km to the render frame (GMST rotation and any world shift included). */
   modelMatrix: ArrayLike<number>;
   /** Unit vector toward the Sun in the render frame. */
   lightDirection: ArrayLike<number>;
   /** Camera position in the render frame. */
   cameraPosition: ArrayLike<number>;
+  logDepthBufFC: number;
+  /** True while drawing into the floating-point scenery target (colour may exceed 1.0). */
+  isHdrTarget: boolean;
+  /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
+  isSecondaryPane: boolean;
+}
+
+/** What an {@link EarthCloudLayerHook} gets on top of {@link EarthLayerContext}. */
+export interface EarthCloudLayerContext extends EarthLayerContext {
   /** Camera height above the WGS84 surface directly below it (km). */
   cameraAltitudeKm: number;
   /** The coverage texture the painted clouds use (red channel, equirectangular, repeats in u). */
@@ -160,11 +171,17 @@ export interface EarthCloudLayerContext {
   politicalTexture: WebGLTexture | null;
   /** Strength of the border overlay at this camera altitude (political-map-fade.ts); 0 when the texture is null. */
   politicalFade: number;
-  logDepthBufFC: number;
-  /** True while drawing into the floating-point scenery target (colour may exceed 1.0). */
-  isHdrTarget: boolean;
-  /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
-  isSecondaryPane: boolean;
+}
+
+/**
+ * Optional hook by which a plugin draws the aurora, after the atmosphere, in place of the built-in shell. It is asked even
+ * while `settingsManager.isDrawAurora` is off, so `isActive()` must check that. The hook owns its GL state and must leave no
+ * VAO bound; the engine restores blending off and depth writes on after `draw`.
+ */
+export interface EarthAuroraHook {
+  /** True when the hook draws the aurora this frame (it replaces the shell). */
+  isActive(): boolean;
+  draw(ctx: EarthLayerContext): void;
 }
 
 /**
@@ -288,6 +305,8 @@ export class Earth {
   /** Set by a plugin that draws its own cloud layer; null keeps the painted clouds in the surface shader. */
   cloudLayerHook: EarthCloudLayerHook | null = null;
   private cloudLayerFailed_ = false;
+  /** Set by a plugin that draws its own aurora; null keeps the built-in shell. */
+  auroraHook: EarthAuroraHook | null = null;
   /** Set by the scene while the Earth draws into the floating-point scenery target; passed to the atmosphere hook. */
   isHdrSceneTarget = false;
   /** Normalized vector pointing to the sun. */
@@ -416,7 +435,7 @@ export class Earth {
    * just parallax-shifted onto the shell.
    */
   drawAuroraPass(tgtBuffer: WebGLFramebuffer | null) {
-    if (!this.auroraMesh || !settingsManager.isDrawAurora || settingsManager.isEarthGrayScale) {
+    if (settingsManager.isEarthGrayScale || this.drawAuroraHook_(tgtBuffer) || !this.auroraMesh || !settingsManager.isDrawAurora) {
       return;
     }
 
@@ -447,6 +466,55 @@ export class Earth {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+  }
+
+  /** Let the plugin draw the aurora. False when there is none, it is off, or it just failed (the shell draws instead). */
+  private drawAuroraHook_(tgtBuffer: WebGLFramebuffer | null): boolean {
+    const gl = this.gl_;
+
+    if (!this.auroraHook) {
+      return false;
+    }
+    try {
+      if (!this.auroraHook.isActive()) {
+        return false;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
+      this.auroraHook.draw(this.layerContext_(gl, tgtBuffer));
+
+      return true;
+    } catch (error) {
+      this.auroraHook = null;
+      errorManagerInstance.warn('Aurora failed to draw; using the built-in one', error);
+
+      return false;
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
+      gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+  }
+
+  /** Where the Earth is this frame: its turn and the scene shift. */
+  get modelMatrix(): mat4 {
+    return this.modelViewMatrix_;
+  }
+
+  private layerContext_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): EarthLayerContext {
+    return {
+      gl,
+      targetFramebuffer: tgtBuffer,
+      projectionMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
+      steadyProjectionMatrix: ServiceLocator.getRenderer().steadyProjectionCameraMatrix ?? ServiceLocator.getRenderer().projectionCameraMatrix,
+      modelMatrix: this.modelViewMatrix_,
+      lightDirection: this.lightDirection,
+      cameraPosition: cameraPositionFromView(ServiceLocator.getMainCamera().matrixWorldInverse),
+      logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
+      isHdrTarget: this.isHdrSceneTarget,
+      isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
+    };
   }
 
   /**
@@ -1056,18 +1124,11 @@ export class Earth {
     if (!texture || !this.cloudLayerHook) {
       return;
     }
-    const mv = this.modelViewMatrix_;
-    const camera = ServiceLocator.getMainCamera();
 
     try {
       this.cloudLayerHook.draw({
-        gl,
-        targetFramebuffer: tgtBuffer,
-        projectionMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
-        modelMatrix: mv,
-        lightDirection: this.lightDirection,
-        cameraPosition: cameraPositionFromView(camera.matrixWorldInverse),
-        cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(camera.getCamPosEarthCentered()),
+        ...this.layerContext_(gl, tgtBuffer),
+        cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
         cloudTexture: texture,
         cloudPosition: this.cloudPosition_,
         cloudTimeDays: this.cloudTimeDays_,
@@ -1075,9 +1136,6 @@ export class Earth {
         cloudOpacity: this.cloudOpacity_,
         politicalTexture: this.activePoliticalTexture_(),
         politicalFade: this.politicalFade_,
-        logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
-        isHdrTarget: this.isHdrSceneTarget,
-        isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
       });
     } catch (error) {
       // One failure turns the layer off for good: the painted clouds come back on the next frame.
@@ -1116,8 +1174,8 @@ export class Earth {
       cameraPosition: cameraPositionFromView(camera.matrixWorldInverse),
       cameraType: camera.cameraType,
       logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
-      drawingBufferWidth: gl.drawingBufferWidth,
-      drawingBufferHeight: gl.drawingBufferHeight,
+      drawingBufferWidth: ServiceLocator.getScene().scenerySize.width,
+      drawingBufferHeight: ServiceLocator.getScene().scenerySize.height,
       lighting: {
         ...buildSurfaceLighting(settingsManager, this.lightDirection, {
           zoomLevel: isEarthCenterBody ? (zoom / 2) ** (1 / 2) : 1.0,

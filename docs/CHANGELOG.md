@@ -2,7 +2,82 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.4.0](https://github.com/thkruz/keeptrack.space/compare/v14.3.1...v14.4.0)
+
+- ci(repo): block new large binary files and document partial clones [`#1632`](https://github.com/thkruz/keeptrack.space/pull/1632)
+- fix(search): show results when a saved watchlist is loaded; turn on Link Budget [`#1631`](https://github.com/thkruz/keeptrack.space/pull/1631)
+- feat(best-pass): contact plan with station conflicts and coverage by site [`#1625`](https://github.com/thkruz/keeptrack.space/pull/1625)
+- docs(plugins): record why two plugins are off by default [`#1630`](https://github.com/thkruz/keeptrack.space/pull/1630)
+- feat(splash-screen): show "Since 2016" and the current copyright year [`#1629`](https://github.com/thkruz/keeptrack.space/pull/1629)
+- fix: first bug wave (camera, rendering, URL, phone and menus) [`#1623`](https://github.com/thkruz/keeptrack.space/pull/1623)
+- chore(release): sync main (14.3.1) into develop [`04b53a9`](https://github.com/thkruz/keeptrack.space/commit/04b53a9cbd0a79a6c9321aac4b23d474011bdad3)
+- ci(repo): :construction_worker: block new large binary files and document partial clones [`de4a010`](https://github.com/thkruz/keeptrack.space/commit/de4a0107c0c988186bf4636fab7ecf1698d1da45)
+- fix(satellite-fov): validate the edit forms and cap angles below 90 degrees [`8f11aa3`](https://github.com/thkruz/keeptrack.space/commit/8f11aa3462453c8b4396bd2369fa6d9b158a665e)
+- fix(rendering): project and unproject sensors and the flat map correctly [`11b131b`](https://github.com/thkruz/keeptrack.space/commit/11b131b77413e1afc92f85df44aa58fead46047d)
+- fix(demo-mode): bound the satellite picker [`742624f`](https://github.com/thkruz/keeptrack.space/commit/742624f60d895acbea9cc88f10417bbbfce2dfaa)
+- fix(camera): aim ground points and positions from GMST and geocentric latitude [`d824241`](https://github.com/thkruz/keeptrack.space/commit/d824241d003b6022386579a6a8cc081b768c07d2)
+- fix(gamepad): skip satellites that cannot be selected in surprise and next jumps [`1f1b112`](https://github.com/thkruz/keeptrack.space/commit/1f1b112cfd6b9de548a624ad46626639602d6bdb)
+- fix(time): apply the rate key clamps and cross zero [`5625a64`](https://github.com/thkruz/keeptrack.space/commit/5625a648bac6a8b95de43b9b2cd2d46aea616614)
+- fix(search): :bug: show search results when a saved watchlist is loaded [`2ab940d`](https://github.com/thkruz/keeptrack.space/commit/2ab940d1b1f20c594fa0c7e666c100eba614b38b)
+- fix(tooltips): no hover tip when Settings opens on touch [`248a217`](https://github.com/thkruz/keeptrack.space/commit/248a21784b2f84fab6aeecebd4228b24129a96cf)
+- fix(url-manager): submit the missile simulator form from the misl parameter [`cc05470`](https://github.com/thkruz/keeptrack.space/commit/cc05470b417c81f338f1ec2ad0f075f1801959af)
+- fix(camera): name the polar view mode when the v key switches to it [`31c0539`](https://github.com/thkruz/keeptrack.space/commit/31c05392ed94d96cddf7b2a58db95499442e6c18)
+- feat(splash-screen): show Since 2016 above the logo [`3c77ed8`](https://github.com/thkruz/keeptrack.space/commit/3c77ed818a4065c37437aebab352a7efa41cc19f)
+- test(e2e): ignore controllers plugged into the test machine [`0661ccc`](https://github.com/thkruz/keeptrack.space/commit/0661ccc1bca560724a1c0501c01b2b837031a54a)
+- fix(camera): pan the FPS position along the view heading [`2e097e0`](https://github.com/thkruz/keeptrack.space/commit/2e097e029fa401730177fb67a1c2d0e8dc0f0284)
+- fix(splash-screen): show the current year in the copyright notice [`326be27`](https://github.com/thkruz/keeptrack.space/commit/326be27e663242ae3955c782c3965d6aeada194c)
+- fix(phone): toasts over the open drawer no longer swallow taps [`3947074`](https://github.com/thkruz/keeptrack.space/commit/3947074a8158f24a595da8bf487b2c01d5befbeb)
+- fix(camera): center lookAtLatLon on the requested point [`65f4de3`](https://github.com/thkruz/keeptrack.space/commit/65f4de39901e6ec3ccfb3312566ee02b2201a480)
+- fix(camera): let changeZoom move against the last zoom direction [`54d7517`](https://github.com/thkruz/keeptrack.space/commit/54d751741b2d46cbf727f173de928035aef039ca)
+- fix(camera): run each camera key handler once per key event [`00745d5`](https://github.com/thkruz/keeptrack.space/commit/00745d5d574ae7256ac6760bb283e6ab7dbc68dd)
+- build(klgs): add KLGS as a submodule for the Pro contact planner [`09c42a1`](https://github.com/thkruz/keeptrack.space/commit/09c42a19bfb6e13723133fe1b3867b5fea6f47fb)
+- fix(sat-info-box): shorten the labels that still wrapped [`dc9b98c`](https://github.com/thkruz/keeptrack.space/commit/dc9b98cd734c5b89b84dec81bd6fa76a5502c130)
+- fix(rendering): retry texture loads on 408 and 429 [`e9dd025`](https://github.com/thkruz/keeptrack.space/commit/e9dd0257501042c7c2fa433f24b3a009f3c5b876)
+- fix(tooltips): keep the tapped tip when another target gets mouseleave [`9d44240`](https://github.com/thkruz/keeptrack.space/commit/9d442400e7a274d14cabf7e0e6196d9324c48fd9)
+- fix(tooltips): keep the tapped tip when the previous target blurs [`c6df2fc`](https://github.com/thkruz/keeptrack.space/commit/c6df2fc0af53263c28c2f2dc88803258e4701327)
+- fix(camera): stop auto-rotate when centering on a sensor [`f844d7d`](https://github.com/thkruz/keeptrack.space/commit/f844d7db100a44eface95f86efa502e9714204e7)
+- fix(camera): reset pan, tilt and auto-rotate when looking at a lat/lon [`33eeb93`](https://github.com/thkruz/keeptrack.space/commit/33eeb93f3e8416350034eb7d9ea0a4d3fbd9d445)
+- fix(url-manager): stop logging pre-load URL parameters as unknown [`c0f3d5e`](https://github.com/thkruz/keeptrack.space/commit/c0f3d5e53764b9e79296070b5a06932cf33f82c3)
+- fix(mobile): remove the unreachable full-version toast [`64798c2`](https://github.com/thkruz/keeptrack.space/commit/64798c246b0352d5de11118f4d3e47fa949d79dc)
+- fix(sat-links): file Iridium ground users under Iridium [`a6990ee`](https://github.com/thkruz/keeptrack.space/commit/a6990ee994c584790c57e431ecf10944da4c63e3)
+- fix(cruncher): position ground sites at latitude 0 [`71bff4c`](https://github.com/thkruz/keeptrack.space/commit/71bff4cbef4b5cc7bccea26d3109777303cd87c9)
+- fix(camera): strafe toward the Shift+right-drag direction in FPS view [`93e55a3`](https://github.com/thkruz/keeptrack.space/commit/93e55a395d0fd389e66af721cf4facc8d6484390)
+- test(hooks): make the 30 s limit in the full pre-push run reach hooks [`63e0e47`](https://github.com/thkruz/keeptrack.space/commit/63e0e4703339025d15098d124464763705efabed)
+- fix(sat-info-box): widen the key column so long labels fit one line [`e88c9a2`](https://github.com/thkruz/keeptrack.space/commit/e88c9a2f211b616b8a9f5a33ec5c9f550bd4dbdf)
+- test(repo): give the large file check tests more time on busy machines [`eda0748`](https://github.com/thkruz/keeptrack.space/commit/eda07481f0b8093761d6556d850068cdb524318e)
+- ci(repo): count the large file check in the pipeline summary [`2387e85`](https://github.com/thkruz/keeptrack.space/commit/2387e8503a6f515679c5b9f9cd491458a4778d67)
+- feat(link-budget): :sparkles: turn on Link Budget for signed-in Pro users [`386675b`](https://github.com/thkruz/keeptrack.space/commit/386675b61f282c4a06e5284b967481293d6727f3)
+- test(hooks): give setup in the full pre-push run the CI time limit too [`47f009d`](https://github.com/thkruz/keeptrack.space/commit/47f009dae6048d12315bc7f95179ed0dd62f87d0)
+- chore(security): record the escaped contact plan writes in the raw HTML audit [`7908b7b`](https://github.com/thkruz/keeptrack.space/commit/7908b7bf87603044a86ffc74da19c12528447971)
+- test(hooks): give the full pre-push run the same test time limit as CI [`971a830`](https://github.com/thkruz/keeptrack.space/commit/971a8300982ceb001750f2cf0e09956badacffc8)
+- test(camera): give the shared camera mocks snapToGroundPoint [`89a2487`](https://github.com/thkruz/keeptrack.space/commit/89a24876eb6f6012232f8a55d4676df889380341)
+- chore(repo): note why the large file check runs git from PATH [`352b6d7`](https://github.com/thkruz/keeptrack.space/commit/352b6d7e2eb083241a9be9d06a1981e693bcf10e)
+- chore(pro): bump the Pro pointer for the lint fix [`fc775b5`](https://github.com/thkruz/keeptrack.space/commit/fc775b5f163a96831f01f98d3eb77bff347bd1c8)
+- chore(pro): :arrow_up: update plugins-pro for formatting [`9a62e11`](https://github.com/thkruz/keeptrack.space/commit/9a62e1134a6e751b052aec0a8f1eb496a92a9c8a)
+- chore(pro): :arrow_up: update plugins-pro to the contact plan [`a5e7d09`](https://github.com/thkruz/keeptrack.space/commit/a5e7d0996045982a595871fb4b745aa8b8cce532)
+- test(e2e): point at the updated imaging reference and run log [`f505fde`](https://github.com/thkruz/keeptrack.space/commit/f505fde35aa9859cca333ecdc6eb49909bc03f98)
+- fix(best-pass): update pro pointer for the folding setup cards [`13db835`](https://github.com/thkruz/keeptrack.space/commit/13db83521049e50ce9ec9caa8e98b4656daad000)
+- docs(flat-map): update pro pointer for the site marker comment [`695e3a6`](https://github.com/thkruz/keeptrack.space/commit/695e3a6d36fd42c9f15c2d6f46acd1a2e084397f)
+- fix(satellite-fov): update pro pointer for the quiet cone form [`5ccf3ed`](https://github.com/thkruz/keeptrack.space/commit/5ccf3ed59ee3dfe0b705b0a1fec00a309628018d)
+- style: update Pro pointer for biome formatting [`eab8cfa`](https://github.com/thkruz/keeptrack.space/commit/eab8cfa113b4da50338e850be4989c7ddeacef71)
+- refactor(reports-pro): read orbit confidence through the shared helper [`0f39966`](https://github.com/thkruz/keeptrack.space/commit/0f39966bc5775a2da1b576dfbe2d97ae9c284947)
+- fix(best-pass): results table gets over half the pane height [`8832a09`](https://github.com/thkruz/keeptrack.space/commit/8832a097cdd54d70c154c6cb87385788498528f3)
+- fix(oem-reader): reject malformed and out-of-range year-day epochs [`88bed68`](https://github.com/thkruz/keeptrack.space/commit/88bed6881d78021d7b0e0818418d2d2102381c19)
+
+#### [v14.3.1](https://github.com/thkruz/keeptrack.space/compare/v14.3.0...v14.3.1)
+
+>  
+
+- fix(santa): phone Earth, camera and zoom [`#1627`](https://github.com/thkruz/keeptrack.space/pull/1627)
+- fix(rendering): try the high resolution Earth and cloud tiles on phones, then fall back [`226b1d8`](https://github.com/thkruz/keeptrack.space/commit/226b1d81c4446d0fbb3a6b4abd5ddb91ff830acf)
+- fix(camera): make the on-screen zoom buttons move 2.5 times closer or farther per press [`5a665d5`](https://github.com/thkruz/keeptrack.space/commit/5a665d5f4be4e61ca9f51138f35966ad0d54073d)
+- fix(santa): follow Santa in LVLH and leave ordinary satellites in their own camera mode [`59c346b`](https://github.com/thkruz/keeptrack.space/commit/59c346b8992744a11e03d22bb5d5f197438ac227)
+- chore(release): prepare 14.3.1 [`6417ece`](https://github.com/thkruz/keeptrack.space/commit/6417ece4b1aa2275151a0170ea63edd2e9a6d82a)
+- chore(release): :bookmark: 14.3.1 [skip ci] [`d0642ed`](https://github.com/thkruz/keeptrack.space/commit/d0642ed138b5316e36ebf997e0a8b51d0bec9bf7)
+
 #### [v14.3.0](https://github.com/thkruz/keeptrack.space/compare/v14.2.1...v14.3.0)
+
+>  
 
 - Release v14.3.0 with controller mode and Santa's presents counter [`#1622`](https://github.com/thkruz/keeptrack.space/pull/1622)
 - chore(release): prepare 14.3.0 [`#1621`](https://github.com/thkruz/keeptrack.space/pull/1621)
@@ -12,6 +87,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(gamepad): :sparkles: add controller menus, the LB tool wheel and pad control of tool panels [`65d377b`](https://github.com/thkruz/keeptrack.space/commit/65d377b6684e77f0b81dc52bd091eb4953bf3609)
 - feat(gamepad): :sparkles: turn controller mode into a hands-on demo [`f56c595`](https://github.com/thkruz/keeptrack.space/commit/f56c59579f397553a27e499023a691d87aaab9e0)
 - test(plugin-api): :white_check_mark: record the controller panel export and wheel setting key [`4e746ee`](https://github.com/thkruz/keeptrack.space/commit/4e746eef8a1b7dc07bf6b6e4f20e231bf6793303)
+- chore(release): :bookmark: 14.3.0 [skip ci] [`1948a1d`](https://github.com/thkruz/keeptrack.space/commit/1948a1dc0a36d6c8553a2a83fe1fe63edc152282)
 
 #### [v14.2.1](https://github.com/thkruz/keeptrack.space/compare/v14.2.0...v14.2.1)
 
@@ -3892,7 +3968,9 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
+
+#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
 
 >  
 
@@ -4221,7 +4299,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
 
 >  
 
@@ -4229,6 +4307,8 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
+
+#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

@@ -40,6 +40,69 @@ export function recoveryUrl(): string {
   return url.href;
 }
 
+const highResKey = 'kt-high-res-earth';
+/** Whether this page uses the high resolution Earth; null until the phone setup has asked. */
+let highResEarth: boolean | null = null;
+
+const readHighResState = (): string | null => {
+  try {
+    return sessionStorage.getItem(highResKey);
+  } catch {
+    return null;
+  }
+};
+
+const writeHighResState = (state: 'running' | 'failed' | null): void => {
+  try {
+    if (state === null) {
+      sessionStorage.removeItem(highResKey);
+    } else {
+      sessionStorage.setItem(highResKey, state);
+    }
+  } catch {
+    // Without storage every load tries the high resolution Earth again.
+  }
+};
+
+/** True while this page uses the high resolution Earth on a phone. */
+export const isHighResEarthActive = (): boolean => highResEarth === true;
+
+/** The high resolution Earth broke in this tab: later loads in it use the low resolution maps. */
+export function rememberHighResEarthFailed(): void {
+  writeHighResState('failed');
+}
+
+/**
+ * Phones try the high resolution Earth and cloud tiles first. A phone that runs out of memory gives no error: it kills
+ * the page and loads it again. So a marker stays in the tab while the page is on screen. If it is still there at the
+ * next load, the page died with the high resolution Earth on, and this returns false (low resolution) for the tab.
+ */
+export function startHighResEarth(): boolean {
+  if (highResEarth !== null) {
+    return highResEarth;
+  }
+  highResEarth = !lowGraphicsRequested() && readHighResState() === null;
+  if (!highResEarth) {
+    if (readHighResState() !== null) {
+      rememberHighResEarthFailed();
+    }
+
+    return false;
+  }
+  const mark = (isOnScreen: boolean): void => {
+    if (readHighResState() !== 'failed') {
+      writeHighResState(isOnScreen ? 'running' : null);
+    }
+  };
+
+  mark(document.visibilityState !== 'hidden');
+  document.addEventListener('visibilitychange', () => mark(document.visibilityState !== 'hidden'));
+  window.addEventListener('pagehide', () => mark(false));
+  window.addEventListener('pageshow', () => mark(true));
+
+  return true;
+}
+
 const profiles = new WeakMap<WebGL2RenderingContext, GraphicsStartup>();
 
 // Limit decoded image uploads independently of the drawing buffer. MAX_TEXTURE_SIZE
@@ -49,12 +112,16 @@ export class GraphicsStartup {
   readonly maxImageSize: number;
   readonly maxBufferSize: number;
   readonly lowGraphics: boolean;
+  /** Cloud map to try once the app runs, in place of the smaller one a phone starts with; null when there is none. */
+  readonly cloudUpgrade: EarthCloudTextureQuality | null;
   lastUpload = 'initialization';
 
   constructor(gl: WebGL2RenderingContext, settings: EngineSettings) {
     const texture = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || Infinity;
     const renderbuffer = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || Infinity;
 
+    // The canvas setup runs again on every resize: keep the offer, and leave clouds that were upgraded alone.
+    this.cloudUpgrade = profiles.get(gl)?.cloudUpgrade ?? null;
     this.maxBufferSize = Math.min(texture, renderbuffer);
     this.lowGraphics = lowGraphicsRequested() || texture < 2048;
     const preferredSize = settings.isMobileModeEnabled ? 2048 : texture;
@@ -76,7 +143,10 @@ export class GraphicsStartup {
       if (settings.earthNightTextureQuality === EarthNightTextureQuality.HIGH) {
         settings.earthNightTextureQuality = EarthNightTextureQuality.MEDIUM;
       }
-      if (settings.earthCloudTextureQuality === EarthCloudTextureQuality.HIGH) {
+      if (settings.earthCloudTextureQuality === EarthCloudTextureQuality.HIGH && !this.cloudUpgrade) {
+        if (isHighResEarthActive() && texture >= 4096) {
+          this.cloudUpgrade = EarthCloudTextureQuality.HIGH;
+        }
         settings.earthCloudTextureQuality = EarthCloudTextureQuality.LOW;
       }
     }
@@ -88,8 +158,8 @@ export class GraphicsStartup {
   }
 
   // At most one large RGBA upload (including its mipmaps) per animation frame.
-  async prepare(image: ImageBitmap): Promise<ImageBitmap> {
-    const scale = this.maxImageSize / Math.max(image.width, image.height);
+  async prepare(image: ImageBitmap, maxImageSize = this.maxImageSize): Promise<ImageBitmap> {
+    const scale = maxImageSize / Math.max(image.width, image.height);
     let bitmap = image;
 
     if (scale < 1) {

@@ -129,6 +129,23 @@ describe('GlUtils.initTexture retry policy', () => {
     expect(status?.attempts).toBe(1);
   });
 
+  it.each([
+    [0x0505, true],
+    [0, false],
+  ])('with a memory check, GL error %s fails the load: %s', async (error, isFailed) => {
+    const gl = Object.assign(Object.create(fakeGl), { OUT_OF_MEMORY: 0x0505, getError: vi.fn(() => error), deleteTexture: vi.fn() });
+
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(makeOkResponse()));
+    const result = GlUtils.initTexture(gl, `http://example.test/textures/oom-${error}.png`, { isMemoryChecked: true }).then(
+      () => false,
+      () => true
+    );
+
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(isFailed);
+    expect(gl.deleteTexture).toHaveBeenCalledTimes(isFailed ? 1 : 0);
+  });
+
   it('retries 5xx responses up to 2 times then fails', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(makeResponse(503)).mockResolvedValueOnce(makeResponse(503)).mockResolvedValueOnce(makeResponse(503));
 

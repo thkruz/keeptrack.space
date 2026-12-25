@@ -2,6 +2,7 @@ import { satDetailService } from '@app/app/data/catalogs/sat-detail-service';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
 import { SoundNames } from '@app/engine/audio/sounds';
+import type { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { CameraState } from '@app/engine/camera/state/camera-state';
 import { FocusTarget, NO_FOCUS_ID } from '@app/engine/core/focus-target';
@@ -12,6 +13,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
+import { isOemObject } from '@app/engine/objects/oem-object';
 import { Planet } from '@app/engine/objects/planet';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { COVARIANCE_RADII_FALLBACK, covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
@@ -508,7 +510,8 @@ export class SatSelection {
 
       const wasSatMode = cam.cameraType === CameraType.FIXED_TO_SAT_ECI || cam.cameraType === CameraType.FIXED_TO_SAT_LVLH;
 
-      if (wasSatMode) {
+      // An object with its own camera mode (Santa) must not set the mode for the next satellite.
+      if (wasSatMode && SatSelection.followCameraTypeOf_(this.primarySatObj) === null) {
         this.lastSatCameraType = cam.cameraType;
       }
       this.beginCameraTransition_();
@@ -676,6 +679,7 @@ export class SatSelection {
       cam.state.earthCenteredLastZoom = cam.zoomLevel();
       cam.cameraType = this.lastSatCameraType;
     }
+    this.applyFollowCameraType_(cam, target);
 
     cam.state.camZoomSnappedOnSat = true;
     /*
@@ -720,6 +724,25 @@ export class SatSelection {
       cam.state.isAutoPitchYawToTarget = false;
     } else {
       cam.state.camAngleSnappedOnSat = true;
+    }
+  }
+
+  /** The camera mode an object asks to be followed in, or null for the user's last satellite mode. */
+  private static followCameraTypeOf_(obj?: BaseObject | null): CameraType | null {
+    return isOemObject(obj) ? (obj.followCameraType ?? null) : null;
+  }
+
+  /** Enter the target's own camera mode, or go back to the user's satellite mode when leaving an object that had one. */
+  private applyFollowCameraType_(cam: Camera, target?: Satellite | MissileObject): void {
+    if (cam.cameraType !== CameraType.FIXED_TO_SAT_ECI && cam.cameraType !== CameraType.FIXED_TO_SAT_LVLH) {
+      return;
+    }
+    const wanted = SatSelection.followCameraTypeOf_(target);
+
+    if (wanted !== null) {
+      cam.cameraType = wanted;
+    } else if (SatSelection.followCameraTypeOf_(this.primarySatObj) !== null) {
+      cam.cameraType = this.lastSatCameraType;
     }
   }
 

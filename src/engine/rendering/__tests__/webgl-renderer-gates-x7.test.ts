@@ -5,6 +5,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { PostProcessingManager } from '@app/engine/rendering/draw-manager/post-processing';
+import * as graphicsStartup from '@app/engine/rendering/graphics-startup';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setContainerRoot } from '@engine/core/host';
@@ -134,6 +135,22 @@ describe('WebGLRenderer gates x7', () => {
       internals().onContextRestore_();
       expect(renderer.isContextLost).toBe(true);
       expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/low graphics|restartLowGraphics/iu);
+    });
+
+    it.each([
+      ['visible', 1],
+      ['hidden', 0],
+    ] as const)('counts a loss with the high resolution Earth on against it only while the page is on screen (%s)', (visibility, times) => {
+      vi.spyOn(graphicsStartup, 'isHighResEarthActive').mockReturnValue(true);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility);
+      const remember = vi.spyOn(graphicsStartup, 'rememberHighResEarthFailed').mockImplementation(() => undefined);
+
+      internals().booting_ = true;
+      internals().onContextLost_({ preventDefault: vi.fn() });
+      expect(remember).toHaveBeenCalledTimes(times);
+      // A plain reload already returns with the low resolution Earth, so low graphics are not offered yet.
+      internals().onContextRestore_();
+      expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/reload/iu);
     });
 
     it('keeps a single manual reload action after a second failure in low graphics', () => {

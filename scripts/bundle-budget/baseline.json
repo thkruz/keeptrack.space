@@ -1,5 +1,5 @@
 {
-  "headroom": 0.02,
+  "headroom": 0.1,
   "profiles": {
     "oss": {
       "measuredOn": "2026-12-05",

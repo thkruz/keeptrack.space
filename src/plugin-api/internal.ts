@@ -96,6 +96,7 @@ export {
 } from '@app/engine/rendering/draw-manager/earth';
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
+export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
 export { Mesh } from '@app/engine/rendering/mesh';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
@@ -236,6 +237,7 @@ export {
   setEarthTextureStyle,
   setSceneryOnly,
   setSceneryTargetHook,
+  setSkyBackgroundHook,
   setSwathParams,
   setSwathTarget,
   snapshotOptionalScenery,

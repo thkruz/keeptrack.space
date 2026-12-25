@@ -195,9 +195,10 @@
           "getMainGlContext",
           "isSceneryTargetUsable",
           "setEarthAuroraHook",
-          "setSceneryTargetHook"
+          "setSceneryTargetHook",
+          "setSkyBackgroundHook"
         ],
-        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer and scenery target (HDR) hooks, and installs them only while gated content is unlocked."
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR) and sky background hooks, and installs them only while gated content is unlocked."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
@@ -649,6 +650,15 @@
           "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/milky-way-background.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SkyBackgroundContext",
+          "SkyBackgroundHook"
+        ],
+        "reason": "First-party graphics hook: draws the Milky Way tiles in place of the skybox picture; type-only imports of the hook it implements for setSkyBackgroundHook."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",

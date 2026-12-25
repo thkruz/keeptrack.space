@@ -11,6 +11,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
+import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
@@ -341,11 +342,16 @@ export function isEarthTextureLoaded(kind: EarthTextureKind, quality: string): b
   return !!textures[kind]?.[quality];
 }
 
-/** True when the Milky Way texture at `quality` has been downloaded (false before the skybox exists). */
+/** Install (or clear) the hook that draws the Milky Way in place of the skybox pictures. Works before the scene exists. */
+export function setSkyBackgroundHook(hook: SkyBackgroundHook | null): void {
+  SkyBoxSphere.backgroundHook = hook;
+}
+
+/** True when the Milky Way texture that serves `quality` has been downloaded (false before the skybox exists). */
 export function isMilkyWayTextureLoaded(quality: string): boolean {
   const textures = scene_()?.skybox?.textureMilkyWay as Record<string, unknown> | undefined;
 
-  return !!textures?.[quality];
+  return !!textures?.[SkyBoxSphere.pictureQuality(quality as MilkyWayTextureQuality)];
 }
 
 /** Id of the satellite the swath layer follows, -1 when it is off or before the scene exists. */

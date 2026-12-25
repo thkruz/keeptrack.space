@@ -138,6 +138,53 @@ describe('SkyBoxSphere', () => {
     });
   });
 
+  it('is not turned: the picture has right ascension 0h in the middle, as the sphere does on its x axis', () => {
+    sky.update();
+
+    expect([...sky['mvMatrix_']]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  });
+
+  describe('background hook', () => {
+    afterEach(() => {
+      SkyBoxSphere.backgroundHook = null;
+    });
+
+    it('draws in place of the picture, on the same target', () => {
+      const draw = vi.fn(() => true);
+
+      SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
+      sky.render('FB' as never);
+
+      expect(draw).toHaveBeenCalledWith({ gl, projectionCameraMatrix: 'PROJ', framebuffer: 'FB', isSecondaryPass: false });
+      expect(gl.drawElements).not.toHaveBeenCalled();
+    });
+
+    it('leaves the background to the picture when it does not draw', () => {
+      SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw: () => false };
+      sky.render();
+
+      expect(gl.drawElements).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not asked while the Milky Way is off', () => {
+      const draw = vi.fn(() => true);
+
+      SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
+      sky['settings_'] = { isDrawMilkyWay: false } as never;
+      sky.render();
+
+      expect(draw).not.toHaveBeenCalled();
+    });
+
+    it('replaces only the largest pictures', () => {
+      expect(SkyBoxSphere.pictureQuality(MilkyWayTextureQuality.ULTRA)).toBe(MilkyWayTextureQuality.ULTRA);
+      SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw: () => false };
+      expect(SkyBoxSphere.pictureQuality(MilkyWayTextureQuality.ULTRA)).toBe(MilkyWayTextureQuality.MEDIUM);
+      expect(SkyBoxSphere.pictureQuality(MilkyWayTextureQuality.LOW)).toBe(MilkyWayTextureQuality.LOW);
+      expect(SkyBoxSphere.pictureQuality(MilkyWayTextureQuality.OFF)).toBe(MilkyWayTextureQuality.OFF);
+    });
+  });
+
   describe('getSrc_', () => {
     it('builds the texture path from the install directory, base and resolution', () => {
       settingsManager.installDirectory = '/app/';

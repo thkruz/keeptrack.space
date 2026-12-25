@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck]
+        task: [static-checks]
         include:
           - task: unit-test
             shard: 1
@@ -130,9 +130,10 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive
+        run: git submodule update --init --recursive --jobs 3
 
       - name: Install Dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Set Timezone (only for tests)
@@ -142,14 +143,14 @@ jobs:
           timezoneLinux: 'America/New_York'
 
       - name: Run Biome
-        if: matrix.task == 'lint'
+        if: matrix.task == 'static-checks'
         run: |
           echo "Running Biome check..."
           pnpm run lint
           echo "Running Biome check on plugins-pro..."
           pnpm run lint:pro
-          # Two additional matrix entries run lint and typecheck.
-          test "${{ strategy.job-total }}" -eq "$(( PRO_SHARDS + 2 ))"
+          # Lint and typecheck share one checkout per edition.
+          test "${{ strategy.job-total }}" -eq "$(( PRO_SHARDS + 1 ))"
           node scripts/test/check-ci-shards.mjs "$PRO_SHARDS"
           echo '### Biome Passed' >> $GITHUB_STEP_SUMMARY
 
@@ -185,7 +186,7 @@ jobs:
           retention-days: 14
 
       - name: Run Type Check
-        if: matrix.task == 'typecheck'
+        if: "!cancelled() && matrix.task == 'static-checks' && steps.install.outcome == 'success'"
         run: |
           echo "Creating translation files..."
           pnpm run generate-t7e
@@ -217,7 +218,7 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive
+        run: git submodule update --init --recursive --jobs 3
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -257,7 +258,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck]
+        task: [static-checks]
         include:
           - task: unit-test
             shard: 1
@@ -297,6 +298,7 @@ jobs:
           echo "Confirmed src/plugins-pro is empty"
 
       - name: Install Dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Set Timezone (only for tests)
@@ -306,12 +308,12 @@ jobs:
           timezoneLinux: 'America/New_York'
 
       - name: Run Biome
-        if: matrix.task == 'lint'
+        if: matrix.task == 'static-checks'
         run: |
           echo "Running Biome check (OSS)..."
           pnpm run lint
-          # Two additional matrix entries run lint and typecheck.
-          test "${{ strategy.job-total }}" -eq "$(( OSS_SHARDS + 2 ))"
+          # Lint and typecheck share one checkout per edition.
+          test "${{ strategy.job-total }}" -eq "$(( OSS_SHARDS + 1 ))"
           node scripts/test/check-ci-shards.mjs "$OSS_SHARDS"
           echo '### Biome (OSS) Passed' >> $GITHUB_STEP_SUMMARY
 
@@ -335,7 +337,7 @@ jobs:
           retention-days: 14
 
       - name: Run Type Check
-        if: matrix.task == 'typecheck'
+        if: "!cancelled() && matrix.task == 'static-checks' && steps.install.outcome == 'success'"
         run: |
           echo "Creating translation files..."
           pnpm run generate-t7e
@@ -385,7 +387,7 @@ jobs:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
         if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-        run: git submodule update --init --recursive
+        run: git submodule update --init --recursive --jobs 3
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -465,7 +467,7 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Build (oss)
         run: |

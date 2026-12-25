@@ -67,6 +67,13 @@ export class DepthManager {
     gl.depthMask(true);
   }
 
+  /** log2(1 + w) from its series, for w below 10 m. */
+  private static readonly CLOSE_DEPTH_CODE_ = `
+        if (wFrag < 0.01) {
+          gl_FragDepth = wFrag * (1.0 - wFrag * (0.5 - wFrag / 3.0)) * 1.442695041 * logDepthBufFC * 0.5;
+        }
+`;
+
   static getLogDepthVertCode(): string {
     return `
       if (logDepthBufFC > 0.0) {
@@ -95,18 +102,20 @@ export class DepthManager {
    * heaviest fill passes. Do NOT combine with gl.polygonOffset (offset is ignored once a shader
    * writes gl_FragDepth) - use the wScale bias argument instead.
    *
+   * @param isClose Keeps full precision when w is far below 1 km. `1.0 + w` drops the small digits there, so parts a
+   *   millimetre apart fight. It needs a 32-bit float depth buffer to have an effect (WebGPU uses one).
    * @param wScale Multiplies the reconstructed view-space w before the log encode. Values < 1.0
    *   pull the surface toward the camera (a shader-side replacement for a negative polygonOffset),
    *   e.g. '0.9995' biases by 0.05% of distance.
    */
-  static getLogDepthFragCode(wScale = '1.0'): string {
+  static getLogDepthFragCode(wScale = '1.0', isClose = false): string {
     return `
       // gl_FragDepth must be written on EVERY path once it is written on any path (GLSL ES 3.0),
       // so the ortho / 2D-mode branch (logDepthBufFC == 0.0) writes the interpolated depth.
       if (logDepthBufFC > 0.0) {
         float wFrag = max((1.0 / gl_FragCoord.w) * ${wScale}, 1e-9); // recover clip-space w
         gl_FragDepth = log2(1.0 + wFrag) * logDepthBufFC * 0.5;
-      } else {
+${isClose ? DepthManager.CLOSE_DEPTH_CODE_ : ''}      } else {
         gl_FragDepth = gl_FragCoord.z;
       }
     `;

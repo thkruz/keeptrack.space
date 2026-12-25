@@ -1,3 +1,5 @@
+import type { SurfaceClassId } from './surface-class';
+
 export interface TextureInfo {
   index: number;
   texCoord?: number;
@@ -14,6 +16,12 @@ export interface PbrMaterial {
   doubleSided: boolean;
   /** Base color, metallic/roughness, normal, occlusion texture indices; -1 means absent. */
   maps: number[];
+  /** What the part is made of; picks the procedural detail. */
+  surface?: SurfaceClassId;
+  /** Metres covered by one texture-coordinate unit; 0 without usable coordinates. */
+  uvMetres?: number;
+  /** The base image is a small repeating pattern, which the procedural detail replaces. */
+  isPatternBase?: boolean;
 }
 
 export interface PbrGroup {

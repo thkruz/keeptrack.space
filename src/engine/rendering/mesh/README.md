@@ -82,3 +82,19 @@ as well as decode latency when migrating another asset. The decoder is pinned to
 `MeshVertexLayout` is owned by the renderer. GLB does not fabricate an OBJ `Mesh` object.
 Readiness, color rendering and occlusion use GPU buffers and layout descriptors. GLB uses
 a 72-byte interleaved vertex stride; the legacy OBJ path keeps its 80-byte layout.
+
+## Surfaces
+
+Each PBR material gets a surface class (`surface-class.ts`) from its name, or from its PBR numbers when the name says
+nothing: foil, solar cell, radiator, paint, metal, composite, hull, nozzle and so on. The shader (`surface-shader.ts`)
+then adds detail for that class at real scale, projected from object space, so a model needs no texture coordinates or
+images. Name materials after what they are made of (`GoldFoil`, `ThermalRadiators`, `CellGlass`).
+
+- The tileable detail layers (`surface-textures.ts`) are generated once in the GLB worker. Nothing is downloaded.
+- A material with its own roughness or normal map gets no procedural detail. A solar-cell image over 128 px keeps its colors.
+- Shader branches must depend on uniforms only. WebGPU rejects texture lookups in per-pixel branches.
+- `mesh-shadow.ts` draws a 2048 px Sun depth map of the selected model. It redraws only when the model or Sun direction
+  changes. Shadows switch off on devices that cannot draw it.
+- Metals reflect an analytic Earth (size, day side, clouds). There is no cube map.
+- Below 10 m the mesh depth uses a series for `log2(1 + w)`. It needs a 32-bit float depth buffer to help. A 24-bit
+  buffer still shows sawtooth edges on CubeSats.

@@ -35,6 +35,8 @@ export interface StampOptions {
    * app's left icon rail.
    */
   insetX?: number;
+  /** Extra vertical pixels above the margin, to clear rows that a page crops off the bottom. */
+  insetY?: number;
 }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +84,7 @@ function buildFilter(width: number, opts: StampOptions): string {
 
   return (
     `[1:v]scale=${logo}:${logo},format=rgba,colorchannelmixer=aa=${opacity}[logo];` +
-    `[0:v][logo]overlay=${x}:H-h-${margin}[marked]`
+    `[0:v][logo]overlay=${x}:H-h-${margin + (opts.insetY ?? 0)}[marked]`
   );
 }
 

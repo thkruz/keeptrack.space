@@ -3,7 +3,9 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { Milliseconds } from '@ootk/src/main';
+import type { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
 import { Engine } from '../engine';
@@ -47,6 +49,7 @@ import { SkyBoxSphere } from '../rendering/draw-manager/skybox-sphere';
 import { Sun } from '../rendering/draw-manager/sun';
 import { SwathMeshFactory } from '../rendering/draw-manager/swath-mesh-factory';
 import { WorldMarkers } from '../rendering/draw-manager/world-markers';
+import { jitterMatrix, type SceneryFrame } from '../rendering/scenery-reprojection';
 import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
@@ -151,6 +154,10 @@ export class Scene {
   sceneryTargetHook: SceneryTargetHook | null = null;
   sceneryTarget: SceneryTarget | null = null;
   private isSceneryTargetActive_ = false;
+  /** The selected satellite's model belongs to the scenery this frame: averaged, exposed and blurred with it. */
+  private isModelInScenery_ = false;
+  /** The matrices to put back after the scenery was drawn with a sub-pixel offset. */
+  private steadyMatrices_: { camera: Camera; projection: mat4; view: mat4 } | null = null;
   updateVisualsBasedOnPerformanceTime_ = 0;
   primaryCovBubble: Ellipsoid;
   secondaryCovBubble: Ellipsoid;
@@ -365,6 +372,13 @@ export class Scene {
     return this.isSceneryTargetActive_ ? (this.sceneryTargetHook?.getSettings().sunBoost ?? 1) : 1;
   }
 
+  /** Size the scenery is drawn at: the scenery target's while it is active, else the canvas. */
+  get scenerySize(): { width: number; height: number } {
+    const plan = this.isSceneryTargetActive_ ? this.sceneryTarget?.plan : null;
+
+    return plan ? { width: plan.width, height: plan.height } : { width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
+  }
+
   /** Framebuffer the background and atmosphere draw into: the scenery target while it is active, else the canvas (null). */
   private sceneryFramebuffer_(): WebGLFramebuffer | null {
     return this.isSceneryTargetActive_ ? (this.sceneryTarget?.framebuffer ?? null) : null;
@@ -389,7 +403,7 @@ export class Scene {
     this.sceneryTarget ??= new SceneryTarget(this.gl_);
     const clearColor = this.clearColorOverride ?? camera.clearColorOverride ?? [0, 0, 0, 1];
 
-    if (!this.sceneryTarget.begin(hook, clearColor)) {
+    if (!this.sceneryTarget.begin(hook, clearColor, ServiceLocator.getRenderer()?.isCapturing === true)) {
       this.gl_.bindFramebuffer(this.gl_.FRAMEBUFFER, null);
 
       return false;
@@ -413,6 +427,7 @@ export class Scene {
     if (!this.isSceneryTargetActive_) {
       return;
     }
+    this.restoreSteadyMatrices_(renderer);
     this.isSceneryTargetActive_ = false;
     this.earth.isHdrSceneTarget = false;
     renderer.postProcessingManager.curBuffer = null;
@@ -422,6 +437,47 @@ export class Scene {
       profiler.beginGpu(GpuStage.sceneryResolve);
       this.sceneryTarget.resolve(this.sceneryTargetHook);
       profiler.endGpu(GpuStage.sceneryResolve);
+    }
+  }
+
+  /** Offset the scenery by a fraction of a pixel when frames are averaged, and tell the target what moves how. */
+  private prepareSceneryFrame_(renderer: WebGLRenderer, camera: Camera): void {
+    // A frame that threw half way must not leave its offset behind for this one.
+    this.restoreSteadyMatrices_(renderer);
+    this.isModelInScenery_ = false;
+    if (!this.isSceneryTargetActive_ || !this.sceneryTarget) {
+      return;
+    }
+    const { jitter } = this.sceneryTarget;
+
+    this.isModelInScenery_ = jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
+    this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer));
+    if (jitter) {
+      this.steadyMatrices_ = { camera, projection: camera.projectionMatrix, view: renderer.projectionCameraMatrix };
+      camera.projectionMatrix = jitterMatrix(camera.projectionMatrix, ...jitter) as mat4;
+      renderer.steadyProjectionCameraMatrix = renderer.projectionCameraMatrix;
+      renderer.projectionCameraMatrix = jitterMatrix(renderer.projectionCameraMatrix, ...jitter) as mat4;
+    }
+  }
+
+  private describeSceneryFrame_(renderer: WebGLRenderer): SceneryFrame {
+    const { meshManager } = renderer;
+    const { id, model } = meshManager.currentMeshObject;
+
+    return {
+      viewProjection: renderer.projectionCameraMatrix,
+      model: this.isModelInScenery_ ? { matrix: meshManager.mvMatrix_, radiusKm: model?.bounds?.radius ?? 0.1, key: `${id}:${model?.name}` } : null,
+      body: settingsManager.centerBody === SolarBody.Earth ? { matrix: this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH } : null,
+      worldShift: [...this.worldShift],
+    };
+  }
+
+  private restoreSteadyMatrices_(renderer: WebGLRenderer): void {
+    if (this.steadyMatrices_) {
+      this.steadyMatrices_.camera.projectionMatrix = this.steadyMatrices_.projection;
+      renderer.projectionCameraMatrix = this.steadyMatrices_.view;
+      renderer.steadyProjectionCameraMatrix = null;
+      this.steadyMatrices_ = null;
     }
   }
 
@@ -514,6 +570,8 @@ export class Scene {
     if (!settingsManager.isDrawLess) {
       profiler.beginGpu(GpuStage.sceneryTarget);
       this.isSceneryTargetActive_ = this.beginSceneryTarget_(camera);
+      this.prepareSceneryFrame_(renderer, camera);
+      this.godrays?.resize();
       profiler.endGpu(GpuStage.sceneryTarget);
       renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
     }
@@ -821,8 +879,28 @@ export class Scene {
 
     this.drawEarthOpaque_(renderer, camera);
 
+    const isModelInScenery = this.isModelInScenery_;
+
+    if (isModelInScenery) {
+      profiler.beginGpu(GpuStage.mesh);
+      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, this.sceneryFramebuffer_(), 'scenery');
+      profiler.endGpu(GpuStage.mesh);
+    }
+
     // Everything above is scenery. Resolve it (bloom, roll-off, depth copy) before the dots, orbits and lines draw to the canvas.
     this.endSceneryTarget_(renderer);
+    if (isModelInScenery) {
+      // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
+      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, null, 'depth');
+    }
+
+    if (this.isSceneryOnly) {
+      if (!isModelInScenery) {
+        this.drawSelectedSatModel_(renderer, camera);
+      }
+
+      return;
+    }
 
     // Draw Dots (dots + GPU picking are timed inside DotsManager.draw)
     dotsManagerInstance.draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer);
@@ -851,7 +929,9 @@ export class Scene {
 
     this.drawCountryLabels_(renderer, camera);
 
-    this.drawSelectedSatModel_(renderer, camera);
+    if (!isModelInScenery) {
+      this.drawSelectedSatModel_(renderer, camera);
+    }
   }
 
   /**
@@ -878,6 +958,9 @@ export class Scene {
       }
     }
   }
+
+  /** Draw only what a camera would see: no dots, labels, orbits, lines or markers. */
+  isSceneryOnly = false;
 
   private drawCountryLabels_(renderer: WebGLRenderer, camera: Camera): void {
     // Country name labels (depth-occluded billboards). Only in 3D globe views —
@@ -924,7 +1007,7 @@ export class Scene {
 
   renderTransparent(renderer: WebGLRenderer, camera: Camera): void {
     // Skip 3D transparent objects when plugin requests it (e.g. flat map mode)
-    if (EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
+    if (this.isSceneryOnly || EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
       return;
     }
 

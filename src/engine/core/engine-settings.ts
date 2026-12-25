@@ -194,6 +194,7 @@ export interface EngineSettings {
   noMeshManager: boolean;
   observerMarkerLla: { lat: number; lon: number } | null;
   pickingDotSize: string;
+  satelliteShadowQuality: 'off' | 'low' | 'high';
   satShader: {
     /** The minimum zoom level at which large objects are displayed. */
     largeObjectMinZoom: number;

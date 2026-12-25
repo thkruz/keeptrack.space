@@ -96,6 +96,17 @@ describe('Scene.renderOpaque', () => {
     expect(scene.earth.drawAtmospherePass).not.toHaveBeenCalled();
   });
 
+  it('draws the Earth and nothing over it in scenery-only mode', () => {
+    scene.isSceneryOnly = true;
+    try {
+      scene.renderOpaque(renderer, camera());
+    } finally {
+      scene.isSceneryOnly = false;
+    }
+
+    expect(calls.filter((c) => c !== 'labels.update')).toEqual(['earth.draw', 'endScenery']);
+  });
+
   it('updates the political map only when borders or labels are on', () => {
     scene.renderOpaque(renderer, camera());
     expect(politicalUpdate).not.toHaveBeenCalled();

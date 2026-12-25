@@ -142,6 +142,23 @@
     "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (see INTERNAL_PAIR_KINDS); a missing or unknown kind fails the gate. Plugins reach each other only through the public capabilities (provideCapability, getCapability). A pair the file no longer imports fails the gate as stale.",
     "firstParty": [
       {
+        "file": "src/plugins-pro/shared/graphics/aurora-volume/aurora-volume-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthAuroraHook",
+          "EarthLayerContext"
+        ],
+        "reason": "First-party graphics hook: draws the volumetric aurora in the earth's aurora slot, so it needs the hook and context types that are not public."
+      },
+      {
+        "file": "src/plugins-pro/photo-mode/photo-mode.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "setSceneryOnly"
+        ],
+        "reason": "First-party graphics: photo mode hides satellites, orbits and labels while a picture is framed; a whole-scene switch, not community API."
+      },
+      {
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
         "kind": "earth-shader",
         "symbols": [
@@ -177,6 +194,7 @@
         "symbols": [
           "getMainGlContext",
           "isSceneryTargetUsable",
+          "setEarthAuroraHook",
           "setSceneryTargetHook"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer and scenery target (HDR) hooks, and installs them only while gated content is unlocked."
@@ -695,6 +713,7 @@
         "file": "src/plugins-pro/earth-atmosphere/hdr-resolve.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "SceneryExposureSettings",
           "SceneryTargetHook",
           "SceneryTargetSettings"
         ],

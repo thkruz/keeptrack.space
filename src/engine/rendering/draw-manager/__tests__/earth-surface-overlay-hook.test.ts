@@ -41,6 +41,8 @@ describe('Earth surface overlay hook', () => {
     } as never);
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: pv } as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 0.25 } as never);
+    // The scenery can be drawn smaller than the canvas; overlays get the size they really draw at.
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ scenerySize: { width: 400, height: 300 } } as never);
     earth['modelViewMatrix_'] = model;
     earth.lightDirection = [0, 1, 0];
     const a = overlay('a');
@@ -56,7 +58,7 @@ describe('Earth surface overlay hook', () => {
     expect(a.seen).toHaveLength(1);
     const ctx = a.seen[0];
 
-    expect(ctx).toMatchObject({ gl, targetFramebuffer: null, gmst: 0.25, cameraType: CameraType.FIXED_TO_EARTH, drawingBufferWidth: 800, drawingBufferHeight: 600 });
+    expect(ctx).toMatchObject({ gl, targetFramebuffer: null, gmst: 0.25, cameraType: CameraType.FIXED_TO_EARTH, drawingBufferWidth: 400, drawingBufferHeight: 300 });
     expect(ctx.projectionViewMatrix).toBe(pv);
     expect(ctx.modelMatrix).toBe(model);
     expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);

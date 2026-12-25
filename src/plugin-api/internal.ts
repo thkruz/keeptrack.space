@@ -86,10 +86,18 @@ export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
-export { type EarthAtmosphereBindContext, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+export {
+  type EarthAtmosphereBindContext,
+  type EarthAtmosphereRenderHook,
+  type EarthAuroraHook,
+  type EarthCloudLayerContext,
+  type EarthCloudLayerHook,
+  type EarthLayerContext,
+} from '@app/engine/rendering/draw-manager/earth';
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { Mesh } from '@app/engine/rendering/mesh';
+export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
@@ -222,9 +230,11 @@ export {
   setDebugMobilePicking,
   setDebugPickingOverlay,
   setEarthAtmosphere,
+  setEarthAuroraHook,
   setEarthCloudLayerHook,
   setEarthCoverageOverlay,
   setEarthTextureStyle,
+  setSceneryOnly,
   setSceneryTargetHook,
   setSwathParams,
   setSwathTarget,

@@ -129,6 +129,31 @@ describe('Screenshot behavior', () => {
     expect(() => plugin.saveHiResPhoto('weird')).not.toThrow();
   });
 
+  it('waits for smoothed edges to settle at the photo size, and not when smoothing is off', () => {
+    const saved = settingsManager.temporalAntialiasing;
+    const shot = vi.spyOn(plugin, 'takeScreenShot').mockImplementation(() => {
+      priv().queuedScreenshot_ = false;
+    });
+    const framesFor = (mode: 'off' | 'quality') => {
+      settingsManager.temporalAntialiasing = mode;
+      plugin.saveHiResPhoto('4k');
+      let frames = 0;
+
+      while (priv().queuedScreenshot_ && frames < 100) {
+        EventBus.getInstance().emit(EventBusEvent.endOfDraw);
+        frames++;
+      }
+
+      return frames;
+    };
+
+    plugin.addJs();
+    expect(framesFor('quality')).toBe(16);
+    expect(framesFor('off')).toBe(1);
+    expect(shot).toHaveBeenCalledTimes(2);
+    settingsManager.temporalAntialiasing = saved;
+  });
+
   it('addJs queues a screenshot on endOfDraw', () => {
     plugin.addJs();
     const spy = vi.spyOn(plugin, 'takeScreenShot').mockImplementation(() => undefined);

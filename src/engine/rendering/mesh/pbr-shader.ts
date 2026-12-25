@@ -1,11 +1,14 @@
 import { EARTHSHINE_ARTISTIC_GAIN } from './earthshine';
-import { SHADOW_SHADER } from './mesh-shadow';
 import { SURFACE_SHADER } from './surface-shader';
 import { SurfaceLayer } from './surface-textures';
 
-/** Opaque glTF metallic/roughness shading, in view space. Parts reflect an analytical Earth against black space. */
+/**
+ * Opaque glTF metallic/roughness shading, in view space. Parts reflect an analytical Earth against black space. Reads
+ * `sunVisible`, `skyVisible`, `earthVisible` and `sunBounce` from mesh-shadow-shader.ts, which must come first.
+ */
 export const PBR_SHADER = `
 uniform bool uPbrEnabled;
+uniform float uSceneReferred;
 uniform mat3 uPbrViewRotation;
 uniform vec4 uPbrFactors;
 uniform vec4 uPbrMaps;
@@ -30,7 +33,6 @@ vec3 fresnel(float cosTheta, vec3 f0) {
   return f0 + (1.0 - f0) * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
 }
 ${SURFACE_SHADER}
-${SHADOW_SHADER}
 vec3 pbrNormal(vec3 slope) {
   vec3 m = normalize(vModelNormal);
   vec3 bent = normalize(m + slope - m * dot(m, slope));
@@ -116,7 +118,9 @@ vec3 shadePbr(vec3 base) {
   vec3 faceNormal = normalize(uPbrViewRotation * vTransformedNormal);
   if (dot(n, faceNormal) < 0.0) faceNormal = -faceNormal;
   float facing = smoothstep(-0.02, 0.06, dot(faceNormal, l));
-  vec3 color = brdf * nl * facing * inSun * sunVisibility() * SUN_IRRADIANCE;
+  vec3 color = brdf * nl * facing * inSun * sunVisible * SUN_IRRADIANCE;
+  // Sunlight off nearby parts. Metals reflect it too, so the whole base color counts.
+  color += ao * base / PI * sunBounce * inSun * SUN_IRRADIANCE;
   vec3 earthDir = uPbrViewRotation * uEarthshineDir;
   float earthLength = length(earthDir);
   earthDir /= max(earthLength, 0.0001);
@@ -129,14 +133,17 @@ vec3 shadePbr(vec3 base) {
   // Without a known Earth size (presentation light), fall back to a broad lobe around the light direction.
   vec3 lobe = earthLight * smoothstep(-0.3 - rough * 0.3, 0.6, dot(r, earthDir)) * (1.0 - 0.55 * rough);
   vec3 reflected = uEarthDisk > 0.0 ? surroundings(r, earthDir, l, rough) * uEarthGain : lobe;
-  color += ao * (earthLight * (1.0 - metal) * base * earthDiffuse + reflected * reflectance);
+  color += ao * earthVisible * (earthLight * (1.0 - metal) * base * earthDiffuse + reflected * reflectance);
   // Small readability floor, separate from the directional Sun term. Metals get some too: space is black, a hidden part is not useful.
-  color += ao * base * mix(0.025, 0.035 + 0.05 * (0.5 + 0.5 * dot(n, v)) * (1.0 - rough), metal);
+  color += ao * skyVisible * base * mix(0.025, 0.035 + 0.05 * (0.5 + 0.5 * dot(n, v)) * (1.0 - rough), metal);
   // In eclipse, a stronger fill keeps the model readable, as the OBJ shader does. It includes metals, which have
   // nothing else to reflect there, and leans slightly toward the Sun side so the shape still shows.
-  color += ao * base * ECLIPSE_FILL * (0.75 + 0.25 * nl) * (1.0 - inSun);
+  color += ao * skyVisible * base * ECLIPSE_FILL * (0.75 + 0.25 * nl) * (1.0 - inSun);
   // Filmic highlight compression, then output encoding. All lighting above is linear.
+  float peak = max(color.r, max(color.g, color.b));
   color = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
+  // The HDR scenery keeps what the curve cut off, so a glint can bloom.
+  color *= 1.0 + uSceneReferred * min(max(peak - 2.5, 0.0) * 0.3, 5.0);
   return linearToSrgb(color);
 }
 `;

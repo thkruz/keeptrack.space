@@ -83,6 +83,10 @@ export interface SettingsView {
   readonly apiServer: string;
   /** Read by plugins. */
   readonly asteroidBeltObjectCount: number;
+  /** Read by plugins (read and written). */
+  readonly auroraVolumeQuality: 'off' | 'low' | 'high';
+  /** Read by plugins (read and written). */
+  readonly autoExposure: boolean;
   /** Read by plugins. */
   readonly autoRotateSpeed: number;
   /** Read by plugins (read and written). */
@@ -381,6 +385,8 @@ export interface SettingsView {
   readonly nearZoomLevel: Kilometers;
   /** Read by plugins (read and written). */
   readonly numberOfEcfOrbitsToDraw: number;
+  /** Read by plugins (read and written). */
+  readonly oceanQuality: 'off' | 'low' | 'high';
   /** Read by plugins. */
   readonly offlineIconBehavior: OfflineIconBehavior;
   /** Read by plugins. */
@@ -395,6 +401,10 @@ export interface SettingsView {
   readonly orbitSegments: number;
   /** Read by plugins (read and written). */
   readonly plugins: DeepReadonly<KeepTrackPluginsConfiguration>;
+  /** Read by plugins (read and written). */
+  readonly satelliteShadowQuality: 'off' | 'low' | 'high';
+  /** Read by plugins (read and written). */
+  readonly temporalAntialiasing: 'off' | 'performance' | 'quality';
   /** Read by plugins (read and written). */
   readonly satLabelMode: SatLabelMode;
   /** Read by plugins (read and written). */
@@ -806,6 +816,8 @@ const VIEW_KEYS_ = new Set<string>([
   'activeMenuMode',
   'apiServer',
   'asteroidBeltObjectCount',
+  'auroraVolumeQuality',
+  'autoExposure',
   'autoRotateSpeed',
   'cameraMovementSpeed',
   'cameraMovementSpeedMin',
@@ -940,6 +952,7 @@ const VIEW_KEYS_ = new Set<string>([
   'minimumSearchCharacters',
   'nearZoomLevel',
   'numberOfEcfOrbitsToDraw',
+  'oceanQuality',
   'offlineIconBehavior',
   'offlineMode',
   'orbitEclipseAlpha',
@@ -947,6 +960,8 @@ const VIEW_KEYS_ = new Set<string>([
   'orbitGroupAlpha',
   'orbitSegments',
   'plugins',
+  'satelliteShadowQuality',
+  'temporalAntialiasing',
   'satLabelMode',
   'satShader',
   'searchLimit',

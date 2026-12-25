@@ -78,7 +78,7 @@ describe('Scene.renderBackground', () => {
       dt: 16,
       projectionCameraMatrix: 'pcm',
       postProcessingManager: { curBuffer: 'initial', programs: { occlusion: 'occProgram' } },
-      meshManager: { drawOcclusion: log('mesh.occlusion') },
+      meshManager: { drawOcclusion: log('mesh.occlusion'), isDrawable: false, currentMeshObject: { id: -1, model: null } },
     };
 
     vi.spyOn(scene, 'updateVisualsBasedOnPerformance_').mockImplementation((() => {
@@ -104,6 +104,7 @@ describe('Scene.renderBackground', () => {
       calls.push(`sun.draw:${String(fb)}`);
     }) as never);
     scene.godrays = {
+      resize: vi.fn(),
       isSunPotentiallyVisible: vi.fn(() => sunPotentiallyVisible),
       draw: vi.fn((_p: unknown, _v: unknown, fb: unknown) => {
         calls.push(`godrays.draw:${String(fb)}`);
@@ -183,9 +184,10 @@ describe('Scene.renderBackground', () => {
   describe('scenery target', () => {
     it('activates the target and draws into its framebuffer', () => {
       scene.beginSceneryTarget_.mockReturnValue(true);
-      scene.sceneryTarget = { framebuffer: 'sceneryFb' };
+      scene.sceneryTarget = { framebuffer: 'sceneryFb', jitter: null, setFrame: vi.fn() };
       scene.renderBackground(renderer, camera());
 
+      expect(scene.sceneryTarget.setFrame).toHaveBeenCalledTimes(1);
       expect(scene.isSceneryTargetActive_).toBe(true);
       expect(renderer.postProcessingManager.curBuffer).toBe('sceneryFb');
       expect(calls).toContain('sun.draw:godraysFb');
@@ -253,7 +255,7 @@ describe('Scene.renderBackground', () => {
     it('skips the whole sun chain when the sun is off screen', () => {
       sunPotentiallyVisible = false;
       scene.beginSceneryTarget_.mockReturnValue(true);
-      scene.sceneryTarget = { framebuffer: 'sceneryFb' };
+      scene.sceneryTarget = { framebuffer: 'sceneryFb', jitter: null, setFrame: vi.fn() };
       scene.renderBackground(renderer, camera());
 
       expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.') || c.endsWith('.occlusion'))).toBe(false);

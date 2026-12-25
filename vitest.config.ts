@@ -197,7 +197,10 @@ if (existsSync(proList)) {
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = []) {
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = [], useVmForks = false) {
+  // Each JSDOM file gets a fresh context. Reuse only the host process and
+  // bound its lifetime by heap usage. Node-only tooling keeps its own forks.
+  const domPool = useVmForks ? { pool: 'vmForks' as const } : {};
   const domFiles = [...defaultDomFiles, ...scopedDomFiles];
 
   return defineConfig({
@@ -208,9 +211,9 @@ export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: st
         { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles, exclude: nodeExcludes } },
         {
           extends: true,
-          test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
+          test: { ...domPool, name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
         },
-        { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
+        { extends: true, test: { ...domPool, name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
       ],
     },
   });

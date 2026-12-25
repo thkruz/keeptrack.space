@@ -25,9 +25,6 @@ export function sharedNodeTests() {
 const slow = new Map([
   ['src/plugins/timeline-sensor/__tests__/sensor-timeline-skip.test.ts', 55000],
   ['test/plugin-destroy-all.test.ts', 45000],
-  ['src/plugins/watchlist/__tests__/watchlist.test.ts', 29000],
-  ['src/plugins/screen-recorder/__tests__/screen-recorder.test.ts', 25000],
-  ['src/plugins/countries/__tests__/countries.test.ts', 21000],
   ['scripts/__tests__/check-plugin-api-boundary.test.ts', 16000],
   ['scripts/__tests__/facade-keeptrack-root-reach.test.ts', 14000],
   ['src/plugins/missile/__tests__/missile-manager.test.ts', 9000],

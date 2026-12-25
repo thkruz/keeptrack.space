@@ -21,8 +21,10 @@ class BalancedSequencer extends BaseSequencer {
 }
 
 const shared = process.env.KT_SHARED_NODE === 'true' ? sharedNodeTests() : [];
-const config = createHostConfig(shared);
+const config = createHostConfig(shared, [], true);
 
+// Vitest reads the VM recycling threshold from the root runner config.
+config.test!.vmMemoryLimit = '768MB';
 config.test!.sequence = { sequencer: BalancedSequencer };
 config.test!.globalSetup = ['./scripts/test/prepare-api.ts'];
 

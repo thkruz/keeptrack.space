@@ -3,7 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScreenRecorder } from '@app/plugins/screen-recorder/screen-recorder';
-import { setupDefaultHtml } from '@test/environment/standard-env';
+import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
 import { standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
@@ -13,7 +13,7 @@ describe('ScreenRecorder_class', () => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     screenRecorderPlugin = new ScreenRecorder();
   });
@@ -139,7 +139,7 @@ describe('ScreenRecorder_class', () => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     screenRecorderPlugin = new ScreenRecorder();
   });
@@ -182,7 +182,7 @@ describe('ScreenRecorder feedback', () => {
   let toast: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     plugin = new ScreenRecorder();
     websiteInit(plugin);

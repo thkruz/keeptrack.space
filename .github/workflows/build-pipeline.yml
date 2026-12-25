@@ -11,7 +11,7 @@ name: Build Pipeline
       - develop
 
 env:
-  PRO_SHARDS: 8
+  PRO_SHARDS: 10
   OSS_SHARDS: 5
 
 concurrency:
@@ -112,6 +112,10 @@ jobs:
             shard: 7
           - task: unit-test
             shard: 8
+          - task: unit-test
+            shard: 9
+          - task: unit-test
+            shard: 10
     steps:
       - *checkout
       - *retry-checkout

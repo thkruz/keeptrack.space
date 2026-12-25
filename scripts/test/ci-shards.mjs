@@ -20,11 +20,21 @@ export function sharedNodeTests() {
   });
 }
 
+// These compiler checks build a TypeScript program from source. They do not
+// consume the declaration output prepared on the last shard. Keep new API
+// tests with the declarations until their dependencies have been checked.
+const sourceChecks = new Map([
+  ['scripts/plugin/__tests__/facade-type-reach.test.ts', 57000],
+  ['scripts/plugin/__tests__/public-api-signatures.test.ts', 46000],
+  ['scripts/plugin/__tests__/facade-instance-reach.test.ts', 44000],
+]);
+
 // Approximate worker milliseconds from the Dec 25 timing artifacts. Keep only
 // public outliers. New tests always participate at their project's base cost.
 const slow = new Map([
-  ['src/plugins/timeline-sensor/__tests__/sensor-timeline-skip.test.ts', 55000],
-  ['test/plugin-destroy-all.test.ts', 45000],
+  ...sourceChecks,
+  ['src/plugins/timeline-sensor/__tests__/sensor-timeline-skip.test.ts', 74000],
+  ['test/plugin-destroy-all.test.ts', 74000],
   ['scripts/__tests__/check-plugin-api-boundary.test.ts', 16000],
   ['scripts/__tests__/facade-keeptrack-root-reach.test.ts', 14000],
   ['src/plugins/missile/__tests__/missile-manager.test.ts', 9000],
@@ -37,12 +47,12 @@ export function partition(files, count) {
   if (!Number.isInteger(count) || count < 2) throw new Error('Expected at least one general shard and one API shard');
   const bins = Array.from({ length: count }, () => []);
   const loads = Array(count - 1).fill(0);
-  const costs = { node: 250, dom: 1500, app: 3000 };
+  const costs = { node: 300, dom: 1600, app: 1800, 'app-forks': 3000 };
   const ranked = files.map((file) => ({ file, cost: (costs[file.project] ?? costs.app) + (slow.get(file.id) ?? 0) }));
 
   ranked.sort((a, b) => b.cost - a.cost || a.file.id.localeCompare(b.file.id, 'en') || a.file.project.localeCompare(b.file.project, 'en'));
   for (const { file, cost } of ranked) {
-    if (file.id.startsWith('scripts/plugin/__tests__/')) {
+    if (file.id.startsWith('scripts/plugin/__tests__/') && !sourceChecks.has(file.id)) {
       bins[count - 1].push(file);
       continue;
     }

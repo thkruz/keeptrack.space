@@ -223,6 +223,9 @@ export enum StorageKey {
   // defaults)
   PLUGIN_ENABLE_OVERRIDES = 'v2-keepTrack-pluginEnableOverrides',
 
+  // Loading screen (shortcut tips of the last visit, for the next first hint)
+  LOADING_TIPS = 'v2-keepTrack-loadingTips',
+
   // Custom Sensor (user-built sensor definitions and which one was the primary,
   // restored on boot so a custom station survives a reload)
   CUSTOM_SENSORS = 'v2-keepTrack-customSensors',

@@ -64,6 +64,7 @@
     "resetAndReload": "Zresetuj i załaduj ponownie",
     "resetConfirm": "Resetowanie usuwa ustawienia zapisane na tym urządzeniu (opcje wyświetlania, filtrów i grafiki) i wylogowuje to urządzenie. Listy obserwowanych, zapisane wyszukiwania, własne czujniki, scenariusze i inne rzeczy utworzone jako gość pozostają na tym urządzeniu. Listy i ustawienia Twojego konta znikają z tego urządzenia do następnego logowania; konto zachowuje wszystko, co jest zapisane na serwerze, a niewysłane jeszcze zmiany pozostają na tym urządzeniu i zostaną wysłane przy tym logowaniu, chyba że konto ma nowszą. Kontynuować?",
     "resetConfirmGuest": "Reset usuwa ustawienia zapisane na tym urządzeniu (opcje wyświetlania, filtrów i grafiki). Listy obserwowanych, zapisane wyszukiwania, własne czujniki, scenariusze i inne rzeczy, które utworzyłeś, zostają na tym urządzeniu. Kontynuować?",
+    "engineLicense": "OOTK, RFTK i KLGS są rozwijane przez Kruczek Labs LLC i udostępniane na licencji GNU Affero General Public License w wersji 3 lub nowszej.",
     "since2016": "Od 2016 roku",
     "edition": {
       "pro": "Pro",

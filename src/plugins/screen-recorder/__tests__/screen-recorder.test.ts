@@ -9,12 +9,15 @@ import { vi } from 'vitest';
 
 /* eslint-disable dot-notation */
 
+beforeEach(() => {
+  setupFreshPluginHtml();
+  Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
+});
+
 describe('ScreenRecorder_class', () => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
-    setupFreshPluginHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     screenRecorderPlugin = new ScreenRecorder();
   });
 
@@ -139,8 +142,6 @@ describe('ScreenRecorder_class', () => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
-    setupFreshPluginHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     screenRecorderPlugin = new ScreenRecorder();
   });
 
@@ -182,8 +183,6 @@ describe('ScreenRecorder feedback', () => {
   let toast: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    setupFreshPluginHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     plugin = new ScreenRecorder();
     websiteInit(plugin);
     toast = vi.fn();

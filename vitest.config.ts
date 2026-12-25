@@ -197,11 +197,18 @@ if (existsSync(proList)) {
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = [], useVmForks = false) {
-  // Each JSDOM file gets a fresh context. Reuse only the host process and
-  // bound its lifetime by heap usage. Node-only tooling keeps its own forks.
-  const domPool = useVmForks ? { pool: 'vmForks' as const } : {};
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = [], ciForkFiles?: string[]) {
   const domFiles = [...defaultDomFiles, ...scopedDomFiles];
+  const app = { environment, environmentOptions, setupFiles };
+  const exclude = [...nodeFiles, ...domFiles];
+  // Keep Node and plain JSDOM on their regular forks. Only CI reuses processes
+  // for the larger app fixture, with a fresh VM context for each eligible file.
+  const appProjects = ciForkFiles
+    ? [
+        { extends: true as const, test: { ...app, name: 'app', pool: 'vmForks' as const, include, exclude: [...exclude, ...ciForkFiles] } },
+        { extends: true as const, test: { ...app, name: 'app-forks', pool: 'forks' as const, include: ciForkFiles, exclude } },
+      ]
+    : [{ extends: true as const, test: { ...app, name: 'app', include, exclude } }];
 
   return defineConfig({
     ...baseConfig,
@@ -211,9 +218,9 @@ export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: st
         { extends: true, test: { name: 'node', environment: 'node', include: nodeFiles, exclude: nodeExcludes } },
         {
           extends: true,
-          test: { ...domPool, name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
+          test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
         },
-        { extends: true, test: { ...domPool, name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
+        ...appProjects,
       ],
     },
   });

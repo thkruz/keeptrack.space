@@ -11,7 +11,7 @@ name: Build Pipeline
       - develop
 
 env:
-  PRO_SHARDS: 10
+  PRO_SHARDS: 12
   OSS_SHARDS: 5
 
 concurrency:
@@ -116,6 +116,10 @@ jobs:
             shard: 9
           - task: unit-test
             shard: 10
+          - task: unit-test
+            shard: 11
+          - task: unit-test
+            shard: 12
     steps:
       - *checkout
       - *retry-checkout
@@ -239,7 +243,7 @@ jobs:
             test -s "shard-results/shard-$i.json" || { echo "Missing coverage shard $i"; exit 1; }
           done
           pnpm run generate-t7e
-          pnpm exec vitest --merge-reports=shard-results --coverage
+          pnpm exec vitest --config scripts/test/vitest-ci.config.ts --merge-reports=shard-results --coverage
 
       - name: Upload coverage report
         if: always()

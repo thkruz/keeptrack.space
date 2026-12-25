@@ -43,6 +43,7 @@ export class MeshRenderer {
     logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
     uEarthshineDir: <WebGLUniformLocation>(<unknown>null),
     uEarthDisk: <WebGLUniformLocation>(<unknown>null),
+    uEarthGain: <WebGLUniformLocation>(<unknown>null),
     uSunMatrix: <WebGLUniformLocation>(<unknown>null),
     uSunShadow: <WebGLUniformLocation>(<unknown>null),
     uSunModelDir: <WebGLUniformLocation>(<unknown>null),
@@ -108,6 +109,7 @@ export class MeshRenderer {
     this.earthshineScratch_[2] = earthshine.color[2] * earthshine.strength;
     gl.uniform3fv(this.uniforms_.uEarthshine, this.earthshineScratch_);
     gl.uniform1f(this.uniforms_.uEarthDisk, earthshine.disk ?? 0);
+    gl.uniform1f(this.uniforms_.uEarthGain, earthshine.gain ?? 1);
     this.setShadowUniforms_(hasShadow);
     this.setFlagUniforms_(camMatrix);
 
@@ -306,6 +308,7 @@ export class MeshRenderer {
     this.uniforms_.uEarthshineDir = gl.getUniformLocation(this.program_, 'uEarthshineDir') as WebGLUniformLocation;
     this.uniforms_.uEarthshine = gl.getUniformLocation(this.program_, 'uEarthshine') as WebGLUniformLocation;
     this.uniforms_.uEarthDisk = gl.getUniformLocation(this.program_, 'uEarthDisk') as WebGLUniformLocation;
+    this.uniforms_.uEarthGain = gl.getUniformLocation(this.program_, 'uEarthGain') as WebGLUniformLocation;
     this.uniforms_.uSunMatrix = gl.getUniformLocation(this.program_, 'uSunMatrix') as WebGLUniformLocation;
     this.uniforms_.uSunShadow = gl.getUniformLocation(this.program_, 'uSunShadow') as WebGLUniformLocation;
     this.uniforms_.uSunModelDir = gl.getUniformLocation(this.program_, 'uSunModelDir') as WebGLUniformLocation;
@@ -414,7 +417,7 @@ export class MeshRenderer {
 
       vec3 baseColor = vDiffuse;
       if (uPbrEnabled && uPbrMaps.x > 0.5) {
-        if (uPbrMaps.x > 1.5 && uSurface.w > 0.5) {
+        if (uPbrMaps.x > 1.5 && hasProceduralSurface()) {
           // Procedural detail replaces a small repeating pattern: keep only its average color.
           baseColor *= textureLod(uPbrBase, vTextureCoord, 16.0).rgb;
         } else {

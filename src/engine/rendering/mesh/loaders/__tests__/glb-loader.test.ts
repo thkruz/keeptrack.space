@@ -84,6 +84,20 @@ describe('static GLB loading', () => {
     expect(result.vertices[9]).toBeCloseTo(0.4);
   });
 
+  it.each([
+    ['across the panel', [2, 2, 1], 2],
+    ['along its normal, which changes no surface size', [1, 1, 100], 1],
+  ])('measures texture scale with a node stretched %s', (_, scale, metres) => {
+    const { doc, bin } = fixture();
+    const node = { mesh: 0, scale };
+    const uvs = { bufferView: 0, byteOffset: 0, componentType: 5126, count: 3, type: 'VEC2' };
+    const primitive = { attributes: { POSITION: 0, TEXCOORD_0: 3 }, indices: 2, material: 0 };
+    const materials = [{ name: 'SolarCells', pbrMetallicRoughness: { metallicFactor: 0.1, roughnessFactor: 0.4 } }];
+    const model = { ...doc, nodes: [node], meshes: [{ primitives: [primitive] }], materials, accessors: [...doc.accessors, uvs] };
+
+    expect(parseGlb(encode(model, bin)).pbr?.groups[0].material.uvMetres).toBeCloseTo(metres, 6);
+  });
+
   it('rejects invalid PBR factors and texture references', () => {
     const { doc, bin } = fixture();
     expect(() => parseGlb(encode({ ...doc, materials: [{ pbrMetallicRoughness: { metallicFactor: 2 } }] }, bin))).toThrow(/PBR factors/u);

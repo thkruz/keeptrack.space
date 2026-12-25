@@ -16,6 +16,7 @@ uniform sampler2D uPbrNormal;
 uniform sampler2D uPbrAO;
 /** Sine of the Earth's angular radius seen from the satellite; 0 when there is no Earth to reflect. */
 uniform float uEarthDisk;
+uniform float uEarthGain;
 const float PI = 3.14159265359;
 const float SUN_IRRADIANCE = 3.5;
 const float ECLIPSE_FILL = 0.07;
@@ -51,6 +52,10 @@ vec3 pbrNormal(vec3 slope) {
   }
   return n;
 }
+// Materials with their own roughness or normal maps are already detailed.
+bool hasProceduralSurface() {
+  return uSurface.w > 0.5 && uPbrMaps.y < 0.5 && uPbrMaps.z < 0.5;
+}
 /** Radiance arriving from direction r (view space): the lit, clouded Earth, its thin blue limb, or nothing. */
 vec3 surroundings(vec3 r, vec3 earthDir, vec3 l, float rough) {
   float sinA = min(uEarthDisk, 0.9999);
@@ -85,8 +90,7 @@ vec3 shadePbr(vec3 base) {
   vec3 mr = uPbrMaps.y > 0.5 ? texture(uPbrMR, vTextureCoord).rgb : vec3(1.0);
   float ao = uPbrMaps.w > 0.5 ? mix(1.0, texture(uPbrAO, vTextureCoord).r, uPbrFactors.w) : 1.0;
   Surface s = Surface(base, vec3(0.04), clamp(uPbrFactors.x * mr.b, 0.0, 1.0), clamp(uPbrFactors.y * mr.g, 0.045, 1.0), vec3(0.0));
-  // Materials with their own roughness and normal maps are already detailed.
-  if (uSurface.w > 0.5 && uPbrMaps.y < 0.5 && uPbrMaps.z < 0.5) {
+  if (hasProceduralSurface()) {
     s = applySurface(base, s.metal, s.rough);
   }
   base = s.base;
@@ -124,7 +128,7 @@ vec3 shadePbr(vec3 base) {
   vec3 reflectance = environmentBrdf(f0, rough, nv);
   // Without a known Earth size (presentation light), fall back to a broad lobe around the light direction.
   vec3 lobe = earthLight * smoothstep(-0.3 - rough * 0.3, 0.6, dot(r, earthDir)) * (1.0 - 0.55 * rough);
-  vec3 reflected = uEarthDisk > 0.0 ? surroundings(r, earthDir, l, rough) : lobe;
+  vec3 reflected = uEarthDisk > 0.0 ? surroundings(r, earthDir, l, rough) * uEarthGain : lobe;
   color += ao * (earthLight * (1.0 - metal) * base * earthDiffuse + reflected * reflectance);
   // Small readability floor, separate from the directional Sun term. Metals get some too: space is black, a hidden part is not useful.
   color += ao * base * mix(0.025, 0.035 + 0.05 * (0.5 + 0.5 * dot(n, v)) * (1.0 - rough), metal);

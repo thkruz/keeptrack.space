@@ -63,13 +63,19 @@ const uvScale = (pos: Float64Array, uv: Float64Array, indices: Float64Array, wor
 
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
-    const [ux, uy, uz] = [0, 1, 2].map((k) => pos[b * 3 + k] - pos[a * 3 + k]);
-    const [vx, vy, vz] = [0, 1, 2].map((k) => pos[c * 3 + k] - pos[a * 3 + k]);
+    // Edges are measured after the node transform, which can stretch each axis differently.
+    const edge = (to: number): number[] => {
+      const [x, y, z] = [0, 1, 2].map((k) => pos[to * 3 + k] - pos[a * 3 + k]);
+
+      return [0, 1, 2].map((k) => world[k] * x + world[k + 4] * y + world[k + 8] * z);
+    };
+    const [ux, uy, uz] = edge(b);
+    const [vx, vy, vz] = edge(c);
 
     area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     uvArea += Math.abs((uv[b * 2] - uv[a * 2]) * (uv[c * 2 + 1] - uv[a * 2 + 1]) - (uv[c * 2] - uv[a * 2]) * (uv[b * 2 + 1] - uv[a * 2 + 1]));
   }
-  const scale = Math.sqrt((area / uvArea) * Math.abs(mat4.determinant(world)) ** (2 / 3));
+  const scale = Math.sqrt(area / uvArea);
 
   return Number.isFinite(scale) ? scale : 0;
 };

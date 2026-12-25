@@ -101,10 +101,14 @@ Surface applySurface(vec3 base, float metal, float rough) {
     float bus = max(lines(at.x + 0.25, 0.5, 0.018, pxAt.x), 0.45 * lines(at.y, 0.06, 0.006, pxAt.y));
     float pick = hash12(id + 3.0);
     vec3 silicon = mix(vec3(0.010, 0.016, 0.052), vec3(0.020, 0.024, 0.060), pick) * mix(vec3(1.0), base * 1.6, 0.35);
+    // An untextured cell material in a strong color states its own: copper flexible blankets, blue or teal cells.
+    float strong = 1.0 - min(base.r, min(base.g, base.b)) / max(max(base.r, max(base.g, base.b)), 1e-4);
+    float stated = smoothstep(0.76, 0.86, strong) * step(uPbrMaps.x, 0.5);
+    silicon = mix(silicon, base * (0.75 + 0.5 * pick), stated);
     s.base = mix(vec3(0.16, 0.13, 0.09), mix(silicon, vec3(0.34, 0.34, 0.36), bus), inside);
     s.metal = 0.25 * bus * inside;
     // Cover glass with a blue-violet anti-reflection coat. Each cell sits at its own slight angle.
-    s.f0 = mix(vec3(0.04), vec3(0.034, 0.042, 0.085), inside);
+    s.f0 = mix(vec3(0.04), mix(vec3(0.034, 0.042, 0.085), vec3(0.045), stated * step(base.b, base.r)), inside);
     s.rough = mix(0.5, 0.085 + 0.05 * far, inside);
     vec2 tilt = (vec2(pick, hash12(id + 17.0)) - 0.5) * 0.035 * (1.0 - far);
     s.slope = qx * tilt.x + qy * tilt.y;
@@ -131,6 +135,12 @@ Surface applySurface(vec3 base, float metal, float rough) {
     s.metal = max(metal, 0.72);
     s.rough = clamp(rough * 0.62 + rs.x * 0.55, 0.12, 0.8);
     s.base = min(base * 1.45, vec3(0.92)) * (0.6 + 0.8 * rs.y);
+    // Metal authored as near-mirror smooth was polished by hand: no brush marks.
+    float polished = 1.0 - smoothstep(0.07, 0.1, rough);
+    s.slope *= 1.0 - polished;
+    s.rough = mix(s.rough, 0.06, polished);
+    s.metal = mix(s.metal, 1.0, polished);
+    s.base = mix(s.base, min(base * 1.45, vec3(0.92)), polished);
   } else if (kind == ${SurfaceClass.DARK}) {
     s.slope = projected(${f(SurfaceLayer.PAINT)}, p / clamp(size * 0.6, 0.1, 0.5), w, rs) * 0.1;
     float joint = max(lines(q.x, size * 2.1, size * 0.012, px), lines(q.y, size * 1.6, size * 0.012, px));

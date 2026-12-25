@@ -14,7 +14,7 @@ describe('classifySurface', () => {
     ['SolarPanels.004', SurfaceClass.CELL],
     ['CellInterconnect', SurfaceClass.METAL],
     ['WingSubstrate', SurfaceClass.COMPOSITE],
-    ['Solar blanket back', SurfaceClass.CELL],
+    ['Solar blanket back', SurfaceClass.COMPOSITE],
     ['ThermalRadiators', SurfaceClass.RADIATOR],
     ['MachinedRails', SurfaceClass.METAL],
     ['AnodizedHousing', SurfaceClass.DARK],

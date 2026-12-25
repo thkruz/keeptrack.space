@@ -108,6 +108,11 @@ Surface applySurface(vec3 base, float metal, float rough) {
     s.rough = mix(0.5, 0.085 + 0.05 * far, inside);
     vec2 tilt = (vec2(pick, hash12(id + 17.0)) - 0.5) * 0.035 * (1.0 - far);
     s.slope = qx * tilt.x + qy * tilt.y;
+    // A detailed cell picture made for this craft (the ISS wings) keeps its own colours and only gains the glass.
+    float authored = step(0.5, uPbrMaps.x) * step(uPbrMaps.x, 1.5);
+    s.base = mix(s.base, base, authored);
+    s.metal = mix(s.metal, metal, authored);
+    s.rough = mix(s.rough, 0.16, authored);
   } else if (kind == ${SurfaceClass.RADIATOR}) {
     float tile = clamp(size * 0.13, 0.02, 0.08);
     vec2 id = floor(q / tile + 0.5);

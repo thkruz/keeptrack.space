@@ -37,7 +37,7 @@ export type SurfaceClassId = (typeof SurfaceClass)[keyof typeof SurfaceClass];
 const NAME_RULES: readonly [RegExp, SurfaceClassId][] = [
   [/nozzle|engine ?bell|\bbell|thruster|exhaust|enginner|^engine/, SurfaceClass.NOZZLE],
   [/interconnect|busbar|division|metalli[sz]ation|latch|fastener|hinge|bolt|rivet|screw|frame/, SurfaceClass.METAL],
-  [/array ?back|backsheet|wing ?back|substrate|carrier|cell ?back|panel ?back|graphite|carbon|composite|cfrp/, SurfaceClass.COMPOSITE],
+  [/array ?back|backsheet|wing ?back|blanket ?back|substrate|carrier|cell ?back|panel ?back|graphite|carbon|composite|cfrp/, SurfaceClass.COMPOSITE],
   [/cell|solar|photovolt|array ?face|\bpv\b/, SurfaceClass.CELL],
   [/reflector ?mesh|mesh ?(face|back)|gilded|knit/, SurfaceClass.MESH],
   [/optic|lens|mirror|aperture|glass|window|sensor ?face|telescope ?bore/, SurfaceClass.OPTIC],

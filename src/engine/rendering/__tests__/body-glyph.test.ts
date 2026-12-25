@@ -1,6 +1,7 @@
 /* eslint-disable dot-notation */
 
 import { BODY_GLYPH_SLOTS, BODY_GLYPH_WORDS, BodyGlyph, bodyGlyphFor, packBodyGlyphs } from '@app/engine/rendering/body-glyph';
+import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
 import { createBaseFragShader, createBaseVertShader } from '@app/engine/rendering/dots-shaders-base';
 import { SettingsManager } from '@app/settings/settings';
@@ -162,6 +163,24 @@ describe('dot shaders', () => {
     for (const source of [createBaseVertShader(settings), dots.shaders_.picking.vert]) {
       expect(source).not.toMatch(/bodySlot\s*==\s*u_hiddenBodyIdx/u);
     }
+  });
+
+  /*
+   * REGRESSION. The squares of a close double star cover each other completely, and depth rounding
+   * chose the faint companion: pointing at Algieba gave gamma-2 Leonis. Stars share one depth, set
+   * after the logarithmic depth, so the draw order (brightest last) decides.
+   */
+  it('gives every star the same picking depth', () => {
+    const dots = new DotsManager();
+
+    dots['settings_'] = settings;
+    dots['initShaders_']();
+
+    const source = dots.shaders_.picking.vert;
+    const starDepth = source.indexOf('gl_Position.z = gl_Position.w;');
+
+    expect(starDepth).toBeGreaterThan(source.indexOf(DepthManager.getLogDepthVertCode()));
+    expect(source.slice(0, starDepth)).toMatch(/gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2\) \{\s*$/u);
   });
 
   /*

@@ -1,3 +1,4 @@
+import { SurfaceClass } from '@app/engine/rendering/mesh/surface-class';
 import { vi } from 'vitest';
 import { computeMeshBounds } from '../../mesh-bounds';
 import { GLB_VERTEX_FLOATS } from '../../mesh-layout';
@@ -74,7 +75,11 @@ describe('static GLB loading', () => {
     const material = { pbrMetallicRoughness: { baseColorFactor: [0.4, 0.5, 0.6, 1], metallicFactor: 0.9, roughnessFactor: 0.25 }, doubleSided: true };
     const result = parseGlb(encode({ ...doc, materials: [material] }, bin));
     expect(result.pbr?.groups).toEqual([
-      { start: 0, count: 3, material: { metallic: 0.9, roughness: 0.25, normalScale: 1, occlusionStrength: 1, doubleSided: true, maps: [-1, -1, -1, -1] } },
+      {
+        start: 0,
+        count: 3,
+        material: { metallic: 0.9, roughness: 0.25, normalScale: 1, occlusionStrength: 1, doubleSided: true, maps: [-1, -1, -1, -1], surface: SurfaceClass.METAL, uvMetres: 0 },
+      },
     ]);
     expect(result.vertices[9]).toBeCloseTo(0.4);
   });

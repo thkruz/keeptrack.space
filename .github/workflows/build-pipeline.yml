@@ -138,7 +138,13 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive --jobs 3
+        run: &update-submodules |
+          # A stalled clone blocks every dependent job. Retry once on the same pinned revisions.
+          update=(git submodule update --init --recursive --jobs 3)
+          if ! timeout --kill-after=5s 30s "${update[@]}"; then
+            echo '::warning::Submodule update failed or timed out. Retrying once.'
+            timeout --kill-after=5s 90s "${update[@]}" || exit 1
+          fi
 
       - name: Install Dependencies
         id: install
@@ -226,7 +232,7 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive --jobs 3
+        run: *update-submodules
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -395,7 +401,7 @@ jobs:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
         if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-        run: git submodule update --init --recursive --jobs 3
+        run: *update-submodules
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile

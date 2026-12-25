@@ -172,9 +172,9 @@ jobs:
         if: matrix.task == 'unit-test'
         run: |
           pnpm run generate-t7e
-          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=blob \
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=json \
             --reporter=./scripts/test/unit-timings.mjs \
-            --outputFile.blob=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
+            --outputFile.json=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
             --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 \
             --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
 
@@ -249,7 +249,7 @@ jobs:
             test -s "shard-results/shard-$i.json" || { echo "Missing coverage shard $i"; exit 1; }
           done
           pnpm run generate-t7e
-          pnpm exec vitest --config scripts/test/vitest-ci.config.ts --merge-reports=shard-results --coverage
+          node scripts/test/merge-ci-coverage.mjs
 
       - name: Upload coverage report
         if: always()

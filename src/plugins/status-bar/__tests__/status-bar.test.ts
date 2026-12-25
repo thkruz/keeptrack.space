@@ -30,6 +30,7 @@ describe('StatusBar behaviour', () => {
     plugin.init();
     EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
     EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+    EventBus.getInstance().emit(EventBusEvent.splashScreenHidden);
   });
 
   afterEach(() => {
@@ -39,6 +40,21 @@ describe('StatusBar behaviour', () => {
 
   it('builds the bar and marks the body while shown', () => {
     expect(document.getElementById('status-bar')).not.toBeNull();
+    expect(document.body.classList.contains(STATUS_BAR_BODY_CLASS)).toBe(true);
+  });
+
+  it('stays hidden over the loading screen until the user starts the app', () => {
+    expect(document.getElementById('loading-screen')).not.toBeNull();
+    document.getElementById('status-bar')?.remove();
+    StatusBar.resetForTests();
+    plugin = new StatusBar();
+    (plugin as unknown as { build_: () => void }).build_();
+    const bar = document.getElementById('status-bar') as HTMLElement;
+
+    expect(bar.hidden).toBe(true);
+    expect(document.body.classList.contains(STATUS_BAR_BODY_CLASS)).toBe(false);
+    EventBus.getInstance().emit(EventBusEvent.splashScreenHidden);
+    expect(bar.hidden).toBe(false);
     expect(document.body.classList.contains(STATUS_BAR_BODY_CLASS)).toBe(true);
   });
 

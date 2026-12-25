@@ -105,4 +105,12 @@ describe('geo-region-lookup with the Natural Earth 50m dataset', () => {
     expect(at(0, -140)).toBeNull();
     expect(at(-40, -30)).toBeNull();
   });
+
+  it('shows Crimea as part of Ukraine', () => {
+    expect(at(44.95, 34.1)).toBe('Ukraine'); // Simferopol
+    expect(at(44.6, 33.53)).toBe('Ukraine'); // Sevastopol
+    expect(at(45.35, 36.4)).toBe('Ukraine'); // Kerch
+    expect(at(50.45, 30.5)).toBe('Ukraine'); // Kyiv
+    expect(at(45.04, 38.98)).toBe('Russia'); // Krasnodar
+  });
 });

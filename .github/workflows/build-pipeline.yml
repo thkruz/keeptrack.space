@@ -11,7 +11,7 @@ name: Build Pipeline
       - develop
 
 env:
-  PRO_SHARDS: 8
+  PRO_SHARDS: 12
   OSS_SHARDS: 5
 
 concurrency:
@@ -112,6 +112,14 @@ jobs:
             shard: 7
           - task: unit-test
             shard: 8
+          - task: unit-test
+            shard: 9
+          - task: unit-test
+            shard: 10
+          - task: unit-test
+            shard: 11
+          - task: unit-test
+            shard: 12
     steps:
       - *checkout
       - *retry-checkout
@@ -130,7 +138,13 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive --jobs 3
+        run: &update-submodules |
+          # A stalled clone blocks every dependent job. Retry once on the same pinned revisions.
+          update=(git submodule update --init --recursive --jobs 3)
+          if ! timeout --kill-after=5s 30s "${update[@]}"; then
+            echo '::warning::Submodule update failed or timed out. Retrying once.'
+            timeout --kill-after=5s 90s "${update[@]}" || exit 1
+          fi
 
       - name: Install Dependencies
         id: install
@@ -158,9 +172,9 @@ jobs:
         if: matrix.task == 'unit-test'
         run: |
           pnpm run generate-t7e
-          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=blob \
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=json \
             --reporter=./scripts/test/unit-timings.mjs \
-            --outputFile.blob=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
+            --outputFile.json=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
             --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 \
             --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
 
@@ -218,7 +232,7 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        run: git submodule update --init --recursive --jobs 3
+        run: *update-submodules
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -235,7 +249,7 @@ jobs:
             test -s "shard-results/shard-$i.json" || { echo "Missing coverage shard $i"; exit 1; }
           done
           pnpm run generate-t7e
-          pnpm exec vitest --merge-reports=shard-results --coverage
+          node scripts/test/merge-ci-coverage.mjs
 
       - name: Upload coverage report
         if: always()
@@ -387,7 +401,7 @@ jobs:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
         if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-        run: git submodule update --init --recursive --jobs 3
+        run: *update-submodules
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile

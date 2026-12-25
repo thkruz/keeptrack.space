@@ -18,7 +18,15 @@ const bins = partition(files, count);
 assert.deepEqual(bins, partition([...files].reverse(), count), 'Sharding depends on discovery order');
 assert.ok(bins.every((bin) => bin.length > 0), 'Empty shard');
 assert.ok(bins.at(-1).every(({ id }) => id.startsWith('scripts/plugin/__tests__/')));
-assert.ok(bins.slice(0, -1).flat().every(({ id }) => !id.startsWith('scripts/plugin/__tests__/')));
+// The three independent source checks may run elsewhere. In particular, never
+// move a consumer of the shared declaration output to a general shard.
+const generalApi = bins.slice(0, -1).flat().filter(({ id }) => id.startsWith('scripts/plugin/__tests__/'));
+
+assert.deepEqual(generalApi.map(({ id }) => id).sort(), [
+  'scripts/plugin/__tests__/facade-instance-reach.test.ts',
+  'scripts/plugin/__tests__/facade-type-reach.test.ts',
+  'scripts/plugin/__tests__/public-api-signatures.test.ts',
+]);
 const assigned = bins.flat().map(({ id }) => id);
 
 assert.equal(new Set(assigned).size, assigned.length, 'Test file assigned more than once');

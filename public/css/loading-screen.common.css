@@ -204,11 +204,18 @@
   }
 }
 
+/* The start button takes the place of the progress text. The fixed height keeps the logo still when they swap. */
 #loader-text-row {
-  display: flex;
+  display: grid;
+  flex: none;
   align-items: center;
-  height: 50px;
+  justify-items: start;
+  height: 64px;
   margin-top: 1rem;
+}
+
+#loader-text-row > * {
+  grid-area: 1 / 1;
 }
 
 #loader-text {
@@ -438,7 +445,7 @@
 /* Phones held sideways: a smaller gap and start button, so the button stays above the copyright notice */
 @media (max-height: 450px) {
   #loader-text-row {
-    height: 24px;
+    height: 40px;
   }
 
   #start-app-btn {

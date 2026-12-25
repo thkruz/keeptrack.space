@@ -82,7 +82,7 @@ describe('isWebGpuWanted', () => {
 });
 
 describe('createWebGpuContext', () => {
-  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none') => {
+  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)') => {
     stubGpuConstants();
     const fake = createFakeGpu();
     const adapter = {
@@ -94,12 +94,23 @@ describe('createWebGpuContext', () => {
     const getContext = vi.fn(() => fake.context);
     const canvas = Object.assign(fake.canvas, { getContext }) as unknown as HTMLCanvasElement;
 
-    vi.stubGlobal('navigator', {
-      gpu: { requestAdapter: () => Promise.resolve(adapterChange === 'missing' ? null : adapter), getPreferredCanvasFormat: () => 'bgra8unorm' },
-    });
+    const requestAdapter = vi.fn(() => Promise.resolve(adapterChange === 'missing' ? null : adapter));
 
-    return { canvas, getContext, adapter, ...fake, fakeCanvas: fake.canvas };
+    vi.stubGlobal('navigator', { userAgent, gpu: { requestAdapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
+
+    return { canvas, getContext, adapter, requestAdapter, ...fake, fakeCanvas: fake.canvas };
   };
+
+  it.each([
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', {}],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', { powerPreference: 'high-performance' }],
+  ])('asks for the fast GPU except on Windows, where Chromium warns about it: %s', async (userAgent, options) => {
+    const { canvas, requestAdapter } = setup(undefined, userAgent);
+
+    await createWebGpuContext(canvas, COMPILER_DIRECTORY);
+
+    expect(requestAdapter).toHaveBeenCalledWith(options);
+  });
 
   // Without this the null results below could come from the compiler failing to load.
   it('starts WebGPU on a hardware adapter', async () => {

@@ -84,7 +84,9 @@ const FEATURES = [
  */
 export const createWebGpuContext = async (canvas: HTMLCanvasElement, installDirectory: string): Promise<WebGL2RenderingContext | null> => {
   try {
-    const [adapter, compile] = await Promise.all([navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), loadCompiler(installDirectory)]);
+    // Chromium on Windows ignores powerPreference and logs a warning about it.
+    const adapterOptions: GPURequestAdapterOptions = navigator.userAgent.includes('Windows') ? {} : { powerPreference: 'high-performance' };
+    const [adapter, compile] = await Promise.all([navigator.gpu.requestAdapter(adapterOptions), loadCompiler(installDirectory)]);
 
     // A software adapter is slower than the browser's WebGL2.
     if (!adapter || adapter.info?.isFallbackAdapter) {

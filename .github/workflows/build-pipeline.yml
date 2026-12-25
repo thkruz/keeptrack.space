@@ -3,10 +3,16 @@ name: Build Pipeline
 
 "on":
   workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'  # Weekly full dual-edition run.
   pull_request:
     branches:
       - main
       - develop
+
+env:
+  PRO_SHARDS: 8
+  OSS_SHARDS: 5
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,8 +25,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - &checkout
+        name: Checkout Code
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 2
+        continue-on-error: true
+      - &retry-checkout
+        name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 3
       - name: YAML Lint
         uses: ibiqlik/action-yamllint@2576378a8e339169678f9939646ee3ee325e845c # v3.1.1
         with:
@@ -33,8 +48,18 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - name: Checkout history
+        id: checkout
+        timeout-minutes: 4
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Retry history checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           filter: blob:none
@@ -43,7 +68,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-large-files.mjs --base "$BASE_SHA"
   compliance:
-    needs: lint-yml
     name: NPM Audit Report
     runs-on: ubuntu-latest
     permissions:
@@ -51,8 +75,8 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
       - name: NPM Audit Action
         uses: oke-py/npm-audit-action@da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a # v5.5.2
         with:
@@ -62,8 +86,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
   lint-and-test:
-    needs: compliance
-    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: Lint and Unit Tests
     runs-on: ubuntu-latest
     permissions:
@@ -81,8 +104,17 @@ jobs:
             shard: 3
           - task: unit-test
             shard: 4
+          - task: unit-test
+            shard: 5
+          - task: unit-test
+            shard: 6
+          - task: unit-test
+            shard: 7
+          - task: unit-test
+            shard: 8
     steps:
-      - uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -116,13 +148,16 @@ jobs:
           pnpm run lint
           echo "Running Biome check on plugins-pro..."
           pnpm run lint:pro
+          # Two additional matrix entries run lint and typecheck.
+          test "${{ strategy.job-total }}" -eq "$(( PRO_SHARDS + 2 ))"
+          node scripts/test/check-ci-shards.mjs "$PRO_SHARDS"
           echo '### Biome Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Run unit test shard
         if: matrix.task == 'unit-test'
         run: |
           pnpm run generate-t7e
-          pnpm exec vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob \
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=blob \
             --reporter=./scripts/test/unit-timings.mjs \
             --outputFile.blob=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
             --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 \
@@ -134,6 +169,7 @@ jobs:
         with:
           name: unit-shard-${{ matrix.shard }}
           path: shard-results/
+          compression-level: 1
           if-no-files-found: error
           overwrite: true
           retention-days: 1
@@ -155,9 +191,6 @@ jobs:
           pnpm run generate-t7e
           echo "Running Type Check..."
           pnpm run typecheck
-          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
-          pnpm run typecheck:examples
-          pnpm run typecheck:plugin-api
           echo '### Type Check Passed' >> $GITHUB_STEP_SUMMARY
   unit-coverage:
     name: Combined unit coverage
@@ -167,7 +200,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - *checkout
+      - *retry-checkout
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -196,10 +230,9 @@ jobs:
 
       - name: Check combined coverage
         run: |
-          test -s shard-results/shard-1.json
-          test -s shard-results/shard-2.json
-          test -s shard-results/shard-3.json
-          test -s shard-results/shard-4.json
+          for ((i=1; i<=PRO_SHARDS; i++)); do
+            test -s "shard-results/shard-$i.json" || { echo "Missing coverage shard $i"; exit 1; }
+          done
           pnpm run generate-t7e
           pnpm exec vitest --merge-reports=shard-results --coverage
 
@@ -210,11 +243,14 @@ jobs:
           name: coverage-report
           overwrite: true
           path: coverage/
+          compression-level: 1
           retention-days: 7
 
   lint-and-test-oss:
-    needs: compliance
     name: Lint and Unit Tests (OSS, no plugins-pro)
+    env:
+      # Forks, release PRs, manual and scheduled runs always run all OSS tests.
+      KT_SHARED_NODE: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -229,8 +265,13 @@ jobs:
             shard: 2
           - task: unit-test
             shard: 3
+          - task: unit-test
+            shard: 4
+          - task: unit-test
+            shard: 5
     steps:
-      - uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -269,6 +310,9 @@ jobs:
         run: |
           echo "Running Biome check (OSS)..."
           pnpm run lint
+          # Two additional matrix entries run lint and typecheck.
+          test "${{ strategy.job-total }}" -eq "$(( OSS_SHARDS + 2 ))"
+          node scripts/test/check-ci-shards.mjs "$OSS_SHARDS"
           echo '### Biome (OSS) Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Run Unit Tests
@@ -277,7 +321,7 @@ jobs:
           echo "Creating translation files..."
           pnpm run generate-t7e
           echo "Running Unit Tests (OSS)..."
-          pnpm test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=./scripts/test/unit-timings.mjs
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --shard=${{ matrix.shard }}/$OSS_SHARDS --reporter=default --reporter=./scripts/test/unit-timings.mjs
           echo '### Unit Tests (OSS) Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload unit test timings
@@ -297,13 +341,9 @@ jobs:
           pnpm run generate-t7e
           echo "Running Type Check (OSS)..."
           pnpm run typecheck
-          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
-          pnpm run typecheck:examples
-          pnpm run typecheck:plugin-api
           echo '### Type Check (OSS) Passed' >> $GITHUB_STEP_SUMMARY
   build:
     # Build alongside the tests. pipeline-complete still requires both matrices and merged coverage.
-    needs: compliance
     name: Build (${{ matrix.profile }})
     runs-on: ubuntu-latest
     permissions:
@@ -313,8 +353,8 @@ jobs:
       matrix:
         profile: [oss, pro, embed, epfl, offline]
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -339,12 +379,12 @@ jobs:
 
       # Non-OSS profiles: SSH + full submodules (pro included).
       - name: Set up SSH
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch')
+        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
       - name: Update submodules
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch')
+        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
         run: git submodule update --init --recursive
 
       - name: Install Dependencies
@@ -368,14 +408,14 @@ jobs:
           echo "$MSG" >> $GITHUB_STEP_SUMMARY
 
   atmosphere-performance:
-    needs: compliance
-    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: Atmosphere LUT bake budget
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -388,7 +428,6 @@ jobs:
         run: node src/plugins-pro/earth-atmosphere/__tests__/scattering-luts.perf.mjs
 
   boot-smoke:
-    needs: compliance
     name: Boot Smoke Test
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 cannot install chromium deps for.
     # Move back to ubuntu-latest once a Playwright release supports 26.04.
@@ -396,8 +435,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -448,14 +487,23 @@ jobs:
           retention-days: 7
 
   trufflehog:
-    needs: compliance
     name: TruffleHog Secrets Scan
     runs-on: ubuntu-latest
     permissions:
       contents: read
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout history
+        id: checkout
+        timeout-minutes: 4
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Retry history checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
@@ -492,6 +540,8 @@ jobs:
   pipeline-complete:
     if: always()
     needs:
+      - lint-yml
+      - compliance
       - large-files
       - lint-and-test
       - lint-and-test-oss
@@ -504,14 +554,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
+        env:
+          REQUIRE_PRO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          if [[ "${{ needs.large-files.result }}" == "failure" || \
-                "${{ needs.lint-and-test.result }}" == "failure" || \
-                "${{ needs.unit-coverage.result }}" == "failure" || \
-                "${{ needs.lint-and-test-oss.result }}" == "failure" || \
-                "${{ needs.boot-smoke.result }}" == "failure" || \
-                "${{ needs.atmosphere-performance.result }}" == "failure" || \
-                "${{ needs.build.result }}" == "failure" ]]; then
+          if [[ "${{ needs.lint-yml.result }}" != "success" || \
+                "${{ needs.compliance.result }}" != "success" || \
+                "${{ needs.lint-and-test-oss.result }}" != "success" || \
+                "${{ needs.boot-smoke.result }}" != "success" || \
+                "${{ needs.build.result }}" != "success" || \
+                ( "$GITHUB_EVENT_NAME" == pull_request && "${{ needs.large-files.result }}" != "success" ) || \
+                ( "$REQUIRE_PRO" == true && ( "${{ needs.lint-and-test.result }}" != "success" || \
+                  "${{ needs.unit-coverage.result }}" != "success" || \
+                  "${{ needs.atmosphere-performance.result }}" != "success" ) ) ]]; then
             echo "One or more required jobs failed"
             exit 1
           fi

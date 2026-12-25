@@ -16,7 +16,11 @@ import { vi } from 'vitest';
 // eslint-disable-next-line max-lines-per-function
 describe('PlanetsMenuPlugin', () => {
   beforeEach(() => {
+    // setupDefaultHtml appends the shell. Never reparse previous cases' menus.
+    EventBus.getInstance().unregisterAllEvents();
+    document.body.replaceChildren();
     setupDefaultHtml();
+    expect(document.querySelectorAll('#keeptrack-header')).toHaveLength(1);
     /*
      * Solar-system bodies are contributed content, so a test that wants any has to register
      * them - the app does it in registerSolarSystemContent() before the plugins load. Only
@@ -522,7 +526,8 @@ describe('PlanetsMenuPlugin', () => {
         settingsManager.isDisablePlanets = true;
         const plugin = new PlanetsMenuPlugin();
 
-        plugin.addHtml();
+        plugin.init();
+        EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
 
         const disableSpy = vi.spyOn(plugin, 'setBottomIconToDisabled').mockImplementation(() => undefined);
         const hideSpy = vi.spyOn(plugin, 'hideBottomIcon');

@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlink
 import { join, resolve } from 'node:path';
 import { doctorCommand } from '../commands/doctor';
 import { setHostVersionForTests } from '../lib/host-version';
+import { inject } from 'vitest';
 import { REPO_ROOT, useHostRoot } from '../lib/paths';
 import { emitFacadeDeclarations } from '../lib/api-declarations';
 import { buildVars, type PluginKind, renderPlugin } from '../lib/render-template';
@@ -25,7 +26,7 @@ let scratch: string;
 
 beforeAll(() => {
   // The generated tsconfig resolves the public specifiers to the emitted declarations, so they must exist.
-  const emit = emitFacadeDeclarations();
+  const emit = inject('facade') ?? emitFacadeDeclarations();
 
   expect(emit.diagnostics).toEqual([]);
 }, 170_000);

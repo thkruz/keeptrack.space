@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classifyDeclarations, compileAgainstDeclarations, DECLARATIONS_DIR, emitFacadeDeclarations, type EmitResult } from '../lib/api-declarations';
+import { inject } from 'vitest';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -17,7 +18,7 @@ describe('facade-only compile of the example plugin', () => {
   let emit: EmitResult;
 
   beforeAll(() => {
-    emit = emitFacadeDeclarations();
+    emit = inject('facade') ?? emitFacadeDeclarations();
   }, 170_000);
 
   afterEach(() => {

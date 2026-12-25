@@ -1594,7 +1594,7 @@
 @keeptrack/plugin-api OwnedLines.capture :: <T>(create: () => T) => T
 @keeptrack/plugin-api OwnedLines.clear :: () => void
 @keeptrack/plugin-api OwnedLines.count :: readonly number
-@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.2.0"
+@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.3.0"
 @keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.celestialBodySelected, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null

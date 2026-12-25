@@ -91,6 +91,7 @@ src/engine/data/station-modules.d.ts
 src/engine/events/account-user.d.ts
 src/engine/events/event-bus-events.d.ts
 src/engine/events/event-bus.d.ts
+src/engine/events/sky-object.d.ts
 src/engine/input/input-manager.d.ts
 src/engine/input/input-manager/keyboard-input.d.ts
 src/engine/input/input-manager/mouse-input.d.ts

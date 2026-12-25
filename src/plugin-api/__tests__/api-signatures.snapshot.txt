@@ -75,6 +75,11 @@
 @keeptrack/plugin-api CameraModeDefinition.overrides :: readonly CameraModeOverrides
 @keeptrack/plugin-api CameraModeDefinition.rebuildsSelectedOrbits :: readonly boolean
 @keeptrack/plugin-api CameraModeDefinition.shouldActivate :: () => boolean
+@keeptrack/plugin-api CameraModeDotSizes :: interface
+@keeptrack/plugin-api CameraModeDotSizes.maxSize :: readonly number
+@keeptrack/plugin-api CameraModeDotSizes.minSize :: readonly number
+@keeptrack/plugin-api CameraModeDotSizes.opacity :: readonly number
+@keeptrack/plugin-api CameraModeDotSizes.starMinSize :: readonly number
 @keeptrack/plugin-api CameraModeFrame :: interface
 @keeptrack/plugin-api CameraModeFrame.aspect :: readonly number
 @keeptrack/plugin-api CameraModeFrame.cameraType :: readonly CameraType
@@ -108,6 +113,7 @@
 @keeptrack/plugin-api CameraModeHandler.onWheel :: (frame: CameraModeFrame, delta: number) => boolean
 @keeptrack/plugin-api CameraModeOverrides :: interface
 @keeptrack/plugin-api CameraModeOverrides.clearColor :: readonly RgbaColor
+@keeptrack/plugin-api CameraModeOverrides.dotSizes :: readonly CameraModeDotSizes
 @keeptrack/plugin-api CameraModeOverrides.selectedColor :: readonly RgbaColor
 @keeptrack/plugin-api CameraModeOverrides.worldShift :: readonly readonly [number, number, number]
 @keeptrack/plugin-api CameraMotionFrame :: interface

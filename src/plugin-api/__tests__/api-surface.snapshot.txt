@@ -19,6 +19,7 @@ CAMERA_SETTING_KEYS value
 CameraInputSource type
 CameraModeCameraType type
 CameraModeDefinition type
+CameraModeDotSizes type
 CameraModeFrame type
 CameraModeHandler type
 CameraModeOverrides type

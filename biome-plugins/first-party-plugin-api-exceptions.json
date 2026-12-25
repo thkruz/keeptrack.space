@@ -633,14 +633,11 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/shared/ground-view/ground-plane.ts",
+        "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "BufferAttribute",
-          "CustomMesh",
           "DepthManager",
-          "WebGlProgramHelper",
-          "requireMainGl"
+          "WebGlProgramHelper"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -648,7 +645,6 @@
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "getMainPostProcessingBuffer",
           "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -814,15 +810,6 @@
         "symbols": [
           "EarthCloudLayerContext",
           "EarthCloudLayerHook"
-        ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
-      },
-      {
-        "file": "src/plugins-pro/shared/ground-view/cardinal-labels.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "BufferAttribute",
-          "WebGlProgramHelper"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },

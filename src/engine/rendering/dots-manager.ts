@@ -190,6 +190,7 @@ export class DotsManager {
         u_minSize: <WebGLUniformLocation>(<unknown>null),
         u_maxSize: <WebGLUniformLocation>(<unknown>null),
         u_starMinSize: <WebGLUniformLocation>(<unknown>null),
+        u_dotOpacity: <WebGLUniformLocation>(<unknown>null),
         worldOffset: <WebGLUniformLocation>(<unknown>null),
         logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
         u_flatMapMode: <WebGLUniformLocation>(<unknown>null),
@@ -366,7 +367,15 @@ export class DotsManager {
       gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
     }
 
-    if (mainCamera.cameraType === CameraType.PLANETARIUM) {
+    // A capture (e.g. a simulated telescope image) needs the regular dots, not those of the view it borrows
+    const sizes = ServiceLocator.getRenderer().isCapturing ? null : mainCamera.dotSizesOverride;
+
+    gl.uniform1f(this.programs.dots.uniforms.u_dotOpacity, sizes?.opacity ?? 1);
+    if (sizes) {
+      gl.uniform1f(this.programs.dots.uniforms.u_minSize, sizes.minSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, sizes.maxSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, sizes.starMinSize);
+    } else if (mainCamera.cameraType === CameraType.PLANETARIUM) {
       gl.uniform1f(this.programs.dots.uniforms.u_minSize, this.settings_.satShader.minSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_maxSize, this.settings_.satShader.maxSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, this.settings_.satShader.minSizePlanetarium);

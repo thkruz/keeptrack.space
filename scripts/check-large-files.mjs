@@ -18,7 +18,7 @@ export const LIMIT_BYTES = 1024 * 1024;
 const SNIFF_BYTES = 8000;
 const MAX_BUFFER = 1024 * 1024 * 1024;
 
-const git = (args, cwd, input) => execFileSync('git', args, { cwd, input, maxBuffer: MAX_BUFFER });
+const git = (args, cwd, input) => execFileSync('git', args, { cwd, input, maxBuffer: MAX_BUFFER }); // NOSONAR: S4036 - developer and CI script; git is meant to come from PATH
 
 /** New blobs in base..head that are over the limit, binary (a NUL byte near the start) and not allowed. */
 export const findLargeBinaries = ({ base, head = 'HEAD', cwd, allowed = [], limit = LIMIT_BYTES }) => {

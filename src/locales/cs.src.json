@@ -64,11 +64,7 @@
     "resetAndReload": "Obnovit a načíst znovu",
     "resetConfirm": "Obnovení vymaže nastavení uložená v tomto zařízení (možnosti zobrazení, filtrů a grafiky) a odhlásí toto zařízení. Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili jako host, zůstanou v tomto zařízení. Seznamy a nastavení vašeho účtu z tohoto zařízení zmizí do příštího přihlášení; účet si ponechá vše uložené na serveru a dosud neodeslané změny zůstanou v tomto zařízení a odešlou se při tomto přihlášení, pokud účet nemá novější. Pokračovat?",
     "resetConfirmGuest": "Obnovení vymaže nastavení uložená v tomto zařízení (volby zobrazení, filtrů a grafiky). Sledované seznamy, uložená hledání, vlastní senzory, scénáře a další věci, které jste vytvořili, zůstanou v tomto zařízení. Pokračovat?",
-    "engines": {
-      "poweredBy": "Využívá technologie",
-      "ootk": "orbitální mechanika",
-      "klgs": "pozemní stanice"
-    },
+    "engineLicense": "OOTK, RFTK a KLGS vyvíjí Kruczek Labs LLC a jsou licencovány pod GNU Affero General Public License, verze 3 nebo novější.",
     "since2016": "Od roku 2016",
     "edition": {
       "pro": "Profi",

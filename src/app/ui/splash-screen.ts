@@ -5,14 +5,19 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
-import { getCopyrightNotice } from '@app/engine/utils/copyright-notice';
+import { getCopyrightLines } from '@app/engine/utils/copyright-notice';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import logoPng from '@public/img/logo.png';
 import { wallpapers } from '@wallpapers';
 import { getEl, hideEl, showEl } from '../../engine/utils/get-el';
+import { loadingScreenLogos } from './loading-screen-logos';
 import { LoadingTipsCache } from './loading-tips-cache';
 import { MobileManager } from './mobileManager';
+
+/** Each statement is its own block, so a narrow screen wraps it evenly instead of leaving a word or two on a line. */
+const legalLines = (lines: string[]): string =>
+  lines.map((line) => `<span class="legal-line">${line.replace('All rights reserved', 'All&nbsp;rights&nbsp;reserved')}</span>`).join(' ');
 
 export abstract class SplashScreen {
   /** Wallpaper images provided by the active build profile via @wallpapers alias */
@@ -42,17 +47,6 @@ export abstract class SplashScreen {
 
   static readonly textElId = 'loader-text';
 
-  /** The engines in this build, by product name. KLGS runs the contact plan, which only Pro builds include. */
-  private static engines_(): string[] {
-    return typeof __IS_PRO__ !== 'undefined' && __IS_PRO__ ? ['ootk', 'klgs'] : ['ootk'];
-  }
-
-  private static enginesHtml_(): string {
-    return SplashScreen.engines_()
-      .map((id) => `<div class="loading-engine"><b>${id.toUpperCase()}</b> <span>${t7e(`loadingScreen.engines.${id}` as TranslationKey)}</span></div>`)
-      .join('');
-  }
-
   /**
    * Initializes the loading screen and appends it to the specified root DOM element.
    * @param rootDom The root DOM element to which the loading screen will be appended.
@@ -75,7 +69,7 @@ export abstract class SplashScreen {
           <span id="logo-since">${t7e('loadingScreen.since2016' as TranslationKey)}</span>
           ${html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
           </div>
-          <div style="height: 50px; min-height: 50px; max-height: 50px; margin-top: 1rem; display: flex; align-items: center;">
+          <div id="loader-text-row">
             <span id="loader-text" style="width: 100%;">${t7e('loadingScreen.downloadingScience' as TranslationKey)}</span>
           </div>
           <div id="adsense-placeholder"></div>
@@ -91,11 +85,12 @@ export abstract class SplashScreen {
         <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${firstHint}</span></div>
         <div id="version-text">v${__VERSION__}-${__COMMIT_HASH__}</div>
         <div id="copyright-notice">
-        ${getCopyrightNotice()}
+          ${legalLines(getCopyrightLines())}
         </div>
         <div id="loading-engines">
-          <div id="loading-engines-title">${t7e('loadingScreen.engines.poweredBy' as TranslationKey)}</div>
-          ${SplashScreen.enginesHtml_()}
+          <div id="loading-engines-lab" role="img" aria-label="Kruczek Labs">${loadingScreenLogos.kruczekLabs}</div>
+          <div id="loading-engines-row">${loadingScreenLogos.ootk}${loadingScreenLogos.rftk}${loadingScreenLogos.klgs}</div>
+          <div id="loading-engines-legal">${legalLines([...getCopyrightLines(), t7e('loadingScreen.engineLicense' as TranslationKey)])}</div>
         </div>
       </div>`;
 

@@ -35,11 +35,14 @@ describe('SplashScreen_class', () => {
     expect(getEl('logo-since')?.style.display).toBe('none');
   });
 
-  it('credits the engines in the first draw and hides them when the app starts', () => {
-    expect(getEl('loading-engines')?.textContent).toContain('Powered by');
-    expect(getEl('loading-engines')?.textContent).toContain('OOTK orbital mechanics');
-    // Unit tests run without the Pro flag, so the ground station engine is not in this build.
-    expect(getEl('loading-engines')?.textContent?.includes('KLGS')).toBe(typeof __IS_PRO__ !== 'undefined' && __IS_PRO__);
+  it('shows the lab, its three engines and the legal text in the first draw, and hides them when the app starts', () => {
+    const logos = [...getEl('loading-engines')!.querySelectorAll('[role="img"]')].map((logo) => logo.getAttribute('aria-label'));
+
+    expect(logos).toEqual(['Kruczek Labs', 'OOTK', 'RFTK', 'KLGS']);
+    expect(getEl('loading-engines-legal')?.textContent).toContain('trademarks of Kruczek Labs LLC');
+    expect(getEl('loading-engines-legal')?.textContent).toContain('GNU Affero General Public License');
+    expect(getEl('loading-engines-legal')?.querySelectorAll('.legal-line')).toHaveLength(4);
+    expect(getEl('loading-screen')?.querySelectorAll('.legal-line br')).toHaveLength(0);
     SplashScreen.hideLoadingScreenElements();
     expect(getEl('loading-engines')?.style.display).toBe('none');
   });

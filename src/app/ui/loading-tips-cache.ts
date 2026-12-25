@@ -24,6 +24,11 @@ export class LoadingTipsCache {
   }
 
   static load(fingerprint: string): string[] {
+    // A phone or tablet has no keys to press.
+    if (globalThis.matchMedia?.('(hover: none)')?.matches) {
+      return [];
+    }
+
     try {
       const stored = JSON.parse(PersistenceManager.getInstance().getItem(StorageKey.LOADING_TIPS) ?? 'null') as StoredTips | null;
 

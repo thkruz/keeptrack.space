@@ -259,7 +259,7 @@
 }
 
 /* Below this width the version number sits in the top left corner (responsive-lg.css moves it down) */
-@media (max-width: 992px) {
+@media (max-width: 1023px) {
   #loading-engines {
     top: 40px;
     font-size: 0.9em;

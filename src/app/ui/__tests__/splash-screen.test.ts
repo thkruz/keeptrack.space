@@ -177,6 +177,16 @@ describe('SplashScreen_class', () => {
         expect(hint).not.toBe(tip);
       });
 
+      it('shows no shortcut tip on a touch screen', () => {
+        const matchMedia = globalThis.matchMedia;
+
+        globalThis.matchMedia = ((query: string) => ({ matches: query === '(hover: none)' })) as typeof globalThis.matchMedia;
+        const hint = visit();
+
+        globalThis.matchMedia = matchMedia;
+        expect(hint).not.toBe(tip);
+      });
+
       it('ignores a corrupt stored value', () => {
         PersistenceManager.getInstance().saveItem(StorageKey.LOADING_TIPS, '{not json');
         expect(visit()?.length).toBeGreaterThan(0);

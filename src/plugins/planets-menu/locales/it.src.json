@@ -71,7 +71,7 @@
         "centerOn": "Centra la fotocamera su {body}"
       },
       "help": {
-        "overview": "Il menu Pianeti trasforma KeepTrack in un visualizzatore del sistema solare: seleziona un pianeta, un pianeta nano, la Luna o il Sole per centrare la fotocamera su di esso. È il modo più rapido per studiare la geometria cislunare e dello spazio profondo accanto al catalogo degli oggetti in orbita terrestre.",
+        "overview": "Il menu Pianeti trasforma KeepTrack in un visualizzatore del sistema solare: seleziona un pianeta, un pianeta nano, la Luna o il Sole per centrare la fotocamera su di esso. È il modo più rapido per studiare la geometria cislunare e dello spazio profondo accanto al catalogo degli oggetti in orbita terrestre. Un clic su un pianeta nella scena apre la sua scheda e lascia ferma la telecamera; usa il pulsante della scheda per raggiungerlo.",
         "imgAlt": "Il menu elenco pianeti con pianeti, pianeti nani e altri corpi",
         "imgCaption": "Fai clic su un corpo qualsiasi per centrare la fotocamera su di esso.",
         "howToUse": "<ol><li>Apri il menu <strong>Pianeti</strong> dal pannello oppure premi <strong>P</strong>.</li><li>Fai clic su un corpo, ad esempio <strong>Marte</strong> o <strong>Luna</strong>. La fotocamera si ricentra su di esso e i limiti dello zoom si adattano alla nuova scala.</li><li>Premi <strong>Home</strong> per tornare alla Terra, oppure <strong>Shift</strong>+<strong>Home</strong> per ricentrare la Terra nella vista.</li></ol>",

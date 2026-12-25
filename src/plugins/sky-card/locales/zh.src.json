@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "恒星",
+      "spacecraft": "航天器",
+      "brightness": "亮度",
+      "magnitude": "星等 {mag}",
+      "temperature": "表面温度",
+      "distanceFrom": "与{parent}的距离",
+      "distanceFromSun": "与太阳的距离",
+      "orbit": "轨道周期",
+      "days": "{n} 天",
+      "years": "{n} 年",
+      "constellation": "星座",
+      "now": "当前",
+      "azEl": "方位 {az}°  仰角 {el}°",
+      "belowHorizon": "在地平线以下",
+      "rises": "升起",
+      "sets": "落下",
+      "never": "从不",
+      "flyTo": "飞往 {name}",
+      "close": "关闭",
+      "picture": "图片（已编辑）：",
+      "needsSensor": "选择一个传感器即可查看升起和落下的时间。"
+    }
+  }
+}

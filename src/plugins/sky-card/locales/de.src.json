@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Stern",
+      "spacecraft": "Raumsonde",
+      "brightness": "Helligkeit",
+      "magnitude": "Magnitude {mag}",
+      "temperature": "Oberflächentemperatur",
+      "distanceFrom": "Abstand von {parent}",
+      "distanceFromSun": "Abstand von der Sonne",
+      "orbit": "Umlaufzeit",
+      "days": "{n} Tage",
+      "years": "{n} Jahre",
+      "constellation": "Sternbild",
+      "now": "Jetzt",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Unter dem Horizont",
+      "rises": "Aufgang",
+      "sets": "Untergang",
+      "never": "Nie",
+      "flyTo": "Zu {name} fliegen",
+      "close": "Schließen",
+      "picture": "Bild (bearbeitet):",
+      "needsSensor": "Wählen Sie einen Sensor aus, um Auf- und Untergang zu sehen."
+    }
+  }
+}

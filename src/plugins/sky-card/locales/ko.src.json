@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "별",
+      "spacecraft": "우주 탐사선",
+      "brightness": "밝기",
+      "magnitude": "{mag}등급",
+      "temperature": "표면 온도",
+      "distanceFrom": "{parent}까지의 거리",
+      "distanceFromSun": "태양까지의 거리",
+      "orbit": "공전 주기",
+      "days": "{n}일",
+      "years": "{n}년",
+      "constellation": "별자리",
+      "now": "현재",
+      "azEl": "방위각 {az}°  고도 {el}°",
+      "belowHorizon": "지평선 아래",
+      "rises": "뜨는 시각",
+      "sets": "지는 시각",
+      "never": "없음",
+      "flyTo": "{name}(으)로 이동",
+      "close": "닫기",
+      "picture": "사진(편집됨):",
+      "needsSensor": "센서를 선택하면 뜨고 지는 시각이 표시됩니다."
+    }
+  }
+}

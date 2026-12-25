@@ -255,6 +255,18 @@ describe('TouchInput', () => {
       expect(selectSat).toHaveBeenCalledWith(5);
     });
 
+    it('reports where a tap hit nothing, and only then', () => {
+      const empty = vi.fn();
+
+      EventBus.getInstance().on(EventBusEvent.emptySkyClicked, empty);
+      touch.tap({ x: 42, y: 84 });
+      expect(empty).not.toHaveBeenCalled();
+
+      inputManager.requestSatIdFromCoord.mockImplementation((_x: number, _y: number, cb: (id: number) => void) => cb(-1));
+      touch.tap({ x: 42, y: 84 });
+      expect(empty).toHaveBeenCalledWith({ x: 42, y: 84 });
+    });
+
     it('routes through the debug picking path when enabled', () => {
       settingsManager.debugMobilePicking = true;
       touch.canvasDOM = document.createElement('canvas');

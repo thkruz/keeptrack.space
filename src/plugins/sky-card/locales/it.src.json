@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Stella",
+      "spacecraft": "Sonda spaziale",
+      "brightness": "Luminosità",
+      "magnitude": "Magnitudine {mag}",
+      "temperature": "Temperatura superficiale",
+      "distanceFrom": "Distanza da {parent}",
+      "distanceFromSun": "Distanza dal Sole",
+      "orbit": "Periodo orbitale",
+      "days": "{n} giorni",
+      "years": "{n} anni",
+      "constellation": "Costellazione",
+      "now": "Adesso",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Sotto l’orizzonte",
+      "rises": "Sorge",
+      "sets": "Tramonta",
+      "never": "Mai",
+      "flyTo": "Vola verso {name}",
+      "close": "Chiudi",
+      "picture": "Immagine (modificata):",
+      "needsSensor": "Seleziona un sensore per vedere quando sorge e tramonta."
+    }
+  }
+}

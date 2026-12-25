@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Estrella",
+      "spacecraft": "Nave espacial",
+      "brightness": "Brillo",
+      "magnitude": "Magnitud {mag}",
+      "temperature": "Temperatura superficial",
+      "distanceFrom": "Distancia a {parent}",
+      "distanceFromSun": "Distancia al Sol",
+      "orbit": "Período orbital",
+      "days": "{n} días",
+      "years": "{n} años",
+      "constellation": "Constelación",
+      "now": "Ahora",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Bajo el horizonte",
+      "rises": "Sale",
+      "sets": "Se pone",
+      "never": "Nunca",
+      "flyTo": "Volar a {name}",
+      "close": "Cerrar",
+      "picture": "Imagen (editada):",
+      "needsSensor": "Seleccione un sensor para ver cuándo sale y se pone."
+    }
+  }
+}

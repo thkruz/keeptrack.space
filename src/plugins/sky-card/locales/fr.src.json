@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Étoile",
+      "spacecraft": "Sonde spatiale",
+      "brightness": "Luminosité",
+      "magnitude": "Magnitude {mag}",
+      "temperature": "Température de surface",
+      "distanceFrom": "Distance de {parent}",
+      "distanceFromSun": "Distance du Soleil",
+      "orbit": "Période orbitale",
+      "days": "{n} jours",
+      "years": "{n} ans",
+      "constellation": "Constellation",
+      "now": "Maintenant",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Sous l’horizon",
+      "rises": "Lever",
+      "sets": "Coucher",
+      "never": "Jamais",
+      "flyTo": "Aller vers {name}",
+      "close": "Fermer",
+      "picture": "Image (modifiée) :",
+      "needsSensor": "Sélectionnez un capteur pour voir les heures de lever et de coucher."
+    }
+  }
+}

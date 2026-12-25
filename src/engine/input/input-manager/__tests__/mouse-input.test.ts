@@ -318,6 +318,25 @@ describe('MouseInput handlers', () => {
       expect(camera.state.isDragging).toBe(false);
     });
 
+    it('reports where a left click hit nothing, and only then', () => {
+      const empty = vi.fn();
+      const release = (sat: number, evt: object) => {
+        mouse.isStartedOnCanvas = true;
+        m().dragHasMoved = false;
+        mouse.mouseSat = sat;
+        m().canvasMouseUp_({ clientX: 30, clientY: 40, preventDefault: vi.fn(), ...evt } as never);
+      };
+
+      vi.spyOn(MouseInput, 'getCanvasCoords').mockReturnValue({ x: 30, y: 40 } as never);
+      EventBus.getInstance().on(EventBusEvent.emptySkyClicked, empty);
+      release(42, { button: 0 });
+      release(-1, { button: 2 });
+      expect(empty).not.toHaveBeenCalled();
+
+      release(-1, { button: 0 });
+      expect(empty).toHaveBeenCalledWith({ x: 30, y: 40 });
+    });
+
     it('sets the clicked satellite as secondary on a ctrl + left click', () => {
       keyboard.getKey.mockImplementation((key: string) => key === 'Control');
       mouse.isStartedOnCanvas = true;

@@ -71,7 +71,7 @@
         "centerOn": "Kamera auf {body} zentrieren"
       },
       "help": {
-        "overview": "Das Planeten-Menü macht KeepTrack zu einem Sonnensystem-Viewer: Wählen Sie einen Planeten, Zwergplaneten, den Mond oder die Sonne, um die Kamera darauf zu zentrieren. Es ist der schnellste Weg, cislunare Geometrie und Geometrie im tiefen Weltraum neben dem Katalog der Erdumlaufbahnen zu untersuchen.",
+        "overview": "Das Planeten-Menü macht KeepTrack zu einem Sonnensystem-Viewer: Wählen Sie einen Planeten, Zwergplaneten, den Mond oder die Sonne, um die Kamera darauf zu zentrieren. Es ist der schnellste Weg, cislunare Geometrie und Geometrie im tiefen Weltraum neben dem Katalog der Erdumlaufbahnen zu untersuchen. Ein Klick auf einen Planeten in der Szene öffnet eine Karte dazu und lässt die Kamera, wo sie ist. Mit der Schaltfläche auf der Karte fliegen Sie hin.",
         "imgAlt": "Das Planetenlisten-Menü mit Planeten, Zwergplaneten und anderen Körpern",
         "imgCaption": "Klicken Sie auf einen Körper, um die Kamera darauf zu zentrieren.",
         "howToUse": "<ol><li>Öffnen Sie das Menü <strong>Planeten</strong> über die Plugin-Leiste oder drücken Sie <strong>P</strong>.</li><li>Klicken Sie auf einen Körper, zum Beispiel <strong>Mars</strong> oder <strong>Mond</strong>. Die Kamera zentriert sich darauf und die Zoomgrenzen passen sich dem neuen Maßstab an.</li><li>Drücken Sie <strong>Home</strong>, um zur Erde zurückzukehren, oder <strong>Shift</strong>+<strong>Home</strong>, um die Erde wieder im Bild zu zentrieren.</li></ol>",

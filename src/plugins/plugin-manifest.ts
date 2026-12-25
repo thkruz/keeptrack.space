@@ -1050,6 +1050,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 510 },
   },
   {
+    configKey: 'SkyCardPlugin',
+    ossImport: () => import('./sky-card/sky-card'),
+    ossClassName: 'SkyCardPlugin',
+    defaultConfig: { enabled: true },
+  },
+  {
     configKey: 'EarthPresetsPlugin',
     ossImport: () => import('./earth-presets/earth-presets'),
     ossClassName: 'EarthPresetsPlugin',

@@ -71,7 +71,7 @@
         "centerOn": "Wyśrodkuj kamerę na {body}"
       },
       "help": {
-        "overview": "Menu Planety zamienia KeepTrack w przeglądarkę Układu Słonecznego: wybierz dowolną planetę, planetę karłowatą, Księżyc lub Słońce, aby wyśrodkować na nich kamerę. To najszybszy sposób na badanie geometrii cislunarnej i głębokiego kosmosu obok katalogu obiektów na orbicie Ziemi.",
+        "overview": "Menu Planety zamienia KeepTrack w przeglądarkę Układu Słonecznego: wybierz dowolną planetę, planetę karłowatą, Księżyc lub Słońce, aby wyśrodkować na nich kamerę. To najszybszy sposób na badanie geometrii cislunarnej i głębokiego kosmosu obok katalogu obiektów na orbicie Ziemi. Kliknięcie planety w scenie otwiera kartę z informacjami i nie porusza kamerą; aby tam polecieć, użyj przycisku na karcie.",
         "imgAlt": "Menu listy planet z planetami, planetami karłowatymi i innymi ciałami",
         "imgCaption": "Kliknij dowolne ciało, aby wyśrodkować na nim kamerę.",
         "howToUse": "<ol><li>Otwórz menu <strong>Planety</strong> z panelu lub naciśnij <strong>P</strong>.</li><li>Kliknij ciało, na przykład <strong>Mars</strong> lub <strong>Księżyc</strong>. Kamera wyśrodkuje się na nim, a limity przybliżenia dostosują się do nowej skali.</li><li>Naciśnij <strong>Home</strong>, aby wrócić do Ziemi, lub <strong>Shift</strong>+<strong>Home</strong>, aby ponownie wyśrodkować Ziemię w widoku.</li></ol>",

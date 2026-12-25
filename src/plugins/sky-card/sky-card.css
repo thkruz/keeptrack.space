@@ -1,0 +1,152 @@
+/* A small card about one thing on the sky. It takes the place of the satellite info box, which is closed while it shows. */
+.sky-card {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--bottom-menu-height, 48px) + 12px);
+  box-sizing: border-box;
+  width: 320px;
+  max-height: 60vh;
+  padding: var(--kt-space-3, 12px) var(--kt-space-4, 16px) var(--kt-space-4, 16px);
+  overflow-y: auto;
+  color: var(--kt-text-primary);
+  background: var(--color-dark-background);
+  border: 1px solid var(--kt-border-default);
+  border-radius: var(--kt-radius-md, 8px);
+  box-shadow: var(--kt-shadow-lg);
+  font-size: 14px;
+  line-height: 1.4;
+  z-index: 4;
+}
+
+.sky-card[hidden] {
+  display: none;
+}
+
+.sky-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sky-card-title {
+  margin: 6px 0 0;
+  color: var(--kt-text-strong);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.sky-card-subtitle,
+.sky-card-note,
+.sky-card-credit {
+  color: var(--kt-text-secondary);
+  font-size: 13px;
+}
+
+.sky-card-subtitle:empty,
+.sky-card-text:empty,
+.sky-card-note:empty,
+.sky-card-credit:empty {
+  display: none;
+}
+
+.sky-card-text {
+  margin: 8px 0 0;
+}
+
+.sky-card-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  color: var(--kt-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--kt-radius-sm, 4px);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sky-card-close:hover {
+  color: var(--kt-text-strong);
+}
+
+.sky-card-close:focus-visible,
+.sky-card-fly:focus-visible {
+  outline: 2px solid var(--kt-text-strong);
+  outline-offset: 1px;
+}
+
+.sky-card-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+}
+
+.sky-card-rows dt {
+  color: var(--kt-text-secondary);
+}
+
+.sky-card-rows dd {
+  margin: 0;
+  color: var(--kt-text-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sky-card-note {
+  margin: 10px 0 0;
+}
+
+.sky-card-credit {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.sky-card-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.sky-card-fly {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 14px;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--kt-radius-sm, 4px);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sky-card-fly[hidden] {
+  display: none;
+}
+
+.sky-card-fly:hover {
+  filter: brightness(1.12);
+}
+
+@media (max-width: 639px), (max-height: 500px) and (max-width: 1000px) {
+  .sky-card {
+    right: 8px;
+    left: 8px;
+    bottom: calc(var(--pill-clearance, 48px) + 8px);
+    width: auto;
+    max-width: 420px;
+    max-height: 50vh;
+    margin: 0 auto;
+  }
+
+  .sky-card-close {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -279,6 +279,8 @@ export class Camera {
   worldShiftOverride: [number, number, number] | null = null;
   /** Per-camera clear color override (e.g. polar view uses dark gray). */
   clearColorOverride: [number, number, number, number] | null = null;
+  /** Per-camera dot sizes (px) that replace the settings and the zoom-driven sizes; stars and planets with 0 are not drawn. */
+  dotSizesOverride: { minSize: number; maxSize: number; starMinSize: number; opacity: number } | null = null;
 
   /** Resolved viewport rect, falling back to the full drawing buffer. */
   getViewportRect(gl: WebGL2RenderingContext): CameraViewportRect {

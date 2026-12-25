@@ -876,7 +876,8 @@ export class Camera {
     // Apply camera transition blending (smooth satellite selection changes). Pass the live
     // focused object so the blend keeps it centered (see CameraTransition.apply); `target` is
     // the id:-1 sentinel when nothing is focused, which resolves to no anchor.
-    const blendedView = this.transition.apply(this.matrixWorldInverse, Scene.getInstance().worldShift, Camera.getTransitionAnchor_(target));
+    const { worldShift, worldShiftBase } = Scene.getInstance();
+    const blendedView = this.transition.apply(this.matrixWorldInverse, worldShift, Camera.getTransitionAnchor_(target), worldShiftBase ? [...worldShiftBase] : undefined);
 
     if (blendedView) {
       mat4.copy(this.matrixWorldInverse, blendedView);
@@ -936,11 +937,14 @@ export class Camera {
      * continuous from a mode that was already looking at it: orbiting Earth, or orbiting the
      * tracked satellite (which is what the world shift is centered on while one is selected). From
      * a first-person, planetarium or 2D view the first blended frame would swing to face the origin
-     * - worse than the jump it replaces - so those modes keep the instant recenter.
+     * - worse than the jump it replaces - so those modes keep the instant recenter. A flight to a far
+     * body starts from any direction, so the two views from the ground may use that.
      */
     const isOrbitingCenter = this.cameraType === CameraType.FIXED_TO_EARTH || this.cameraType === CameraType.FIXED_TO_SAT_LVLH || this.cameraType === CameraType.FIXED_TO_SAT_ECI;
 
-    if (!settingsManager.isSmoothCameraTransitions || !isOrbitingCenter) {
+    const isOnGround = this.cameraType === CameraType.PLANETARIUM || this.cameraType === CameraType.ASTRONOMY;
+
+    if (!settingsManager.isSmoothCameraTransitions || (!isOrbitingCenter && !isOnGround)) {
       // Drop any blend a preceding deselect started: it was aimed at the old world shift.
       this.transition.cancel();
 
@@ -948,7 +952,7 @@ export class Camera {
     }
 
     this.transition.duration = settingsManager.cameraTransitionDuration;
-    this.transition.beginCenterBody(this.matrixWorldInverse, Scene.getInstance().worldShift);
+    this.transition.beginCenterBody(this.matrixWorldInverse, Scene.getInstance().worldShift, settingsManager.centerBody, isOnGround);
   }
 
   /**

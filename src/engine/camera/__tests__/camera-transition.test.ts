@@ -344,7 +344,8 @@ describe('CameraTransition', () => {
     it('arrives centered on the new body at the framing distance it was given', () => {
       transition.beginCenterBody(fromView, [0, 0, 0]);
 
-      fakeTime = 1499; // 1ms before the end
+      transition.apply(toView, wsNew);
+      fakeTime = 1000 + transition.duration - 1; // 1ms before the end
       const V = transition.apply(toView, wsNew)!;
 
       expect(V).not.toBeNull();
@@ -379,12 +380,13 @@ describe('CameraTransition', () => {
     it('is not mistaken for an object-anchored blend once it ends', () => {
       transition.beginCenterBody(fromView, [0, 0, 0]);
 
-      fakeTime = 1500;
+      transition.apply(toView, wsNew);
+      fakeTime = 1001 + transition.duration;
       expect(transition.apply(toView, wsNew)).toBeNull();
 
       // A plain begin() with no anchor must take the fallback path, not the center-body one.
       transition.begin(fromView, [0, 0, 0]);
-      fakeTime = 1750;
+      fakeTime += transition.duration / 2;
 
       const V = transition.apply(toView, wsNew)!;
 
@@ -392,6 +394,55 @@ describe('CameraTransition', () => {
       // The fallback keeps the camera's distance from the ECI origin, so it does NOT stay
       // parked next to the body that was left behind.
       expect(Math.hypot(...eyeOf(V).map((c, i) => c - wsNew[i]))).not.toBeCloseTo(50, 1);
+    });
+
+    it('takes longer the farther apart the two scales are, up to a limit', () => {
+      const durationTo = (x: number) => {
+        transition.duration = 500;
+        transition.beginCenterBody(fromView, [0, 0, 0]);
+        transition.apply(toView, [-x, 0, 0]);
+
+        return transition.duration;
+      };
+
+      expect(durationTo(1000)).toBeGreaterThan(500);
+      expect(durationTo(1e6)).toBeGreaterThan(durationTo(1000));
+      expect(durationTo(1e30)).toBe(2000);
+    });
+
+    it('keeps the scene on the body it leaves until the destination is nearer', () => {
+      transition.beginCenterBody(fromView, [0, 0, 0]);
+
+      fakeTime = 1010;
+      transition.apply(toView, wsNew, null, wsNew);
+      expect(transition.heldWorldShift).toHaveLength(3);
+      // The picture is the same one whichever body the scene is centered on.
+      const seen = (ws: number[]) => project(transition.apply(toView, ws, null, wsNew)!, ws);
+
+      const centeredOnNew = seen(wsNew);
+
+      for (const [i, x] of seen([0, 0, 0]).entries()) {
+        expect(centeredOnNew[i]).toBeCloseTo(x, 2);
+      }
+
+      fakeTime = 1000 + transition.duration - 1;
+      transition.apply(toView, wsNew, null, wsNew);
+      expect(transition.heldWorldShift).toBeNull();
+    });
+
+    it('names the body it is still near, also when it leaves again on the way', () => {
+      transition.beginCenterBody(fromView, [0, 0, 0], 'Mars');
+      expect(transition.heldBody).toBe('Mars');
+      transition.beginCenterBody(fromView, [0, 0, 0], 'Jupiter');
+      expect(transition.heldBody).toBe('Mars');
+      transition.cancel();
+      expect(transition.heldBody).toBeNull();
+    });
+
+    it('jumps when only a flight was allowed and the bodies are too close for one', () => {
+      transition.beginCenterBody(fromView, [0, 0, 0], 'Mars', true);
+      expect(transition.apply(toView, [-100, 0, 0])).toBeNull();
+      expect(transition.isActive).toBe(false);
     });
 
     it('clears the center-body flag on cancel', () => {

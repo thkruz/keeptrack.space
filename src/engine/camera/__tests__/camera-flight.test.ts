@@ -1,0 +1,109 @@
+import { FlightFrame, FlightPose, flightFrame, flightScale } from '@app/engine/camera/camera-flight';
+
+const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (v: number[]) => v.map((x) => x / Math.hypot(...v));
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** A view from `eye` straight at its body. */
+const lookingAtBody = (eye: number[]): FlightPose => {
+  const forward = unit(eye.map((x) => -x));
+  const right = unit(cross(forward, Math.abs(forward[2]) > 0.99 ? [0, 1, 0] : [0, 0, 1]));
+
+  return { eye, forward, right, up: cross(right, forward) };
+};
+
+const MARS = [1.6e8, 2e7, 5e6];
+const NEPTUNE = [-4.4e9, 5e8, -2e8];
+const separationOf = (v: number[]) => Math.hypot(...v);
+const distances = (frame: FlightFrame, separation: number[]) => {
+  const eye = Array.from(frame.eye);
+  const sign = frame.isNearStart ? -1 : 1;
+  const other = Math.hypot(...eye.map((x, i) => x + sign * separation[i]));
+  const own = Math.hypot(...eye);
+
+  return frame.isNearStart ? { start: own, end: other } : { start: other, end: own };
+};
+
+describe('camera flight between bodies', () => {
+  const steps = Array.from({ length: 301 }, (_, i) => i / 300);
+
+  describe.each([
+    ['Mars', MARS],
+    ['Neptune', NEPTUNE],
+  ])('to %s', (_name, separation) => {
+    // Eyes on every side of the body, so that the body left or the destination is in the way in some of them.
+    const eyes = [unit(separation), unit(separation.map((x) => -x)), [0, 0, 1], [0.6, -0.8, 0], unit([-1, 2, 0.4])];
+
+    it.each(eyes.map((eye) => [eye]))('starts and ends exactly on the two views (from %j)', (eye) => {
+      const from = lookingAtBody(eye.map((x) => x * 45000));
+      const to = lookingAtBody(eye.map((x) => x * 20000));
+
+      for (const [t, pose] of [
+        [0, from],
+        [1, to],
+      ] as const) {
+        const frame = flightFrame(t, from, to, separation);
+
+        expect(frame.isNearStart).toBe(t === 0);
+        for (const key of ['eye', 'right', 'forward', 'up'] as const) {
+          const size = key === 'eye' ? 45000 : 1;
+
+          for (let i = 0; i < 3; i++) {
+            expect(frame[key][i] / size).toBeCloseTo(pose[key][i] / size, 5);
+          }
+        }
+      }
+    });
+
+    it.each(eyes.map((eye) => [eye]))('never enters either body (from %j)', (eye) => {
+      const from = lookingAtBody(eye.map((x) => x * 45000));
+      const to = lookingAtBody(eye.map((x) => x * 20000));
+
+      for (const t of steps) {
+        const { start, end } = distances(flightFrame(t, from, to, separation), separation);
+
+        expect(start).toBeGreaterThan(45000 * 0.98);
+        expect(end).toBeGreaterThan(20000 * 0.98);
+      }
+    });
+
+    it.each(eyes.map((eye) => [eye]))('changes the size of the nearer body by small steps (from %j)', (eye) => {
+      const from = lookingAtBody(eye.map((x) => x * 45000));
+      const to = lookingAtBody(eye.map((x) => x * 20000));
+      let last = distances(flightFrame(0, from, to, separation), separation);
+      let lastForward = flightFrame(0, from, to, separation).forward;
+
+      for (const t of steps.slice(1)) {
+        const frame = flightFrame(t, from, to, separation);
+        const now = distances(frame, separation);
+        const ratio = Math.min(now.start, now.end) / Math.min(last.start, last.end);
+
+        expect(Math.abs(Math.log(ratio))).toBeLessThan(0.15);
+        // No sudden swing either: under 5 degrees a step.
+        expect(dot(frame.forward, lastForward)).toBeGreaterThan(Math.cos((5 * Math.PI) / 180));
+        last = now;
+        lastForward = frame.forward;
+      }
+    });
+  });
+
+  it('looks at the destination for the second half of the trip', () => {
+    const from = lookingAtBody([45000, 0, 0]);
+    const to = lookingAtBody([20000, 0, 0]);
+
+    for (const t of steps.filter((x) => x > 0.65)) {
+      const frame = flightFrame(t, from, to, MARS);
+
+      expect(frame.isNearStart).toBe(false);
+      expect(dot(frame.forward, unit(Array.from(frame.eye).map((x) => -x)))).toBeCloseTo(1, 5);
+    }
+  });
+
+  it('is only for trips much longer than the two views', () => {
+    expect(flightScale(45000, 20000, separationOf(MARS))).toBeGreaterThan(10);
+    expect(flightScale(45000, 10000, 384400)).not.toBeNull();
+    expect(flightScale(300000, 10000, 384400)).toBeNull();
+    expect(flightScale(3e8, 40000, 1.5e8)).toBeNull();
+    expect(flightScale(0, 40000, 1.5e8)).toBeNull();
+  });
+});

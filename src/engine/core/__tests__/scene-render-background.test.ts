@@ -407,6 +407,19 @@ describe('Scene.renderBackground', () => {
       expect(calls).toContain('earth.surface');
     });
 
+    it('keeps drawing the planet a flight has just left until the scene moves on', () => {
+      sm.centerBody = SolarBody.Earth;
+      bodies[SolarBody.Mars] = makeBody('mars');
+      scene.applyWorldShiftForCamera({ worldShiftOverride: null, transition: { heldWorldShift: [1, 2, 3], heldBody: SolarBody.Mars } });
+      scene.renderBackground(renderer, camera());
+      expect(calls).toContain('mars.draw');
+
+      calls.length = 0;
+      scene.applyWorldShiftForCamera({ worldShiftOverride: null, transition: { heldWorldShift: null, heldBody: null } });
+      scene.renderBackground(renderer, camera());
+      expect(calls).not.toContain('mars.draw');
+    });
+
     it('draws the center body and its companions when centered on a binary dwarf planet', () => {
       sm.centerBody = SolarBody.Pluto;
       const companions = systemCompanionsOf(SolarBody.Pluto);

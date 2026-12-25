@@ -847,7 +847,7 @@ export class Earth {
 
     this.modelViewMatrix_ = mat4.copy(mat4.create(), this.surfaceMesh.geometry.localMvMatrix);
 
-    if (settingsManager.centerBody !== SolarBody.Earth || FocusTarget.getInstance().primaryId !== -1) {
+    if (!Scene.getInstance().isCenteredOn(SolarBody.Earth) || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
       mat4.translate(this.modelViewMatrix_, this.modelViewMatrix_, vec3.fromValues(worldShift[0], worldShift[1], worldShift[2]));

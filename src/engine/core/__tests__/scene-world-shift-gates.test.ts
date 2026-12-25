@@ -49,6 +49,21 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
       expect(scene.worldShift).toEqual([4, 4, 4]);
     });
+
+    it('stays on the body a flight has just left, and says the center body is not at the origin', () => {
+      sm.centerBody = SolarBody.Mars;
+      scene.worldShiftBase_ = [1, 2, 3];
+      scene.applyWorldShiftForCamera({ worldShiftOverride: null, transition: { heldWorldShift: [7, 7, 7] } } as never);
+
+      expect(scene.worldShift).toEqual([7, 7, 7]);
+      expect(scene.isCenteredOn(SolarBody.Mars)).toBe(false);
+
+      scene.applyWorldShiftForCamera({ worldShiftOverride: null, transition: { heldWorldShift: null } } as never);
+
+      expect(scene.worldShift).toEqual([1, 2, 3]);
+      expect(scene.isCenteredOn(SolarBody.Mars)).toBe(true);
+      expect(scene.isCenteredOn(SolarBody.Earth)).toBe(false);
+    });
   });
 
   describe('updateWorldShiftBase_', () => {

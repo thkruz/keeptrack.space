@@ -1,4 +1,5 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
+import { FlightPose, flightFrame, flightScale } from './camera-flight';
 
 /**
  * A followed object whose live ECI position (km) the transition can read each frame.
@@ -8,6 +9,13 @@ import { mat4, quat, vec3 } from 'gl-matrix';
 export interface TransitionAnchor {
   readonly position: { x: number; y: number; z: number };
 }
+
+/** A center closer to Earth than this is a satellite, not another body (the Moon never comes within 356,000 km). */
+const NEAR_EARTH_KM = 3e5;
+/** Extra time for a move to another body, as a part of the normal duration, for each e-fold of change in scale. */
+const TIME_PER_SCALE = 0.13;
+/** The longest such move, in normal durations: 6 seconds at the default setting. */
+const MAX_TIME_FACTOR = 4;
 
 /**
  * Handles smooth blending between camera states during satellite selection changes.
@@ -91,7 +99,15 @@ export class CameraTransition {
   // TransitionAnchors: Earth's position is the origin, which begin() reads as "no position", and
   // the destination never needs looking up because it is the origin of the shifted frame.
   private isCenterBodyTransition_ = false;
-  private readonly fromBodyPos_ = vec3.create();
+  private readonly fromBodyPos_: [number, number, number] = [0, 0, 0];
+  /** Set while the view on screen does not face the body it is centered on, so only a flight can start from it. */
+  private isFlightOnly_ = false;
+  /** The view left, relative to its body. */
+  private fromPose_: FlightPose | null = null;
+  private baseDuration_ = 500;
+  private leftBody_: string | null = null;
+  /** See {@link heldWorldShift}. */
+  private heldWorldShift_: [number, number, number] | null = null;
 
   // Target-centered look-at blend buffers. When both endpoints follow a real object, the blend
   // runs in the worldShift-ed frame (object near the origin, small coordinates) and interpolates
@@ -123,6 +139,20 @@ export class CameraTransition {
 
   set duration(ms: number) {
     this.duration_ = Math.max(100, Math.min(2000, ms));
+    this.baseDuration_ = this.duration_;
+  }
+
+  /**
+   * The world shift the scene must keep while a flight is still near the body it left. The scene is already centered on
+   * the destination then, and at that distance 32-bit positions are too coarse to draw the first body without shaking.
+   */
+  get heldWorldShift(): [number, number, number] | null {
+    return this.isActive_ && this.isCenterBodyTransition_ ? this.heldWorldShift_ : null;
+  }
+
+  /** The body that {@link heldWorldShift} keeps the scene centered on. */
+  get heldBody(): string | null {
+    return this.heldWorldShift ? this.leftBody_ : null;
   }
 
   /**
@@ -181,16 +211,30 @@ export class CameraTransition {
    * Call BEFORE `settingsManager.centerBody` changes, so the world shift still describes the view
    * that is on screen.
    */
-  beginCenterBody(currentViewMatrix: mat4, currentWorldShift: number[]): void {
+  beginCenterBody(currentViewMatrix: mat4, currentWorldShift: number[], leftBody: string | null = null, isFlightOnly = false): void {
+    // Leaving again before a flight is halfway: the body near the camera is still the first one.
+    this.leftBody_ = this.heldBody ?? leftBody;
     mat4.copy(this.fromComposed_, currentViewMatrix);
     vec3.set(this.wsVec3_, currentWorldShift[0], currentWorldShift[1], currentWorldShift[2]);
     mat4.translate(this.fromComposed_, this.fromComposed_, this.wsVec3_);
 
     // The centered body is at the origin of the shifted frame, so its ECI position is -worldShift
     // and the camera's offset from it is simply the eye of the current view matrix.
-    vec3.set(this.fromBodyPos_, -currentWorldShift[0], -currentWorldShift[1], -currentWorldShift[2]);
+    for (let i = 0; i < 3; i++) {
+      this.fromBodyPos_[i] = -currentWorldShift[i];
+    }
     this.extractEyeFromView_(currentViewMatrix, this.fromOffset_);
     vec3.set(this.fromUp_, currentViewMatrix[2], currentViewMatrix[6], currentViewMatrix[10]);
+    this.fromPose_ = this.poseOf_(currentViewMatrix);
+    if (Math.hypot(...this.fromBodyPos_) < NEAR_EARTH_KM) {
+      // Centered on a satellite: Earth is the body to steer clear of.
+      this.fromPose_.eye = this.fromBodyPos_.map((v, i) => v + this.fromOffset_[i]);
+      this.fromBodyPos_.fill(0);
+      vec3.set(this.fromOffset_, this.fromPose_.eye[0], this.fromPose_.eye[1], this.fromPose_.eye[2]);
+    }
+    this.isFlightOnly_ = isFlightOnly;
+    this.heldWorldShift_ = this.fromWorldShift_();
+    this.duration_ = this.baseDuration_;
 
     this.fromAnchor_ = null;
     this.hasFromAnchor_ = false;
@@ -227,9 +271,13 @@ export class CameraTransition {
    * tiny standoff used for small/close debris. Falls back to the rotation-slerp blend when either
    * endpoint is not a focused target (e.g. Earth-centered starts/ends).
    */
-  apply(currentViewMatrix: mat4, currentWorldShift: number[], toAnchor?: TransitionAnchor | null): mat4 | null {
+  apply(currentViewMatrix: mat4, currentWorldShift: number[], toAnchor?: TransitionAnchor | null, centerWorldShift = currentWorldShift): mat4 | null {
     if (!this.isActive_) {
       return null;
+    }
+
+    if (this.isCenterBodyTransition_) {
+      return this.applyCenterBody_(currentViewMatrix, currentWorldShift, centerWorldShift);
     }
 
     const elapsed = performance.now() - this.startTime_;
@@ -252,20 +300,7 @@ export class CameraTransition {
     const tRot = rawT * rawT * (3 - 2 * rawT);
     const tPos = posRawT * posRawT * (3 - 2 * posRawT);
 
-    // Center-body blend first: the destination body IS the origin of the current shifted frame,
-    // and the body being left is wherever it now sits relative to that origin.
-    if (this.isCenterBodyTransition_) {
-      vec3.set(this.tgtShiftedTo_, 0, 0, 0);
-      vec3.set(this.tgtShiftedFrom_, this.fromBodyPos_[0] + currentWorldShift[0], this.fromBodyPos_[1] + currentWorldShift[1], this.fromBodyPos_[2] + currentWorldShift[2]);
-
-      const eff = this.applyCenteredBlend_(currentViewMatrix, tPos, tRot);
-
-      if (eff) {
-        return eff;
-      }
-    }
-
-    // Target-centered blend next: when both endpoints follow a real object, keep it centered.
+    // Target-centered blend first: when both endpoints follow a real object, keep it centered.
     const toPos = toAnchor?.position;
 
     if (this.hasFromAnchor_ && this.fromAnchor_ && toPos && (toPos.x !== 0 || toPos.y !== 0 || toPos.z !== 0)) {
@@ -312,6 +347,78 @@ export class CameraTransition {
     mat4.translate(this.effectiveViewMatrix_, this.blendedComposed_, this.wsVec3_);
 
     return this.effectiveViewMatrix_;
+  }
+
+  /**
+   * The move to another center body: a flight when the bodies are far apart for these two views (see camera-flight.ts),
+   * otherwise a blend that keeps the center in view. `centerWorldShift` centers the scene on the destination;
+   * `currentWorldShift` is what this frame is drawn with, which may still be centered on the body left.
+   */
+  private applyCenterBody_(currentViewMatrix: mat4, currentWorldShift: number[], centerWorldShift: number[]): mat4 | null {
+    const to = this.poseOf_(currentViewMatrix);
+    const from = this.fromPose_!;
+    const separation = centerWorldShift.map((shift, i) => -shift - this.fromBodyPos_[i]);
+    const fromDistance = Math.hypot(from.eye[0], from.eye[1], from.eye[2]);
+    const toDistance = Math.hypot(to.eye[0], to.eye[1], to.eye[2]);
+    const flight = flightScale(fromDistance, toDistance, Math.hypot(...separation));
+
+    if (flight === null && this.isFlightOnly_) {
+      this.cancel();
+
+      return null;
+    }
+
+    // Every change of scale needs time to be seen, or the bodies pop in and out.
+    const scale = flight ?? Math.abs(Math.log(toDistance / fromDistance));
+
+    this.duration_ = this.baseDuration_ * Math.min(1 + scale * TIME_PER_SCALE, MAX_TIME_FACTOR);
+    const t = Math.min((performance.now() - this.startTime_) / this.duration_, 1);
+
+    if (!(t < 1)) {
+      this.cancel();
+
+      return null;
+    }
+
+    // Where the destination is in this picture: at the origin, unless the scene is still centered on the body left.
+    const center = currentWorldShift.map((shift, i) => shift - centerWorldShift[i]);
+
+    if (flight === null) {
+      this.heldWorldShift_ = null;
+      const eased = t * t * (3 - 2 * t);
+      // An even change of scale instead of an even change of distance, which would spend all its frames at the far end.
+      const part = scale < 0.01 ? eased : (fromDistance - fromDistance ** (1 - eased) * toDistance ** eased) / (fromDistance - toDistance);
+
+      vec3.set(this.tgtShiftedTo_, 0, 0, 0);
+      vec3.set(this.tgtShiftedFrom_, -separation[0], -separation[1], -separation[2]);
+
+      const blended = this.applyCenteredBlend_(currentViewMatrix, part, eased);
+
+      return blended && mat4.translate(blended, blended, [-center[0], -center[1], -center[2]]);
+    }
+
+    const frame = flightFrame(t, from, to, separation);
+    const near = frame.isNearStart ? currentWorldShift.map((shift, i) => shift + this.fromBodyPos_[i]) : center;
+
+    this.heldWorldShift_ = frame.isNearStart ? this.fromWorldShift_() : null;
+    vec3.set(this.eyeShifted_, frame.eye[0] + near[0], frame.eye[1] + near[1], frame.eye[2] + near[2]);
+    this.writeViewMatrix_(frame.right, frame.forward, frame.up, this.eyeShifted_, this.effectiveViewMatrix_);
+
+    return this.effectiveViewMatrix_;
+  }
+
+  /** The world shift that centers the scene on the body left. */
+  private fromWorldShift_(): [number, number, number] {
+    return [-this.fromBodyPos_[0], -this.fromBodyPos_[1], -this.fromBodyPos_[2]];
+  }
+
+  /** Eye and axes of a view matrix, as doubles. */
+  private poseOf_(view: mat4): FlightPose {
+    const eye = vec3.create();
+
+    this.extractEyeFromView_(view, eye);
+
+    return { eye: [...eye], right: [view[0], view[4], view[8]], forward: [view[1], view[5], view[9]], up: [view[2], view[6], view[10]] };
   }
 
   /**

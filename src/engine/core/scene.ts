@@ -165,6 +165,9 @@ export class Scene {
 
   /** worldShift before any override is applied; used to re-resolve worldShift per camera pass. */
   private worldShiftBase_: [number, number, number] = [0, 0, 0];
+  /** The body a flight has just left, while this frame is still centered on it. */
+  private heldBody_: string | null = null;
+  private isHeldOnPreviousBody_ = false;
 
   /**
    * Scene-wide override for worldShift (e.g. offscreen captures that own the whole canvas).
@@ -300,12 +303,29 @@ export class Scene {
   /**
    * Re-resolves the effective worldShift for the camera about to render.
    * Scene-wide overrides (offscreen captures) win, then the camera's own
-   * override (2D modes), then the computed base value.
+   * override (2D modes), then the body a flight has just left (see
+   * CameraTransition.heldWorldShift), then the computed base value.
    */
   applyWorldShiftForCamera(camera: Camera | null): void {
     const override = this.worldShiftOverride ?? camera?.worldShiftOverride ?? null;
+    const held = override ? null : (camera?.transition?.heldWorldShift ?? null);
 
-    this.worldShift = override ? [...override] : [...this.worldShiftBase_];
+    this.isHeldOnPreviousBody_ = held !== null;
+    this.heldBody_ = held && camera ? camera.transition.heldBody : null;
+    this.worldShift = [...(override ?? held ?? this.worldShiftBase_)];
+  }
+
+  /**
+   * Whether this frame is drawn with the body at the origin. False for the center body while a flight to it is still
+   * near the body it left, so a body must ask this before it skips its own offset.
+   */
+  isCenteredOn(body: string): boolean {
+    return settingsManager.centerBody === body && !this.isHeldOnPreviousBody_;
+  }
+
+  /** The world shift that centers the scene on the center body, whatever a camera overrides it with. */
+  get worldShiftBase(): readonly [number, number, number] {
+    return this.worldShiftBase_;
   }
 
   /**
@@ -733,16 +753,25 @@ export class Scene {
     if (settingsManager.isDisablePlanets) {
       return;
     }
-    if (settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Sun) {
+    const bodies = new Set<string>([settingsManager.centerBody]);
+
+    if (this.heldBody_) {
+      // A flight has just left this one, so it still fills the view.
+      bodies.add(this.heldBody_);
+    }
+    for (const body of bodies) {
+      if (body === SolarBody.Earth || body === SolarBody.Sun) {
+        continue;
+      }
       profiler.beginGpu(GpuStage.planets);
-      this.getBodyById(settingsManager.centerBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
+      this.getBodyById(body as SolarBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
 
       /*
-       * Only the center body is drawn as a mesh; everything else is a dot. That leaves
+       * Only these bodies are drawn as a mesh; everything else is a dot. That leaves
        * a planet's system looking empty from the inside, so its members draw each other
        * the way Earth and the Moon already do below.
        */
-      for (const companion of systemCompanionsOf(settingsManager.centerBody)) {
+      for (const companion of systemCompanionsOf(body as SolarBody)) {
         this.getBodyById(companion)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
       }
       profiler.endGpu(GpuStage.planets);

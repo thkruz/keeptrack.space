@@ -318,7 +318,7 @@ export abstract class PlanetMoon extends CelestialBody {
 
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
 
-    if (settingsManager.centerBody !== this.getName()) {
+    if (!Scene.getInstance().isCenteredOn(this.getName())) {
       // One small translate (the planet as drawn, plus the offset) rather than the base
       // class's absolute-then-cancel pair - see parentDrawOffset_ for why that matters here.
       const parentDraw = this.parentDrawOffset_();

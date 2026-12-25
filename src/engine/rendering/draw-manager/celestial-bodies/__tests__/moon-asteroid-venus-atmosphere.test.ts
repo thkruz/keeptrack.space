@@ -72,7 +72,7 @@ describe('Moon.update', () => {
     moon.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
     moon.position = [384400, 0, 0];
     vi.spyOn(moon, 'updatePosition').mockImplementation(() => undefined);
-    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1000, 0, 0] } as never);
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1000, 0, 0], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
     vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(selectedSat === undefined ? -1 : Number(selectedSat));
 
     return moon;

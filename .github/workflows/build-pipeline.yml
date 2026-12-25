@@ -137,18 +137,23 @@ jobs:
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        run: &update-submodules |
-          # A stalled clone blocks every dependent job. Retry once on the same pinned revisions.
-          update=(git submodule update --init --recursive --jobs 3)
-          if ! timeout --kill-after=5s 30s "${update[@]}"; then
-            echo '::warning::Submodule update failed or timed out. Retrying once.'
-            timeout --kill-after=5s 90s "${update[@]}" || exit 1
-          fi
-
-      - name: Install Dependencies
+      - name: Install dependencies and update submodules
         id: install
-        run: pnpm install --frozen-lockfile
+        run: &install-with-submodules |
+          # The pnpm workspace contains only the root and packages/*.
+          # Wait for both operations, even if one fails.
+          (
+            update=(git submodule update --init --recursive --jobs 3)
+            if ! timeout --kill-after=5s 30s "${update[@]}"; then
+              echo '::warning::Submodule update failed or timed out. Retrying once.'
+              timeout --kill-after=5s 90s "${update[@]}" || exit 1
+            fi
+          ) &
+          checkout_pid=$!
+          status=0
+          pnpm install --frozen-lockfile || status=$?
+          wait "$checkout_pid" || status=$?
+          exit "$status"
 
       - name: Set Timezone (only for tests)
         if: matrix.task == 'unit-test'
@@ -231,11 +236,8 @@ jobs:
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        run: *update-submodules
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies and update submodules
+        run: *install-with-submodules
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -360,14 +362,14 @@ jobs:
           echo '### Type Check (OSS) Passed' >> $GITHUB_STEP_SUMMARY
   build:
     # Build alongside the tests. pipeline-complete still requires both matrices and merged coverage.
-    name: Build (${{ matrix.profile }})
+    name: Build (${{ matrix.profiles }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        profile: [oss, pro, embed, epfl, offline]
+        profiles: [oss, 'pro embed epfl offline']
     steps:
       - *checkout
       - *retry-checkout
@@ -383,11 +385,11 @@ jobs:
 
       # OSS profile: no SSH, only the public ootk submodule.
       - name: Update public submodules only (OSS)
-        if: matrix.profile == 'oss'
+        if: matrix.profiles == 'oss'
         run: git submodule update --init --recursive -- src/engine/ootk
 
       - name: Verify plugins-pro absence (OSS only)
-        if: matrix.profile == 'oss'
+        if: matrix.profiles == 'oss'
         run: |
           if [ -n "$(ls -A src/plugins-pro 2>/dev/null)" ]; then
             echo "ERROR: OSS build sees plugins-pro contents"; exit 1
@@ -395,33 +397,40 @@ jobs:
 
       # Non-OSS profiles: SSH + full submodules (pro included).
       - name: Set up SSH
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+        id: ssh
+        if: matrix.profiles != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
-        run: *update-submodules
+      - name: Install dependencies and update submodules
+        if: steps.ssh.outcome == 'success'
+        run: *install-with-submodules
 
-      - name: Install Dependencies
+      - name: Install dependencies without private submodules
+        if: steps.ssh.outcome == 'skipped'
         run: pnpm install --frozen-lockfile
 
-      - name: Build
+      - name: Build and verify profiles
+        env:
+          PROFILES: ${{ matrix.profiles }}
         run: |
           pnpm exec tsx ./build/generate-translation.ts
-          PROFILE=${{ matrix.profile }}
-          pnpm exec tsx ./build/build-manager.ts production \
-            --profile="$PROFILE" --skip-locales
-
-      - name: Bundle size budget
-        run: pnpm exec tsx scripts/bundle-budget/bundle-budget.ts --profile=${{ matrix.profile }}
-
-      - name: Verify output
-        run: |
-          test -f dist/index.html
-          test -f dist/settings/settingsOverride.js
-          MSG="### Build (${{ matrix.profile }}) Passed"
-          echo "$MSG" >> $GITHUB_STEP_SUMMARY
+          # Each build process cleans dist. Check it before the next profile starts.
+          read -ra profiles <<< "${PROFILES:?Missing build profiles}"
+          status=0
+          for profile in "${profiles[@]}"; do
+            echo "::group::Build ($profile)"
+            if pnpm exec tsx ./build/build-manager.ts production --profile="$profile" --skip-locales &&
+              pnpm exec tsx scripts/bundle-budget/bundle-budget.ts --profile="$profile" &&
+              test -f dist/index.html && test -f dist/settings/settingsOverride.js; then
+              echo "### Build ($profile) Passed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Build or verification failed for $profile"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
 
   atmosphere-performance:
     if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'

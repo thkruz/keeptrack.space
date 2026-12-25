@@ -117,7 +117,8 @@ export class SearchManager {
   }
 
   /**
-   * Plugins (Watchlist) set this directly, so the body class is kept in sync
+   * True only while the list is on screen (a held highlight group does not count).
+   * It is set in several places, so the body class is kept in sync
    * here rather than at each slideIn/slideOut call site. The toast stack sits
    * top-right, exactly where the results list docks, and its cards covered and
    * swallowed clicks on the first result rows.
@@ -644,6 +645,8 @@ export class SearchManager {
         resultsEl.innerHTML = '';
       }
       groupManagerInstance.clearSelect();
+      // The group is gone, so there is no highlight left to hold.
+      this.isGroupHighlightHeld = false;
       this.isResultsOpen = false;
       this.isQueryRetained_ = false;
 

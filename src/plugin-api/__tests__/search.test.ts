@@ -72,7 +72,8 @@ describe('plugin API search', () => {
     expect(highlightSearchGroup('00005')).toBe(true);
     expect(doSearch).toHaveBeenCalledWith('00005', true);
     expect(searchManager.isGroupHighlightHeld).toBe(true);
-    expect(searchManager.isResultsOpen).toBe(true);
+    // The list is not on screen, so it must not count as open: the next search would not show it.
+    expect(searchManager.isResultsOpen).toBe(false);
     expect(recolor).toHaveBeenCalledWith(true);
 
     releaseSearchGroupHighlight();

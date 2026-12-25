@@ -45,17 +45,22 @@ Legacy assets can preserve their shading exactly with optional material metadata
 ```
 
 These extras supplement standard glTF material factors; other glTF viewers can ignore them.
-The ISS GLB retains the 109 m span and centered origin of its OBJ fallback. Its
-PBR materials distinguish exposed alloy, off-white painted panels, dark spacecraft blankets,
-and photovoltaic cells. Authored base-color, roughness/metalness and normal maps add seams,
-fasteners, access covers and subtle surface variation; the ISS embeds these as KTX2.
-The detailed GLB restores module geometry from the original assembly and adds an open truss,
-six segmented radiator wings, docking collars, handrails, equipment pallets and cupola windows.
-Sixteen surface groups distinguish the main modules and hardware; cylindrical module UVs
-and planar panel UVs preserve the intended surface scale. It has 88,551 triangles and fourteen
-embedded textures. These are reference-informed illustrative details, not a dated flight configuration.
-The OBJ fallback retains the earlier simplified geometry and flat colors.
-Keep its OBJ and MTL available until fallback support is retired deliberately.
+There are two ISS models, both 109 m wide with a centered origin:
+
+| Model | File | Used by |
+|---|---|---|
+| High detail, 133,208 triangles | `iss.glb` in the Pro plugins repo | Pro builds |
+| Low detail, 6,193 triangles | `public/meshes/iss.obj` and `iss.mtl` here | Free builds, and Pro builds when the GLB cannot load |
+
+Both models, with their materials and textures, are Kruczek Labs' own work. The foil and fabric textures in the
+GLB are built from two public domain (CC0) ambientCG images, Foil001 and Fabric048; the GLB records them.
+Both point -Z forward (Harmony leads, the Russian segment trails), +Y away from Earth and -X to port (Kibo).
+`iss-model-direction.test.ts` and the Pro `iss-glb.test.ts` check this. Do not add an `iss.obj` to the Pro
+repo: it would replace the free model in Pro builds.
+
+The GLB's PBR materials distinguish exposed alloy, off-white painted panels, dark spacecraft blankets
+and solar cells. It has 24 surface groups and 18 embedded textures (14 KTX2, 4 PNG).
+These are reference-informed illustrative details, not a dated flight configuration.
 
 Earth-pointing payloads use a geocentric local orbital frame. Author the Earth-facing deck on
 local -Y, zenith on +Y, and forward on -Z (velocity projected onto the local horizontal).

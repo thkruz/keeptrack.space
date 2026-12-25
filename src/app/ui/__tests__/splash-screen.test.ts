@@ -36,6 +36,7 @@ describe('SplashScreen_class', () => {
   });
 
   it('credits the engines in the first draw and hides them when the app starts', () => {
+    expect(getEl('loading-engines')?.textContent).toContain('Powered by');
     expect(getEl('loading-engines')?.textContent).toContain('OOTK orbital mechanics');
     // Unit tests run without the Pro flag, so the ground station engine is not in this build.
     expect(getEl('loading-engines')?.textContent?.includes('KLGS')).toBe(typeof __IS_PRO__ !== 'undefined' && __IS_PRO__);

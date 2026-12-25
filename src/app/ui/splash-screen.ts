@@ -49,7 +49,7 @@ export abstract class SplashScreen {
 
   private static enginesHtml_(): string {
     return SplashScreen.engines_()
-      .map((id) => `<span class="loading-engine"><b>${id.toUpperCase()}</b> ${t7e(`loadingScreen.engines.${id}` as TranslationKey)}</span>`)
+      .map((id) => `<div class="loading-engine"><b>${id.toUpperCase()}</b> <span>${t7e(`loadingScreen.engines.${id}` as TranslationKey)}</span></div>`)
       .join('');
   }
 
@@ -88,11 +88,14 @@ export abstract class SplashScreen {
             </button>
           </div>
         </div>
-        <div id="loading-engines">${SplashScreen.enginesHtml_()}</div>
         <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${firstHint}</span></div>
         <div id="version-text">v${__VERSION__}-${__COMMIT_HASH__}</div>
         <div id="copyright-notice">
         ${getCopyrightNotice()}
+        </div>
+        <div id="loading-engines">
+          <div id="loading-engines-title">${t7e('loadingScreen.engines.poweredBy' as TranslationKey)}</div>
+          ${SplashScreen.enginesHtml_()}
         </div>
       </div>`;
 

@@ -65,6 +65,7 @@
     "resetConfirm": "La réinitialisation efface les paramètres enregistrés sur cet appareil (options d'affichage, de filtres et graphiques) et déconnecte cet appareil. Les listes de suivi, recherches enregistrées, capteurs personnalisés, scénarios et autres éléments créés en tant qu'invité restent sur cet appareil. Les listes et paramètres de votre compte quittent cet appareil jusqu'à votre prochaine connexion ; le compte conserve tout ce qui est stocké sur le serveur, et les modifications pas encore envoyées restent sur cet appareil et sont envoyées à cette connexion, sauf si le compte en a une plus récente. Continuer ?",
     "resetConfirmGuest": "La réinitialisation efface les réglages enregistrés sur cet appareil (options d'affichage, de filtre et graphiques). Les listes de suivi, les recherches enregistrées, les capteurs personnalisés, les scénarios et tout ce que vous avez créé restent sur cet appareil. Continuer ?",
     "engines": {
+      "poweredBy": "Propulsé par",
       "ootk": "mécanique orbitale",
       "klgs": "stations au sol"
     },

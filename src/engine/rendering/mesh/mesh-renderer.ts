@@ -8,6 +8,7 @@ import { DepthManager } from '../depth-manager';
 import { OcclusionProgram } from '../draw-manager/post-processing';
 import type { MeshManager, MeshModel } from '../mesh-manager';
 import { MESH_ATTRIBUTES } from './mesh-layout';
+import { MeshShadow, SUN_DEPTH_UNIT } from './mesh-shadow';
 import { PbrBindings } from './pbr-bindings';
 import { PBR_SHADER } from './pbr-shader';
 
@@ -16,6 +17,7 @@ export class MeshRenderer {
   private readonly meshManager_: MeshManager;
   private program_: WebGLProgram;
   private pbrBindings_: PbrBindings;
+  private readonly shadow_: MeshShadow;
 
   private attrIndices_ = {};
   private attribs_: {
@@ -40,6 +42,11 @@ export class MeshRenderer {
     uInSun: <WebGLUniformLocation>(<unknown>null),
     logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
     uEarthshineDir: <WebGLUniformLocation>(<unknown>null),
+    uEarthDisk: <WebGLUniformLocation>(<unknown>null),
+    uEarthGain: <WebGLUniformLocation>(<unknown>null),
+    uSunMatrix: <WebGLUniformLocation>(<unknown>null),
+    uSunShadow: <WebGLUniformLocation>(<unknown>null),
+    uSunModelDir: <WebGLUniformLocation>(<unknown>null),
     uEarthshine: <WebGLUniformLocation>(<unknown>null),
     uFlagEnabled: <WebGLUniformLocation>(<unknown>null),
     uFlagAtlas: <WebGLUniformLocation>(<unknown>null),
@@ -63,7 +70,13 @@ export class MeshRenderer {
   constructor(meshManager: MeshManager, gl: WebGL2RenderingContext) {
     this.gl_ = gl;
     this.meshManager_ = meshManager;
+    this.shadow_ = new MeshShadow(gl);
     this.initShaders();
+  }
+
+  /** Turns on procedural surface detail; until then materials are plain. */
+  setSurfaceDetail(layers: Uint8Array[][]): void {
+    this.pbrBindings_.setSurfaceDetail(layers);
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
@@ -72,12 +85,16 @@ export class MeshRenderer {
     }
 
     const gl = this.gl_;
+    const model = this.meshManager_.currentMeshObject.model;
+    const sun = this.meshManager_.lightDirection ?? ServiceLocator.getScene().earth.lightDirection;
+    // No Sun, no shadows: in full eclipse the map is not needed.
+    const hasShadow = !!model.pbr && this.meshManager_.currentMeshObject.inSun > 0 && this.shadow_.update(model, this.meshManager_.nMatrix_, sun);
 
     gl.enable(gl.BLEND);
     gl.useProgram(this.program_);
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
 
-    gl.uniform3fv(this.uniforms_.uLightDirection, this.meshManager_.lightDirection ?? ServiceLocator.getScene().earth.lightDirection);
+    gl.uniform3fv(this.uniforms_.uLightDirection, sun);
     gl.uniformMatrix3fv(this.uniforms_.uNormalMatrix, false, this.meshManager_.nMatrix_);
     gl.uniformMatrix4fv(this.uniforms_.uMvMatrix, false, this.meshManager_.mvMatrix_);
     gl.uniformMatrix4fv(this.uniforms_.uPMatrix, false, pMatrix);
@@ -91,6 +108,9 @@ export class MeshRenderer {
     this.earthshineScratch_[1] = earthshine.color[1] * earthshine.strength;
     this.earthshineScratch_[2] = earthshine.color[2] * earthshine.strength;
     gl.uniform3fv(this.uniforms_.uEarthshine, this.earthshineScratch_);
+    gl.uniform1f(this.uniforms_.uEarthDisk, earthshine.disk ?? 0);
+    gl.uniform1f(this.uniforms_.uEarthGain, earthshine.gain ?? 1);
+    this.setShadowUniforms_(hasShadow);
     this.setFlagUniforms_(camMatrix);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.meshManager_.currentMeshObject.model.buffers.vertexBuffer);
@@ -100,9 +120,9 @@ export class MeshRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.meshManager_.currentMeshObject.model.buffers.indexBuffer);
     const indexType = this.meshManager_.currentMeshObject.model.buffers.useUint32Indices ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
 
-    const model = this.meshManager_.currentMeshObject.model;
     this.pbrBindings_.view(camMatrix);
     if (model.pbr) {
+      this.pbrBindings_.model(model.bounds?.radius ?? 0);
       for (const group of model.pbr.groups) {
         this.pbrBindings_.bind(group.material, model.pbr);
         gl.drawElements(gl.TRIANGLES, group.count, indexType, group.start * (model.buffers.useUint32Indices ? 4 : 2));
@@ -115,6 +135,19 @@ export class MeshRenderer {
 
     this.changeVertexAttribArrays(false);
     gl.disable(gl.BLEND);
+  }
+
+  private setShadowUniforms_(hasShadow: boolean): void {
+    const gl = this.gl_;
+
+    gl.activeTexture(gl.TEXTURE0 + SUN_DEPTH_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, (hasShadow && this.shadow_.texture) || this.flagPlaceholder_);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(this.uniforms_.uSunShadow, hasShadow ? 1 : 0, this.shadow_.texelSize);
+    if (hasShadow) {
+      gl.uniformMatrix4fv(this.uniforms_.uSunMatrix, false, this.shadow_.matrix);
+      gl.uniform3fv(this.uniforms_.uSunModelDir, this.shadow_.sunDirection);
+    }
   }
 
   private isDrawBlocked_(): boolean {
@@ -274,6 +307,12 @@ export class MeshRenderer {
     this.uniforms_.logDepthBufFC = gl.getUniformLocation(this.program_, 'logDepthBufFC') as WebGLUniformLocation;
     this.uniforms_.uEarthshineDir = gl.getUniformLocation(this.program_, 'uEarthshineDir') as WebGLUniformLocation;
     this.uniforms_.uEarthshine = gl.getUniformLocation(this.program_, 'uEarthshine') as WebGLUniformLocation;
+    this.uniforms_.uEarthDisk = gl.getUniformLocation(this.program_, 'uEarthDisk') as WebGLUniformLocation;
+    this.uniforms_.uEarthGain = gl.getUniformLocation(this.program_, 'uEarthGain') as WebGLUniformLocation;
+    this.uniforms_.uSunMatrix = gl.getUniformLocation(this.program_, 'uSunMatrix') as WebGLUniformLocation;
+    this.uniforms_.uSunShadow = gl.getUniformLocation(this.program_, 'uSunShadow') as WebGLUniformLocation;
+    this.uniforms_.uSunModelDir = gl.getUniformLocation(this.program_, 'uSunModelDir') as WebGLUniformLocation;
+    gl.uniform1i(gl.getUniformLocation(this.program_, 'uSunDepth'), SUN_DEPTH_UNIT);
     this.uniforms_.uFlagEnabled = gl.getUniformLocation(this.program_, 'uFlagEnabled') as WebGLUniformLocation;
     this.uniforms_.uFlagAtlas = gl.getUniformLocation(this.program_, 'uFlagAtlas') as WebGLUniformLocation;
     this.uniforms_.uFlagCell = gl.getUniformLocation(this.program_, 'uFlagCell') as WebGLUniformLocation;
@@ -378,7 +417,12 @@ export class MeshRenderer {
 
       vec3 baseColor = vDiffuse;
       if (uPbrEnabled && uPbrMaps.x > 0.5) {
-        baseColor *= texture(uPbrBase, vTextureCoord).rgb;
+        if (uPbrMaps.x > 1.5 && hasProceduralSurface()) {
+          // Procedural detail replaces a small repeating pattern: keep only its average color.
+          baseColor *= textureLod(uPbrBase, vTextureCoord, 16.0).rgb;
+        } else {
+          baseColor *= texture(uPbrBase, vTextureCoord).rgb;
+        }
       }
       vec3 ambientTint = vAmbient;
 
@@ -416,7 +460,7 @@ export class MeshRenderer {
 
       fragColor = vec4(uPbrEnabled ? shadePbr(baseColor) : color, 1.0);
 
-      ${DepthManager.getLogDepthFragCode()}
+      ${DepthManager.getLogDepthFragCode('1.0', true)}
     }
   `,
     vert: glsl`#version 300 es

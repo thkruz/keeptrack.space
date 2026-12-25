@@ -423,6 +423,8 @@ global.mocks.glMock = {
   scissor: vi.fn(),
   shaderSource: vi.fn(),
   texImage2D: vi.fn(),
+  texStorage3D: vi.fn(),
+  texSubImage3D: vi.fn(),
   texParameteri: vi.fn(),
   uniform1f: vi.fn(),
   uniform1i: vi.fn(),

@@ -173,6 +173,10 @@ export class SkyBoxSphere {
     const chosen = settingsManager.milkyWayTextureQuality;
     const wanted = SkyBoxSphere.pictureQuality(chosen);
 
+    if (chosen === MilkyWayTextureQuality.OFF) {
+      return chosen;
+    }
+
     return [wanted, chosen, ...Object.values(MilkyWayTextureQuality)].find((quality) => this.textureMilkyWay[quality]) ?? wanted;
   }
 

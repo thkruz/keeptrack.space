@@ -183,6 +183,13 @@ describe('SkyBoxSphere', () => {
       expect(sky['loadedPicture_']()).toBe(MilkyWayTextureQuality.MEDIUM);
     });
 
+    it('uses no loaded picture when the picture is turned off', () => {
+      settingsManager.milkyWayTextureQuality = MilkyWayTextureQuality.OFF;
+      sky['textureMilkyWay'] = { [MilkyWayTextureQuality.MEDIUM]: 'TEX_4K' } as never;
+
+      expect(sky['loadedPicture_']()).toBe(MilkyWayTextureQuality.OFF);
+    });
+
     it('is not asked while the Milky Way is off', () => {
       const draw = vi.fn(() => true);
 

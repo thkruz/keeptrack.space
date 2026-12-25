@@ -492,6 +492,7 @@ jobs:
   pipeline-complete:
     if: always()
     needs:
+      - large-files
       - lint-and-test
       - lint-and-test-oss
       - unit-coverage
@@ -504,7 +505,8 @@ jobs:
     steps:
       - name: Check job results
         run: |
-          if [[ "${{ needs.lint-and-test.result }}" == "failure" || \
+          if [[ "${{ needs.large-files.result }}" == "failure" || \
+                "${{ needs.lint-and-test.result }}" == "failure" || \
                 "${{ needs.unit-coverage.result }}" == "failure" || \
                 "${{ needs.lint-and-test-oss.result }}" == "failure" || \
                 "${{ needs.boot-smoke.result }}" == "failure" || \

@@ -14,7 +14,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
 });
 
-describe('ScreenRecorder_class', () => {
+describe.each(['menu event', 'icon callback'])('ScreenRecorder via %s', (entry) => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
@@ -22,35 +22,52 @@ describe('ScreenRecorder_class', () => {
   });
 
   standardPluginSuite(ScreenRecorder, 'ScreenRecorder');
-  // standardPluginMenuButtonTests(ScreenRecorder, 'ScreenRecorder');
+
+  const toggle = () => {
+    if (entry === 'menu event') {
+      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName);
+    } else {
+      screenRecorderPlugin.bottomIconCallback();
+    }
+  };
 
   // Tests stopping a video
   test('ScreenRecorder_stop_video', () => {
     websiteInit(screenRecorderPlugin);
 
     screenRecorderPlugin['streamManagerInstance_']['state_'] = 'recording';
-    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = {
-      stop: () => {
-        // Do nothing
-      },
-    } as unknown as MediaRecorder;
+    const stop = vi.fn();
+
+    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = { stop } as unknown as MediaRecorder;
     screenRecorderPlugin['streamManagerInstance_']['stream_'] = {
       getTracks: () => [],
     } as unknown as MediaStream;
     screenRecorderPlugin['streamManagerInstance_'].save = () => false;
 
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
+    expect(toggle).not.toThrow();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   // Tests error handling
   test('ScreenRecorder_error_checking', () => {
     websiteInit(screenRecorderPlugin);
 
-    screenRecorderPlugin['streamManagerInstance_'].start = () => {
+    const start = vi.fn(() => {
       throw new Error('test');
-    };
+    });
 
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
+    screenRecorderPlugin['streamManagerInstance_'].start = start;
+
+    expect(toggle).not.toThrow();
+    expect(start).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ScreenRecorder callbacks', () => {
+  let screenRecorderPlugin: ScreenRecorder;
+
+  beforeEach(() => {
+    screenRecorderPlugin = new ScreenRecorder();
   });
 
   // Tests onStop_ callback
@@ -133,48 +150,6 @@ describe('ScreenRecorder_class', () => {
     expect(status.textContent).toBe('');
     expect(vi.getTimerCount()).toBe(0);
     vi.useRealTimers();
-  });
-});
-
-/* eslint-disable dot-notation */
-
-describe('ScreenRecorder_class', () => {
-  let screenRecorderPlugin: ScreenRecorder;
-
-  beforeEach(() => {
-    screenRecorderPlugin = new ScreenRecorder();
-  });
-
-  standardPluginSuite(ScreenRecorder, 'ScreenRecorder');
-  // standardPluginMenuButtonTests(ScreenRecorder, 'ScreenRecorder');
-
-  // Tests stopping a video
-  test('ScreenRecorder_stop_video', () => {
-    websiteInit(screenRecorderPlugin);
-
-    screenRecorderPlugin['streamManagerInstance_']['state_'] = 'recording';
-    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = {
-      stop: () => {
-        // Do nothing
-      },
-    } as unknown as MediaRecorder;
-    screenRecorderPlugin['streamManagerInstance_']['stream_'] = {
-      getTracks: () => [],
-    } as unknown as MediaStream;
-    screenRecorderPlugin['streamManagerInstance_'].save = () => false;
-
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
-  });
-
-  // Tests error handling
-  test('ScreenRecorder_error_checking', () => {
-    websiteInit(screenRecorderPlugin);
-
-    screenRecorderPlugin['streamManagerInstance_'].start = () => {
-      throw new Error('test');
-    };
-
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
   });
 });
 

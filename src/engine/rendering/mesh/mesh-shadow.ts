@@ -1,249 +1,302 @@
-import { glsl } from '@app/engine/utils/development/formatter';
-import { type mat3, mat4, vec3 } from 'gl-matrix';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { t7e } from '@app/engine/locales/keys';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { type ReadonlyVec3, vec3 } from 'gl-matrix';
 import type { MeshModel } from '../mesh-manager';
+import { AMBIENT_DIRECTIONS, AMBIENT_GRID, type Axes, ambientDirection, axesAround, MESH_DEPTH_FRAG, MESH_DEPTH_VERT } from './mesh-shadow-shader';
 
-/** Texture unit the Sun depth map is read from. */
-export const SUN_DEPTH_UNIT = 7;
-const MAP_SIZE = 2048;
-/** Redraw when the Sun has moved this far across the model (0.05 degrees, about one texel). */
-const REDRAW_COS = Math.cos((0.05 * Math.PI) / 180);
+export type SatelliteShadowQuality = 'off' | 'low' | 'high';
 
-/** Lookup side, included in the mesh fragment shader. */
-export const SHADOW_SHADER = `
-uniform highp sampler2D uSunDepth;
-/** Model space to shadow map: xy texture position, z depth, all 0..1. */
-uniform mat4 uSunMatrix;
-/** x: 1 when the map is ready, y: size of one texel in model units. */
-uniform vec2 uSunShadow;
-uniform vec3 uSunModelDir;
+/** Texels across the Sun picture, and across one tile of the ambient atlas. */
+const SIZES: Record<Exclude<SatelliteShadowQuality, 'off'>, { sun: number; tile: number }> = {
+  low: { sun: 1024, tile: 128 },
+  high: { sun: 2048, tile: 256 },
+};
+/** Redraw the Sun picture when the Sun has moved this far in the model's frame (cosine of 0.02 degrees). */
+const SUN_MOVED_COS = Math.cos((0.02 * Math.PI) / 180);
+/** Atlas directions drawn per frame while a new model is being prepared. */
+const DIRECTIONS_PER_FRAME = 8;
 
-float sunDepthAt(vec2 uv) {
-  return dot(textureLod(uSunDepth, uv, 0.0), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
+const UNIFORMS = [
+  'uShadowOn',
+  'uAmbientOn',
+  'uShadowMap',
+  'uAmbientMap',
+  'uShadowCenter',
+  'uShadowScale',
+  'uShadowX',
+  'uShadowY',
+  'uShadowZ',
+  'uShadowEarth',
+  'uShadowSize',
+] as const;
+
+interface DepthTarget {
+  framebuffer: WebGLFramebuffer;
+  texture: WebGLTexture;
+  width: number;
+  height: number;
 }
-/** 1 in sunlight, 0 where another part of the spacecraft is in the way. */
-float sunVisibility() {
-  if (uSunShadow.x < 0.5) return 1.0;
-  vec3 n = normalize(vModelNormal);
-  float cosSun = dot(n, uSunModelDir);
-  if (cosSun < 0.0) n = -n;
-  // Step off the surface, further when the Sun grazes it, so a part does not shadow itself.
-  vec3 p = vModelPos + n * uSunShadow.y * (0.8 + 2.0 * sqrt(max(1.0 - cosSun * cosSun, 0.0)));
-  vec3 s = (uSunMatrix * vec4(p, 1.0)).xyz;
-  float size = ${MAP_SIZE.toFixed(1)};
-  vec2 at = s.xy * size - 0.5;
-  vec2 cell = floor(at);
-  vec2 f = at - cell;
-  float lit = 0.0;
-  // 4x4 texels weighted as a smooth 3x3 box.
-  for (int y = -1; y <= 2; y++) {
-    for (int x = -1; x <= 2; x++) {
-      float wx = x == -1 ? 1.0 - f.x : (x == 2 ? f.x : 1.0);
-      float wy = y == -1 ? 1.0 - f.y : (y == 2 ? f.y : 1.0);
-      lit += wx * wy * step(s.z, sunDepthAt((cell + vec2(float(x), float(y)) + 0.5) / size) + 0.00015);
-    }
-  }
-  return lit / 9.0;
-}
-`;
-
-const VERT = glsl`#version 300 es
-  in vec3 aVertexPosition;
-  uniform mat4 uSunMatrix;
-  out float vDepth;
-  void main(void) {
-    vec3 s = (uSunMatrix * vec4(aVertexPosition, 1.0)).xyz;
-    vDepth = s.z;
-    gl_Position = vec4(s * 2.0 - 1.0, 1.0);
-  }
-`;
-// Depth is packed in RGBA8: every WebGL2 and WebGPU device can draw to it and read it with a plain sampler.
-const FRAG = glsl`#version 300 es
-  precision highp float;
-  in float vDepth;
-  out vec4 fragColor;
-  void main(void) {
-    vec4 e = fract(clamp(vDepth, 0.0, 0.999999) * vec4(1.0, 255.0, 65025.0, 16581375.0));
-    fragColor = e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
-  }
-`;
 
 /**
- * Shadows a spacecraft casts on itself. One depth map from the Sun, fitted to the model, and redrawn only when the
- * model or the Sun direction across it changes.
+ * Lets a satellite model cast shadows on itself: sharp shadows from the Sun, and soft darkening where parts block the
+ * light that comes from all around. The Sun picture is redrawn when the model turns in the sunlight. The ambient atlas
+ * depends only on the model, so it is drawn once, a few directions per frame, and used when it is complete.
  */
 export class MeshShadow {
-  private program_: WebGLProgram | null = null;
-  private position_ = -1;
-  private matrixLocation_: WebGLUniformLocation | null = null;
-  private framebuffer_: WebGLFramebuffer | null = null;
-  private texture_: WebGLTexture | null = null;
-  private state_: 'new' | 'ready' | 'failed' = 'new';
-  private drawnModel_: MeshModel | null = null;
-  private readonly drawnSun_ = vec3.create();
-  private readonly sun_ = vec3.create();
-  private readonly view_ = mat4.create();
-  private readonly eye_ = vec3.create();
-  private readonly up_ = vec3.create();
-  private readonly center_ = vec3.create();
-  /** Model space to 0..1 shadow space for the map as drawn. */
-  readonly matrix = mat4.create();
-  texelSize = 0;
+  private readonly program_: WebGLProgram | null;
+  private readonly depthUniforms_: Record<'uCenter' | 'uAxisX' | 'uAxisY' | 'uAxisZ', WebGLUniformLocation | null>;
+  private readonly uniforms_: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
+  private quality_: SatelliteShadowQuality = 'off';
+  private sun_: DepthTarget | null = null;
+  private ambient_: DepthTarget | null = null;
+  private model_: MeshModel | null = null;
+  private vertexBuffer_: WebGLBuffer | null = null;
+  private ambientDrawn_ = 0;
+  private isSunDrawn_ = false;
+  private isFailed_ = false;
+  private readonly sunAxis_ = vec3.create();
+  private axes_: Axes = axesAround([0, 0, 1]);
 
-  constructor(private readonly gl_: WebGL2RenderingContext) {}
+  /** @param placeholder_ bound while there is no picture, so the samplers always have a texture. */
+  constructor(
+    private readonly gl_: WebGL2RenderingContext,
+    meshProgram: WebGLProgram,
+    private readonly placeholder_: WebGLTexture | null,
+    private readonly units_: { sun: number; ambient: number }
+  ) {
+    this.uniforms_ = Object.fromEntries(UNIFORMS.map((name) => [name, gl_.getUniformLocation(meshProgram, name)])) as typeof this.uniforms_;
+    gl_.uniform1i(this.uniforms_.uShadowMap, units_.sun);
+    gl_.uniform1i(this.uniforms_.uAmbientMap, units_.ambient);
+    this.program_ = this.link_();
+    const location = (name: string) => (this.program_ ? gl_.getUniformLocation(this.program_, name) : null);
 
-  /** The Sun direction the current map was drawn with, in model space. */
-  get sunDirection(): vec3 {
-    return this.drawnSun_;
-  }
-
-  get texture(): WebGLTexture | null {
-    return this.texture_;
+    this.depthUniforms_ = { uCenter: location('uCenter'), uAxisX: location('uAxisX'), uAxisY: location('uAxisY'), uAxisZ: location('uAxisZ') };
   }
 
   /**
-   * Leaves its own framebuffer and program bound; the caller binds its own afterwards. Viewport and test flags are put back.
+   * Bring the pictures up to date. Changes the program, framebuffer and buffer bindings, so call it before the model's own
+   * draw state is set. The viewport, blending and scissor state are put back.
    *
-   * @param normalMatrix Rotation from model space to world space.
-   * @returns true when the map can be used.
+   * @param sunModel unit vector toward the Sun in model space, or null when the model is not in sunlight.
    */
-  update(model: MeshModel, normalMatrix: mat3, sunWorld: ArrayLike<number>): boolean {
-    if (this.state_ === 'new') {
-      this.init_();
-    }
-    if (this.state_ === 'failed' || !model.bounds || !(model.bounds.radius > 0)) {
-      return false;
-    }
-    // The inverse of a rotation is its transpose.
-    const m = normalMatrix;
-    const sun = this.sun_;
+  update(model: MeshModel, sunModel: ReadonlyVec3 | null): void {
+    const setting = settingsManager.satelliteShadowQuality;
 
-    vec3.set(
-      sun,
-      m[0] * sunWorld[0] + m[1] * sunWorld[1] + m[2] * sunWorld[2],
-      m[3] * sunWorld[0] + m[4] * sunWorld[1] + m[5] * sunWorld[2],
-      m[6] * sunWorld[0] + m[7] * sunWorld[1] + m[8] * sunWorld[2]
-    );
-    vec3.normalize(sun, sun);
-    if (!(vec3.squaredLength(sun) > 0.5)) {
-      return false;
-    }
-    if (this.drawnModel_ !== model || vec3.dot(sun, this.drawnSun_) < REDRAW_COS) {
-      vec3.copy(this.drawnSun_, sun);
-      this.drawnModel_ = model;
-      this.fit_(model.bounds.center, model.bounds.radius * 1.02);
-      this.render_(model);
-    }
+    this.setQuality_(settingsManager.isMobileModeEnabled && setting === 'high' ? 'low' : setting);
+    const radius = model.bounds?.radius ?? 0;
 
-    return true;
+    if (this.quality_ === 'off' || radius <= 0 || !model.layout) {
+      this.model_ = null;
+
+      return;
+    }
+    if (model !== this.model_ || model.buffers.vertexBuffer !== this.vertexBuffer_) {
+      this.model_ = model;
+      this.vertexBuffer_ = model.buffers.vertexBuffer;
+      this.ambientDrawn_ = 0;
+      this.isSunDrawn_ = false;
+    }
+    if (!sunModel) {
+      this.isSunDrawn_ = false;
+    }
+    const isSunDue = sunModel !== null && !(this.isSunDrawn_ && vec3.dot(sunModel, this.sunAxis_) > SUN_MOVED_COS);
+
+    if (!isSunDue && this.ambientDrawn_ >= AMBIENT_DIRECTIONS) {
+      return;
+    }
+    this.withDepthState_(model, () => {
+      if (isSunDue && this.sun_) {
+        vec3.copy(this.sunAxis_, sunModel);
+        this.axes_ = axesAround(sunModel);
+        this.begin_(this.sun_, true);
+        this.gl_.viewport(0, 0, this.sun_.width, this.sun_.height);
+        this.drawFrom_(model, this.axes_, radius);
+        this.isSunDrawn_ = true;
+      }
+      if (this.ambient_ && this.ambientDrawn_ < AMBIENT_DIRECTIONS) {
+        this.drawAmbient_(model, this.ambient_, radius);
+      }
+    });
   }
 
-  private fit_(center: ArrayLike<number>, radius: number): void {
-    vec3.set(this.center_, center[0], center[1], center[2]);
-    vec3.scaleAndAdd(this.eye_, this.center_, this.drawnSun_, radius);
-    vec3.set(this.up_, 0, 1, 0);
-    if (Math.abs(this.drawnSun_[1]) > 0.9) {
-      vec3.set(this.up_, 1, 0, 0);
-    }
-    mat4.lookAt(this.view_, this.eye_, this.center_, this.up_);
-    // View space runs from z = 0 at the near side to z = -2 radius at the far side.
-    mat4.fromTranslation(this.matrix, [0.5, 0.5, 0]);
-    mat4.scale(this.matrix, this.matrix, [0.5 / radius, 0.5 / radius, -0.5 / radius]);
-    mat4.multiply(this.matrix, this.matrix, this.view_);
-    this.texelSize = (2 * radius) / MAP_SIZE;
-  }
-
-  private render_(model: MeshModel): void {
+  /** Set the uniforms and textures of the model's program, which must be in use. `earthModel`: toward the Earth, in model space. */
+  bind(earthModel: ReadonlyVec3): void {
     const gl = this.gl_;
-    const { vertexBuffer, indexBuffer, indexCount, useUint32Indices } = model.buffers;
-    const position = model.layout!.attributeMap.position;
-    // The browser answers these without waiting for the GPU, and this runs only when the map is redrawn.
+    const bounds = this.model_?.bounds;
+    const hasSun = Boolean(bounds && this.isSunDrawn_ && this.sun_);
+    const hasAmbient = Boolean(bounds && this.ambient_ && this.ambientDrawn_ >= AMBIENT_DIRECTIONS);
+
+    gl.activeTexture(gl.TEXTURE0 + this.units_.sun);
+    gl.bindTexture(gl.TEXTURE_2D, hasSun ? this.sun_!.texture : this.placeholder_);
+    gl.activeTexture(gl.TEXTURE0 + this.units_.ambient);
+    gl.bindTexture(gl.TEXTURE_2D, hasAmbient ? this.ambient_!.texture : this.placeholder_);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(this.uniforms_.uShadowOn, hasSun ? 1 : 0);
+    gl.uniform1f(this.uniforms_.uAmbientOn, hasAmbient ? 1 : 0);
+    if (!bounds || (!hasSun && !hasAmbient)) {
+      return;
+    }
+    gl.uniform3fv(this.uniforms_.uShadowCenter, bounds.center);
+    gl.uniform1f(this.uniforms_.uShadowScale, 1 / bounds.radius);
+    gl.uniform3fv(this.uniforms_.uShadowX, this.axes_.x);
+    gl.uniform3fv(this.uniforms_.uShadowY, this.axes_.y);
+    gl.uniform3fv(this.uniforms_.uShadowZ, this.axes_.z);
+    gl.uniform3fv(this.uniforms_.uShadowEarth, earthModel);
+    gl.uniform2f(this.uniforms_.uShadowSize, this.sun_?.width ?? 1, (this.ambient_?.width ?? 1) / AMBIENT_GRID[0]);
+  }
+
+  private drawAmbient_(model: MeshModel, target: DepthTarget, radius: number): void {
+    const tile = target.width / AMBIENT_GRID[0];
+
+    this.begin_(target, this.ambientDrawn_ === 0);
+    const end = Math.min(AMBIENT_DIRECTIONS, this.ambientDrawn_ + DIRECTIONS_PER_FRAME);
+
+    for (let i = this.ambientDrawn_; i < end; i++) {
+      this.gl_.viewport((i % AMBIENT_GRID[0]) * tile, Math.floor(i / AMBIENT_GRID[0]) * tile, tile, tile);
+      this.drawFrom_(model, axesAround(ambientDirection(i)), radius);
+    }
+    this.ambientDrawn_ = end;
+  }
+
+  private begin_(target: DepthTarget, isClear: boolean): void {
+    this.gl_.bindFramebuffer(this.gl_.FRAMEBUFFER, target.framebuffer);
+    if (isClear) {
+      this.gl_.clear(this.gl_.DEPTH_BUFFER_BIT);
+    }
+  }
+
+  private drawFrom_(model: MeshModel, axes: Axes, radius: number): void {
+    const gl = this.gl_;
+    const scaled = (v: readonly number[]) => [v[0] / radius, v[1] / radius, v[2] / radius];
+
+    gl.uniform3fv(this.depthUniforms_.uAxisX, scaled(axes.x));
+    gl.uniform3fv(this.depthUniforms_.uAxisY, scaled(axes.y));
+    gl.uniform3fv(this.depthUniforms_.uAxisZ, scaled(axes.z));
+    gl.drawElements(gl.TRIANGLES, model.buffers.indexCount, model.buffers.useUint32Indices ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  }
+
+  private withDepthState_(model: MeshModel, draw: () => void): void {
+    const gl = this.gl_;
     const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
-    const hadScissor = gl.isEnabled(gl.SCISSOR_TEST);
-    const hadCull = gl.isEnabled(gl.CULL_FACE);
-    const hadBlend = gl.isEnabled(gl.BLEND);
+    const wasBlend = gl.isEnabled(gl.BLEND);
+    const wasScissor = gl.isEnabled(gl.SCISSOR_TEST);
+    const wasCull = gl.isEnabled(gl.CULL_FACE);
+    const position = model.layout!.attributeMap.position;
 
-    gl.disable(gl.SCISSOR_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.disable(gl.BLEND);
     gl.useProgram(this.program_);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer_);
-    gl.viewport(0, 0, MAP_SIZE, MAP_SIZE);
-    gl.clearBufferfv(gl.COLOR, 0, [1, 1, 1, 1]);
-    gl.clearBufferfv(gl.DEPTH, 0, [1]);
-    gl.uniformMatrix4fv(this.matrixLocation_, false, this.matrix);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.enableVertexAttribArray(this.position_);
-    gl.vertexAttribPointer(this.position_, 3, gl.FLOAT, false, position.stride, position.offset);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.drawElements(gl.TRIANGLES, indexCount, useUint32Indices ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
-    gl.disableVertexAttribArray(this.position_);
-
+    gl.uniform3fv(this.depthUniforms_.uCenter, model.bounds!.center);
+    gl.bindBuffer(gl.ARRAY_BUFFER, model.buffers.vertexBuffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, position.size, gl[position.type as 'FLOAT'], position.normalized, position.stride, position.offset);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.buffers.indexBuffer);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    // Panels are often a single sheet, so both sides must block the light.
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    draw();
+    gl.disableVertexAttribArray(0);
     gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-    if (hadScissor) {
-      gl.enable(gl.SCISSOR_TEST);
-    }
-    if (hadCull) {
-      gl.enable(gl.CULL_FACE);
-    }
-    if (hadBlend) {
+    if (wasBlend) {
       gl.enable(gl.BLEND);
     }
+    if (wasScissor) {
+      gl.enable(gl.SCISSOR_TEST);
+    }
+    if (wasCull) {
+      gl.enable(gl.CULL_FACE);
+    }
   }
 
-  private init_(): void {
-    const gl = this.gl_;
+  private setQuality_(quality: SatelliteShadowQuality): void {
+    const wanted = this.isFailed_ || !this.program_ || !(quality in SIZES) ? 'off' : quality;
 
-    this.state_ = 'failed';
+    if (wanted === this.quality_) {
+      return;
+    }
+    for (const target of [this.sun_, this.ambient_]) {
+      if (target) {
+        this.gl_.deleteFramebuffer(target.framebuffer);
+        this.gl_.deleteTexture(target.texture);
+      }
+    }
+    this.sun_ = null;
+    this.ambient_ = null;
+    this.model_ = null;
+    this.quality_ = wanted;
+    if (wanted === 'off') {
+      return;
+    }
+    const { sun, tile } = SIZES[wanted];
+
+    this.sun_ = this.createTarget_(sun, sun);
+    this.ambient_ = this.createTarget_(tile * AMBIENT_GRID[0], tile * AMBIENT_GRID[1]);
+    if (!this.sun_ || !this.ambient_) {
+      this.isFailed_ = true;
+      this.setQuality_('off');
+    }
+  }
+
+  private createTarget_(width: number, height: number): DepthTarget | null {
+    const gl = this.gl_;
+    const texture = gl.createTexture();
+    const framebuffer = gl.createFramebuffer();
+
+    if (!texture || !framebuffer) {
+      return null;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, width, height, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    const isComplete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!isComplete) {
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(texture);
+
+      return null;
+    }
+
+    return { framebuffer, texture, width, height };
+  }
+
+  private link_(): WebGLProgram | null {
+    const gl = this.gl_;
     const program = gl.createProgram();
 
     for (const [type, source] of [
-      [gl.VERTEX_SHADER, VERT],
-      [gl.FRAGMENT_SHADER, FRAG],
+      [gl.VERTEX_SHADER, MESH_DEPTH_VERT],
+      [gl.FRAGMENT_SHADER, MESH_DEPTH_FRAG],
     ] as const) {
       const shader = gl.createShader(type);
 
-      if (!shader) {
-        return;
+      if (!program || !shader) {
+        return null;
       }
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
     }
+    gl.bindAttribLocation(program, 0, 'aVertexPosition');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      return;
-    }
-    this.position_ = gl.getAttribLocation(program, 'aVertexPosition');
-    this.matrixLocation_ = gl.getUniformLocation(program, 'uSunMatrix');
+      errorManagerInstance.warn(t7e('errorMsgs.Rendering.shaderInitFailed'));
 
-    const texture = gl.createTexture();
-    const depth = gl.createRenderbuffer();
-    const framebuffer = gl.createFramebuffer();
+      return null;
+    }
 
-    gl.activeTexture(gl.TEXTURE0 + SUN_DEPTH_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MAP_SIZE, MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ]) {
-      gl.texParameteri(gl.TEXTURE_2D, name, value);
-    }
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, MAP_SIZE, MAP_SIZE);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      return;
-    }
-    this.program_ = program;
-    this.texture_ = texture;
-    this.framebuffer_ = framebuffer;
-    this.state_ = 'ready';
+    return program;
   }
 }

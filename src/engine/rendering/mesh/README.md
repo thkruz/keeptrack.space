@@ -93,8 +93,9 @@ images. Name materials after what they are made of (`GoldFoil`, `ThermalRadiator
 - The tileable detail layers (`surface-textures.ts`) are generated once in the GLB worker. Nothing is downloaded.
 - A material with its own roughness or normal map gets no procedural detail. A solar-cell image over 128 px keeps its colors.
 - Shader branches must depend on uniforms only. WebGPU rejects texture lookups in per-pixel branches.
-- `mesh-shadow.ts` draws a 2048 px Sun depth map of the selected model. It redraws only when the model or Sun direction
-  changes. Shadows switch off on devices that cannot draw it.
+- `mesh-shadow.ts` draws two depth pictures of the selected model: one from the Sun (up to 2048 px, redrawn only when the
+  model or Sun direction changes) for sharp shadows, and an atlas from 32 directions, drawn once per model, that darkens
+  corners and gaps. `satelliteShadowQuality` sets their size. Both switch off on devices that cannot draw them.
 - Metals reflect an analytic Earth (size, day side, clouds). There is no cube map.
 - Below 10 m the mesh depth uses a series for `log2(1 + w)`. It needs a 32-bit float depth buffer to help. A 24-bit
   buffer still shows sawtooth edges on CubeSats.

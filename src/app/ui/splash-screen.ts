@@ -71,9 +71,6 @@ export abstract class SplashScreen {
           </div>
           <div id="loader-text-row">
             <span id="loader-text" style="width: 100%;">${t7e('loadingScreen.downloadingScience' as TranslationKey)}</span>
-          </div>
-          <div id="adsense-placeholder"></div>
-          <div style="height:36px; min-height:36px; max-height:36px; position: relative;">
             <button
             id="start-app-btn"
             disabled style="display: none;"
@@ -81,6 +78,7 @@ export abstract class SplashScreen {
               ${t7e('loadingScreen.startButton')}
             </button>
           </div>
+          <div id="adsense-placeholder"></div>
         </div>
         <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${firstHint}</span></div>
         <div id="version-text">v${__VERSION__}-${__COMMIT_HASH__}</div>

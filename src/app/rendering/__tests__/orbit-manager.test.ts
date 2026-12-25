@@ -409,6 +409,25 @@ describe('OrbitManager', () => {
 
       expect(upd).toHaveBeenCalled();
     });
+
+    it.each([
+      [true, 3],
+      [false, 0],
+    ])('with the results list closed, a held group (%s) refreshes %i orbits', (isGroupHighlightHeld, calls) => {
+      const upd = vi.spyOn(om, 'updateOrbitBuffer').mockImplementation(() => undefined);
+
+      vi.spyOn(ServiceLocator.getUiManager(), 'searchManager', 'get').mockReturnValue({
+        isResultsOpen: false,
+        isGroupHighlightHeld,
+        getLastResultGroup: () => ({ ids: [10, 11, 12] }),
+      } as never);
+      settingsManager.disableUI = false;
+      settingsManager.lowPerf = false;
+
+      om.updateAllVisibleOrbits();
+
+      expect(upd).toHaveBeenCalledTimes(calls);
+    });
   });
 
   describe('buffer data access', () => {

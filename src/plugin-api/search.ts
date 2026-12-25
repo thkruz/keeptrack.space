@@ -104,9 +104,9 @@ export function highlightSearchGroup(query: string): boolean {
     return false;
   }
   uiManager.doSearch(query, true);
+  // The held flag alone keeps the group in the color scheme. Do not mark the results list open: it is not on screen,
+  // and the next search would then skip opening it.
   searchManager.isGroupHighlightHeld = true;
-  // A search without the results list leaves the list marked closed, and the colour scheme would drop the group.
-  searchManager.isResultsOpen = true;
   ServiceLocator.getColorSchemeManager()?.calculateColorBuffers(true);
 
   return true;

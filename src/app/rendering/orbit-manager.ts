@@ -503,8 +503,10 @@ export class OrbitManager {
 
   updateAllVisibleOrbits(): void {
     const uiManagerInstance = ServiceLocator.getUiManager();
+    const searchManager = uiManagerInstance.searchManager;
 
-    if (uiManagerInstance.searchManager?.isResultsOpen && !settingsManager.disableUI && !settingsManager.lowPerf) {
+    // A held group (Watchlist) keeps its orbits current without the results list being open.
+    if ((searchManager?.isResultsOpen || searchManager?.isGroupHighlightHeld) && !settingsManager.disableUI && !settingsManager.lowPerf) {
       const currentSearchSats = uiManagerInstance.searchManager.getLastResultGroup()?.ids;
 
       if (typeof currentSearchSats !== 'undefined') {

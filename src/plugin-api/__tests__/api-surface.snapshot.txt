@@ -61,6 +61,7 @@ DrawerGroupView type
 DrawerItemView type
 DrawerItemsView type
 EChartsData type
+EmptySkyClick type
 EngineEventMap type
 EngineProjectedCameraType type
 EventBus value
@@ -210,6 +211,10 @@ SideMenuTabDef type
 SideTooltipRects type
 SimulationCleaners value
 SimulationClearCount type
+SkyBody type
+SkyObject type
+SkySpacecraft type
+SkyStar type
 SolarBody value
 SoundNames value
 StarsCapability type

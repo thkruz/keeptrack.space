@@ -41,6 +41,8 @@ const settingsOverride = {
   plugins: {
     // The reason this build exists.
     PlanetsMenuPlugin: { enabled: true },
+    // What a click on a planet, moon or probe opens.
+    SkyCardPlugin: { enabled: true },
     // Voyager 1/2, Pioneer 10/11, New Horizons, plus the OEM missions (Lucy, Parker, JWST...).
     DeepSpaceMissionsPlugin: { enabled: true },
 

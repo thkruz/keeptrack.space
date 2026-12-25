@@ -359,6 +359,9 @@ export class TouchInput {
     const select = (id: number) => {
       if (userActionGate.allowSelection(id)) {
         FocusTarget.getInstance().requestSelect(id);
+        if (id === -1) {
+          EventBus.getInstance().emit(EventBusEvent.emptySkyClicked, { x: evt.x, y: evt.y });
+        }
       }
     };
 

@@ -558,7 +558,8 @@ export class SearchManager {
   /**
    * Point the camera at a clicked search result. Stars use lookAtStar; sensors
    * and launch sites are ground-fixed, so the camera rotates to their lat/lon.
-   * Everything else (satellites, missiles, planets) routes through selectSat,
+   * Picking a planet from the list is a request to go there, unlike a click on
+   * its dot. Everything else (satellites, missiles) routes through selectSat,
    * which performs its own camera move.
    */
   private static lookAtSearchResult_(obj: BaseObject, satId: number): void {
@@ -582,7 +583,13 @@ export class SearchManager {
       return;
     }
 
-    if (userActionGate.allowSelection(satId)) {
+    if (!userActionGate.allowSelection(satId)) {
+      return;
+    }
+
+    if (SatSelection.isSkyObject(obj)) {
+      SatSelection.flyToBody(obj.name);
+    } else {
       SatSelection.getInstance().select(satId);
     }
   }

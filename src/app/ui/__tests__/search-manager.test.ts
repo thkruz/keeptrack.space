@@ -1,6 +1,7 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { GroupsManager } from '@app/app/data/groups-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SearchManager, SearchResultType, searchTypeBadgeLabel } from '@app/app/ui/search-manager';
 import { attachTopMenuNavHost, getTopMenuNavItems } from '@app/app/ui/top-menu-nav';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -39,6 +40,18 @@ describe('SearchManager', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('goes to a planet picked from the results, unlike a click on its dot', () => {
+    const fly = vi.spyOn(SatSelection, 'flyToBody').mockImplementation(() => undefined);
+    const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined as never);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (SearchManager as any).lookAtSearchResult_(new BaseObject({ name: 'Mars', type: SpaceObjectType.TERRESTRIAL_PLANET } as never), 7);
+    expect(fly).toHaveBeenCalledWith('Mars');
+    expect(select).not.toHaveBeenCalled();
+    fly.mockRestore();
+    select.mockRestore();
   });
 
   it('should toggle search open and close', () => {

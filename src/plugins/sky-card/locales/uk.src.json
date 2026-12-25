@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Зоря",
+      "spacecraft": "Космічний апарат",
+      "brightness": "Блиск",
+      "magnitude": "Зоряна величина {mag}",
+      "temperature": "Температура поверхні",
+      "distanceFrom": "Відстань від {parent}",
+      "distanceFromSun": "Відстань від Сонця",
+      "orbit": "Період обертання",
+      "days": "{n} діб",
+      "years": "{n} років",
+      "constellation": "Сузір’я",
+      "now": "Зараз",
+      "azEl": "Аз {az}°  Кут {el}°",
+      "belowHorizon": "Під горизонтом",
+      "rises": "Схід",
+      "sets": "Захід",
+      "never": "Ніколи",
+      "flyTo": "Летіти до {name}",
+      "close": "Закрити",
+      "picture": "Знімок (змінено):",
+      "needsSensor": "Виберіть сенсор, щоб побачити час сходу та заходу."
+    }
+  }
+}

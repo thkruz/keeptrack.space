@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Звезда",
+      "spacecraft": "Космический аппарат",
+      "brightness": "Блеск",
+      "magnitude": "Звёздная величина {mag}",
+      "temperature": "Температура поверхности",
+      "distanceFrom": "Расстояние от {parent}",
+      "distanceFromSun": "Расстояние от Солнца",
+      "orbit": "Период обращения",
+      "days": "{n} сут.",
+      "years": "{n} лет",
+      "constellation": "Созвездие",
+      "now": "Сейчас",
+      "azEl": "Аз {az}°  Ум {el}°",
+      "belowHorizon": "Под горизонтом",
+      "rises": "Восход",
+      "sets": "Заход",
+      "never": "Никогда",
+      "flyTo": "Лететь к {name}",
+      "close": "Закрыть",
+      "picture": "Снимок (изменён):",
+      "needsSensor": "Выберите сенсор, чтобы увидеть время восхода и захода."
+    }
+  }
+}

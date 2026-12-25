@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Gwiazda",
+      "spacecraft": "Sonda kosmiczna",
+      "brightness": "Jasność",
+      "magnitude": "Magnitudo {mag}",
+      "temperature": "Temperatura powierzchni",
+      "distanceFrom": "Odległość od obiektu {parent}",
+      "distanceFromSun": "Odległość od Słońca",
+      "orbit": "Okres obiegu",
+      "days": "{n} dni",
+      "years": "{n} lat",
+      "constellation": "Gwiazdozbiór",
+      "now": "Teraz",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Pod horyzontem",
+      "rises": "Wschodzi",
+      "sets": "Zachodzi",
+      "never": "Nigdy",
+      "flyTo": "Leć do: {name}",
+      "close": "Zamknij",
+      "picture": "Zdjęcie (zmienione):",
+      "needsSensor": "Wybierz sensor, aby zobaczyć godziny wschodu i zachodu."
+    }
+  }
+}

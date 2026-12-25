@@ -1050,6 +1050,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 510 },
   },
   {
+    configKey: 'SkyCardPlugin',
+    ossImport: () => import('./sky-card/sky-card'),
+    ossClassName: 'SkyCardPlugin',
+    defaultConfig: { enabled: true },
+  },
+  {
     configKey: 'PhotoMode',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/photo-mode/photo-mode') : undefined,
     proClassName: 'PhotoMode',

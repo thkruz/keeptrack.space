@@ -438,6 +438,11 @@ export class HoverManager {
     return designation && constellation ? `${designation} ${constellation}` : '';
   }
 
+  /** The name people know a star by: its own name, else its letter or number in the constellation, else its catalog number. */
+  static starDisplayName(star: Star): string {
+    return HoverManager.starName_(star);
+  }
+
   private static starName_(star: Star): string {
     return (
       star.pname ||

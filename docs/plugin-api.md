@@ -116,6 +116,9 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 (+ `ISettingToggleControl`, `ISettingNumberControl`, `ISettingSelectControl`, `ISettingButtonControl`).
 
 **Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
+A click on a star, planet, moon or far spacecraft emits `skyObjectClicked` with a `SkyObject` (`SkyStar`, `SkyBody` or
+`SkySpacecraft`) and leaves the camera where it is; a click on nothing emits `emptySkyClicked` with an `EmptySkyClick`.
+Both since 2.3.0.
 
 **Boot state:** `isAppInitialized()`, `isAppReady()`.
 

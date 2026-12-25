@@ -13,13 +13,19 @@ You need:
 - **git**
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/keeptrack.space
+git clone --filter=blob:none https://github.com/YOUR-USERNAME/keeptrack.space
 cd keeptrack.space
 git submodule update --init --recursive -- src/engine/ootk
 corepack enable
 pnpm install --frozen-lockfile
 pnpm start
 ```
+
+`--filter=blob:none` skips old versions of files until you need them. In December
+2026 it downloaded about 240 MB of Git data, compared with about 1.1 GB for the
+full history. The working files take another 350 MB. Commands that read old
+versions, such as `git blame`, fetch them when needed, so they need a network
+connection.
 
 `pnpm start` builds and serves the OSS app at `http://localhost:5544`. The first
 load needs network access for catalog data. If the port is occupied, stop the

@@ -26,6 +26,22 @@ jobs:
         with:
           file_or_dir: .github/workflows/build-pipeline.yml
         continue-on-error: true
+  large-files:
+    name: Large File Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check for new large binary files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-large-files.mjs --base "$BASE_SHA"
   compliance:
     needs: lint-yml
     name: NPM Audit Report

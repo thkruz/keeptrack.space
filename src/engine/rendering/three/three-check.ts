@@ -228,7 +228,7 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthogra
     gl.disable(gl.BLEND);
 
     paint('before');
-    host.render(scene, { projection, view: mat4.create(), pane: PANE, isOrthographic, stage: 'three-check' });
+    host.render(scene, { projection, view: mat4.create(), pane: PANE, isFlatMap: isOrthographic, stage: 'three-check' });
     paint('after');
     const isPaneKept = [...(gl.getParameter(gl.SCISSOR_BOX) as Int32Array)].join() === [PANE.x, PANE.y, SIZE, SIZE].join();
 

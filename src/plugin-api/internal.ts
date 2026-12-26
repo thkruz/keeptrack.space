@@ -102,6 +102,8 @@ export { Mesh } from '@app/engine/rendering/mesh';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
+export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';

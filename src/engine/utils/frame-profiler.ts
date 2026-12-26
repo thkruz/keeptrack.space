@@ -73,6 +73,8 @@ export const GpuStage = {
   mesh: 'gpu:mesh',
   transparent: 'gpu:transparent',
   fov: 'gpu:fov',
+  /** Overlay, transparent and fov together, when three.js draws them */
+  surfaces: 'gpu:surfaces',
 } as const;
 
 /**

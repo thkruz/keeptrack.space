@@ -2,9 +2,10 @@ import { asWebGpu, type WebGpuGlContext } from '@app/engine/rendering/webgpu/web
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
-import { DepthNodes } from './depth-nodes';
+import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
+import { SurfaceLayer } from './surface-layer';
 import type { CheckRow } from './three-check';
 
 /** Part of the canvas in drawing-buffer pixels, with y counted from the bottom as in `gl.viewport`. */
@@ -22,8 +23,8 @@ export interface ThreeView {
   view: mat4;
   /** The pane being drawn, or null for the whole canvas */
   pane: PaneRect | null;
-  /** Flat map and polar view: no logarithmic depth */
-  isOrthographic?: boolean;
+  /** The flat map uses plain depth. Every other view, the polar view too, uses the logarithmic depth. */
+  isFlatMap?: boolean;
   /** Name of this work in the frame profiler, for example `GpuStage.fov` */
   stage: string;
 }
@@ -41,6 +42,9 @@ export interface ThreeView {
  */
 export class ThreeHost {
   readonly depth: DepthNodes;
+  /** See-through shapes at the end of the frame */
+  readonly surfaces: SurfaceLayer;
+  private areSurfacesWarm_ = false;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
   private readonly camera_ = new THREE.Camera();
@@ -55,6 +59,7 @@ export class ThreeHost {
     this.layer_ = asWebGpu(gl_);
     this.isWebGpu = this.layer_ !== null;
     this.depth = new DepthNodes(this.isWebGpu);
+    this.surfaces = new SurfaceLayer(this.depth);
     // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
     renderer.onDeviceLost = () => undefined;
     this.camera_.matrixAutoUpdate = false;
@@ -109,7 +114,7 @@ export class ThreeHost {
     this.syncSize_();
     this.setCamera_(view);
     this.setPane_(view.pane);
-    this.depth.update(view.isOrthographic ?? false);
+    this.depth.update(view.isFlatMap ?? false);
 
     if (layer) {
       this.timed_(view.stage, () => renderer.render(scene, this.camera_));
@@ -125,6 +130,25 @@ export class ThreeHost {
     } finally {
       restoreEngineGlState(this.gl_, view.pane);
       profiler.endGpu(view.stage);
+    }
+  }
+
+  /** Draws the shapes that were requested from {@link surfaces} since the last call. */
+  renderSurfaces(view: ThreeView): void {
+    const { surfaces } = this;
+
+    if (!this.areSurfacesWarm_) {
+      this.areSurfacesWarm_ = true;
+      surfaces.requestOneOfEach();
+    }
+    if (surfaces.isEmpty) {
+      return;
+    }
+    try {
+      surfaces.finish();
+      this.render(surfaces.scene, view);
+    } finally {
+      surfaces.reset();
     }
   }
 
@@ -154,9 +178,13 @@ export class ThreeHost {
     this.renderer.setSize(width, height, false);
   }
 
-  private setCamera_({ projection, view }: ThreeView): void {
+  private setCamera_({ projection, view, isFlatMap }: ThreeView): void {
     const camera = this.camera_;
     const p = camera.projectionMatrix.fromArray(projection as unknown as number[]);
+
+    if (!isFlatMap) {
+      keepInDepthRange(p.elements);
+    }
 
     if (this.isWebGpu) {
       const e = p.elements;

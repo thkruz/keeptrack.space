@@ -582,6 +582,14 @@ export class Scene {
     this.frustumFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
     this.swathFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
     profiler.endGpu(GpuStage.fov);
+
+    renderer.threeHost?.renderSurfaces({
+      projection: camera.projectionMatrix,
+      view: camera.matrixWorldInverse,
+      pane: ServiceLocator.getViewportManager()?.activePane ?? null,
+      isFlatMap: camera.cameraType === CameraType.FLAT_MAP,
+      stage: GpuStage.surfaces,
+    });
   }
 
   averageDrawTime = 0;

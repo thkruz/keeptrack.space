@@ -2,6 +2,21 @@ import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { cameraProjectionMatrix, float, log2, max, positionView, select, uniform, varying } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 
+/**
+ * The polar view is orthographic but keeps the logarithmic depth: every point has w = 1, so the engine shaders give them
+ * all one depth and nothing is cut off near or far. three.js still cuts at the real clip z, so that is made tiny here.
+ */
+export const keepInDepthRange = (projection: number[]): void => {
+  const isPerspective = projection[15] !== 1;
+
+  if (isPerspective) {
+    return;
+  }
+  for (const zRow of [2, 6, 10, 14]) {
+    projection[zRow] *= 1e-4;
+  }
+};
+
 export interface LogDepthOptions {
   /** Below 1.0 pulls the surface toward the camera, like the `wScale` of `DepthManager.getLogDepthFragCode`. */
   wScale?: number;
@@ -18,14 +33,14 @@ export interface LogDepthOptions {
  * Every three.js material that draws into the main canvas needs `material.depthNode = depth.logDepth()`.
  */
 export class DepthNodes {
-  /** `logDepthBufFC` of the engine shaders. 0 in the flat views, which use plain depth. */
+  /** `logDepthBufFC` of the engine shaders. 0 on the flat map, which uses plain depth. */
   private readonly factor_ = uniform(0);
 
   /** @param isWebGpu clip z runs from 0 to 1 on WebGPU and from -1 to 1 on WebGL2 */
   constructor(private readonly isWebGpu: boolean) {}
 
-  update(isOrthographic: boolean): void {
-    this.factor_.value = isOrthographic ? 0 : DepthManager.getConfig().logDepthBufFC;
+  update(isFlatMap: boolean): void {
+    this.factor_.value = isFlatMap ? 0 : DepthManager.getConfig().logDepthBufFC;
   }
 
   get factor(): number {

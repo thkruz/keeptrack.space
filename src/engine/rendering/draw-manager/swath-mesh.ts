@@ -6,6 +6,7 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { liftToEllipsoid } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
+import type { SurfaceShape } from '../three/surface-types';
 import { CustomMesh } from './custom-mesh';
 
 /** Which strip a draw range belongs to: the nadir swath or the field of regard. */
@@ -32,6 +33,7 @@ export interface SwathColors {
 /** Alpha multiplier for strips whose sub-point is in darkness. */
 export const SWATH_UNLIT_ALPHA_SCALE = 0.4;
 
+const WHITE = [1, 1, 1, 1];
 const liftIn_ = { x: 0, y: 0, z: 0 };
 const liftOut_ = { x: 0, y: 0, z: 0 };
 
@@ -80,6 +82,10 @@ export class SwathMesh extends CustomMesh {
   colors: SwathColors;
 
   private capacity_ = 0;
+  private shape_: SurfaceShape | null = null;
+  /** The two colors that `shape_` was built with */
+  private shapeColors_: number[] = [];
+  private readonly matrix_ = mat4.create();
   private readonly color_ = new Float32Array(4);
   private static readonly IDENTITY_MATRIX_ = mat4.create();
 
@@ -126,30 +132,79 @@ export class SwathMesh extends CustomMesh {
       throw new Error(`SwathMesh holds at most ${SwathMesh.MAX_VERTICES} vertices`);
     }
     const floats = vertexCount * 3;
-    const gl = this.gl_;
+    const isGrown = floats > this.capacity_;
 
-    if (floats > this.capacity_) {
+    if (isGrown) {
       this.vertices_ = new Float32Array(floats);
       this.capacity_ = floats;
-      this.vertices_.set(vertices.subarray(0, floats));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.vertices_, gl.STATIC_DRAW);
-    } else {
-      this.vertices_.set(vertices.subarray(0, floats));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices_, 0, floats);
     }
+    this.vertices_.set(vertices.subarray(0, floats));
     this.vertexCount = vertexCount;
     this.ranges = ranges;
+
+    if (this.surfaces_) {
+      this.releaseShape_();
+
+      return;
+    }
+    const gl = this.gl_;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
+    if (isGrown) {
+      gl.bufferData(gl.ARRAY_BUFFER, this.vertices_, gl.STATIC_DRAW);
+    } else {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices_, 0, floats);
+    }
+  }
+
+  private releaseShape_(): void {
+    if (this.shape_) {
+      this.surfaces_?.release(this.shape_);
+      this.shape_ = null;
+    }
+  }
+
+  /** The strips as triangles, with the color of each strip on its vertices. Strips share no vertices. */
+  private toShape_(): SurfaceShape {
+    const wanted = [...this.colors.nadir, ...this.colors.regard];
+
+    if (this.shape_ && wanted.every((value, i) => value === this.shapeColors_[i])) {
+      return this.shape_;
+    }
+    this.releaseShape_();
+
+    const colors = new Float32Array(this.vertexCount * 4);
+    const indices: number[] = [];
+
+    for (const { first, count, kind, lit } of this.ranges) {
+      const [r, g, b, a] = this.colors[kind];
+
+      for (let i = first; i < first + count; i++) {
+        colors.set([r, g, b, lit ? a : a * SWATH_UNLIT_ALPHA_SCALE], i * 4);
+      }
+      for (let i = first; i < first + count - 2; i++) {
+        indices.push(i, i + 1, i + 2);
+      }
+    }
+    this.shapeColors_ = wanted;
+    this.shape_ = { vertices: this.vertices_.slice(0, this.vertexCount * 3), indices: new Uint16Array(indices), colors, version: 0 };
+
+    return this.shape_;
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer): void {
     if (!this.isLoaded_ || this.vertexCount === 0 || ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP) {
       return;
     }
-    const gl = this.gl_;
     const gmst = ServiceLocator.getTimeManager().gmst;
     const worldShift = Scene.getInstance().worldShift;
+
+    if (this.surfaces_) {
+      this.surfaces_.surface(this.toShape_(), { color: WHITE, matrix: mat4.fromZRotation(this.matrix_, gmst), shift: worldShift, isPulled: true });
+
+      return;
+    }
+    const gl = this.gl_;
 
     gl.useProgram(this.program_);
     if (tgtBuffer) {

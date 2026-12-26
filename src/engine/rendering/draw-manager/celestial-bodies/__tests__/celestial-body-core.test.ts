@@ -241,7 +241,7 @@ describe('CelestialBody.updatePosition', () => {
     return sun;
   };
 
-  it('adds the sun position and skips rotation when the body is not the centre body', () => {
+  it('adds the sun position and orients the body even when it is not the center body', () => {
     const body = new TestBody();
     const sun = setup(body);
 
@@ -250,7 +250,7 @@ describe('CelestialBody.updatePosition', () => {
 
     expect(sun.updateEci).toHaveBeenCalled();
     expect(body.position).toEqual([11, 22, 33]);
-    expect(body.rotation).toEqual([0, 0, 0]);
+    expect(body.rotation[2]).not.toBe(0);
   });
 
   it('computes rotation from the rotation axis when it is the centre body', () => {
@@ -260,7 +260,7 @@ describe('CelestialBody.updatePosition', () => {
     settingsManager.centerBody = SolarBody.Mars;
     body.updatePosition(new Date(1e12));
 
-    expect(body.rotation[0]).toBe(0);
+    expect(Number.isFinite(body.rotation[0])).toBe(true);
     expect(Number.isFinite(body.rotation[1])).toBe(true);
     expect(body.rotation[2]).not.toBe(0);
   });

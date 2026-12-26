@@ -23,8 +23,11 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
+import { BufferGeometry } from '../../buffer-geometry';
+import { SphereGeometry } from '../../sphere-geometry';
 import { CelestialBody, PlanetColors } from './celestial-body';
-import { SaturnRings } from './saturn-rings';
+import { PlanetAtmosphere } from './planet-atmosphere';
+import { SATURN_RING_INNER_KM, SATURN_RING_OUTER_KM, SATURN_RING_SHADING_GLSL, SaturnRings } from './saturn-rings';
 
 export enum SaturnTextureQuality {
   POTATO = '512',
@@ -33,8 +36,10 @@ export enum SaturnTextureQuality {
 }
 
 export class Saturn extends CelestialBody {
-  radius = 69911;
-  readonly RADIUS = this.radius;
+  /** Radii at the 1 bar level, NASA Saturn fact sheet. RADIUS is the volumetric mean. */
+  static readonly EQUATORIAL_RADIUS_KM = 60268;
+  static readonly POLAR_RADIUS_KM = 54364;
+  readonly RADIUS = 58232;
   protected readonly NUM_HEIGHT_SEGS = 64;
   protected readonly NUM_WIDTH_SEGS = 64;
   orbitalPeriod = (29.4571 * 365.25 * 24 * 3600) as Seconds;
@@ -45,6 +50,16 @@ export class Saturn extends CelestialBody {
   color = PlanetColors.SATURN;
   textureQuality: SaturnTextureQuality = SaturnTextureQuality.POTATO;
 
+  private readonly atmosphere_ = new PlanetAtmosphere(this, {
+    equatorialRadiusKm: Saturn.EQUATORIAL_RADIUS_KM,
+    polarRadiusKm: Saturn.POLAR_RADIUS_KM,
+    scaleHeightKm: 59.5,
+    heightExaggeration: 5,
+    verticalOpticalDepth: 0.05,
+    dayColor: [0.84, 0.74, 0.56],
+    twilightColor: [0.62, 0.5, 0.36],
+  });
+
   constructor() {
     super();
     this.rings_ = new SaturnRings(this);
@@ -53,6 +68,70 @@ export class Saturn extends CelestialBody {
   async init(gl: WebGL2RenderingContext): Promise<void> {
     await super.init(gl);
     await this.rings_.init(gl);
+    await this.atmosphere_.init(gl);
+  }
+
+  get zoomFloorRadiusKm(): number {
+    return Saturn.EQUATORIAL_RADIUS_KM;
+  }
+
+  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+    return new SphereGeometry(gl, {
+      radius: this.RADIUS,
+      ellipsoid: { a: Saturn.EQUATORIAL_RADIUS_KM, b: Saturn.POLAR_RADIUS_KM },
+      widthSegments: 128,
+      heightSegments: this.NUM_HEIGHT_SEGS,
+    });
+  }
+
+  protected get surfaceUniforms_(): string[] {
+    return ['uPole', 'uRadii', 'uRingRadii', 'ringAlphaMap', 'uHasRings'];
+  }
+
+  /** The rings' shadow: follow the sun ray from each cloud-top point to the ring plane and read the ring opacity there. */
+  protected get surfaceGlsl_(): string {
+    return `
+      uniform vec3 uPole;
+      uniform vec2 uRadii; // equatorial, polar
+      uniform vec2 uRingRadii; // inner, outer
+      uniform sampler2D ringAlphaMap;
+      uniform float uHasRings;
+      ${SATURN_RING_SHADING_GLSL}
+
+      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
+        float sinLat = dot(normal, uPole);
+        vec2 r2 = uRadii * uRadii;
+        // Point of the flattened planet whose surface faces along the normal.
+        vec3 point = (r2.x * (normal - uPole * sinLat) + r2.y * uPole * sinLat)
+          / sqrt(r2.x * (1.0 - sinLat * sinLat) + r2.y * sinLat * sinLat);
+        float sunSin = dot(toSun, uPole);
+        float safeSunSin = abs(sunSin) < 1e-4 ? 1e-4 : sunSin;
+        float toPlane = -dot(point, uPole) / safeSunSin;
+        float u = (length(point + toSun * toPlane) - uRingRadii.x) / (uRingRadii.y - uRingRadii.x);
+        float depth = ringOpticalDepth(texture(ringAlphaMap, vec2(1.0 - clamp(u, 0.0, 1.0), 0.5)).r);
+        float isCrossing = uHasRings * step(0.0, toPlane) * step(0.0, u) * step(u, 1.0);
+        float sunlight = mix(1.0, exp(-depth / max(abs(sunSin), 0.2)), isCrossing);
+        // A little light reaches the shadow from the lit rings and the hazy air.
+        vec3 color = lit * mix(0.06, 0.85, sunlight);
+        float peak = max(color.r, max(color.g, color.b));
+        return color / (1.0 + 0.25 * peak * peak);
+      }
+    `;
+  }
+
+  protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
+    super.setUniforms_(gl, sunPosition);
+    const uniforms = this.mesh.material.uniforms;
+    const ringAlpha = this.rings_.alphaTexture;
+
+    gl.uniform3fv(uniforms.uPole, [this.modelViewMatrix_[8], this.modelViewMatrix_[9], this.modelViewMatrix_[10]]);
+    gl.uniform2f(uniforms.uRadii, Saturn.EQUATORIAL_RADIUS_KM, Saturn.POLAR_RADIUS_KM);
+    gl.uniform2f(uniforms.uRingRadii, SATURN_RING_INNER_KM, SATURN_RING_OUTER_KM);
+    gl.uniform1i(uniforms.ringAlphaMap, 2);
+    gl.uniform1f(uniforms.uHasRings, ringAlpha ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, ringAlpha ?? this.mesh.material.map);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   getTexturePath(): string {
@@ -71,6 +150,7 @@ export class Saturn extends CelestialBody {
   update(simTime: Date): void {
     super.update(simTime);
     this.rings_.update(simTime);
+    this.atmosphere_.update(simTime);
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
@@ -80,5 +160,6 @@ export class Saturn extends CelestialBody {
 
     super.draw(sunPosition, tgtBuffer);
     this.rings_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 }

@@ -19,8 +19,8 @@ import { ShaderMaterial } from '@app/engine/rendering/shader-material';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { DEG2RAD, EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TEME, TemeVec3, Vector3D } from '@ootk/src/main';
-import { Body, BackdatePosition as backdatePosition, KM_PER_AU, RotationAxis as rotationAxis } from 'astronomy-engine';
+import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TEME, TemeVec3, Vector3D } from '@ootk/src/main';
+import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { DOT_HIDE_BODY_RADII } from '../../body-glyph';
 import { DepthManager } from '../../depth-manager';
@@ -29,6 +29,7 @@ import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
+import { planetRotation } from './planet-orientation';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,
@@ -168,6 +169,24 @@ export abstract class CelestialBody {
    * Build this body's geometry. Overridden by bodies that are not spheres (the Martian
    * moons swap in a procedural irregular shape); everything else gets a UV sphere.
    */
+  /** East longitude in the middle of this body's texture. Maps run either -180 to 180 (0) or 0 to 360 (180). */
+  protected get mapCenterLongitudeDeg_(): number {
+    return 0;
+  }
+
+  /** Extra uniforms used by {@link surfaceGlsl_}. */
+  protected get surfaceUniforms_(): string[] {
+    return [];
+  }
+
+  /**
+   * Last step of the surface shader, replaceable per body: takes the lit color and returns what is drawn.
+   * All directions are unit vectors in scene axes.
+   */
+  protected get surfaceGlsl_(): string {
+    return 'vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) { return lit; }';
+  }
+
   protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
     return new SphereGeometry(gl, {
       radius: this.RADIUS,
@@ -189,6 +208,7 @@ export abstract class CelestialBody {
           bumpMap: null as unknown as WebGLUniformLocation,
           uReliefScale: null as unknown as WebGLUniformLocation,
           uBodyRadius: null as unknown as WebGLUniformLocation,
+          ...Object.fromEntries(this.surfaceUniforms_.map((name) => [name, null as unknown as WebGLUniformLocation])),
         },
         map: texture,
         vertexShader: this.shaders.vert,
@@ -337,11 +357,8 @@ export abstract class CelestialBody {
 
     this.position = [posTeme.x, posTeme.y, posTeme.z];
 
-    if (settingsManager.centerBody === this.getName()) {
-      const ros = rotationAxis(this.getName() as unknown as Body, simTime);
-
-      this.rotation = [0, (ros.dec - 90) * DEG2RAD, ros.spin * DEG2RAD];
-    }
+    // Not only for the center body: a planet is also drawn behind its moons.
+    this.rotation = planetRotation(this.getName() as unknown as Body, simTime, this.mapCenterLongitudeDeg_);
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
@@ -545,6 +562,8 @@ export abstract class CelestialBody {
 
       ${RELIEF_NORMAL_GLSL}
 
+      ${this.surfaceGlsl_}
+
       void main(void) {
         vec3 fragToCamera = normalize(vVertToCamera);
         if (dot(fragToCamera, v_normal) < 0.0) {
@@ -569,7 +588,7 @@ export abstract class CelestialBody {
           lightFromBody = max(dot(reliefN, lightDirection), 0.0) * smoothstep(0.0, 0.05, lightFromBody);
         }
         vec3 litTexColor = texture(sampler, v_texcoord).rgb * tintColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody);
-        fragColor = vec4(litTexColor, 1.0);
+        fragColor = vec4(finishSurface(litTexColor, normalize(v_normal), fragToCamera, lightDirection), 1.0);
         ${DepthManager.getLogDepthFragCode()}
       }
     `,

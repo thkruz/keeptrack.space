@@ -1,4 +1,4 @@
-import { DEG2RAD, eci2ecef, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, Sgp4, TemeVec3 } from '@ootk/src/main';
+import { DEG2RAD, eci2ecef, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SatelliteRecord, Sgp4, TemeVec3 } from '@ootk/src/main';
 import { rebaseToAnchor } from '../engine/math/orbit-anchor-math';
 import { jday } from '../engine/utils/transforms';
 import { toCacheIndex } from './cache-index';
@@ -12,8 +12,6 @@ import {
   OrbitCruncherInMsgs,
   OrbitCruncherMissileObject,
   OrbitCruncherMsgType,
-  OrbitCruncherOtherObject,
-  OrbitCruncherSatelliteObject,
   OrbitDrawTypes,
 } from './orbit-cruncher-messages';
 import { eclipseFactor } from './orbit-eclipse';
@@ -84,12 +82,8 @@ export const onMessage = (m: { data: OrbitCruncherInMsgs }) => {
       for (let k = 0; k < msg.ids.length; k++) {
         const index = toCacheIndex(msg.ids[k], objCache.length);
 
-        if (index !== null && objCache[index]) {
-          try {
-            (objCache[index] as OrbitCruncherSatelliteObject).satrec = Sgp4.createSatrec(msg.tle1s[k], msg.tle2s[k]);
-          } catch {
-            // Bad elements: keep the previous satrec; the orbit line for this object stays as it was
-          }
+        if (index !== null) {
+          replaceOrbit_(index, msg.tle1s[k], msg.tle2s[k]);
         }
       }
       break;
@@ -110,6 +104,24 @@ export const onMessage = (m: { data: OrbitCruncherInMsgs }) => {
     default:
       break;
   }
+};
+
+// Position propagation already covers every satellite. The orbit worker only needs
+// its own SGP4 state for paths that are actually requested, often just one or two.
+const orbitRecord_ = (entry: OrbitCruncherCachedObject): SatelliteRecord | null => {
+  if (!('tle1' in entry)) {
+    return null;
+  }
+  if (entry.satrec === undefined) {
+    try {
+      entry.satrec = Sgp4.createSatrec(entry.tle1, entry.tle2);
+    } catch {
+      // A bad row still gets the normal empty response and can be repaired by a later edit.
+      entry.satrec = null;
+    }
+  }
+
+  return entry.satrec;
 };
 
 const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCruncherInMsgMissileUpdate) => {
@@ -151,6 +163,8 @@ const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCrunche
   // Sample timing for TLE satellites, echoed so the main thread can recover each vertex's time.
   let sampleJd0: number | undefined;
   let sampleStepMin: number | undefined;
+  const satrec = orbitRecord_(objCache[id]);
+
   // Calculate Missile Orbits
 
   if ((objCache[id] as OrbitCruncherMissileObject).missile) {
@@ -199,7 +213,7 @@ const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCrunche
       drawMissileSegment_(missile, i, points, len, gmstAnchor, usePerSampleGmst);
       i++;
     }
-  } else if ((objCache[id] as OrbitCruncherOtherObject).ignore || !(objCache[id] as OrbitCruncherSatelliteObject).satrec) {
+  } else if (!satrec) {
     // Invalid objects or OemSatellite with no TLEs
     const pointsOut = new Float32Array((numberOfSegments + 1) * 4);
 
@@ -219,8 +233,6 @@ const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCrunche
     const nowJ =
       jday(nowDate.getUTCFullYear(), nowDate.getUTCMonth() + 1, nowDate.getUTCDate(), nowDate.getUTCHours(), nowDate.getUTCMinutes(), nowDate.getUTCSeconds()) +
       nowDate.getUTCMilliseconds() * 1.15741e-8; // days per millisecond
-    const satelliteObject = objCache[id] as OrbitCruncherSatelliteObject;
-    const satrec = satelliteObject.satrec;
 
     const now = (nowJ - satrec.jdsatepoch) * 1440.0; // in minutes
 
@@ -255,12 +267,12 @@ const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCrunche
 
     if (orbitType === OrbitDrawTypes.ORBIT) {
       while (i < len) {
-        drawTleOrbitSegment_(orbitStart, i, timeslice, id, isEcfOutput, points, len, isPolarViewEcf, satrec.jdsatepoch);
+        drawTleOrbitSegment_(orbitStart, i, timeslice, satrec, isEcfOutput, points, len, isPolarViewEcf);
         i++;
       }
     } else if (orbitType === OrbitDrawTypes.TRAIL) {
       while (i < len) {
-        drawTleOrbitSegmentTrail_(orbitStart, i, timeslice, id, isEcfOutput, points, len, isPolarViewEcf, satrec.jdsatepoch);
+        drawTleOrbitSegmentTrail_(orbitStart, i, timeslice, satrec, isEcfOutput, points, len, isPolarViewEcf);
         i++;
       }
     }
@@ -312,15 +324,14 @@ const drawTleOrbitSegmentTrail_ = (
   now: number,
   i: number,
   timeslice: number,
-  id: number,
+  satrec: SatelliteRecord,
   isEcfOutput: boolean,
   pointsOut: Float64Array,
   len: number,
-  isPolarViewEcf: boolean,
-  jdsatepoch: number
+  isPolarViewEcf: boolean
 ) => {
   const t = now + i * timeslice;
-  const sv = Sgp4.propagate((objCache[id] as OrbitCruncherSatelliteObject).satrec, t);
+  const sv = Sgp4.propagate(satrec, t);
 
   if (!sv) {
     pointsOut[i * 4] = 0;
@@ -336,7 +347,7 @@ const drawTleOrbitSegmentTrail_ = (
   const shade = eclipseAlpha_ < 1 ? eclipseFactor(pos, sunUnit_, eclipseAlpha_) : 1;
 
   if (isPolarViewEcf || isEcfOutput) {
-    const gmst = Sgp4.gstime(jdsatepoch + t / 1440.0);
+    const gmst = Sgp4.gstime(satrec.jdsatepoch + t / 1440.0);
 
     pos = eci2ecef(pos, gmst);
   }
@@ -351,15 +362,14 @@ const drawTleOrbitSegment_ = (
   now: number,
   i: number,
   timeslice: number,
-  id: number,
+  satrec: SatelliteRecord,
   isEcfOutput: boolean,
   pointsOut: Float64Array,
   len: number,
-  isPolarViewEcf: boolean,
-  jdsatepoch: number
+  isPolarViewEcf: boolean
 ) => {
   const t = now + i * timeslice;
-  const sv = Sgp4.propagate((objCache[id] as OrbitCruncherSatelliteObject).satrec, t);
+  const sv = Sgp4.propagate(satrec, t);
 
   if (!sv) {
     pointsOut[i * 4] = 0;
@@ -375,7 +385,7 @@ const drawTleOrbitSegment_ = (
   const shade = eclipseAlpha_ < 1 ? eclipseFactor(pos, sunUnit_, eclipseAlpha_) : 1;
 
   if (isPolarViewEcf || isEcfOutput) {
-    const gmst = Sgp4.gstime(jdsatepoch + t / 1440.0);
+    const gmst = Sgp4.gstime(satrec.jdsatepoch + t / 1440.0);
 
     pos = eci2ecef(pos, gmst);
   }
@@ -405,31 +415,14 @@ const handleMsgInit_ = (data: OrbitCruncherInMsgInit) => {
   } catch {
     objData = [];
   }
-  const sLen = objData.length - 1;
-  let i = -1;
+  for (let i = 0; i < objData.length; i++) {
+    const entry = objData[i];
 
-  while (i < sLen) {
-    i++;
-    if ((objData[i] as OrbitCruncherMissileObject).missile) {
-      objCache[i] = objData[i];
-    } else if ((objData[i] as OrbitCruncherOtherObject).ignore) {
-      objCache[i] = { ignore: true };
-    } else if ((objData[i] as OrbitCruncherSatelliteObject).tle1 && (objData[i] as OrbitCruncherSatelliteObject).tle2) {
-      try {
-        objCache[i] = {
-          satrec: Sgp4.createSatrec((objData[i] as OrbitCruncherSatelliteObject).tle1, (objData[i] as OrbitCruncherSatelliteObject).tle2),
-        } as OrbitCruncherSatelliteObject;
-      } catch {
-        // A single malformed TLE must never abort the whole catalog init - that
-        // leaves the worker without ever calling postMessage('ready'), so boot
-        // hangs at "Building 3D Models…". Skip it; the object just gets no orbit
-        // line, exactly like an `ignore` entry (handled below at draw time).
-        objCache[i] = { ignore: true };
-      }
+    if (entry && 'missile' in entry && entry.missile) {
+      objCache[i] = entry;
+    } else if (entry && !('ignore' in entry && entry.ignore) && 'tle1' in entry && entry.tle1 && entry.tle2) {
+      objCache[i] = { tle1: entry.tle1, tle2: entry.tle2 };
     } else {
-      // No usable TLE (e.g. a Satellite whose TLE failed to parse ends up with
-      // empty tle1/tle2). Previously `throw new Error('Invalid Object Data')`,
-      // which stalled the entire cruncher on one bad object; ignore it instead.
       objCache[i] = { ignore: true };
     }
   }
@@ -441,17 +434,24 @@ const handleMsgInit_ = (data: OrbitCruncherInMsgInit) => {
   postMessage('ready');
 };
 
+const replaceOrbit_ = (index: number, tle1: string, tle2: string) => {
+  const entry = objCache[index];
+
+  if (!entry || !('tle1' in entry)) {
+    return;
+  }
+  try {
+    objCache[index] = { tle1, tle2, satrec: Sgp4.createSatrec(tle1, tle2) };
+  } catch {
+    // Keep the previous elements and any cached orbit on a failed edit.
+  }
+};
+
 const handleMsgSatelliteUpdate_ = (data: OrbitCruncherInMsgSatelliteUpdate) => {
   const index = toCacheIndex(data.id, objCache.length);
 
-  if (index === null || !objCache[index]) {
-    return;
-  }
-  // If new orbit
-  if (data.tle1 && data.tle2) {
-    const satelliteCacheEntry = objCache[index] as OrbitCruncherSatelliteObject;
-
-    satelliteCacheEntry.satrec = Sgp4.createSatrec(data.tle1, data.tle2);
+  if (index !== null && data.tle1 && data.tle2) {
+    replaceOrbit_(index, data.tle1, data.tle2);
   }
 };
 

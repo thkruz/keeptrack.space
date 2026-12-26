@@ -385,3 +385,86 @@ body.is-mobile-mode.plugin-drawer-open #toast-container .toast {
 body.is-mobile-mode.plugin-drawer-open #toast-container .toast :is(button, a) {
   pointer-events: auto !important;
 }
+
+/* In a short viewport the active panel can cover the timeline, leaving the nav bar available. */
+body.is-mobile-mode.kt-short-viewport {
+  --mobile-panel-top: calc(var(--nav-bar-height) + var(--classification-bar-height));
+}
+
+/* The timeline lives in the nav stacking context, above even the focused results list. */
+body.is-mobile-mode.kt-short-viewport:is(.kt-search-focused, .search-results-open, .kt-calendar-open) .access-timeline {
+  visibility: hidden;
+}
+
+body.is-mobile-mode.kt-short-viewport #search-results .search-result-count {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+/* In Android WebViews the keyboard can push the notification stack up over the first match. */
+body.is-mobile-mode.kt-search-focused #toast-container {
+  z-index: 10002;
+}
+
+/* Match the portion of the page still visible above the keyboard. The layout viewport can stay full-height. */
+body.is-mobile-mode #search-results,
+body.is-mobile-mode #search-status:not(:empty) {
+  --search-top: max(var(--mobile-panel-top, var(--top-menu-height)), var(--mobile-visible-top, 0px));
+  top: var(--search-top);
+  bottom: auto;
+  max-height: min(360px, calc(var(--mobile-visible-bottom, 100dvh) - var(--search-top) - 12px - env(safe-area-inset-bottom, 0px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+body.is-mobile-mode #search-results {
+  padding-top: 0;
+}
+
+body.is-mobile-mode #search-results .search-result {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
+body.is-mobile-mode #search-status:not(:empty) {
+  position: absolute;
+  width: 100%;
+  z-index: 10003;
+  color: var(--kt-text-strong);
+  background: var(--color-dark-background);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-dark-border);
+}
+
+body.is-mobile-mode .drawer-top-actions button.drawer-search {
+  min-height: 44px;
+  justify-content: center;
+  color: var(--kt-text-strong);
+  font-size: 14px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+
+body.is-mobile-mode .drawer-search + .drawer-search {
+  margin-left: 0;
+}
+
+/* Keep the command list scrollable above the keyboard, with space to dismiss it by tapping the overlay. */
+body.is-mobile-mode .command-palette-overlay {
+  padding-top: calc(var(--mobile-visible-top, 0px) + 8px);
+}
+
+body.is-mobile-mode .command-palette-container {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--mobile-visible-bottom, 100dvh) - var(--mobile-visible-top, 0px) - 16px);
+}
+
+body.is-mobile-mode .command-palette-input {
+  flex-shrink: 0;
+}
+
+body.is-mobile-mode .command-palette-footer {
+  display: none;
+}

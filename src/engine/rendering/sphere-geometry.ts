@@ -77,7 +77,7 @@ export class SphereGeometry extends BufferGeometry {
   // Add these properties for sorting
   private vertices_: Float32Array;
   private indices_: Uint16Array | Uint32Array;
-  private sortedIndices: number[] = [];
+  private sortedIndices?: number[];
   private readonly NUM_BUCKETS = 16; // Adjust for performance vs quality
 
   /**
@@ -234,7 +234,12 @@ export class SphereGeometry extends BufferGeometry {
    * Calculate the vertex draw order for the sphere
    */
   private calculateVertIndicies_() {
-    const index = [] as number[];
+    // The GPU and face sorter use the same immutable topology. Only materialize
+    // a separate JS ordering if a caller actually requests or sorts it.
+    const vertexCount = (this.widthSegments + 1) * (this.heightSegments + 1);
+    const IndexArray = vertexCount > 65536 ? Uint32Array : Uint16Array;
+    const index = new IndexArray(this.widthSegments * this.heightSegments * 6);
+    let offset = 0;
 
     for (let heightSegment = 0; heightSegment < this.heightSegments; heightSegment++) {
       for (let widthSegment = 0; widthSegment < this.widthSegments; widthSegment++) {
@@ -243,22 +248,17 @@ export class SphereGeometry extends BufferGeometry {
         const tlVert = (heightSegment + 1) * (this.widthSegments + 1) + widthSegment;
         const trVert = tlVert + 1;
 
-        index.push(blVert);
-        index.push(brVert);
-        index.push(tlVert);
+        index[offset++] = blVert;
+        index[offset++] = brVert;
+        index[offset++] = tlVert;
 
-        index.push(tlVert);
-        index.push(trVert);
-        index.push(brVert);
+        index[offset++] = tlVert;
+        index[offset++] = trVert;
+        index[offset++] = brVert;
       }
     }
 
-    // Store indices for sorting — use 32-bit when vertex count exceeds Uint16 range
-    const maxIndex = (this.heightSegments + 1) * (this.widthSegments + 1) - 1;
-
-    this.indices_ = maxIndex > 65535 ? new Uint32Array(index) : new Uint16Array(index);
-    this.sortedIndices = [...index]; // Initialize sorted indices
-
+    this.indices_ = index;
     this.setIndex(this.gl, index);
   }
 
@@ -338,13 +338,15 @@ export class SphereGeometry extends BufferGeometry {
      * Assuming you have a method to update the index buffer
      * This depends on your BufferGeometry implementation
      */
-    this.setIndex(this.gl, this.sortedIndices);
+    this.setIndex(this.gl, this.getSortedIndices());
   }
 
   /**
    * Get the sorted indices for external use
    */
   getSortedIndices(): number[] {
+    this.sortedIndices ??= Array.from(this.indices_);
+
     return this.sortedIndices;
   }
 

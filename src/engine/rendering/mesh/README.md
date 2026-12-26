@@ -62,6 +62,10 @@ The GLB's PBR materials distinguish exposed alloy, off-white painted panels, dar
 and solar cells. It has 24 surface groups and 18 embedded textures (14 KTX2, 4 PNG).
 These are reference-informed illustrative details, not a dated flight configuration.
 
+Tiangong follows the same rule: `tiangong.glb` (104,604 triangles) in the Pro repo, and `public/meshes/tiangong.obj`
+and `tiangong.mtl` (17,358 triangles) here. One generator in the private `space-toys` repo writes both. It shows the
+station with two Shenzhou and one Tianzhou docked.
+
 Earth-pointing payloads use a geocentric local orbital frame. Author the Earth-facing deck on
 local -Y, zenith on +Y, and forward on -Z (velocity projected onto the local horizontal).
 Verify the deck normal against the vector from the satellite to Earth's center with manual

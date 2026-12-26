@@ -148,7 +148,8 @@ export interface OrbitCruncherOtherObject {
 }
 
 export interface OrbitCruncherSatelliteObject {
-  satrec: SatelliteRecord;
+  /** Constructed the first time this line is drawn. A rejected TLE is cached as null. */
+  satrec?: SatelliteRecord | null;
   tle1: string;
   tle2: string;
 }

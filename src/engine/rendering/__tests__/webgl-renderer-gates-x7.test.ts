@@ -11,7 +11,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setContainerRoot } from '@engine/core/host';
 import { bindFreshEngineSettings } from '@test/environment/bind-engine-settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Internals = any;
@@ -258,7 +258,13 @@ describe('WebGLRenderer gates x7', () => {
       vi.resetModules();
     });
 
-    it('requests a webgl2 context with the expected options in a browser', async () => {
+    it.each([false, true])('requests a webgl2 context with the expected options for mobile mode %s', async (mobile) => {
+      const previous = globalThis.settingsManager.isMobileModeEnabled;
+
+      onTestFinished(() => {
+        globalThis.settingsManager.isMobileModeEnabled = previous;
+      });
+      globalThis.settingsManager.isMobileModeEnabled = mobile;
       document.body.innerHTML = '<canvas id="keeptrack-canvas"></canvas>';
       const canvas = document.getElementById('keeptrack-canvas') as HTMLCanvasElement;
       const getContext = vi.spyOn(canvas, 'getContext').mockReturnValue(global.mocks.glMock as never);
@@ -269,7 +275,7 @@ describe('WebGLRenderer gates x7', () => {
       const gl = await fresh.glInit();
 
       expect(gl).toBe(global.mocks.glMock);
-      expect(getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ alpha: false, antialias: true, stencil: false, powerPreference: 'high-performance' }));
+      expect(getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ alpha: false, antialias: !mobile, stencil: false, powerPreference: 'high-performance' }));
       expect(fatalSpy).not.toHaveBeenCalled();
     });
 

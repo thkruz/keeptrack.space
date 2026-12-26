@@ -311,7 +311,8 @@ export class WebGLRenderer {
           alpha: false,
           premultipliedAlpha: false,
           desynchronized: false, // Setting to true causes flickering on mobile devices
-          antialias: true,
+          // Avoid a multisampled back buffer and its per-frame resolve on phones.
+          antialias: !settingsManager.isMobileModeEnabled,
           powerPreference: 'high-performance',
           // Screenshot/ScreenRecorder need post-frame canvas reads; profiles without
           // them (e.g. the companion embed) set false to skip the per-frame copy.

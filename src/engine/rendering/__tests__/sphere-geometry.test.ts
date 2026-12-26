@@ -22,6 +22,18 @@ const makeGl = () =>
 
 type Params = ConstructorParameters<typeof SphereGeometry>[1];
 
+it.each([80, 256])('uploads the retained topology directly for %i segments and defers the sortable copy', (segments) => {
+  const gl = makeGl();
+  const geometry = new SphereGeometry(gl, { radius: 1, widthSegments: segments, heightSegments: segments });
+  const internal = geometry as unknown as { indices_: Uint16Array | Uint32Array; sortedIndices?: number[] };
+
+  expect(vi.mocked(gl.bufferData).mock.calls.at(-1)?.[1]).toBe(internal.indices_);
+  expect(geometry.indexType).toBe(segments === 256 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT);
+  expect(internal.sortedIndices).toBeUndefined();
+  expect(geometry.getSortedIndices()).toHaveLength(segments * segments * 6);
+  expect(geometry.getSortedIndices()).toBe(internal.sortedIndices);
+});
+
 const capture = (params: Params) => {
   const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
   const geometry = new SphereGeometry(makeGl(), params);

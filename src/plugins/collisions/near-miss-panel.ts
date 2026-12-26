@@ -154,6 +154,16 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     draw();
   }
 
+  const active = () => settingsManager.offlineMode || daily || !get('close').hidden;
+  const remoteActive = () => daily && get('close').hidden && !settingsManager.offlineMode;
+
+  function syncControls() {
+    get('refresh').hidden = settingsManager.offlineMode;
+    get('compact').hidden = !openCompact || !remoteActive();
+    root.parentElement?.classList.toggle('kt-near-active', active());
+    get('refresh').querySelector('span')!.textContent = daily ? t7e('plugins.Collisions.toolbar.refresh') : labels('title');
+  }
+
   function clear() {
     revision++;
     data = undefined;
@@ -162,17 +172,16 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     get('results').replaceChildren();
     get('error').hidden = true;
     get('close').hidden = true;
-    root.parentElement?.classList.remove('kt-near-active');
+    syncControls();
   }
 
   async function load(read: () => Promise<Blob>, remote = false) {
     clear();
     const current = revision;
 
-    root.parentElement?.classList.add('kt-near-active');
     get('close').hidden = remote;
     get('loading').hidden = false;
-    get('compact').hidden = !remote || !openCompact;
+    syncControls();
     try {
       const blob = await read();
 
@@ -186,7 +195,7 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
       }
       const screen = parseScreen(JSON.parse(text));
 
-      if (remote && (screen.source !== 'spacetrack-gp' || !screen.events.length || Date.now() - Date.parse(screen.cutoff) > 48 * 3600000)) {
+      if (remote && (screen.source !== 'spacetrack-gp' || Date.now() - Date.parse(screen.cutoff) > 48 * 3600000)) {
         throw new Error('Missing or outdated GP screen');
       }
       loadedAt = Date.now();
@@ -245,11 +254,13 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
   });
 
   const refresh = () => {
+    if (settingsManager.offlineMode) {
+      return undefined;
+    }
     daily = true;
-    get('refresh').querySelector('span')!.textContent = t7e('plugins.Collisions.toolbar.refresh');
 
     return load(async () => {
-      const response = await apiFetch(approachUrl('latest'), { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+      const response = await apiFetch(approachUrl('latest'), { cache: 'no-store', credentials: 'omit', redirect: 'error' }, { warnOnUnauthorized: false });
 
       if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) {
         throw new Error('Screening download failed');
@@ -260,40 +271,37 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
   };
 
   get('close').addEventListener('click', () => {
-    if (daily) {
+    if (daily && !settingsManager.offlineMode) {
       refresh();
     } else {
       clear();
     }
   });
   get('compact').addEventListener('click', () => {
-    clear();
+    if (!remoteActive()) {
+      return;
+    }
     daily = false;
-    get('compact').hidden = true;
-    get('refresh').querySelector('span')!.textContent = labels('title');
+    clear();
     openCompact?.();
   });
   get('refresh').addEventListener('click', refresh);
-  get('refresh').hidden = false;
-  if (hosted) {
-    root.parentElement?.classList.add('kt-near-active');
-  } else {
-    get('refresh').querySelector('span')!.textContent = labels('title');
-  }
-
-  const remoteActive = () => daily && get('close').hidden && get('loading').hidden;
+  syncControls();
 
   return {
-    active: () => daily || !get('close').hidden,
+    active,
     onLogin: () => {
       if (remoteActive() && !data) {
         refresh();
       }
     },
     onOpen: () => {
-      if (remoteActive() && (!data || Date.now() - loadedAt > 3600000)) {
-        refresh();
+      syncControls();
+      if (remoteActive() && get('loading').hidden && (!data || Date.now() - loadedAt > 3600000)) {
+        return refresh();
       }
+
+      return undefined;
     },
   };
 }

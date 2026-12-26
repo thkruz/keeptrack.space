@@ -1,3 +1,4 @@
+import { setTestSettings } from '@keeptrack/plugin-api/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindScreen, screenSection } from '../near-miss-panel';
 
@@ -30,6 +31,7 @@ const blob = (content: unknown) => ({ size: 1024, text: () => Promise.resolve(JS
 
 describe('Close approaches panel', () => {
   afterEach(() => {
+    setTestSettings({ offlineMode: false });
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -77,6 +79,68 @@ describe('Close approaches panel', () => {
     await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
     expect(panel.active()).toBe(true);
     expect(network).toHaveBeenCalledExactlyOnceWith('https://api.keeptrack.space/v4/close-approaches/latest', expect.objectContaining({ redirect: 'error' }));
+  });
+
+  it.each([true, false])('keeps files usable without contacting the API offline (daily=%s)', async (daily) => {
+    setTestSettings({ offlineMode: true });
+    const network = vi.fn();
+
+    vi.stubGlobal('fetch', network);
+    const { panel, query, parent } = setup(daily);
+
+    panel.onOpen();
+    panel.onLogin();
+    query('#kt-near-refresh').click();
+    expect(network).not.toHaveBeenCalled();
+    expect(query('#kt-near-refresh').hidden).toBe(true);
+    const input = query('#kt-near-file');
+
+    Object.defineProperty(input, 'files', { value: [blob(file)], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
+    query('#kt-near-close').click();
+    expect(query('#kt-near-view').hidden).toBe(true);
+    expect(parent.classList.contains('kt-near-active')).toBe(true);
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('supersedes a pending request on login and ignores a late unauthorized response', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const network = vi
+      .fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) });
+
+    vi.stubGlobal('fetch', network);
+    const { panel, query } = setup(true);
+
+    const firstRequest = panel.onOpen();
+
+    panel.onLogin();
+    expect(network).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
+    finish(new Response(null, { status: 401 }));
+    await firstRequest;
+    expect(query('#kt-near-error').hidden).toBe(true);
+    expect(query('#kt-near-view').hidden).toBe(false);
+    expect(query('.kt-near-pass')).toBeTruthy();
+  });
+
+  it('shows a zero count for a valid, fresh GP screen with no encounters', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
+    const empty = { ...file, events: [], objects: [] };
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(empty)) }));
+    const { panel, query } = setup(true);
+
+    panel.onOpen();
+    await vi.waitFor(() => expect(query('#kt-near-loading').hidden).toBe(true));
+    expect(query('#kt-near-error').hidden).toBe(true);
+    expect(query('#kt-near-count').textContent).toBe('0');
   });
 
   it('discards late files and oversized input without replacing the selected list or contacting a server', async () => {

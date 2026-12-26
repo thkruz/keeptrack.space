@@ -256,7 +256,7 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private fetchCollisionData_(): void {
-    if (this.isFetching_ || (this.screen_?.active() ?? this.usesHostedScreen_())) {
+    if (settingsManager.offlineMode || this.isFetching_ || (this.screen_?.active() ?? this.usesHostedScreen_())) {
       return;
     }
     this.isFetching_ = true;

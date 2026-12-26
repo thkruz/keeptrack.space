@@ -32,9 +32,9 @@ const moonSpec = (air?: PlanetAtmosphereSettings): PlanetMoonSpec => ({
 describe('PlanetAtmosphere', () => {
   it('stands where its body stands, also for a moon that places itself', () => {
     const worldMatrix = mat4.fromTranslation(mat4.create(), [1, 2, 3]);
-    const body = { worldMatrix: null as mat4 | null };
-    const air = new PlanetAtmosphere(body as CelestialBody, AIR);
-    const gl = { uniformMatrix4fv: vi.fn() };
+    const body = { worldMatrix: null as mat4 | null, worldOffset: [-7, -8, -9] };
+    const air = new PlanetAtmosphere(body as unknown as CelestialBody, AIR);
+    const gl = { uniformMatrix4fv: vi.fn(), uniform3fv: vi.fn() };
     const names = new Proxy({}, { get: (_target, name) => name });
 
     // Any other call on the graphics context does nothing.
@@ -47,6 +47,8 @@ describe('PlanetAtmosphere', () => {
     body.worldMatrix = worldMatrix;
     air.draw(vec3.fromValues(1, 0, 0));
     expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('modelViewMatrix', false, worldMatrix);
+    // A selected satellite moves the body in the view; its air must move with it.
+    expect(gl.uniform3fv).toHaveBeenCalledWith('worldOffset', [-7, -8, -9]);
   });
 
   it('uses every uniform that it sets, or the mesh does not load on plain WebGL', () => {

@@ -145,7 +145,7 @@ export class PlanetAtmosphere {
     gl.uniformMatrix4fv(uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
     gl.uniform3fv(uniforms.cameraPosition, ServiceLocator.getMainCamera().getForwardVector());
     gl.uniform1f(uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    gl.uniform3fv(uniforms.worldOffset, [0, 0, 0]);
+    gl.uniform3fv(uniforms.worldOffset, this.planet_.worldOffset);
     gl.uniform3fv(uniforms.sunPos, sunPosition);
     gl.uniform3fv(uniforms.uPole, [worldMatrix[8], worldMatrix[9], worldMatrix[10]]);
     gl.uniform1f(uniforms.uRadius, equatorialRadiusKm);

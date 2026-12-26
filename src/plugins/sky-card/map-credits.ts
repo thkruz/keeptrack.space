@@ -2,7 +2,7 @@ import type { SkyCardCredit } from './sky-card';
 
 export interface BodyMap {
   /** Key of a remark on what the map does and does not show. */
-  noteKey?: 'mapEnhancedColor' | 'mapUnseenSouth' | 'mapTitan';
+  noteKey?: 'mapUnseenSouth' | 'mapTitan';
   credits: readonly SkyCardCredit[];
 }
 
@@ -23,10 +23,7 @@ const dawn = (page: string): SkyCardCredit => ({
 
 /** Who made the maps that the bodies are drawn with. Titan's have a license that requires this. */
 export const BODY_MAPS: Readonly<Record<string, BodyMap | undefined>> = {
-  Mercury: {
-    noteKey: 'mapEnhancedColor',
-    credits: [{ text: 'MESSENGER Team / Arizona State University / USGS', url: `${USGS}mercury_messenger_mdis_global_color_mosaic_665m`, ...PUBLIC_DOMAIN }],
-  },
+  Mercury: { credits: [{ text: 'MESSENGER Team / Arizona State University / USGS', url: `${USGS}mercury_messenger_mdis_global_color_mosaic_665m`, ...PUBLIC_DOMAIN }] },
   Moon: { credits: [{ text: "NASA's Scientific Visualization Studio, LROC, LOLA", url: 'https://science.nasa.gov/svs/cgi-moon-kit/', ...PUBLIC_DOMAIN }] },
   Mars: { credits: [{ text: 'NASA Ames / USGS, Viking and MOLA', url: `${USGS}mars_viking_colorized_global_mosaic_232m`, ...PUBLIC_DOMAIN }] },
   Phobos: { credits: [{ text: 'NASA / USGS, Viking; ESA / DLR / FU Berlin, Mars Express', url: `${USGS}phobos_viking_global_mosaic_5m`, ...PUBLIC_DOMAIN }] },

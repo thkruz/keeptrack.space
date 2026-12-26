@@ -40,9 +40,12 @@ export class Mercury extends CelestialBody {
   eci: TemeVec3;
   textureQuality: MercuryTextureQuality = MercuryTextureQuality.POTATO;
 
-  /** MESSENGER enhanced color: it shows differences between rocks that the eye would not see. */
+  /** Mercury is almost gray. Its albedo in blue, green and red is 0.105, 0.142 and 0.158 (Mallama et al. 2017, table 7), here for display. */
+  tintColor: [number, number, number] = [1.05, 1, 0.87];
+
+  /** MESSENGER pictures in gray: their own color is false. */
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/mercury-mdis${this.textureQuality}.webp`;
+    return `${settingsManager.installDirectory}textures/mercury-gray${this.textureQuality}.webp`;
   }
 
   protected get canStreamMap_(): boolean {
@@ -57,7 +60,7 @@ export class Mercury extends CelestialBody {
   protected readonly reliefHeightKm_ = 0.5;
 
   protected getBumpTexturePath_(): string {
-    return `${settingsManager.installDirectory}textures/mercury-mdis-slopes.webp`;
+    return `${settingsManager.installDirectory}textures/mercury-gray-slopes.webp`;
   }
 
   getName(): SolarBody {

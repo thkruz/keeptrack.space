@@ -3,10 +3,11 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
+import { RADIUS_OF_EARTH, RADIUS_OF_SUN } from '@app/engine/utils/constants';
 import { Milliseconds } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
+import type { FlightObstacle } from '../camera/camera-transition';
 import { CameraType } from '../camera/camera-type';
 import { Engine } from '../engine';
 import { EventBus } from '../events/event-bus';
@@ -28,7 +29,7 @@ import { Mercury } from '../rendering/draw-manager/celestial-bodies/mercury';
 import { Moon } from '../rendering/draw-manager/celestial-bodies/moon';
 import { Neptune } from '../rendering/draw-manager/celestial-bodies/neptune';
 import { Orcus } from '../rendering/draw-manager/celestial-bodies/orcus';
-import { systemCompanionsOf } from '../rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { parentPlanetOf, systemCompanionsOf } from '../rendering/draw-manager/celestial-bodies/planet-moon-systems';
 import { Pluto } from '../rendering/draw-manager/celestial-bodies/pluto';
 import { Quaoar } from '../rendering/draw-manager/celestial-bodies/quaoar';
 import { Saturn } from '../rendering/draw-manager/celestial-bodies/saturn';
@@ -165,6 +166,9 @@ export class Scene {
 
   /** worldShift before any override is applied; used to re-resolve worldShift per camera pass. */
   private worldShiftBase_: [number, number, number] = [0, 0, 0];
+  /** The body a flight has just left, while this frame is still centered on it. */
+  private heldBody_: string | null = null;
+  private isHeldOnPreviousBody_ = false;
 
   /**
    * Scene-wide override for worldShift (e.g. offscreen captures that own the whole canvas).
@@ -294,18 +298,90 @@ export class Scene {
     }
 
     this.updateWorldShiftBase_();
+    this.followLeftBody_(simulationTime);
     this.applyWorldShiftForCamera(ServiceLocator.getMainCamera());
+  }
+
+  /** A flight starts from a body that keeps moving: Mars moves tens of km a second as seen from Earth. */
+  private followLeftBody_(simulationTime?: Date): void {
+    const transition = ServiceLocator.getMainCamera()?.transition;
+    const left = transition?.leftBody ? this.getBodyById(transition.leftBody as SolarBody) : null;
+
+    if (!left) {
+      return;
+    }
+    if (simulationTime && left instanceof CelestialBody) {
+      left.updatePosition(simulationTime);
+    }
+    transition.followLeftBody(this.eciOf_(transition.leftBody as SolarBody));
+  }
+
+  /** Position from the center of the Earth, km. The `position` of the Sun and the Earth is where they are drawn instead. */
+  private eciOf_(body: SolarBody): ArrayLike<number> {
+    if (body === SolarBody.Sun) {
+      return [this.sun.eci.x, this.sun.eci.y, this.sun.eci.z];
+    }
+
+    return body === SolarBody.Earth ? [0, 0, 0] : (this.getBodyById(body)?.position ?? [0, 0, 0]);
+  }
+
+  /** The large bodies a flight from `left` to the center body could meet on its way: the Sun, and the planet of a moon. */
+  getFlightObstacles(left: string): FlightObstacle[] {
+    const ends = [left as SolarBody, settingsManager.centerBody];
+    const planets = ends.map((body) => (body === SolarBody.Moon ? SolarBody.Earth : parentPlanetOf(body)));
+
+    return [...new Set([SolarBody.Sun, ...planets])]
+      .filter((body): body is SolarBody => body !== null && !ends.includes(body))
+      .map((body) => ({ position: this.eciOf_(body), radius: this.radiusOf_(body) }));
+  }
+
+  private radiusOf_(body: SolarBody): number {
+    if (body === SolarBody.Sun) {
+      return RADIUS_OF_SUN;
+    }
+    if (body === SolarBody.Earth) {
+      return RADIUS_OF_EARTH;
+    }
+
+    return (this.getBodyById(body) as CelestialBody | null)?.RADIUS ?? 0;
   }
 
   /**
    * Re-resolves the effective worldShift for the camera about to render.
    * Scene-wide overrides (offscreen captures) win, then the camera's own
-   * override (2D modes), then the computed base value.
+   * override (2D modes), then the body a flight has just left (see
+   * CameraTransition.heldWorldShift), then the computed base value.
    */
   applyWorldShiftForCamera(camera: Camera | null): void {
     const override = this.worldShiftOverride ?? camera?.worldShiftOverride ?? null;
+    const held = override ? null : (camera?.transition?.heldWorldShift ?? null);
 
-    this.worldShift = override ? [...override] : [...this.worldShiftBase_];
+    this.isHeldOnPreviousBody_ = held !== null;
+    this.heldBody_ = held && camera ? camera.transition.heldBody : null;
+    this.worldShift = [...(override ?? held ?? this.worldShiftBase_)];
+  }
+
+  /**
+   * Whether this frame is drawn with the body at the origin. False for the center body while a flight to it is still
+   * near the body it left, so a body must ask this before it skips its own offset.
+   */
+  isCenteredOn(body: string): boolean {
+    return settingsManager.centerBody === body && !this.isHeldOnPreviousBody_;
+  }
+
+  /** Whether this frame is drawn around the body a flight has just left. */
+  get isHeldOnPreviousBody(): boolean {
+    return this.isHeldOnPreviousBody_;
+  }
+
+  /** The spacecraft this frame is centered on, which is drawn as a model instead of a globe. */
+  get centeredProbe(): DeepSpaceSatellite | null {
+    return this.deepSpaceSatellites?.[this.heldBody_ ?? settingsManager.centerBody] ?? null;
+  }
+
+  /** The world shift that centers the scene on the center body, whatever a camera overrides it with. */
+  get worldShiftBase(): readonly [number, number, number] {
+    return this.worldShiftBase_;
   }
 
   /**
@@ -733,20 +809,35 @@ export class Scene {
     if (settingsManager.isDisablePlanets) {
       return;
     }
-    if (settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Sun) {
-      profiler.beginGpu(GpuStage.planets);
-      this.getBodyById(settingsManager.centerBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
+    const bodies = new Set<string>([settingsManager.centerBody]);
 
-      /*
-       * Only the center body is drawn as a mesh; everything else is a dot. That leaves
-       * a planet's system looking empty from the inside, so its members draw each other
-       * the way Earth and the Moon already do below.
-       */
-      for (const companion of systemCompanionsOf(settingsManager.centerBody)) {
-        this.getBodyById(companion)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
-      }
-      profiler.endGpu(GpuStage.planets);
+    if (this.heldBody_) {
+      // A flight has just left this one, so it still fills the view.
+      bodies.add(this.heldBody_);
     }
+    // Earth has its own pass below, and the Sun its own above.
+    bodies.delete(SolarBody.Earth);
+    bodies.delete(SolarBody.Sun);
+
+    /*
+     * Only these bodies are drawn as a mesh; everything else is a dot. That leaves
+     * a planet's system looking empty from the inside, so its members draw each other
+     * the way Earth and the Moon already do below. In one set, because two moons of the
+     * same planet have the same companions.
+     */
+    for (const body of [...bodies]) {
+      for (const companion of systemCompanionsOf(body as SolarBody)) {
+        bodies.add(companion);
+      }
+    }
+    if (bodies.size === 0) {
+      return;
+    }
+    profiler.beginGpu(GpuStage.planets);
+    for (const body of bodies) {
+      this.getBodyById(body as SolarBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
+    }
+    profiler.endGpu(GpuStage.planets);
   }
 
   private drawEarthAndMoonBackground_(renderer: WebGLRenderer, camera: Camera): void {
@@ -994,7 +1085,7 @@ export class Scene {
 
   private isSatelliteModelWanted_(camera: Camera): boolean {
     const hasSatSelected = FocusTarget.getInstance().primaryId > -1;
-    const hasDeepSpaceSatCentered = !!this.deepSpaceSatellites?.[settingsManager.centerBody];
+    const hasDeepSpaceSatCentered = !!this.centeredProbe;
 
     if (!(hasSatSelected || hasDeepSpaceSatCentered) || EventBus.getInstance().methods.shouldSkipSatelliteModels()) {
       return false;

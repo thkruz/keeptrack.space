@@ -22,6 +22,36 @@ describe('Camera gates W7', () => {
     vi.restoreAllMocks();
   });
 
+  describe('a frame still placed around the body a flight has left', () => {
+    const held = { transition: { heldWorldShift: [100, 200, 300], heldBody: 'Earth' } } as never;
+    const drawn = () => {
+      camera.cameraType = CameraType.FIXED_TO_EARTH;
+      camera.draw(null);
+
+      return Array.from(camera.matrixWorldInverse);
+    };
+
+    it('shows a view without a flight of its own (the other pane) the same picture as before', () => {
+      const scene = ServiceLocator.getScene();
+
+      scene.setWorldShiftBase([10, 20, 30]);
+      const usual = drawn();
+
+      scene.applyWorldShiftForCamera(held);
+      const moved = drawn();
+
+      // A point on the new center body: at the origin of the usual frame, at held - base in this one.
+      const [x, y, z] = vec3.transformMat4(vec3.create(), [90, 180, 270], moved as never);
+
+      expect(x).toBeCloseTo(usual[12], 2);
+      expect(y).toBeCloseTo(usual[13], 2);
+      expect(z).toBeCloseTo(usual[14], 2);
+      expect(moved[13]).not.toBeCloseTo(usual[13], 0);
+      scene.applyWorldShiftForCamera(null);
+      scene.setWorldShiftBase([0, 0, 0]);
+    });
+  });
+
   describe('resetRotation', () => {
     it('resets pan and local rotation for an orbit camera', () => {
       camera.cameraType = CameraType.FIXED_TO_EARTH;

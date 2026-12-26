@@ -185,8 +185,13 @@ export class MeshRenderer {
     // centered body (nothing is selected), so use the camera's real distance
     // from the center body there - same 25 km reveal as any other satellite.
     const camera = ServiceLocator.getMainCamera();
-    const isDeepSpaceSatCentered = Boolean(ServiceLocator.getScene().deepSpaceSatellites?.[settingsManager.centerBody]);
-    const distToMesh = isDeepSpaceSatCentered ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
+    const scene = ServiceLocator.getScene();
+    let distToMesh = scene.centeredProbe ? camera.calcDistanceBasedOnZoom() : camera.state.camDistBuffer;
+
+    if (scene.centeredProbe && scene.isHeldOnPreviousBody) {
+      // A flight is leaving the probe: the zoom is already that of the destination, but the probe is still the origin.
+      distToMesh = Math.hypot(camera.matrixWorldInverse[12], camera.matrixWorldInverse[13], camera.matrixWorldInverse[14]) as typeof distToMesh;
+    }
 
     return distToMesh >= settingsManager.nearZoomLevel;
   }

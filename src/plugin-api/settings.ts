@@ -530,7 +530,8 @@ const integerAtLeast =
 const RULES: Partial<Record<SettingsKey, Validator>> = {
   satLabelMode: enumOf(Object.values(SatLabelMode)),
   theme: enumOf(UI_THEME_IDS),
-  centerBody: enumOf(Object.values(SolarBody)),
+  // The camera can also center on a spacecraft, which is named by its key in the scene ("Voyager 1").
+  centerBody: (v, next) => (Object.hasOwn(ServiceLocator.getScene()?.deepSpaceSatellites ?? {}, String(v)) ? null : enumOf(Object.values(SolarBody))(v, next)),
   isDrawAtmosphere: enumOf(Object.values(AtmosphereSettings).filter((v) => typeof v === 'number')),
   graphicsQuality: enumOf(['low', 'medium', 'high', 'ultra']),
   searchLimit: integerAtLeast(1),

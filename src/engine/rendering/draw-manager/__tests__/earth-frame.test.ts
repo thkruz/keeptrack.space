@@ -64,7 +64,7 @@ describe('Earth.update', () => {
     camera = { getCamPosEarthCentered: () => [WGS84_A_KM + 1000, 0, 0], cameraType: 0 };
     vi.spyOn(ServiceLocator, 'getTimeManager').mockImplementation(() => ({ gmst, simulationTimeObj: new Date(Date.UTC(2025, 5, 21, 12)) }) as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation(() => camera as never);
-    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [10, 20, 30] } as never);
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [10, 20, 30], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
     FocusTarget.getInstance().reset();
     settingsManager.centerBody = SolarBody.Earth;
     settingsManager.cloudEvolutionStrength = 0;

@@ -91,12 +91,15 @@ describe('license wiring', () => {
     });
 
     await expect(prepared.resolveLicense()).rejects.toThrow('apply step failed');
+    // install() polls until the engine is ready, which never happens here: a real timer would outlive the test page.
+    vi.useFakeTimers();
     const api = prepared.install();
 
     try {
       expect(api.getLicense()).toEqual({ state: 'invalid', edition: 'open' });
     } finally {
       delete (window as { keepTrackEmbed?: unknown }).keepTrackEmbed;
+      vi.useRealTimers();
     }
   });
 

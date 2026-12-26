@@ -418,7 +418,7 @@ export abstract class CelestialBody {
     this.updatePosition(simTime);
     this.updateOrbitPathForProximity_();
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
-    if (settingsManager.centerBody !== this.getName()) {
+    if (!Scene.getInstance().isCenteredOn(this.getName())) {
       const worldShift = Scene.getInstance().worldShift;
 
       /*

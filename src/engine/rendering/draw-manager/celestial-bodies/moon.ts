@@ -87,7 +87,7 @@ export class Moon extends CelestialBody {
     this.updatePosition(simTime);
     this.rotation = nearSideRotation(this.position);
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
-    if (settingsManager.centerBody !== this.getName() || FocusTarget.getInstance().primaryId !== -1) {
+    if (!Scene.getInstance().isCenteredOn(this.getName()) || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
       // Summed in doubles before the single translate, for the reason CelestialBody.update explains.

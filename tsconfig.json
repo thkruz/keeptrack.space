@@ -44,6 +44,7 @@
     "src/plugins-pro/docs/**/*",
     "src/engine/ootk/examples/**/*",
     "src/engine/ootk/scripts/**/*",
+    "src/engine/ootk/reports/mutation/**/*",
     "src/engine/ootk/src/**/__tests__/**/*"
   ],
   "filesGlob": [

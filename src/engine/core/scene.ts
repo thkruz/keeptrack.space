@@ -991,6 +991,9 @@ export class Scene {
     }
 
     this.drawEarthOpaque_(renderer, camera);
+    profiler.beginGpu(GpuStage.scenery);
+    EventBus.getInstance().emit(EventBusEvent.drawSceneryModels);
+    profiler.endGpu(GpuStage.scenery);
 
     const isModelInScenery = this.isModelInScenery_;
 

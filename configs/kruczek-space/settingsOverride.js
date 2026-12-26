@@ -24,6 +24,10 @@
 const settingsOverride = {
   plugins: {
     KruczekSpacePlugin: { enabled: true },
+    // KeepTrack Pro graphics. A localhost page asks a local tile server unless the hosted one is named here.
+    EarthAtmosphere: { enabled: true, hq: { cloudTilesUrl: 'https://tiles.keeptrack.space/clouds/8k-d0564415b618/' } },
+    TiledEarth: { enabled: true, baseUrl: 'https://tiles.keeptrack.space/v1/' },
+    GraphicsSettingsPlugin: { enabled: true },
   },
   isStrictPluginList: true,
   noCatalogOnLoad: true,
@@ -36,6 +40,8 @@ const settingsOverride = {
   isDrawMilkyWay: true,
   // The aurora has no daylight or ground check: from the pad it shows as a green beam on the northern horizon.
   isDrawAurora: false,
+  // The eye of the game is on a sunlit rocket. Adapting to the black sky behind it makes the rocket glow.
+  autoExposure: false,
   isAutoStart: true,
   // Where Craftworks may be opened from and talk to the game; the first one is opened. The localhost ones only count
   // when the game runs on localhost. Craftworks has no public address yet: add its https one here when it does.

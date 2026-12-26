@@ -9,4 +9,4 @@
  * - MINOR: a new export (or a new optional parameter/field) is added.
  * - PATCH: documentation or a bug fix with no contract change.
  */
-export const PLUGIN_API_VERSION = '2.3.0';
+export const PLUGIN_API_VERSION = '2.4.0';

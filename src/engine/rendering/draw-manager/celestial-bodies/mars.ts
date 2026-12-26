@@ -76,11 +76,6 @@ export class Mars extends CelestialBody {
     `;
   }
 
-  update(simTime: Date): void {
-    super.update(simTime);
-    this.atmosphere_.update(simTime);
-  }
-
   getTexturePath(): string {
     return `${settingsManager.installDirectory}textures/mars-viking${this.textureQuality}.webp`;
   }

@@ -24,8 +24,10 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { KM_PER_AU } from 'astronomy-engine';
+import { vec3 } from 'gl-matrix';
 import { PlanetColors } from './celestial-body';
 import { DwarfPlanet } from './dwarf-planet';
+import { PlanetAtmosphere } from './planet-atmosphere';
 import { plutoChebyshevCoeffs } from './pluto-chebyshev';
 export enum PlutoTextureQuality {
   POTATO = '512',
@@ -46,6 +48,27 @@ export class Pluto extends DwarfPlanet {
   textureQuality: PlutoTextureQuality = PlutoTextureQuality.POTATO;
   protected interpolator_ = new ChebyshevInterpolator(plutoChebyshevCoeffs);
 
+  /**
+   * Thin blue haze, seen by New Horizons up to 200 km above the ground. It throws most light forward, so it is a faint
+   * line in front light and a bright ring with the sun behind Pluto. Scale height and optical depth: Gladstone et al.
+   * 2016 (Science 351, aad8866).
+   */
+  private readonly atmosphere_ = new PlanetAtmosphere(this, {
+    equatorialRadiusKm: this.RADIUS,
+    polarRadiusKm: this.RADIUS,
+    scaleHeightKm: 50,
+    heightExaggeration: 1,
+    verticalOpticalDepth: 0.013,
+    dayColor: [0.5, 0.62, 0.85],
+    twilightColor: [0.45, 0.6, 0.9],
+    forwardScattering: 6,
+  });
+
+  async init(gl: WebGL2RenderingContext): Promise<void> {
+    await super.init(gl);
+    await this.atmosphere_.init(gl);
+  }
+
   getName(): SolarBody {
     return 'Pluto' as SolarBody;
   }
@@ -56,5 +79,12 @@ export class Pluto extends DwarfPlanet {
   useHighestQualityTexture(): void {
     this.textureQuality = PlutoTextureQuality.HIGH;
     this.loadTexture();
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
+    this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 }

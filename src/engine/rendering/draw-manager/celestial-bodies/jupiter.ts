@@ -23,7 +23,10 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
+import { BufferGeometry } from '../../buffer-geometry';
+import { SphereGeometry } from '../../sphere-geometry';
 import { CelestialBody, PlanetColors } from './celestial-body';
+import { PlanetAtmosphere } from './planet-atmosphere';
 
 export enum JupiterTextureQuality {
   POTATO = '512',
@@ -32,6 +35,9 @@ export enum JupiterTextureQuality {
 }
 
 export class Jupiter extends CelestialBody {
+  /** Radii at 1 bar, NASA Jupiter fact sheet. Jupiter spins in ten hours, so it is visibly flattened. */
+  static readonly EQUATORIAL_RADIUS_KM = 71492;
+  static readonly POLAR_RADIUS_KM = 66854;
   readonly RADIUS = 69911;
   protected readonly NUM_HEIGHT_SEGS = 64;
   protected readonly NUM_WIDTH_SEGS = 64;
@@ -41,6 +47,44 @@ export class Jupiter extends CelestialBody {
   eci: TemeVec3;
   color = PlanetColors.JUPITER;
   textureQuality: JupiterTextureQuality = JupiterTextureQuality.POTATO;
+
+  private readonly atmosphere_ = new PlanetAtmosphere(this, {
+    equatorialRadiusKm: Jupiter.EQUATORIAL_RADIUS_KM,
+    polarRadiusKm: Jupiter.POLAR_RADIUS_KM,
+    scaleHeightKm: 27,
+    heightExaggeration: 5,
+    verticalOpticalDepth: 0.04,
+    dayColor: [0.78, 0.74, 0.68],
+    twilightColor: [0.55, 0.45, 0.38],
+  });
+
+  async init(gl: WebGL2RenderingContext): Promise<void> {
+    await super.init(gl);
+    await this.atmosphere_.init(gl);
+  }
+
+  get zoomFloorRadiusKm(): number {
+    return Jupiter.EQUATORIAL_RADIUS_KM;
+  }
+
+  /** Rolls off the white zones so automatic exposure does not burn out their cloud detail. */
+  protected get surfaceGlsl_(): string {
+    return `
+      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
+        float peak = max(lit.r, max(lit.g, lit.b));
+        return lit / (1.0 + 0.4 * peak * peak);
+      }
+    `;
+  }
+
+  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+    return new SphereGeometry(gl, {
+      radius: this.RADIUS,
+      ellipsoid: { a: Jupiter.EQUATORIAL_RADIUS_KM, b: Jupiter.POLAR_RADIUS_KM },
+      widthSegments: 128,
+      heightSegments: this.NUM_HEIGHT_SEGS,
+    });
+  }
 
   getTexturePath(): string {
     return `${settingsManager.installDirectory}textures/jupiter${this.textureQuality}.jpg`;
@@ -53,6 +97,13 @@ export class Jupiter extends CelestialBody {
   useHighestQualityTexture(): void {
     this.textureQuality = JupiterTextureQuality.ULTRA;
     this.loadTexture();
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
+    this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {

@@ -40,6 +40,8 @@ export interface StreamedMap {
   readonly table: WebGLTexture;
   /** Part of a tile's width that repeats its neighbor, on each side. */
   readonly gutter: number;
+  /** Layers from the color of a tile to its slopes; 0 = the tiles have none. */
+  readonly slopeLayer: number;
   /** Once per frame, before the body is drawn. */
   update(view: StreamedMapView): void;
 }
@@ -51,6 +53,8 @@ export type StreamedMapHook = (gl: WebGL2RenderingContext, name: SolarBody) => S
 export const streamedMapSource: { hook: StreamedMapHook | null } = { hook: null };
 
 export const STREAMED_MAP_UNIFORMS = ['uMapTiles', 'uMapTable', 'uMapGutter'] as const;
+/** Also needed by a body that has slopes. */
+export const STREAMED_SLOPE_UNIFORMS = ['uMapSlopeLayer'] as const;
 
 /** Level L has 2^(L+1) columns and 2^L rows of tiles. */
 export const STREAMED_MAP_GLSL = `
@@ -58,24 +62,63 @@ export const STREAMED_MAP_GLSL = `
   uniform sampler2D uMapTable;
   uniform float uMapGutter;
 
-  vec3 surfaceColor(vec2 uv) {
-    vec3 whole = texture(sampler, uv).rgb;
+  // The tile here; alpha is 0 where none is loaded. Slopes are some layers above the color.
+  vec4 tileColor(vec2 uv, float layersUp) {
     vec2 dx = dFdx(uv);
     vec2 dy = dFdy(uv);
     vec2 at = vec2(fract(uv.x), clamp(uv.y, 0.0, 0.999999));
     ivec2 cells = textureSize(uMapTable, 0);
     vec2 tile = floor(texelFetch(uMapTable, min(ivec2(at * vec2(cells)), cells - 1), 0).rg * 255.0 + 0.5);
     if (tile.y == 0.0) {
-      return whole;
+      return vec4(0.0);
     }
     vec2 tiles = vec2(exp2(tile.y + 1.0), exp2(tile.y));
     float inner = 1.0 - 2.0 * uMapGutter;
-    return textureGrad(uMapTiles, vec3(fract(at * tiles) * inner + uMapGutter, tile.x), dx * tiles * inner, dy * tiles * inner).rgb;
+    return vec4(textureGrad(uMapTiles, vec3(fract(at * tiles) * inner + uMapGutter, tile.x + layersUp), dx * tiles * inner, dy * tiles * inner).rgb, 1.0);
+  }
+
+  vec3 surfaceColor(vec2 uv) {
+    vec3 whole = texture(sampler, uv).rgb;
+    vec4 tile = tileColor(uv, 0.0);
+    return mix(whole, tile.rgb, tile.a);
+  }
+`;
+
+const PICTURE_SLOPE = `
+  // Gray picture of slopes (height over distance, -0.5 to 0.5): toward east in the upper half, toward north in the lower.
+  vec2 pictureSlope(vec2 uv) {
+    vec2 east = vec2(uv.x, clamp(uv.y, 0.001, 0.999) * 0.5);
+    return vec2(texture(bumpMap, east).r, texture(bumpMap, east + vec2(0.0, 0.5)).r) - 0.5;
+  }
+`;
+
+/** Slope of the ground (height over distance, toward east and north) from the picture of slopes. */
+export const SLOPE_GLSL = `${PICTURE_SLOPE}
+  vec2 surfaceSlope(vec2 uv) { return pictureSlope(uv); }
+`;
+
+/** The same, in more detail where tiles are loaded. */
+export const STREAMED_SLOPE_GLSL = `${PICTURE_SLOPE}
+  uniform float uMapSlopeLayer;
+
+  // Tiles hold red toward east, green toward north, as sign * sqrt(slope) from 0 to 1; see make_planet_tiles.py.
+  vec2 decodeSlope(vec2 stored) {
+    vec2 root = stored * 2.0 - 1.0;
+    return root * abs(root);
+  }
+
+  vec2 surfaceSlope(vec2 uv) {
+    vec2 whole = pictureSlope(uv);
+    if (uMapSlopeLayer == 0.0) {
+      return whole;
+    }
+    vec4 tile = tileColor(uv, uMapSlopeLayer);
+    return mix(whole, decodeSlope(tile.rg), tile.a);
   }
 `;
 
 /** A one-cell map without tiles. */
-export const createEmptyMap = (gl: WebGL2RenderingContext): Pick<StreamedMap, 'images' | 'table' | 'gutter'> => {
+export const createEmptyMap = (gl: WebGL2RenderingContext): Pick<StreamedMap, 'images' | 'table' | 'gutter' | 'slopeLayer'> => {
   const images = gl.createTexture()!;
   const table = gl.createTexture()!;
 
@@ -89,5 +132,5 @@ export const createEmptyMap = (gl: WebGL2RenderingContext): Pick<StreamedMap, 'i
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.bindTexture(gl.TEXTURE_2D, null);
 
-  return { images, table, gutter: 0 };
+  return { images, table, gutter: 0, slopeLayer: 0 };
 };

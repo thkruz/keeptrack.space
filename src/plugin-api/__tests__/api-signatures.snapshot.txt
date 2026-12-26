@@ -4401,6 +4401,7 @@
 @keeptrack/plugin-api/rendering PLANET_SYSTEM_MOONS :: value Readonly<Partial<Record<SolarBody, ReadonlyArray<SolarBody>>>>
 @keeptrack/plugin-api/rendering PlanetColors :: value Readonly<Record<PlanetColorName, [number, number, number, number]>>
 @keeptrack/plugin-api/rendering PlanetMoonSpec :: interface
+@keeptrack/plugin-api/rendering PlanetMoonSpec.air :: PlanetAtmosphereSettings
 @keeptrack/plugin-api/rendering PlanetMoonSpec.color :: rgbaArray
 @keeptrack/plugin-api/rendering PlanetMoonSpec.highQualityTier :: string
 @keeptrack/plugin-api/rendering PlanetMoonSpec.name :: SolarBody

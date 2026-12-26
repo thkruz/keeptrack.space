@@ -59,6 +59,20 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
   });
 });
 
+describe('Moon relief', () => {
+  it('is lit from real slopes, in the picture and in the tiles', () => {
+    const moon = new Moon();
+    const { frag, vert } = moon['shaders'];
+
+    expect(moon['getBumpTexturePath_']()).toMatch(/slopes/u);
+    expect(frag).toContain('surfaceSlope(v_texcoord) * uReliefScale');
+    expect(frag).toContain('uniform float uMapSlopeLayer;');
+    // Unused uniforms stop the mesh from loading on plain WebGL.
+    expect(frag).not.toContain('uBodyRadius');
+    expect(vert).toContain('out vec3 v_pole;');
+  });
+});
+
 describe('Moon.update', () => {
   afterEach(() => {
     vi.restoreAllMocks();

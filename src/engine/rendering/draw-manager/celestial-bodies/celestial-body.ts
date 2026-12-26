@@ -30,7 +30,17 @@ import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
-import { createEmptyMap, STREAMED_MAP_GLSL, STREAMED_MAP_UNIFORMS, type StreamedMap, type StreamedMapHook, streamedMapSource } from './streamed-map';
+import {
+  createEmptyMap,
+  SLOPE_GLSL,
+  STREAMED_MAP_GLSL,
+  STREAMED_MAP_UNIFORMS,
+  STREAMED_SLOPE_GLSL,
+  STREAMED_SLOPE_UNIFORMS,
+  type StreamedMap,
+  type StreamedMapHook,
+  streamedMapSource,
+} from './streamed-map';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,
@@ -86,6 +96,26 @@ export const PlanetColors = {
   PIONEER11: [1.0, 0.7, 0.55, 0.9] as rgbaArray,
   NEWHORIZONS: [0.7, 1.0, 0.85, 0.9] as rgbaArray,
 } as const;
+
+/** How to draw the air of a body, see `planet-atmosphere.ts`. */
+export interface PlanetAtmosphereSettings {
+  equatorialRadiusKm: number;
+  polarRadiusKm: number;
+  /** Real pressure scale height, km. */
+  scaleHeightKm: number;
+  /** How much taller than life the air is drawn. A real one is about a pixel thick in a full-disk view. */
+  heightExaggeration: number;
+  /** Optical depth looking straight down. Sets how much the air veils the disk and how solid its edge is. */
+  verticalOpticalDepth: number;
+  /** Color of sunlit air. */
+  dayColor: [number, number, number];
+  /** Color of the air along the day-night line. */
+  twilightColor: [number, number, number];
+  /** Color of the thin air past the edge, where little light is lost. Leave out for the day color. */
+  edgeColor?: [number, number, number];
+  /** How much brighter the air is with the sun behind it. 0.6 when left out. */
+  forwardScattering?: number;
+}
 
 export abstract class CelestialBody {
   readonly RADIUS: number;
@@ -144,8 +174,13 @@ export abstract class CelestialBody {
     return null;
   }
 
-  /** Height in km that a bump-map value of 1.0 represents (before exaggeration). */
+  /** Height in km that a bump-map value of 1.0 represents (before exaggeration). With {@link hasSlopeMap_}: a factor for the slopes. */
   protected readonly reliefHeightKm_: number = 0;
+
+  /** True when {@link getBumpTexturePath_} is a picture of slopes made from real heights, not of heights. A getter, like {@link canStreamMap_}. */
+  protected get hasSlopeMap_(): boolean {
+    return false;
+  }
   /** Loaded asynchronously after init; relief shading stays off until it arrives. */
   protected bumpTexture_: WebGLTexture | null = null;
 
@@ -171,11 +206,19 @@ export abstract class CelestialBody {
     return false;
   }
 
+  private get slopeGlsl_(): string {
+    if (!this.hasSlopeMap_) {
+      return '';
+    }
+
+    return this.canStreamMap_ ? STREAMED_SLOPE_GLSL : SLOPE_GLSL;
+  }
+
   private streamedMap_: StreamedMap | null = null;
   /** The hook that made {@link streamedMap_}; another hook, or none, makes it out of date. */
   private streamedMapHook_: StreamedMapHook | null = null;
   /** Stand-ins while there is no streamed map: every sampler of a shader needs a texture. */
-  private emptyMap_: Pick<StreamedMap, 'images' | 'table' | 'gutter'> | null = null;
+  private emptyMap_: Pick<StreamedMap, 'images' | 'table' | 'gutter' | 'slopeLayer'> | null = null;
 
   /** Extra uniforms used by {@link surfaceGlsl_}. */
   protected get surfaceUniforms_(): string[] {
@@ -214,8 +257,13 @@ export abstract class CelestialBody {
           tintColor: null as unknown as WebGLUniformLocation,
           bumpMap: null as unknown as WebGLUniformLocation,
           uReliefScale: null as unknown as WebGLUniformLocation,
-          uBodyRadius: null as unknown as WebGLUniformLocation,
-          ...Object.fromEntries([...this.surfaceUniforms_, ...(this.canStreamMap_ ? STREAMED_MAP_UNIFORMS : [])].map((name) => [name, null as unknown as WebGLUniformLocation])),
+          // Slopes need no distances, and an unused uniform is an error on plain WebGL.
+          ...(this.hasSlopeMap_ ? {} : { uBodyRadius: null as unknown as WebGLUniformLocation }),
+          ...Object.fromEntries(
+            [...this.surfaceUniforms_, ...(this.canStreamMap_ ? STREAMED_MAP_UNIFORMS : []), ...(this.canStreamMap_ && this.hasSlopeMap_ ? STREAMED_SLOPE_UNIFORMS : [])].map(
+              (name) => [name, null as unknown as WebGLUniformLocation]
+            )
+          ),
         },
         map: texture,
         vertexShader: this.shaders.vert,
@@ -423,6 +471,9 @@ export abstract class CelestialBody {
     gl.uniform1i(uniforms.uMapTiles, 3);
     gl.uniform1i(uniforms.uMapTable, 4);
     gl.uniform1f(uniforms.uMapGutter, map.gutter);
+    if (this.hasSlopeMap_) {
+      gl.uniform1f(uniforms.uMapSlopeLayer, map.slopeLayer);
+    }
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {
@@ -467,8 +518,15 @@ export abstract class CelestialBody {
 
       gl.uniform1i(this.mesh.material.uniforms.bumpMap, 1);
       gl.uniform1f(this.mesh.material.uniforms.uReliefScale, reliefScale);
-      gl.uniform1f(this.mesh.material.uniforms.uBodyRadius, this.RADIUS);
+      if (!this.hasSlopeMap_) {
+        gl.uniform1f(this.mesh.material.uniforms.uBodyRadius, this.RADIUS);
+      }
     }
+  }
+
+  /** Place and attitude of this frame, for what is drawn around the body. Null before the first update. */
+  get worldMatrix(): mat4 | null {
+    return this.modelViewMatrix_;
   }
 
   update(simTime: Date) {
@@ -594,19 +652,21 @@ export abstract class CelestialBody {
       uniform vec3 sunPos;
       uniform vec3 tintColor;
       uniform sampler2D bumpMap;
-      // Height (scene km) of a bump value of 1.0 with exaggeration; 0 = no relief.
+      // Height (scene km) of a bump value of 1.0 with exaggeration, or only the exaggeration for slopes; 0 = no relief.
       uniform float uReliefScale;
-      uniform float uBodyRadius;
+      ${this.hasSlopeMap_ ? 'in vec3 v_pole;' : 'uniform float uBodyRadius;'}
       in vec2 v_texcoord;
       in vec3 v_normal;
       in vec3 vVertToCamera;
       out vec4 fragColor;
 
-      ${RELIEF_NORMAL_GLSL}
+      ${this.hasSlopeMap_ ? '' : RELIEF_NORMAL_GLSL}
 
       ${this.surfaceGlsl_}
 
       ${this.canStreamMap_ ? STREAMED_MAP_GLSL : 'vec3 surfaceColor(vec2 uv) { return texture(sampler, uv).rgb; }'}
+
+      ${this.slopeGlsl_}
 
       void main(void) {
         vec3 fragToCamera = normalize(vVertToCamera);
@@ -618,6 +678,14 @@ export abstract class CelestialBody {
         float lightFromBody = max(dot(v_normal, lightDirection), 0.0) * 1.0;
 
         if (uReliefScale > 0.0) {
+          ${
+            this.hasSlopeMap_
+              ? `
+          vec3 smoothN = normalize(v_normal);
+          vec3 east = normalize(cross(v_pole, smoothN) + vec3(1.0e-9));
+          vec2 slope = surfaceSlope(v_texcoord) * uReliefScale;
+          vec3 reliefN = normalize(smoothN - slope.x * east - slope.y * cross(smoothN, east));`
+              : `
           // Bump maps may be non-power-of-two (no mipmaps), so fade relief out
           // as the map is minified instead of letting point samples shimmer.
           vec2 bumpSize = vec2(textureSize(bumpMap, 0));
@@ -627,7 +695,8 @@ export abstract class CelestialBody {
           // the origin, where float32 positions step in ~0.03 km and their screen
           // derivatives turn into row-aligned stripes at close zoom.
           vec3 smoothN = normalize(v_normal);
-          vec3 reliefN = reliefNormal(smoothN, smoothN * uBodyRadius, v_texcoord, bumpMap, uReliefScale * reliefFade);
+          vec3 reliefN = reliefNormal(smoothN, smoothN * uBodyRadius, v_texcoord, bumpMap, uReliefScale * reliefFade);`
+          }
           // Smooth normal still owns the terminator so relief cannot light the night side.
           lightFromBody = max(dot(reliefN, lightDirection), 0.0) * smoothstep(0.0, 0.05, lightFromBody);
         }
@@ -641,12 +710,14 @@ export abstract class CelestialBody {
       out vec2 v_texcoord;
       out vec3 v_normal;
       out vec3 vVertToCamera;
+      ${this.hasSlopeMap_ ? 'out vec3 v_pole;' : ''}
       void main(void) {
         vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
         worldPosition.xyz += worldOffset;
         vVertToCamera = normalize(vec3(cameraPosition) - worldPosition.xyz);
         v_texcoord = uv;
         v_normal = normalMatrix * normal;
+        ${this.hasSlopeMap_ ? 'v_pole = normalMatrix * vec3(0.0, 0.0, 1.0);' : ''}
         gl_Position = projectionMatrix * worldPosition;
         ${DepthManager.getLogDepthVertCode()}
       }

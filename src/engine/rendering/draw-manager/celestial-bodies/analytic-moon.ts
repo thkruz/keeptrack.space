@@ -23,6 +23,9 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { Seconds } from '@ootk/src/main';
+import { vec3 } from 'gl-matrix';
+import type { PlanetAtmosphereSettings } from './celestial-body';
+import { PlanetAtmosphere } from './planet-atmosphere';
 import { PlanetMoon } from './planet-moon';
 import { MoonElements, moonCentricPositionJ2000, orbitalPeriodSec } from './planet-moon-elements';
 
@@ -57,6 +60,8 @@ export interface PlanetMoonSpec {
    * already colour.
    */
   tint?: [number, number, number];
+  /** Air around the moon. Of all moons, only Titan has enough to see. */
+  air?: PlanetAtmosphereSettings;
   /** Procedural irregular shape, for the moons too small to be round. */
   shape?: IrregularBodyShape;
   /**
@@ -93,6 +98,7 @@ export class AnalyticMoon extends PlanetMoon {
   private readonly name_: SolarBody;
   private readonly textureBase_: string;
   private readonly highQualityTier_: string;
+  private readonly atmosphere_: PlanetAtmosphere | null;
   private textureTier_ = DEFAULT_TEXTURE_TIER;
 
   constructor(spec: PlanetMoonSpec, elements: MoonElements) {
@@ -106,9 +112,21 @@ export class AnalyticMoon extends PlanetMoon {
     this.shape = spec.shape;
     this.primeMeridianOffsetRad = spec.primeMeridianOffsetRad ?? 0;
     this.tintColor = spec.tint ?? [1, 1, 1];
+    this.atmosphere_ = spec.air ? new PlanetAtmosphere(this, spec.air) : null;
     this.elements = elements;
     this.semiMajorAxisKm = elements.semiMajorAxisKm;
     this.orbitalPeriod = orbitalPeriodSec(elements) as Seconds;
+  }
+
+  async init(gl: WebGL2RenderingContext): Promise<void> {
+    await super.init(gl);
+    if (this.isLoaded_) {
+      await this.atmosphere_?.init(gl);
+    }
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    this.atmosphere_?.draw(sunPosition, tgtBuffer);
   }
 
   protected parentCentricPositionJ2000(simTime: Date): [number, number, number] {

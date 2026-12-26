@@ -1,0 +1,207 @@
+import { asWebGpu, type WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import { FrameProfiler } from '@app/engine/utils/frame-profiler';
+import type { mat4 } from 'gl-matrix';
+import * as THREE from 'three/webgpu';
+import { DepthNodes } from './depth-nodes';
+import { restoreEngineGlState } from './share-webgl';
+import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
+import type { CheckRow } from './three-check';
+
+/** Part of the canvas in drawing-buffer pixels, with y counted from the bottom as in `gl.viewport`. */
+export interface PaneRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ThreeView {
+  /** gl-matrix projection, clip z from -1 to 1 */
+  projection: mat4;
+  /** World to camera */
+  view: mat4;
+  /** The pane being drawn, or null for the whole canvas */
+  pane: PaneRect | null;
+  /** Flat map and polar view: no logarithmic depth */
+  isOrthographic?: boolean;
+  /** Name of this work in the frame profiler, for example `GpuStage.fov` */
+  stage: string;
+}
+
+/**
+ * Runs three.js inside the engine's frame, on the engine's own device or context and canvas. Engine code can draw before
+ * and after it in the same frame, and both hide each other correctly.
+ *
+ * - Every material needs `depthNode = host.depth.logDepth()`.
+ * - Colors go to the canvas as given: no tone mapping or color conversion.
+ * - On WebGPU our canvas is stored bottom row first. Culling is corrected for that, but normals taken from screen
+ *   derivatives (`flatShading`, bump maps, normal maps without tangents) come out inverted there.
+ * - On WebGL2 the engine's default state is set again after each call. A caller in a blended pass must turn blending
+ *   back on.
+ */
+export class ThreeHost {
+  readonly depth: DepthNodes;
+  readonly isWebGpu: boolean;
+  private readonly layer_: WebGpuGlContext | null;
+  private readonly camera_ = new THREE.Camera();
+  private timer_: THREE.GPUTimer | null = null;
+  private width_ = 0;
+  private height_ = 0;
+
+  private constructor(
+    private readonly gl_: WebGL2RenderingContext,
+    readonly renderer: THREE.WebGPURenderer
+  ) {
+    this.layer_ = asWebGpu(gl_);
+    this.isWebGpu = this.layer_ !== null;
+    this.depth = new DepthNodes(this.isWebGpu);
+    // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
+    renderer.onDeviceLost = () => undefined;
+    this.camera_.matrixAutoUpdate = false;
+    this.camera_.matrixWorldAutoUpdate = false;
+    this.camera_.coordinateSystem = this.isWebGpu ? THREE.WebGPUCoordinateSystem : THREE.WebGLCoordinateSystem;
+  }
+
+  static async create(gl: WebGL2RenderingContext): Promise<ThreeHost> {
+    if (THREE.REVISION !== SUPPORTED_THREE_REVISION) {
+      throw new Error(`three.js r${THREE.REVISION} is installed, r${SUPPORTED_THREE_REVISION} is needed`);
+    }
+    // The engine's colors are ready for the screen. Without this, THREE.Color would convert hex values.
+    THREE.ColorManagement.enabled = false;
+
+    const layer = asWebGpu(gl);
+    // three.js sets the size of its canvas, and that would clear ours.
+    const canvas = Object.assign(new EventTarget(), { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, style: {}, setAttribute: () => undefined });
+    const shared = { canvas: canvas as unknown as HTMLCanvasElement, antialias: true, depth: true, stencil: false, alpha: false };
+    const context = { configure: () => undefined, unconfigure: () => undefined, getCurrentTexture: () => layer?.canvasTextures.resolved };
+    const renderer = new THREE.WebGPURenderer(
+      layer
+        ? { ...shared, device: layer.device, context: context as unknown as GPUCanvasContext }
+        : ({ ...shared, forceWebGL: true, context: gl } as unknown as ConstructorParameters<typeof THREE.WebGPURenderer>[0])
+    );
+
+    renderer.autoClear = false;
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    await renderer.init();
+    if (Boolean((renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) !== Boolean(layer)) {
+      throw new Error('three.js did not start on the graphics API that the engine uses');
+    }
+    if (layer) {
+      shareWebGpuCanvas(renderer, layer);
+      // Our layer already reports GPU errors, once each.
+      renderer.onError = () => undefined;
+    } else {
+      restoreEngineGlState(gl, null);
+    }
+
+    return new ThreeHost(gl, renderer);
+  }
+
+  /** Draws the scene on top of what the engine has drawn so far. Does nothing after the device or context was lost. */
+  render(scene: THREE.Scene, view: ThreeView): void {
+    if (this.gl_.isContextLost()) {
+      return;
+    }
+    const { layer_: layer, renderer } = this;
+
+    layer?.shareCanvas();
+    this.syncSize_();
+    this.setCamera_(view);
+    this.setPane_(view.pane);
+    this.depth.update(view.isOrthographic ?? false);
+
+    if (layer) {
+      this.timed_(view.stage, () => renderer.render(scene, this.camera_));
+
+      return;
+    }
+    const profiler = FrameProfiler.getInstance();
+
+    profiler.beginGpu(view.stage);
+    try {
+      renderer.resetState();
+      renderer.render(scene, this.camera_);
+    } finally {
+      restoreEngineGlState(this.gl_, view.pane);
+      profiler.endGpu(view.stage);
+    }
+  }
+
+  /** Sets the state that engine code expects, after direct use of {@link renderer}. {@link render} does this itself. */
+  restoreEngineState(pane: PaneRect | null): void {
+    if (!this.isWebGpu) {
+      restoreEngineGlState(this.gl_, pane);
+    }
+  }
+
+  /** Draws test shapes over the current frame and compares the pixels. For the browser test. */
+  async check(): Promise<CheckRow[]> {
+    const { checkThree } = await import('./three-check');
+
+    return checkThree(this, this.gl_);
+  }
+
+  /** The engine resizes the canvas for windows, pixel ratio and screenshots. Follow it, whatever the reason. */
+  private syncSize_(): void {
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = this.gl_;
+
+    if (width === this.width_ && height === this.height_) {
+      return;
+    }
+    this.width_ = width;
+    this.height_ = height;
+    this.renderer.setSize(width, height, false);
+  }
+
+  private setCamera_({ projection, view }: ThreeView): void {
+    const camera = this.camera_;
+    const p = camera.projectionMatrix.fromArray(projection as unknown as number[]);
+
+    if (this.isWebGpu) {
+      const e = p.elements;
+
+      for (let column = 0; column < 16; column += 4) {
+        e[column + 1] *= -1; // our canvas is stored bottom row first
+        e[column + 2] = (e[column + 2] + e[column + 3]) * 0.5; // clip z from 0 to 1
+      }
+    }
+    camera.projectionMatrixInverse.copy(p).invert();
+    camera.matrixWorldInverse.fromArray(view as unknown as number[]);
+    camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
+  }
+
+  private setPane_(pane: PaneRect | null): void {
+    const { x, y, width, height } = pane ?? { x: 0, y: 0, width: this.width_, height: this.height_ };
+    // three.js counts from the top. On WebGPU our bottom row is the top row of the texture.
+    const top = this.isWebGpu ? y : this.height_ - y - height;
+
+    this.renderer.setViewport(x, top, width, height);
+    this.renderer.setScissor(x, top, width, height);
+    this.renderer.setScissorTest(pane !== null);
+  }
+
+  /** Our WebGPU layer has no GPU timer, so three.js times its own passes while the profiler is on. */
+  private timed_(stage: string, draw: () => void): void {
+    const profiler = FrameProfiler.getInstance();
+
+    if (!profiler.enabled) {
+      draw();
+
+      return;
+    }
+    const timer = (this.timer_ ??= new THREE.GPUTimer(this.renderer));
+    const frame = profiler.frame;
+
+    timer.begin();
+    try {
+      draw();
+    } finally {
+      void timer.end().then((result) => {
+        if (result) {
+          profiler.recordGpu(stage, result.delta, frame);
+        }
+      });
+    }
+  }
+}

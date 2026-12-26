@@ -340,6 +340,11 @@ export class ViewportManager {
     gl.enable(gl.SCISSOR_TEST);
   }
 
+  /** The pane being drawn, or null when the pass covers the whole canvas. */
+  get activePane(): Viewport['rect'] | null {
+    return this.activePass_ && this.isMultiViewActive() ? { ...this.activePass_.rect } : null;
+  }
+
   /**
    * Restores the scissor state expected by the current render pass. Draw code
    * that narrows the scissor (e.g. 1x1 GPU picking) must call this instead of

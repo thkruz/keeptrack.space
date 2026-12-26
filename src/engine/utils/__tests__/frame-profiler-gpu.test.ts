@@ -49,6 +49,26 @@ describe('GpuTimer via FrameProfiler', () => {
     expect(rig.gl.createQuery).not.toHaveBeenCalled();
   });
 
+  it('takes GPU times measured elsewhere and adds up one stage of one frame', () => {
+    rig = makeGl({ ext: false });
+    start(rig.gl);
+    profiler.recordGpu('three', 1, 7);
+    profiler.recordGpu('three', 2, 7);
+    profiler.recordGpu('three', 5, 8);
+
+    const { gpu, gpuSupported } = profiler.getSnapshot();
+
+    expect(gpuSupported).toBe(true);
+    expect(gpu).toEqual([expect.objectContaining({ id: 'three', avg: 4 })]);
+
+    profiler.setEnabled(false);
+    profiler.setEnabled(true);
+    profiler.setEnabled(false);
+    profiler.recordGpu('three', 9, 9);
+    profiler.setEnabled(true);
+    expect(profiler.getSnapshot().gpu).toEqual([]);
+  });
+
   it('opens one TIME_ELAPSED query per stage and ignores an overlapping begin', () => {
     start(rig.gl);
 

@@ -1,0 +1,305 @@
+/**
+ * Draws known shapes with three.js and with engine-style shaders into one frame, reads the pixels back and compares them
+ * with what must be there. `three-host.spec.ts` runs it on both backends. A new three.js version must pass before it is
+ * accepted, because `share-webgpu.ts` replaces private functions of three.js.
+ */
+import { DepthManager } from '@app/engine/rendering/depth-manager';
+import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import { mat4 } from 'gl-matrix';
+import * as THREE from 'three/webgpu';
+import type { ThreeHost } from './three-host';
+
+export interface CheckRow {
+  name: string;
+  expected: number[];
+  actual: number[];
+  isOk: boolean;
+}
+
+type Rgb = [number, number, number];
+type When = 'before' | 'three' | 'after';
+
+interface Quad {
+  when: When;
+  distance: number;
+  color: Rgb;
+  side?: THREE.Side;
+  /** Seen from behind */
+  isTurned?: boolean;
+}
+
+interface Cell {
+  name: string;
+  quads: Quad[];
+  expected: Rgb;
+}
+
+const RED: Rgb = [1, 0, 0];
+const GREEN: Rgb = [0, 1, 0];
+const BLUE: Rgb = [0, 0, 1];
+const MIXED: Rgb = [0.5, 0.25, 0.75];
+const BLACK: Rgb = [0, 0, 0];
+const GRAY: Rgb = [0.2, 0.2, 0.2];
+
+/** 3 by 3, from the top left. Half a kilometer at 1000 km apart, so two different depth formulas cannot pass. */
+const CELLS: Cell[] = [
+  { name: 'three.js shape at the top left', quads: [{ when: 'three', distance: 1000, color: RED }], expected: RED },
+  {
+    name: 'engine shape hides a three.js shape behind it',
+    quads: [
+      { when: 'before', distance: 1000, color: GREEN },
+      { when: 'three', distance: 1000.5, color: RED },
+    ],
+    expected: GREEN,
+  },
+  {
+    name: 'three.js shape covers an engine shape behind it',
+    quads: [
+      { when: 'before', distance: 1000, color: GREEN },
+      { when: 'three', distance: 999.5, color: BLUE },
+    ],
+    expected: BLUE,
+  },
+  {
+    name: 'later engine shape covers a three.js shape behind it',
+    quads: [
+      { when: 'three', distance: 1000, color: BLUE },
+      { when: 'after', distance: 999.5, color: GREEN },
+    ],
+    expected: GREEN,
+  },
+  {
+    name: 'three.js shape hides a later engine shape behind it',
+    quads: [
+      { when: 'three', distance: 1000, color: BLUE },
+      { when: 'after', distance: 1000.5, color: GREEN },
+    ],
+    expected: BLUE,
+  },
+  { name: 'back of a front-sided shape is not drawn', quads: [{ when: 'three', distance: 1000, color: RED, side: THREE.FrontSide, isTurned: true }], expected: BLACK },
+  { name: 'back of a back-sided shape is drawn', quads: [{ when: 'three', distance: 1000, color: RED, side: THREE.BackSide, isTurned: true }], expected: RED },
+  { name: 'front of a front-sided shape is drawn', quads: [{ when: 'three', distance: 1000, color: BLUE, side: THREE.FrontSide }], expected: BLUE },
+  { name: 'color is not converted', quads: [{ when: 'three', distance: 1000, color: MIXED }], expected: MIXED },
+];
+
+const SIZE = 120;
+const PANE = { x: 30, y: 50, width: SIZE, height: SIZE };
+const COUNT = 3;
+
+/** Two triangles in the middle of a cell. `spread` is the half width of the view at that distance. */
+const corners = (index: number, distance: number, spread: number, isTurned = false): Float32Array => {
+  const step = 2 / COUNT;
+  const left = (-1 + (index % COUNT) * step + step * 0.15) * spread;
+  const right = left + step * 0.7 * spread;
+  const top = (1 - Math.floor(index / COUNT) * step - step * 0.15) * spread;
+  const bottom = top - step * 0.7 * spread;
+  const [a, b] = isTurned ? [right, left] : [left, right];
+
+  return new Float32Array([a, bottom, -distance, b, bottom, -distance, b, top, -distance, a, bottom, -distance, b, top, -distance, a, top, -distance]);
+};
+
+const VERTEX = `#version 300 es
+precision highp float;
+in vec3 a_position;
+uniform mat4 u_projection;
+void main(void) { gl_Position = u_projection * vec4(a_position, 1.0); }`;
+
+const fragment = (): string => `#version 300 es
+precision highp float;
+uniform vec3 u_color;
+uniform float logDepthBufFC;
+out vec4 fragColor;
+void main(void) {
+  ${DepthManager.getLogDepthFragCode()}
+  fragColor = vec4(u_color, 1.0);
+}`;
+
+/** Draws the way engine code does, with the state it finds. */
+const createEnginePainter = (gl: WebGL2RenderingContext) => {
+  const program = gl.createProgram()!;
+
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, fragment()],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(`Check shader: ${gl.getProgramInfoLog(program)}`);
+  }
+  const vao = gl.createVertexArray();
+  const buffer = gl.createBuffer();
+
+  return {
+    draw: (positions: Float32Array, color: Rgb, projection: mat4, factor: number): void => {
+      const location = gl.getAttribLocation(program, 'a_position');
+
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
+      gl.uniformMatrix4fv(gl.getUniformLocation(program, 'u_projection'), false, projection);
+      gl.uniform3fv(gl.getUniformLocation(program, 'u_color'), color);
+      gl.uniform1f(gl.getUniformLocation(program, 'logDepthBufFC'), factor);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.bindVertexArray(null);
+    },
+    dispose: (): void => {
+      gl.deleteBuffer(buffer);
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(program);
+    },
+  };
+};
+
+const readPixels = async (gl: WebGL2RenderingContext, x: number, y: number, width: number, height: number): Promise<Uint8Array> => {
+  const out = new Uint8Array(width * height * 4);
+  const layer = asWebGpu(gl);
+
+  if (!layer) {
+    gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  } else if (!(await layer.readPixelsAsync(x, y, width, height, gl.UNSIGNED_BYTE, out))) {
+    throw new Error('The pixels could not be read back');
+  }
+
+  return out;
+};
+
+const compare = (name: string, expected: Rgb, pixels: Uint8Array, offset: number): CheckRow => {
+  const wanted = expected.map((v) => Math.round(v * 255));
+  const actual = [...pixels.subarray(offset, offset + 3)];
+
+  return { name, expected: wanted, actual, isOk: wanted.every((v, i) => Math.abs(v - actual[i]) <= 1) };
+};
+
+const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthographic: boolean): Promise<CheckRow[]> => {
+  const projection = mat4.create();
+  const spread = (distance: number) => (isOrthographic ? 1000 : distance);
+  const { near, far, logDepthBufFC } = DepthManager.getConfig();
+
+  if (isOrthographic) {
+    mat4.ortho(projection, -1000, 1000, -1000, 1000, 0, 4000);
+  } else {
+    mat4.perspective(projection, Math.PI / 2, 1, near, far);
+  }
+  const painter = createEnginePainter(gl);
+  const scene = new THREE.Scene();
+  const paint = (when: When) => {
+    CELLS.forEach((cell, index) => {
+      for (const quad of cell.quads.filter((q) => q.when === when)) {
+        painter.draw(corners(index, quad.distance, spread(quad.distance)), quad.color, projection, isOrthographic ? 0 : logDepthBufFC);
+      }
+    });
+  };
+
+  CELLS.forEach((cell, index) => {
+    for (const quad of cell.quads.filter((q) => q.when === 'three')) {
+      const geometry = new THREE.BufferGeometry();
+      const material = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(...quad.color), side: quad.side ?? THREE.DoubleSide });
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(corners(index, quad.distance, spread(quad.distance), quad.isTurned), 3));
+      material.depthNode = host.depth.logDepth();
+      const mesh = new THREE.Mesh(geometry, material);
+
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+    }
+  });
+
+  try {
+    // No await from here to the read: the app draws its own frames in between.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clearColor(...GRAY, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
+    gl.scissor(PANE.x, PANE.y, SIZE, SIZE);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.clearColor(...BLACK, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+
+    paint('before');
+    host.render(scene, { projection, view: mat4.create(), pane: PANE, isOrthographic, stage: 'three-check' });
+    paint('after');
+    const isPaneKept = [...(gl.getParameter(gl.SCISSOR_BOX) as Int32Array)].join() === [PANE.x, PANE.y, SIZE, SIZE].join();
+
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    const full = SIZE + PANE.x;
+    const pixels = await readPixels(gl, 0, PANE.y, full, SIZE);
+    const cell = SIZE / COUNT;
+    const label = isOrthographic ? 'flat view: ' : '';
+
+    return [
+      ...CELLS.map(({ name, expected }, index) => {
+        const x = PANE.x + (index % COUNT) * cell + cell / 2;
+        const y = SIZE - (Math.floor(index / COUNT) * cell + cell / 2);
+
+        return compare(label + name, expected, pixels, (y * full + x) * 4);
+      }),
+      compare(`${label}picture outside the pane is not touched`, GRAY, pixels, (60 * full + 10) * 4),
+      { name: `${label}pane is still set after three.js`, expected: [1], actual: [Number(isPaneKept)], isOk: isPaneKept },
+    ];
+  } finally {
+    painter.dispose();
+    scene.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        (object.material as THREE.Material).dispose();
+      }
+    });
+  }
+};
+
+/** One material on the canvas and in a render target with the same formats: only the canvas is upside down. */
+const checkRenderTarget = async (host: ThreeHost): Promise<CheckRow> => {
+  const { renderer } = host;
+  const target = new THREE.RenderTarget(8, 8, { samples: 4, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) });
+  const camera = new THREE.PerspectiveCamera(90, 1, 1, 5000);
+  const geometry = new THREE.BufferGeometry();
+  const material = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(...MIXED), side: THREE.FrontSide });
+  const scene = new THREE.Scene();
+
+  // The middle cell covers the middle of the target.
+  geometry.setAttribute('position', new THREE.BufferAttribute(corners(4, 1000, 1000), 3));
+  material.depthNode = host.depth.logDepth();
+  scene.add(new THREE.Mesh(geometry, material));
+  const projection = mat4.perspective(mat4.create(), Math.PI / 2, 1, 1, 5000);
+
+  host.render(scene, { projection, view: mat4.create(), pane: PANE, stage: 'three-check' });
+  try {
+    if (!host.isWebGpu) {
+      renderer.resetState();
+    }
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    host.restoreEngineState(null);
+    const pixels = (await renderer.readRenderTargetPixelsAsync(target, 4, 4, 1, 1)) as Uint8Array;
+
+    host.restoreEngineState(null);
+
+    return compare('front-sided shape is drawn in a render target too', MIXED, pixels, 0);
+  } finally {
+    renderer.setRenderTarget(null);
+    target.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+};
+
+export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
+  ...(await checkView(host, gl, false)),
+  ...(await checkView(host, gl, true)),
+  await checkRenderTarget(host),
+];

@@ -26,6 +26,8 @@ import { PostProcessingManager } from './draw-manager/post-processing';
 import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
+import { createThreeHost, isThreeWanted } from './three/three-backend';
+import type { ThreeHost } from './three/three-host';
 import { ViewportManager } from './viewport-manager';
 import { createWebGpuContext, isWebGpuWanted } from './webgpu/webgpu-backend';
 import { asWebGpu } from './webgpu/webgpu-gl-context';
@@ -40,6 +42,10 @@ export class WebGLRenderer {
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
   private static readonly CONTEXT_LOST_RECOVERY_TIMEOUT_MS = 5000;
+
+  /** three.js on the same canvas, or null when it is turned off or could not start. */
+  threeHost: ThreeHost | null = null;
+  private isThreeTried_ = false;
 
   /** A canvas where the renderer draws its output. */
   domElement: HTMLCanvasElement;
@@ -354,6 +360,12 @@ export class WebGLRenderer {
 
     this.postProcessingManager = new PostProcessingManager();
     this.postProcessingManager.init(gl);
+
+    // Later calls keep the host, and do not try again after a failure.
+    if (!this.isThreeTried_ && !isThisNode() && isThreeWanted(settingsManager.isThreeEnabled)) {
+      this.isThreeTried_ = true;
+      this.threeHost = await createThreeHost(gl);
+    }
 
     return gl;
   }

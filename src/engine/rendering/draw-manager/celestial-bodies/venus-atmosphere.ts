@@ -128,10 +128,10 @@ export class VenusAtmosphere extends CelestialBody {
    * the cloud texture is 1.5 MB and only ever visible with Venus as the center body, so
    * {@link draw} fetches it on first use instead of racing the catalog at boot.
    */
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(gl: WebGL2RenderingContext): Promise<void> {
     try {
       this.gl_ = gl;
-      const geometry = this.createGeometry_(gl);
+      const geometry = await this.createGeometry_(gl);
       const material = new ShaderMaterial(gl, {
         uniforms: {
           sampler: null as unknown as WebGLUniformLocation,
@@ -159,9 +159,6 @@ export class VenusAtmosphere extends CelestialBody {
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.getName()), e);
     }
-
-    // Nothing here awaits - the only async work, the cloud texture, is deferred to draw.
-    return Promise.resolve();
   }
 
   /**

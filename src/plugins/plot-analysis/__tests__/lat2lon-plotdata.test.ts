@@ -9,6 +9,9 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import * as echarts from 'echarts';
 import { Satellite, SpaceObjectType, TleLine1, TleLine2 } from 'ootk';
 import { vi } from 'vitest';
+import { loadCharts } from '../../shared/chart-loader';
+
+beforeAll(() => loadCharts());
 
 const mkSat = (over: Record<string, unknown> = {}) => ({
   id: 0,

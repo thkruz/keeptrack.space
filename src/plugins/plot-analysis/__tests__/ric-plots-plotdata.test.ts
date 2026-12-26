@@ -10,6 +10,9 @@ import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import * as echarts from 'echarts';
 import { vi } from 'vitest';
+import { loadCharts } from '../../shared/chart-loader';
+
+beforeAll(() => loadCharts());
 
 const NOW = Date.UTC(2026, 4, 31);
 

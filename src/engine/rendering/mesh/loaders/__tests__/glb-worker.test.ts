@@ -69,6 +69,21 @@ describe('GLB worker transport', () => {
     await third;
   });
 
+  it('returns interleaved body geometry and rejects a response with missing vertices', async () => {
+    const client = new GlbWorkerClient('worker.js');
+    const shape = { semiAxesKm: [3, 2, 1] as [number, number, number], seed: 2, roughnessKm: 0, roughnessFrequency: 1, craters: [] };
+    const first = client.buildBody(shape, 4, 3);
+    const body = { combined: new Float32Array(20 * 8), indices: new Uint16Array(12 * 6), positions: new Float32Array(20 * 3), maxRadiusKm: 3 };
+
+    expect(instances[0].postMessage).toHaveBeenCalledWith({ id: 1, job: 'body', shape, widthSegments: 4, heightSegments: 3 }, []);
+    instances[0].onmessage!({ data: { id: 1, body } });
+    await expect(first).resolves.toBe(body);
+    const second = client.buildBody(shape, 4, 3);
+
+    instances[0].onmessage!({ data: { id: 2, body: { ...body, combined: new Float32Array(0) } } });
+    await expect(second).rejects.toThrow('Malformed body');
+  });
+
   it('rejects all requests on timeout and disables the failed worker', async () => {
     const client = new GlbWorkerClient('worker.js', 100);
     const result = expect(client.decode(new ArrayBuffer(4))).rejects.toThrow('timed out');

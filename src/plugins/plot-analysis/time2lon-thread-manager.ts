@@ -46,17 +46,29 @@ export class Time2LonThreadManager {
     return this.worker_?.isReady ?? false;
   }
 
+  /** The browser queues posts while downloading the worker script. */
+  get canPost(): boolean {
+    return !!this.worker_ && !this.worker_.isTerminated;
+  }
+
   /** Start the worker unless it is running. Throws PluginApiUnavailableError when the runtime has no Web Worker. */
   init(): void {
-    if (this.worker_ && !this.worker_.isTerminated) {
+    if (this.canPost) {
       return;
     }
     this.worker_ = startPluginWorker(this.scope_, this.WEB_WORKER_CODE);
     this.worker_.onMessage((data) => this.onMessage({ data }));
+    this.worker_.onError(({ message }) => {
+      const pending = this.callbacks_;
+
+      this.terminate();
+      pending?.onError(message);
+    });
   }
 
   /** Terminate the worker; init() starts a new one. */
   terminate(): void {
+    this.callbacks_ = null;
     this.worker_?.terminate();
     this.worker_ = null;
   }

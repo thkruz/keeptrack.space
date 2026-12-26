@@ -1,12 +1,22 @@
+import type { IrregularBodyShape } from '../../irregular-body-shape';
 import type { DecodedGlb } from './glb-decode';
 import type { KtxTarget } from './ktx2-format';
 
-export type GlbDecodeReply =
-  | { id: number; mesh: DecodedGlb; surface?: never; error?: never }
-  | { id: number; surface: Uint8Array[][]; mesh?: never; error?: never }
-  | { id: number; error: string; mesh?: never; surface?: never };
+export interface BodySurface {
+  combined: Float32Array;
+  positions: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  maxRadiusKm: number;
+}
 
-type WorkerJob = { data: ArrayBuffer; target?: KtxTarget } | { job: 'surface' };
+export type GlbDecodeReply =
+  | { id: number; mesh: DecodedGlb; surface?: never; body?: never; error?: never }
+  | { id: number; surface: Uint8Array[][]; mesh?: never; body?: never; error?: never }
+  | { id: number; body: BodySurface; mesh?: never; surface?: never; error?: never }
+  | { id: number; error: string; mesh?: never; surface?: never; body?: never };
+
+export type WorkerJob =
+  { job?: undefined; data: ArrayBuffer; target?: KtxTarget } | { job: 'surface' } | { job: 'body'; shape: IrregularBodyShape; widthSegments: number; heightSegments: number };
 
 interface PendingDecode {
   resolve: (reply: GlbDecodeReply) => void;
@@ -47,6 +57,26 @@ export class GlbWorkerClient {
     }
 
     return surface;
+  }
+
+  /** Generate the same cratered mesh as the synchronous exporter, ready for the GPU. */
+  async buildBody(shape: IrregularBodyShape, widthSegments: number, heightSegments: number): Promise<BodySurface> {
+    const { body } = await this.run_({ job: 'body', shape, widthSegments, heightSegments }, []);
+    const count = (widthSegments + 1) * (heightSegments + 1);
+
+    if (
+      !(body?.combined instanceof Float32Array) ||
+      body.combined.length !== count * 8 ||
+      !(body.positions instanceof Float32Array) ||
+      body.positions.length !== count * 3 ||
+      !(body.indices instanceof Uint16Array || body.indices instanceof Uint32Array) ||
+      body.indices.length !== widthSegments * heightSegments * 6 ||
+      !Number.isFinite(body.maxRadiusKm)
+    ) {
+      throw new Error('Malformed body geometry worker response');
+    }
+
+    return body;
   }
 
   private run_(job: WorkerJob, transfer: Transferable[]): Promise<GlbDecodeReply> {

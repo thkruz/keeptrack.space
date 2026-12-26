@@ -14,9 +14,9 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import waterfall2Png from '@public/img/icons/waterfall2.png';
-import * as echarts from 'echarts';
+import type * as echarts from 'echarts';
 import { CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
-import 'echarts-gl';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import './inc2alt.css';
 import { getCatalog } from '@keeptrack/plugin-api';
 
@@ -220,7 +220,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
       this.resizeHandler_ = null;
     }
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
       this.chart = null;
     }
   }
@@ -309,7 +309,7 @@ export class Inc2AltPlots extends KeepTrackPlugin {
 
   createPlot(data: Inc2AltConstellationData[], chartDom: HTMLElement) {
     // Dont Load Anything if the Chart is Closed
-    if (!this.isMenuButtonActive) {
+    if (!this.isMenuButtonActive || deferChart(chartDom, this.scope_, () => this.createPlot(data, chartDom))) {
       return;
     }
 
@@ -429,9 +429,9 @@ export class Inc2AltPlots extends KeepTrackPlugin {
   private initChart_(chartDom: HTMLElement): void {
     // Delete any old charts and start fresh
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
     }
-    this.chart = echarts.init(chartDom);
+    this.chart = getCharts().init(chartDom);
     this.chart.on('click', (event) => {
       const eventData = event.data as { id?: number };
 

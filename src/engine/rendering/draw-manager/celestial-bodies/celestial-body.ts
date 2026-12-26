@@ -194,7 +194,7 @@ export abstract class CelestialBody {
    * Build this body's geometry. Overridden by bodies that are not spheres (the Martian
    * moons swap in a procedural irregular shape); everything else gets a UV sphere.
    */
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry | Promise<BufferGeometry> {
     return new SphereGeometry(gl, {
       radius: this.RADIUS,
       widthSegments: this.NUM_HEIGHT_SEGS,
@@ -205,8 +205,7 @@ export abstract class CelestialBody {
   async init(gl: WebGL2RenderingContext): Promise<void> {
     try {
       this.gl_ = gl;
-      const geometry = this.createGeometry_(gl);
-      const texture = await GlUtils.initTexture(gl, this.getTexturePath());
+      const [geometry, texture] = await Promise.all([this.createGeometry_(gl), GlUtils.initTexture(gl, this.getTexturePath())]);
       const material = new ShaderMaterial(gl, {
         uniforms: {
           sampler: null as unknown as WebGLUniformLocation,

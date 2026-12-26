@@ -98,7 +98,11 @@ export {
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
+export { type ExclusiveView } from '@app/engine/rendering/exclusive-view';
 export { Mesh } from '@app/engine/rendering/mesh';
+export { GlbWorkerClient } from '@app/engine/rendering/mesh/loaders/glb-worker-client';
+export { uploadPbrTextures } from '@app/engine/rendering/mesh/loaders/pbr-textures';
+export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
@@ -201,6 +205,7 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
+  centeredBodyMatrix,
   clearSwath,
   type EarthAtmosphereProgram,
   type EarthTextureKind,

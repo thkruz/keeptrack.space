@@ -4,6 +4,7 @@
  */
 
 import type { Disposable } from '@app/engine/core/disposable';
+import type { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
@@ -18,6 +19,14 @@ import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
 import type { SwathParams } from './rendering-types';
+
+/** Borrow the centered body's draw transform, including the renderer's orientation and time basis. */
+export function centeredBodyMatrix(id: SolarBody) {
+  const scene = ServiceLocator.getScene();
+  const body = scene?.isCenteredOn(id) ? scene.getBodyById(id) : null;
+
+  return body && 'surfaceMatrix' in body ? body.surfaceMatrix : null;
+}
 
 /** Draw the mobile picking debug overlay. */
 export function setDebugMobilePicking(isOn: boolean): void {

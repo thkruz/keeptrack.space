@@ -1936,6 +1936,21 @@ export class WebGpuGlContext {
     return program.translated?.attributes.find((a) => a.name === name)?.location ?? -1;
   }
 
+  /** Uniforms first, then samplers: the order ACTIVE_UNIFORMS counts them in. */
+  getActiveUniform(program: GlProgram, index: number): { name: string; size: number } | null {
+    const t = program.translated;
+    const uniform = t ? [...t.uniforms][index] : undefined;
+
+    if (uniform) {
+      const [name, { length }] = uniform;
+
+      return { name: length > 1 ? `${name}[0]` : name, size: length };
+    }
+    const sampler = t?.samplers[index - t.uniforms.size];
+
+    return sampler ? { name: sampler.name, size: 1 } : null;
+  }
+
   getUniformLocation(program: GlProgram, name: string): GlUniformLocation | null {
     const m = /^(\w+)(?:\[(\d+)\])?$/u.exec(name);
     const translated = program.translated;

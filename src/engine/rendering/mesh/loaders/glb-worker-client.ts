@@ -28,6 +28,10 @@ export class GlbWorkerClient {
     private readonly idleMs_ = 30_000
   ) {}
 
+  dispose(): void {
+    this.fail_(new Error('GLB decoder disposed'));
+  }
+
   async decode(data: ArrayBuffer, target?: KtxTarget): Promise<DecodedGlb> {
     const { mesh } = await this.run_({ data, ...(target ? { target } : {}) }, [data]);
 

@@ -46,10 +46,9 @@ const MARS_MOONS: [PlanetMoonSpec, typeof PHOBOS_ELEMENTS][] = [
       parent: SolarBody.Mars,
       radiusKm: 11.08,
       color: PlanetColors.MOON,
-      texture: 'phobos-src',
-      textureFormat: 'webp',
-      highQualityTier: '4k',
-      hasTiles: true,
+      // Viking. The newer Mars Express mosaic has a hard dark edge at longitude 180.
+      texture: 'phobos',
+      highQualityTier: '8k',
       relief: 0.2,
       shape: PHOBOS_SHAPE,
     },

@@ -29,7 +29,7 @@ export const BODY_MAPS: Readonly<Record<string, BodyMap | undefined>> = {
   },
   Moon: { credits: [{ text: "NASA's Scientific Visualization Studio, LROC, LOLA", url: 'https://science.nasa.gov/svs/cgi-moon-kit/', ...PUBLIC_DOMAIN }] },
   Mars: { credits: [{ text: 'NASA Ames / USGS, Viking and MOLA', url: `${USGS}mars_viking_colorized_global_mosaic_232m`, ...PUBLIC_DOMAIN }] },
-  Phobos: { credits: [{ text: 'ESA / DLR / FU Berlin / USGS, Mars Express and Viking', url: `${USGS}phobos_mars_express_src_global_mosaic_12m`, ...PUBLIC_DOMAIN }] },
+  Phobos: { credits: [{ text: 'NASA / USGS, Viking; ESA / DLR / FU Berlin, Mars Express', url: `${USGS}phobos_viking_global_mosaic_5m`, ...PUBLIC_DOMAIN }] },
   Ceres: { credits: [dawn('dwnvfcmosaics')] },
   Vesta: { credits: [dawn('dwncfcmosaics')] },
   Enceladus: { credits: [{ text: 'NASA / JPL-Caltech / SSI / USGS, Cassini', url: `${USGS}enceladus_cassini_global_mosaic_110m`, ...PUBLIC_DOMAIN }] },

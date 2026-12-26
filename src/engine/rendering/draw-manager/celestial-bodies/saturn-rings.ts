@@ -20,12 +20,11 @@
  */
 
 import { settingsManager } from '@app/engine/core/engine-settings';
-import { SolarBody } from '@app/engine/core/interfaces';
+import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { DEG2RAD, TemeVec3 } from '@ootk/src/main';
-import { Body, BackdatePosition as backdatePosition, KM_PER_AU, RotationAxis as rotationAxis } from 'astronomy-engine';
+import { TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { DepthManager } from '../../depth-manager';
 import { GlUtils } from '../../gl-utils';
@@ -38,15 +37,30 @@ import { Saturn } from './saturn';
 
 // TODO: Saturn doesn't occlude the sun yet!
 
+/** Radii covered by the ring images. */
+export const SATURN_RING_INNER_KM = 74500;
+export const SATURN_RING_OUTER_KM = 140220;
+
+/** Shared by the rings and by their shadow on the planet, so both agree on how solid each ring is. */
+export const SATURN_RING_SHADING_GLSL = `
+  // Display gain on the scattered light, chosen by eye against the planet.
+  const float RING_BRIGHTNESS = 1.5;
+  // Half-width of the shadow edge in planet radii; wider than life (about 0.0005) so that it reads as soft.
+  const float SHADOW_SOFTNESS = 0.006;
+  // The image stores opacity seen straight on; optical depth is what adds up along a slanted line.
+  float ringOpticalDepth(float opacity) { return -log(1.0 - min(opacity, 0.97)); }
+`;
+
 export enum SaturnRingsTextureQuality {
   HIGH = '2k',
   ULTRA = '1k',
 }
 
 export class SaturnRings extends CelestialBody {
-  readonly RADIUS = 69911;
-  protected readonly NUM_HEIGHT_SEGS = 256;
-  protected readonly NUM_WIDTH_SEGS = 256;
+  readonly RADIUS = SATURN_RING_OUTER_KM;
+  /** Radial steps. A flat ring needs few, and the mesh must stay under the 65,536 points a 16-bit index can reach. */
+  protected readonly NUM_HEIGHT_SEGS = 8;
+  protected readonly NUM_WIDTH_SEGS = 512;
   private readonly saturn_: Saturn;
   eci: TemeVec3;
 
@@ -59,8 +73,8 @@ export class SaturnRings extends CelestialBody {
     try {
       this.gl_ = gl;
       const geometry = new RingGeometry(gl, {
-        innerRadius: 74500,
-        outerRadius: 140220,
+        innerRadius: SATURN_RING_INNER_KM,
+        outerRadius: SATURN_RING_OUTER_KM,
         thetaSegments: this.NUM_WIDTH_SEGS,
         phiSegments: this.NUM_HEIGHT_SEGS,
         thetaStart: 0,
@@ -74,8 +88,8 @@ export class SaturnRings extends CelestialBody {
           sampler: null as unknown as WebGLUniformLocation,
           alphaMap: null as unknown as WebGLUniformLocation,
           sunPos: null as unknown as WebGLUniformLocation,
-          saturnPos: null as unknown as WebGLUniformLocation, // new
-          saturnRadius: null as unknown as WebGLUniformLocation, // new
+          uPole: null as unknown as WebGLUniformLocation,
+          uRadii: null as unknown as WebGLUniformLocation,
         },
         map: texture,
         alphaMap: alphaTexture,
@@ -90,6 +104,7 @@ export class SaturnRings extends CelestialBody {
         disabledUniforms: {
           modelMatrix: true,
           viewMatrix: true,
+          normalMatrix: true,
         },
       });
       this.mesh.geometry.initVao(this.mesh.program);
@@ -115,12 +130,15 @@ export class SaturnRings extends CelestialBody {
     return SolarBody.Saturn;
   }
 
-  updatePosition(simTime: Date): void {
-    const pos = backdatePosition(simTime, SolarBody.Earth as unknown as Body, SolarBody.Saturn as unknown as Body, false);
-    const ros = rotationAxis(SolarBody.Saturn as unknown as Body, simTime);
+  /** Ring opacity by radius, for the shadow on the planet. Null until loaded. */
+  get alphaTexture(): WebGLTexture | null {
+    return this.isLoaded_ ? this.mesh.material.alphaMap : null;
+  }
 
-    this.position = [pos.x * KM_PER_AU, pos.y * KM_PER_AU, pos.z * KM_PER_AU];
-    this.rotation = [0, (ros.dec - 90) * DEG2RAD, ros.spin * DEG2RAD];
+  /** Saturn updates itself first; the rings share its position and attitude. */
+  updatePosition(): void {
+    this.position = [...this.saturn_.position] as EciArr3;
+    this.rotation = [...this.saturn_.rotation];
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
@@ -133,7 +151,11 @@ export class SaturnRings extends CelestialBody {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     this.setUniforms_(gl, sunPosition);
     gl.enable(gl.DEPTH_TEST);
+    // The rings hide the dots and lines drawn later; solid bodies are already drawn.
     gl.depthMask(true);
+    gl.enable(gl.BLEND);
+    // The shader's color is already weighted by how much of the pixel the ring covers.
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
     gl.activeTexture(gl.TEXTURE1);
@@ -141,88 +163,91 @@ export class SaturnRings extends CelestialBody {
     gl.bindVertexArray(this.mesh.geometry.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.BLEND);
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
     super.setUniforms_(gl, sunPosition);
     gl.uniform1i(this.mesh.material.uniforms.alphaMap, 1);
-    gl.uniform3fv(this.mesh.material.uniforms.saturnPos, [0, 0, 0]); // [x, y, z] in world units
-    gl.uniform1f(this.mesh.material.uniforms.saturnRadius, this.saturn_.radius); // in world units
+    gl.uniform3fv(this.mesh.material.uniforms.uPole, [this.modelViewMatrix_[8], this.modelViewMatrix_[9], this.modelViewMatrix_[10]]);
+    gl.uniform2f(this.mesh.material.uniforms.uRadii, Saturn.EQUATORIAL_RADIUS_KM, Saturn.POLAR_RADIUS_KM);
   }
 
   protected readonly shaders = {
     frag: glsl`
         uniform sampler2D sampler;
         uniform sampler2D alphaMap;
-
-        uniform vec3 saturnPos;
-        uniform float saturnRadius;
+        uniform vec3 uPole;
+        uniform vec2 uRadii; // Saturn's equatorial and polar radius
         uniform vec3 sunPos;
 
         in vec2 v_texcoord;
-        in vec3 v_normal;
         in vec3 vVertToCamera;
-        in vec3 v_worldPosition;
+        in vec3 v_fromCenter;
 
         out vec4 fragColor;
 
+        ${SATURN_RING_SHADING_GLSL}
+
         void main(void) {
-          vec3 fragToCamera = normalize(vVertToCamera);
-          vec3 lightDirection = sunPos - vec3(0.0,0.0,0.0);
-          lightDirection = normalize(lightDirection);
-          float lightFromBody = max(dot(v_normal, lightDirection), 0.0);
+          vec3 toCamera = normalize(vVertToCamera);
+          vec3 toSun = normalize(sunPos);
+          // The image runs from the outer edge inward; the mesh runs outward.
+          vec2 ringUv = vec2(1.0 - v_texcoord.x, 0.5);
+          float opacity = texture(alphaMap, ringUv).r;
+          if (opacity < 0.02) discard;
 
-          // Improved color and lighting for visual quality
-          vec3 texColor = texture(sampler, v_texcoord).rgb;
-          float alpha = texture(alphaMap, v_texcoord).r;
-          // Smooth alpha threshold to reduce aliasing at ring edges
-          float alphaSmooth = smoothstep(0.01, 0.08, alpha);
-          if (alphaSmooth < 0.01) discard;
+          float depth = ringOpticalDepth(opacity);
+          float sunSin = dot(toSun, uPole);
+          float cameraSin = dot(toCamera, uPole);
+          // Floors keep the rings visible when the sun or the camera is nearly in their plane.
+          float mu0 = max(abs(sunSin), 0.06);
+          float mu = max(abs(cameraSin), 0.03);
 
-          // Subtle rim lighting for ring edges
-          float rim = pow(1.0 - dot(fragToCamera, v_normal), 2.0) * 0.25;
+          // Light scattered once by the ring particles (Chandrasekhar). The far face glows with light that came
+          // through, so thin rings are bright there and the dense B ring is dark.
+          float light;
+          if (sunSin * cameraSin > 0.0) {
+            light = mu0 / (mu0 + mu) * (1.0 - exp(-depth * (1.0 / mu0 + 1.0 / mu)));
+          } else {
+            float gap = abs(mu0 - mu) < 0.004 ? 0.004 : mu0 - mu;
+            light = mu0 / gap * (exp(-depth / mu0) - exp(-depth / (mu0 - gap)));
+          }
+          float forward = pow(max(dot(-toCamera, toSun), 0.0), 4.0);
+          light *= RING_BRIGHTNESS * (1.0 + forward);
 
-          // Calculate world position of fragment
-          vec3 fragWorldPos = v_worldPosition.xyz;
+          // Saturn's shadow, in space stretched along the pole so the flattened planet is a sphere.
+          float stretch = uRadii.x / uRadii.y - 1.0;
+          vec3 point = v_fromCenter + uPole * dot(v_fromCenter, uPole) * stretch;
+          vec3 sunRay = normalize(toSun + uPole * sunSin * stretch);
+          float along = dot(point, sunRay);
+          float missDistance = length(point - sunRay * along);
+          float softness = max(SHADOW_SOFTNESS * uRadii.x, fwidth(missDistance));
+          float sunlight = along < 0.0 ? smoothstep(uRadii.x - softness, uRadii.x + softness, missDistance) : 1.0;
 
-          // Vector from fragment to sun
-          vec3 fragToSun = normalize(sunPos - fragWorldPos);
+          // A slanted sight line crosses more ring.
+          float cover = 1.0 - exp(-depth / max(mu, 0.3));
+          // The light already grows with the depth of the ring, so only the faint base light is weighted here.
+          // Particles of the thin C ring and Cassini Division reflect less than half as much as those of the A and B rings.
+          float albedo = mix(0.4, 1.0, smoothstep(0.1, 0.5, depth));
+          vec3 color = texture(sampler, ringUv).rgb * (0.004 * cover + light * albedo * sunlight);
 
-          // Vector from fragment to Saturn center
-          vec3 fragToSaturn = saturnPos - fragWorldPos;
-
-          // Project fragToSaturn onto fragToSun
-          float proj = dot(fragToSaturn, fragToSun);
-
-          // Closest point on the sun-ray to Saturn's center
-          vec3 closestPoint = fragWorldPos + fragToSun * proj;
-
-          // Distance from Saturn's center to this closest point
-          float distToSaturn = length(saturnPos - closestPoint);
-
-          // If distToSaturn < saturnRadius and proj > 0, fragment is in shadow
-          float shadow = (distToSaturn < saturnRadius && proj > 0.0) ? 0.0 : 1.0;
-
-          // Much darker like the planet, apply shadow
-          vec3 litTexColor = texColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody) * shadow;
-
-          fragColor = vec4(litTexColor, alphaSmooth);
+          fragColor = vec4(color, cover);
           ${DepthManager.getLogDepthFragCode()}
         }
       `,
     vert: glsl`
         uniform float drawPosition;
         out vec2 v_texcoord;
-        out vec3 v_normal;
         out vec3 vVertToCamera;
-        out vec3 v_worldPosition;
+        out vec3 v_fromCenter;
         void main(void) {
           vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
           worldPosition.xyz += worldOffset;
-          vVertToCamera = normalize(vec3(cameraPosition) - worldPosition.xyz);
+          vVertToCamera = vec3(cameraPosition) - worldPosition.xyz;
           v_texcoord = uv;
-          v_normal = normalMatrix * normal;
-          v_worldPosition = worldPosition.xyz;
+          v_fromCenter = mat3(modelViewMatrix) * position;
           gl_Position = projectionMatrix * worldPosition;
           ${DepthManager.getLogDepthVertCode()}
         }

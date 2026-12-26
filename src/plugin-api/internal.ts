@@ -85,6 +85,7 @@ export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/as
 export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
+export type { StreamedMap, StreamedMapHook, StreamedMapView } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
   type EarthAtmosphereBindContext,
@@ -238,6 +239,7 @@ export {
   setSceneryOnly,
   setSceneryTargetHook,
   setSkyBackgroundHook,
+  setStreamedMapHook,
   setSwathParams,
   setSwathTarget,
   snapshotOptionalScenery,

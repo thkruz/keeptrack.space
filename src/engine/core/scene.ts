@@ -851,6 +851,14 @@ export class Scene {
     for (const body of bodies) {
       this.getBodyById(body as SolarBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
     }
+    // Rings and air last: a moon must show through them.
+    for (const body of bodies) {
+      const entity = this.getBodyById(body as SolarBody);
+
+      if (entity instanceof CelestialBody) {
+        entity.drawTranslucent(this.sun.position, renderer.postProcessingManager.curBuffer);
+      }
+    }
     profiler.endGpu(GpuStage.planets);
   }
 

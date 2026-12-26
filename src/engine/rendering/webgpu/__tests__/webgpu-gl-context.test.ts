@@ -171,6 +171,51 @@ describe('WebGpuGlContext device loss', () => {
   });
 });
 
+describe('WebGpuGlContext.present', () => {
+  it('ends a pass that is still open on a framebuffer before it opens its own', () => {
+    const { gl, device } = setup();
+    const create = device.createCommandEncoder.bind(device);
+    let open = 0;
+    let most = 0;
+
+    vi.spyOn(device, 'createCommandEncoder').mockImplementation(() => {
+      const encoder = create();
+      const begin = encoder.beginRenderPass.bind(encoder);
+
+      encoder.beginRenderPass = (descriptor) => {
+        const pass = begin(descriptor);
+
+        most = Math.max(most, ++open);
+        pass.end = () => {
+          open--;
+
+          return undefined;
+        };
+
+        return pass;
+      };
+
+      return encoder;
+    });
+    // The first picture settles the canvas, so the next one has nothing to resolve.
+    gl.present();
+    const texture = gl.createTexture();
+
+    gl.bindTexture(GL.TEXTURE_2D, texture);
+    gl.texImage2D(GL.TEXTURE_2D, 0, GL.RGBA8, 4, 4, 0, GL.RGBA, GL.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(GL.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, texture, 0);
+    gl.enable(GL.SCISSOR_TEST);
+    gl.scissor(0, 0, 2, 2);
+    gl.clear(GL.COLOR_BUFFER_BIT);
+    expect(open).toBe(1);
+    gl.present();
+
+    expect(most).toBe(1);
+    expect(open).toBe(0);
+  });
+});
+
 describe('WebGpuGlContext state getters', () => {
   it('returns the viewport that was set, and the canvas size before that', () => {
     const { gl } = setup();

@@ -438,10 +438,11 @@ export class WebGpuGlContext {
 
   /** Copies the multisampled canvas picture into the texture that is shown and read. */
   private resolveCanvas_(): void {
+    // Without multisampling there is nothing to resolve, but a pass on the canvas can still be open.
+    this.endPass_();
     if (!this.isResolveNeeded_ || !this.canvasMultisampled_) {
       return;
     }
-    this.endPass_();
     this.isResolveNeeded_ = false;
     this.ensureEncoder_()
       .beginRenderPass({

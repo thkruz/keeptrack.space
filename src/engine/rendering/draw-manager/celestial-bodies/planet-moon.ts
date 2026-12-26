@@ -26,9 +26,10 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
-import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, SpaceObjectType, Vector3D } from '@ootk/src/main';
+import { J2000, Kilometers, SpaceObjectType, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
+import { j2000ToTemeRotation } from './orbit-path-samples';
 
 /** What a moon reads from its parent body: a narrow view, so the protected accessor does not publish the body class. */
 export type MoonParent = Pick<CelestialBody, 'getJ2000' | 'position' | 'setPositionUpdateIntervalMs' | 'updatePosition'>;
@@ -38,46 +39,6 @@ function applyRotation(columns: [number, number, number][], v: readonly [number,
   const [cx, cy, cz] = columns;
 
   return [cx[0] * v[0] + cy[0] * v[1] + cz[0] * v[2], cx[1] * v[0] + cy[1] * v[1] + cz[1] * v[2], cx[2] * v[0] + cy[2] * v[1] + cz[2] * v[2]];
-}
-
-/**
- * One-entry memo of the J2000-to-TEME rotation, shared by every moon.
- *
- * The rotation depends only on the instant, and all nineteen moons are updated with the
- * same `simTime` - so without this, a frame paid for fifty-seven `J2000.toTEME()`
- * conversions (three basis vectors each) to compute the same three columns nineteen times
- * over. Precession/nutation is by far the most expensive thing in a moon's update.
- */
-let lastRotationMs = Number.NaN;
-let lastRotation: [number, number, number][] | null = null;
-
-/**
- * Columns of the J2000-to-TEME rotation at `simTime`, obtained by converting the three
- * basis vectors.
- *
- * Three frame transforms per instant, then plain arithmetic for every point that needs
- * rotating. A moon's orbit ring alone is 256 points; converting each one individually is
- * the difference between a ring that can be rebuilt every frame and one that cannot.
- */
-function j2000ToTemeRotation(simTime: Date): [number, number, number][] {
-  const ms = simTime.getTime();
-
-  if (ms === lastRotationMs && lastRotation) {
-    return lastRotation;
-  }
-
-  const epoch = new EpochUTC((ms / 1000) as Seconds);
-  const zeroVelocity = new Vector3D(0 as KilometersPerSecond, 0 as KilometersPerSecond, 0 as KilometersPerSecond);
-  const axis = (x: number, y: number, z: number): [number, number, number] => {
-    const teme = new J2000(epoch, new Vector3D(x as Kilometers, y as Kilometers, z as Kilometers), zeroVelocity).toTEME().position;
-
-    return [teme.x, teme.y, teme.z];
-  };
-
-  lastRotationMs = ms;
-  lastRotation = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
-
-  return lastRotation;
 }
 
 /**

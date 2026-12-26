@@ -28,8 +28,9 @@ function modifiedFiles() {
 
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/u;
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
-// Changes that can affect every test: fall back to vitest's full import-graph walk.
-const BROAD = /^(vitest\.config|package\.json|pnpm-lock|tsconfig|test\/|scripts\/test\/)/u;
+// Changes that can affect every test: fall back to vitest's full import-graph walk. test/e2e holds the browser
+// test helpers; only the unit tests next to them use those, so they are picked like any other change.
+const BROAD = /^(vitest\.config|package\.json|pnpm-lock|tsconfig|test\/(?!e2e\/)|scripts\/test\/)/u;
 
 /**
  * Vitest's --changed walks the import graph, but test/vitest-setup.ts imports the settings module, so

@@ -21,7 +21,9 @@
       "flyTo": "Aller vers {name}",
       "close": "Fermer",
       "picture": "Image (modifiée) :",
-      "needsSensor": "Sélectionnez un capteur pour voir les heures de lever et de coucher."
+      "needsSensor": "Sélectionnez un capteur pour voir les heures de lever et de coucher.",
+      "mapUnseenSouth": "L’extrême sud était dans l’obscurité lors du passage de New Horizons. Il est montré en couleur unie.",
+      "mapTitan": "Cette carte montre des types de terrain, comme des plaines, des dunes et des lacs. Ce n’est pas une photographie. Le radar a vu en détail 32 % de Titan ; le reste est déduit d’autres instruments."
     }
   }
 }

@@ -29,10 +29,7 @@ import { CelestialBody, PlanetColors } from './celestial-body';
 
 export enum MoonTextureQuality {
   POTATO = '512',
-  LOW = '1k',
-  MEDIUM = '2k',
-  HIGH = '4k',
-  ULTRA = '8k',
+  ULTRA = '4k',
 }
 
 /** Tilt of Earth's equator to the ecliptic (rad). The Moon's axis stays within 1.6 degrees of the ecliptic pole. */
@@ -61,14 +58,40 @@ export class Moon extends CelestialBody {
   textureQuality: MoonTextureQuality = MoonTextureQuality.POTATO;
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/moonmap${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/moon-lroc${this.textureQuality}.webp`;
   }
 
-  /** Calibrated by eye at the default 2.5x: the bump map is contrast-stretched, not true LOLA heights. */
-  protected readonly reliefHeightKm_ = 2.5;
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
 
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** At the default setting of 2.5 this shows the ground 1.25 times as high as it is: near the real look, with plains still readable. */
+  protected readonly reliefHeightKm_ = 0.5;
+
+  /**
+   * Moon dust sends light back the way it came, so a full Moon is evenly bright to its edge and does not look like a ball
+   * (Lommel-Seeliger law). The light of the ground, `lit`, already has the sun's angle in it.
+   */
+  protected get surfaceGlsl_(): string {
+    return `
+      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
+        float mu0 = max(dot(normal, toSun), 0.0);
+        float mu = max(dot(normal, toCamera), 0.0);
+        // The floor keeps the edge of the night side dark.
+        vec3 color = 1.3 * lit / max(mu0 + mu, 0.6);
+        float peak = max(color.r, max(color.g, color.b));
+        return color / (1.0 + 0.4 * peak * peak);
+      }
+    `;
+  }
+
+  /** Slopes from LOLA laser heights. */
   protected getBumpTexturePath_(): string {
-    return `${settingsManager.installDirectory}textures/moonbump4k.jpg`;
+    return `${settingsManager.installDirectory}textures/moon-lroc-slopes4k.webp`;
   }
 
   getName(): SolarBody {

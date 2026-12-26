@@ -174,8 +174,9 @@ export class SaturnRings extends CelestialBody {
     gl.uniform2f(this.mesh.material.uniforms.uRadii, Saturn.EQUATORIAL_RADIUS_KM, Saturn.POLAR_RADIUS_KM);
   }
 
-  protected readonly shaders = {
-    frag: glsl`
+  protected get shaders() {
+    return {
+      frag: glsl`
         uniform sampler2D sampler;
         uniform sampler2D alphaMap;
         uniform vec3 uPole;
@@ -237,7 +238,7 @@ export class SaturnRings extends CelestialBody {
           ${DepthManager.getLogDepthFragCode()}
         }
       `,
-    vert: glsl`
+      vert: glsl`
         uniform float drawPosition;
         out vec2 v_texcoord;
         out vec3 vVertToCamera;
@@ -252,5 +253,6 @@ export class SaturnRings extends CelestialBody {
           ${DepthManager.getLogDepthVertCode()}
         }
       `,
-  };
+    };
+  }
 }

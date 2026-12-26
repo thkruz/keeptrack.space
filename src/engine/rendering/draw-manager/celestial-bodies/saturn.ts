@@ -150,7 +150,6 @@ export class Saturn extends CelestialBody {
   update(simTime: Date): void {
     super.update(simTime);
     this.rings_.update(simTime);
-    this.atmosphere_.update(simTime);
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {

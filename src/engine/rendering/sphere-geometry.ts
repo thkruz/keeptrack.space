@@ -23,6 +23,8 @@ interface SphereGeometryParams extends GeometryParams {
    * normals are the geodetic surface normal and `v` stays linear in geodetic latitude.
    */
   ellipsoid?: SphereEllipsoidRadii;
+  /** With `ellipsoid`: the map is by planetocentric latitude (the angle at the center), as those of small bodies usually are. */
+  isMapPlanetocentric?: boolean;
   widthSegments: number;
   heightSegments: number;
   isSkipTexture?: boolean;
@@ -70,6 +72,8 @@ export class SphereGeometry extends BufferGeometry {
    */
   ellipsoid: SphereEllipsoidRadii | null;
 
+  private readonly isMapPlanetocentric_: boolean;
+
   // Add these properties for sorting
   private vertices_: Float32Array;
   private indices_: Uint16Array | Uint32Array;
@@ -106,6 +110,7 @@ export class SphereGeometry extends BufferGeometry {
       thetaStart = 0,
       thetaLength = Math.PI,
       ellipsoid,
+      isMapPlanetocentric = false,
     }: SphereGeometryParams
   ) {
     super({
@@ -144,6 +149,7 @@ export class SphereGeometry extends BufferGeometry {
     this.thetaStart = thetaStart;
     this.thetaLength = thetaLength;
     this.ellipsoid = ellipsoid ?? null;
+    this.isMapPlanetocentric_ = isMapPlanetocentric;
 
     this.calculateCombinedArray(isSkipTexture);
     this.calculateVertIndicies_();
@@ -166,7 +172,7 @@ export class SphereGeometry extends BufferGeometry {
 
         const x = Math.cos(phi) * diskRadius;
         const y = Math.sin(phi) * diskRadius;
-        const v = 1 - heightSegment / this.heightSegments;
+        const v = this.isMapPlanetocentric_ && this.ellipsoid ? this.planetocentricV_(this.ellipsoid, diskRadius, z) : 1 - heightSegment / this.heightSegments;
         const u = 0.5 + widthSegment / this.widthSegments;
 
         this.pushPosition_(combinedArray, x, y, z);
@@ -194,6 +200,10 @@ export class SphereGeometry extends BufferGeometry {
     }
 
     this.setCombinedBuffer(this.gl, combinedArray);
+  }
+
+  private planetocentricV_({ a, b }: SphereEllipsoidRadii, cosLat: number, sinLat: number): number {
+    return 0.5 - Math.atan2(sinLat * (b / a) ** 2, cosLat) / Math.PI;
   }
 
   /**

@@ -95,6 +95,21 @@ describe('SkyCardPlugin', () => {
     expect([...card()!.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Someone', 'CC BY 2.0']);
   });
 
+  it('says what the map of a body shows and who made it', () => {
+    click({ ...MARS, name: 'Titan', parent: 'Saturn' } as SkyObject);
+    expect(text()).toContain('It is not a photograph.');
+    expect([...card()!.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Lopes et al. (2020), data by A. Schoenfeld',
+      'CC BY 4.0',
+      'Lucas et al. (2014), Cassini RADAR',
+      'CC BY 4.0',
+    ]);
+
+    click({ ...MARS, name: 'Jupiter' } as SkyObject);
+    expect(card()!.querySelector('.sky-card-text')?.textContent).toBe('');
+    expect(card()!.querySelectorAll('a')).toHaveLength(0);
+  });
+
   it('leaves nothing behind when it is destroyed', () => {
     click(MARS);
     plugin.destroy();

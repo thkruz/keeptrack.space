@@ -157,8 +157,9 @@ export class UranusRings extends CelestialBody {
     gl.uniform1f(this.mesh.material.uniforms.uranusRadius, this.uranus_.RADIUS);
   }
 
-  protected readonly shaders = {
-    frag: glsl`
+  protected get shaders() {
+    return {
+      frag: glsl`
         uniform float uranusRadius;
         uniform vec3 sunPos;
 
@@ -193,7 +194,7 @@ export class UranusRings extends CelestialBody {
           ${DepthManager.getLogDepthFragCode()}
         }
       `,
-    vert: glsl`
+      vert: glsl`
         out vec3 v_fromCenter;
         void main(void) {
           vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
@@ -203,5 +204,6 @@ export class UranusRings extends CelestialBody {
           ${DepthManager.getLogDepthVertCode()}
         }
       `,
-  };
+    };
+  }
 }

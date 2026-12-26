@@ -60,6 +60,17 @@ export class Mars extends CelestialBody {
     return true;
   }
 
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** The Viking pictures have light and shadow of their own, so the slopes (MOLA heights) add less than on the Moon. */
+  protected readonly reliefHeightKm_ = 0.3;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/mars-mola-slopes.webp`;
+  }
+
   /**
    * Mars is dusty, so its disk is more evenly bright than a smooth ball (Minnaert's law with k = 0.7), and the brightest
    * plains are rolled off so automatic exposure does not turn them white.
@@ -74,11 +85,6 @@ export class Mars extends CelestialBody {
         return color / (1.0 + 0.5 * peak * peak);
       }
     `;
-  }
-
-  update(simTime: Date): void {
-    super.update(simTime);
-    this.atmosphere_.update(simTime);
   }
 
   getTexturePath(): string {

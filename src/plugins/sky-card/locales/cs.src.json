@@ -21,7 +21,9 @@
       "flyTo": "Letět k cíli {name}",
       "close": "Zavřít",
       "picture": "Obrázek (upravený):",
-      "needsSensor": "Vyberte senzor, abyste viděli čas východu a západu."
+      "needsSensor": "Vyberte senzor, abyste viděli čas východu a západu.",
+      "mapUnseenSouth": "Daleký jih byl při průletu sondy New Horizons ve tmě. Je zobrazen jednou barvou.",
+      "mapTitan": "Tato mapa ukazuje druhy povrchu, například pláně, duny a jezera. Není to fotografie. Radar podrobně zachytil 32 % Titanu, zbytek je odvozen z jiných přístrojů."
     }
   }
 }

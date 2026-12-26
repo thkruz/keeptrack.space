@@ -1,15 +1,18 @@
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { PlanetBody } from '@ootk/src/main';
+import type { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
+import { EpochUTC, PlanetBody, type Seconds } from '@ootk/src/main';
 import { Body, HelioVector, RotationAxis } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
 import type { CelestialBody } from '../celestial-body';
+import { Charon } from '../charon';
 import { Jupiter } from '../jupiter';
 import { Mars } from '../mars';
 import { Mercury } from '../mercury';
 import { Neptune } from '../neptune';
 import { j2000ToTemeRotation } from '../orbit-path-samples';
-import { planetRotation } from '../planet-orientation';
+import { attitudeAt, type BodyAttitude, planetRotation } from '../planet-orientation';
+import { Pluto } from '../pluto';
 import { Saturn } from '../saturn';
 import { SaturnRings } from '../saturn-rings';
 import { streamedMapSource } from '../streamed-map';
@@ -76,6 +79,49 @@ describe('planetRotation', () => {
   });
 });
 
+describe('Pluto and Charon', () => {
+  type Parts = { attitude: BodyAttitude; interpolator_: ChebyshevInterpolator };
+  const parts = (body: Pluto | Charon) => body as unknown as Parts;
+
+  // The IAU defines longitude 0 of each as the side that faces the other; the ephemerides are fitted separately.
+  it.each([WHEN, new Date(Date.UTC(2026, 11, 28, 17)), new Date(Date.UTC(2028, 2, 3))])('keep longitude 0 toward each other on %s', (when) => {
+    const at = (body: Pluto | Charon) =>
+      parts(body)
+        .interpolator_.interpolate(new EpochUTC((when.getTime() / 1000) as Seconds))!
+        .toTEME().position;
+    const [pluto, charon] = [at(new Pluto()), at(new Charon())];
+    const toCharon = vec3.normalize(vec3.create(), [charon.x - pluto.x, charon.y - pluto.y, charon.z - pluto.z]);
+    const longitude0 = (body: Pluto | Charon) => {
+      const matrix = toMatrix(attitudeAt(parts(body).attitude, when));
+
+      return vec3.fromValues(matrix[0], matrix[1], matrix[2]);
+    };
+
+    expect(angleDeg(longitude0(new Pluto()), toCharon)).toBeLessThan(2);
+    expect(angleDeg(longitude0(new Charon()), vec3.negate(vec3.create(), toCharon))).toBeLessThan(2);
+  });
+
+  // Charon (901) from Pluto (999), km, J2000 equator, from JPL Horizons at these times in UT.
+  it.each([
+    [Date.UTC(2000, 0, 1, 12), [-6847.0, -8798.8, -16118.3]],
+    [Date.UTC(2026, 11, 25, 12), [-283.9, -3158.2, -19339.2]],
+    [Date.UTC(2026, 11, 28, 17), [484.5, 3339.6, 19301.3]],
+    [Date.UTC(2028, 2, 3), [10309.6, 7381.8, -14939.3]],
+  ])('are as far apart as JPL has them at %d', (when, expected) => {
+    const at = (body: Pluto | Charon) => parts(body).interpolator_.interpolate(new EpochUTC((when / 1000) as Seconds))!;
+    const [pluto, charon] = [at(new Pluto()), at(new Charon())];
+    const { position: p } = charon;
+
+    expect(Math.hypot(p.x - pluto.position.x - expected[0], p.y - pluto.position.y - expected[1], p.z - pluto.position.z - expected[2])).toBeLessThan(8);
+    // The speed belongs to the path: 0.223 km/s around Pluto.
+    expect(Math.hypot(charon.velocity.x - pluto.velocity.x, charon.velocity.y - pluto.velocity.y, charon.velocity.z - pluto.velocity.z)).toBeCloseTo(0.223, 3);
+  });
+
+  it('have a picture each', () => {
+    expect(new Charon().getTexturePath()).not.toBe(new Pluto().getTexturePath());
+  });
+});
+
 describe('planet sizes', () => {
   it.each([
     [new Mercury(), SolarBody.Mercury],
@@ -110,7 +156,7 @@ describe('streamed maps', () => {
     const gl = new Proxy({} as Record<string, unknown>, {
       get: (target, key) => (target[key as string] ??= /^[A-Z]/u.test(String(key)) ? key : vi.fn(() => ({}))),
     }) as unknown as WebGL2RenderingContext;
-    const mapOf = (name: string) => ({ images: name, table: `${name} table`, gutter: 4, update: vi.fn() });
+    const mapOf = (name: string) => ({ color: null, slopes: { images: name, table: `${name} table`, gutter: 4, layersUp: 0 }, update: vi.fn() });
     const [first, second] = [mapOf('first'), mapOf('second')];
     const mars = new Mars();
     const bind = () => {

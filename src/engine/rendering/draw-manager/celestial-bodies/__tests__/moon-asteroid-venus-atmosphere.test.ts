@@ -19,6 +19,9 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
     get shape(): IrregularBodyShape {
       return { semiAxesKm: [143, 112, 89], roughnessKm: 7 } as unknown as IrregularBodyShape;
     }
+    protected get poleRaDeg() {
+      return 0;
+    }
     protected get poleDecDeg() {
       return 0;
     }
@@ -56,6 +59,20 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
     rock.mesh = { geometry: {} } as never;
 
     expect(rock.zoomFloorRadiusKm).toBe(150);
+  });
+});
+
+describe('Moon relief', () => {
+  it('is lit from real slopes, in the picture and in the tiles', () => {
+    const moon = new Moon();
+    const { frag, vert } = moon['shaders'];
+
+    expect(moon['getBumpTexturePath_']()).toMatch(/slopes/u);
+    expect(frag).toContain('surfaceSlope(v_texcoord) * uReliefScale');
+    expect(frag).toContain('uniform float uSlopeLayer;');
+    // Unused uniforms stop the mesh from loading on plain WebGL.
+    expect(frag).not.toContain('uBodyRadius');
+    expect(vert).toContain('out vec3 v_pole;');
   });
 });
 

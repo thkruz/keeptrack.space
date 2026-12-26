@@ -20,33 +20,18 @@
  */
 
 import { settingsManager } from '@app/engine/core/engine-settings';
-import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { vec3 } from 'gl-matrix';
-import { BufferGeometry } from '../../buffer-geometry';
+import type { mat4, vec3 } from 'gl-matrix';
+import type { BufferGeometry } from '../../buffer-geometry';
 import { DepthManager } from '../../depth-manager';
 import { GLSL3 } from '../../material';
 import { Mesh } from '../../mesh';
 import { ShaderMaterial } from '../../shader-material';
 import { SphereGeometry } from '../../sphere-geometry';
-import { CelestialBody } from './celestial-body';
-
-export interface PlanetAtmosphereSettings {
-  equatorialRadiusKm: number;
-  polarRadiusKm: number;
-  /** Real pressure scale height, km. */
-  scaleHeightKm: number;
-  /** How much taller than life the air is drawn. A real one is about a pixel thick in a full-disk view. */
-  heightExaggeration: number;
-  /** Optical depth looking straight down. Sets how much the air veils the disk and how solid its edge is. */
-  verticalOpticalDepth: number;
-  /** Color of sunlit air. */
-  dayColor: [number, number, number];
-  /** Color of the air along the day-night line. */
-  twilightColor: [number, number, number];
-}
+import type { CelestialBody, PlanetAtmosphereSettings } from './celestial-body';
 
 /** Scale heights drawn above the surface; the density there is e^-6, about 0.2%. */
 const SHELL_SCALE_HEIGHTS = 6;
@@ -56,45 +41,32 @@ const SHELL_SCALE_HEIGHTS = 6;
  * that fades instead of stopping. One shell mesh and one pass with no texture; the density along each sight line is
  * a closed formula (exponential atmosphere, Chapman's grazing limit), so there is no ray marching.
  *
- * The owning planet updates and draws it after itself, like {@link VenusAtmosphere}. Any body can use it.
+ * The owning planet or moon draws it after itself, in its own place and attitude. Not a CelestialBody: that would make
+ * a circle of imports.
  */
-export class PlanetAtmosphere extends CelestialBody {
-  readonly RADIUS: number = 0;
-  protected readonly NUM_HEIGHT_SEGS = 96;
-  protected readonly NUM_WIDTH_SEGS = 96;
+export class PlanetAtmosphere {
+  private static readonly SEGMENTS_ = 96;
+  private gl_: WebGL2RenderingContext;
+  private mesh_: Mesh;
+  private isLoaded_ = false;
 
   constructor(
     private readonly planet_: CelestialBody,
     private readonly settings_: PlanetAtmosphereSettings
-  ) {
-    super();
-    this.RADIUS = settings_.equatorialRadiusKm;
-  }
-
-  getName(): SolarBody {
-    return this.planet_.getName();
-  }
-
-  getTexturePath(): string {
-    return '';
-  }
-
-  useHighestQualityTexture(): void {
-    // No texture.
-  }
+  ) {}
 
   private get drawnScaleHeightKm_(): number {
     return this.settings_.scaleHeightKm * this.settings_.heightExaggeration;
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+  private createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
     const { equatorialRadiusKm, polarRadiusKm } = this.settings_;
 
     return new SphereGeometry(gl, {
       radius: equatorialRadiusKm,
       ellipsoid: { a: equatorialRadiusKm, b: polarRadiusKm, height: this.drawnScaleHeightKm_ * SHELL_SCALE_HEIGHTS },
-      widthSegments: this.NUM_WIDTH_SEGS,
-      heightSegments: this.NUM_HEIGHT_SEGS,
+      widthSegments: PlanetAtmosphere.SEGMENTS_,
+      heightSegments: PlanetAtmosphere.SEGMENTS_,
     });
   }
 
@@ -112,6 +84,8 @@ export class PlanetAtmosphere extends CelestialBody {
           uOpticalDepth: location,
           uDayColor: location,
           uTwilightColor: location,
+          uEdgeColor: location,
+          uForward: location,
         },
         map: null,
         vertexShader: this.shaders.vert,
@@ -119,8 +93,8 @@ export class PlanetAtmosphere extends CelestialBody {
         glslVersion: GLSL3,
       });
 
-      this.mesh = new Mesh(gl, this.createGeometry_(gl), material, {
-        name: `${this.getName()}-air`,
+      this.mesh_ = new Mesh(gl, this.createGeometry_(gl), material, {
+        name: `${this.planet_.getName()}-air`,
         precision: 'highp',
         disabledUniforms: {
           modelMatrix: true,
@@ -128,59 +102,63 @@ export class PlanetAtmosphere extends CelestialBody {
           normalMatrix: true,
         },
       });
-      this.mesh.geometry.initVao(this.mesh.program);
+      this.mesh_.geometry.initVao(this.mesh_.program);
       this.isLoaded_ = true;
     } catch (e) {
-      errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.getName()), e);
+      errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.planet_.getName()), e);
     }
 
     return Promise.resolve();
   }
 
-  updatePosition(): void {
-    this.position = [...this.planet_.position] as EciArr3;
-    this.rotation = [...this.planet_.rotation];
-  }
-
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_ || !this.modelViewMatrix_ || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) {
+    const worldMatrix = this.planet_.worldMatrix;
+
+    if (!this.isLoaded_ || !worldMatrix || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) {
       return;
     }
 
     const gl = this.gl_;
 
-    this.mesh.program.use();
+    this.mesh_.program.use();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    this.setUniforms_(gl, sunPosition);
+    this.setUniforms_(gl, worldMatrix, sunPosition);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     // The shader's color is already multiplied by its opacity.
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // Air must not hide the lines and dots drawn after it.
     gl.depthMask(false);
-    gl.bindVertexArray(this.mesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, this.mesh.geometry.indexType, 0);
+    gl.bindVertexArray(this.mesh_.geometry.vao);
+    gl.drawElements(gl.TRIANGLES, this.mesh_.geometry.indexLength, this.mesh_.geometry.indexType, 0);
     gl.bindVertexArray(null);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }
 
-  protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
-    super.setUniforms_(gl, sunPosition);
-    const uniforms = this.mesh.material.uniforms;
+  private setUniforms_(gl: WebGL2RenderingContext, worldMatrix: mat4, sunPosition: vec3) {
+    const uniforms = this.mesh_.material.uniforms;
     const { equatorialRadiusKm, polarRadiusKm, verticalOpticalDepth, dayColor, twilightColor } = this.settings_;
 
-    gl.uniform3fv(uniforms.uPole, [this.modelViewMatrix_[8], this.modelViewMatrix_[9], this.modelViewMatrix_[10]]);
+    gl.uniformMatrix4fv(uniforms.modelViewMatrix, false, worldMatrix);
+    gl.uniformMatrix4fv(uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
+    gl.uniform3fv(uniforms.cameraPosition, ServiceLocator.getMainCamera().getForwardVector());
+    gl.uniform1f(uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
+    gl.uniform3fv(uniforms.worldOffset, this.planet_.worldOffset);
+    gl.uniform3fv(uniforms.sunPos, sunPosition);
+    gl.uniform3fv(uniforms.uPole, [worldMatrix[8], worldMatrix[9], worldMatrix[10]]);
     gl.uniform1f(uniforms.uRadius, equatorialRadiusKm);
     gl.uniform1f(uniforms.uStretch, equatorialRadiusKm / polarRadiusKm - 1);
     gl.uniform1f(uniforms.uScaleHeight, this.drawnScaleHeightKm_);
     gl.uniform1f(uniforms.uOpticalDepth, verticalOpticalDepth);
     gl.uniform3fv(uniforms.uDayColor, dayColor);
     gl.uniform3fv(uniforms.uTwilightColor, twilightColor);
+    gl.uniform3fv(uniforms.uEdgeColor, this.settings_.edgeColor ?? dayColor);
+    gl.uniform1f(uniforms.uForward, this.settings_.forwardScattering ?? 0.6);
   }
 
-  protected readonly shaders = {
+  private readonly shaders = {
     frag: glsl`
       uniform vec3 sunPos;
       uniform float uRadius;
@@ -188,6 +166,8 @@ export class PlanetAtmosphere extends CelestialBody {
       uniform float uOpticalDepth;
       uniform vec3 uDayColor;
       uniform vec3 uTwilightColor;
+      uniform vec3 uEdgeColor;
+      uniform float uForward;
       in vec3 v_shell;
       in vec3 v_camera;
       in vec3 v_sun;
@@ -225,10 +205,13 @@ export class PlanetAtmosphere extends CelestialBody {
         float reach = 2.0 * sqrt(2.0 * uScaleHeight / uRadius);
         float daylight = smoothstep(-reach, 0.45, sunHeight);
         vec3 color = mix(uTwilightColor, uDayColor, smoothstep(-0.05, 0.4, sunHeight));
+        if (closestR >= uRadius) {
+          color = mix(uEdgeColor, color, opacity);
+        }
         // Dust and haze throw light forward, so the edge brightens when the sun is behind the planet.
         float forward = pow(max(dot(ray, sun), 0.0), 6.0);
 
-        fragColor = vec4(color * (1.0 + 0.6 * forward), 1.0) * opacity * daylight;
+        fragColor = vec4(color * (1.0 + uForward * forward), 1.0) * opacity * daylight;
         ${DepthManager.getLogDepthFragCode()}
       }
     `,

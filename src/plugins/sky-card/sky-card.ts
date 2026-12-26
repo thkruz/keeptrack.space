@@ -17,6 +17,7 @@ import {
 } from '@keeptrack/plugin-api';
 import { describeZoneShort, formatInTimeZone, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import './sky-card.css';
+import { BODY_MAPS } from './map-credits';
 import { bodyMagnitude, isNamedBody, type SkyPlace, type SkyPosition, sightingOf } from './sky-position';
 
 export type { SkyPosition } from './sky-position';
@@ -45,7 +46,7 @@ export interface SkyCardContent {
   /** Facts that do not change; the card adds constellation, direction, rise and set below them. */
   rows: readonly SkyCardRow[];
   position: SkyPosition | null;
-  credit?: SkyCardCredit;
+  credit?: SkyCardCredit | readonly SkyCardCredit[];
   /** The button at the bottom. This is the only way a card moves the camera. */
   action?: { label: string; run: () => void };
 }
@@ -171,10 +172,13 @@ export class SkyCardPlugin extends KeepTrackPlugin {
       rows.push({ label: t('orbit'), value: t(isLong ? 'years' : 'days').replace('{n}', amount) });
     }
     const menu = this.optionalPlugin_('PlanetsMenuPlugin');
+    const map = BODY_MAPS[body.name];
 
     return {
       title: body.name,
       subtitle: body.typeText,
+      description: map?.noteKey && t(map.noteKey),
+      credit: map?.credits,
       rows,
       position: isEarth ? null : SkyCardPlugin.positionOf_(body.name),
       action: menu && settingsManager.centerBody !== body.name ? this.flyAction_(body.name, () => menu.changePlanet(body.name)) : undefined,
@@ -240,10 +244,10 @@ export class SkyCardPlugin extends KeepTrackPlugin {
     card.querySelector('.sky-card-text')!.textContent = content.description ?? '';
     fly.textContent = content.action?.label ?? '';
     fly.hidden = !content.action;
-    card.querySelector('.sky-card-credit')!.replaceChildren(...(content.credit ? SkyCardPlugin.creditNodes_(content.credit) : []));
+    card.querySelector('.sky-card-credit')!.replaceChildren(...SkyCardPlugin.creditNodes_([content.credit ?? []].flat()));
   }
 
-  private static creditNodes_(credit: SkyCardCredit): Node[] {
+  private static creditNodes_(credits: readonly SkyCardCredit[]): Node[] {
     const link = (text: string, url: string): HTMLAnchorElement => {
       const a = document.createElement('a');
 
@@ -255,12 +259,12 @@ export class SkyCardPlugin extends KeepTrackPlugin {
       return a;
     };
 
-    return [
-      document.createTextNode(`${SkyCardPlugin.t_('picture')} `),
+    return credits.flatMap((credit, i) => [
+      document.createTextNode(i === 0 ? `${SkyCardPlugin.t_('picture')} ` : '; '),
       link(credit.text, credit.url),
       document.createTextNode(', '),
       credit.licenseUrl ? link(credit.license, credit.licenseUrl) : document.createTextNode(credit.license),
-    ];
+    ]);
   }
 
   private refreshIfDue_(): void {

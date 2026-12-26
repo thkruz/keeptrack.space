@@ -15,7 +15,7 @@
         "mixed": "Smíšený archiv",
         "spacetrack": "Výběr Space-Track",
         "cutoff": "Stav dat",
-        "fastNote": "Prvních 500 podle Pmax. Posouzení odděluje potvrzené provozní dvojice v rámci Starlink nebo OneWeb.",
+        "fastNote": "Prvních 500 podle modelu Pmax. Přehled vynechává ověřené dvojice v rámci Starlink nebo OneWeb.",
         "slowNote": "Pod 100 m/s. Rozbalte dvojici pro přehled všech průletů od nejbližšího. Bez skóre.",
         "warning": "Předpovědi pouze pro výzkum. Pmax závisí na předpokládané velikosti a nejistotě. Hodnota 1 neznamená jistou srážku. Výběrem průletu přejdete na jeho čas v aktuálním katalogu.",
         "assembly": "sestava",
@@ -24,7 +24,9 @@
         "body": "jen těleso",
         "fleet": "odhad pro flotilu",
         "fallback": "výchozí",
-        "extent": "Scénář s rozpětím"
+        "extent": "Scénář s rozpětím",
+        "compact": "Prvních 20",
+        "networkError": "Denní přehled není dostupný. Zkontrolujte připojení a klíč API a obnovte data."
       },
       "bottomIconLabel": "Kolize",
       "title": "Kolize",
@@ -40,21 +42,21 @@
         "minRange": "Min. vzdálenost (km)",
         "relSpeed": "Rel. rychlost (km/s)"
       },
-      "dataSource": "Data o kolizích poskytuje CelesTrak prostřednictvím {link}.",
+      "dataSource": "KeepTrack · {link} · GP · SGP4",
       "help": {
-        "overview": "Nabídka Kolize zobrazuje seznam nadcházejících blízkých přiblížení (konjunkcí) mezi katalogizovanými objekty na základě dat hodnocení konjunkcí SOCRATES od CelesTrak. Každý řádek představuje předpovězenou událost s její pravděpodobností a geometrií a kliknutím na řádek se na ni v simulaci přesunete.",
+        "overview": "Těsná přiblížení · KeepTrack · USSPACECOM / Space-Track.org · GP · SGP4. Prvních 500 podle modelu Pmax. Přehled vynechává ověřené dvojice v rámci Starlink nebo OneWeb.",
         "imgAlt": "Nabídka Kolize zobrazující tabulku nadcházejících konjunkcí",
-        "imgCaption": "Nadcházející konjunkce ze SOCRATES, seřazené tak, aby byly nejrizikovější události vidět na první pohled.",
+        "imgCaption": "Těsná přiblížení · KeepTrack · Pmax",
         "columnsHeading": "Čtení tabulky",
-        "columns": "<ul><li><strong>TOCA</strong>: čas největšího přiblížení (UTC).</li><li><strong>#1 / #2</strong>: identifikátory NORAD dvou zúčastněných objektů.</li><li><strong>Max. pravděpodobnost</strong>: maximální odhadovaná pravděpodobnost srážky.</li><li><strong>Min. vzdálenost (km)</strong>: předpovězená vzdálenost minutí při největším přiblížení.</li><li><strong>Rel. rychlost (km/s)</strong>: jak rychle se objekty míjejí.</li></ul>",
-        "howToUse": "<ol><li>Otevřete nabídku a kliknutím na ikonu stažení načtěte nejnovější data SOCRATES (vyžaduje připojení k internetu).</li><li>Klikněte na libovolný řádek: čas simulace skočí na 30 sekund před největším přiblížením, vybere se první objekt a oba identifikátory se načtou do vyhledávací lišty.</li><li>Sledujte průběh konjunkce na glóbu, nebo simulaci pozastavte a procházejte ji pomocí ovládání času.</li><li>Pomocí ikony obnovení později stáhněte aktualizovaná data.</li></ol>",
-        "tip1": "Data SOCRATES jsou společností CelesTrak aktualizována pravidelně; jde o screeningový produkt, nikoli o systém varování v reálném čase.",
+        "columns": "Prvních 500 podle modelu Pmax. Přehled vynechává ověřené dvojice v rámci Starlink nebo OneWeb. Pod 100 m/s. Rozbalte dvojici pro přehled všech průletů od nejbližšího. Bez skóre.",
+        "howToUse": "Obnovit · Otevřít soubor přiblížení · K posouzení · Všechna rychlá · V rámci flotily · Pomalé dvojice. Simulace skočí na 30 sekund před událostí, takže můžete sledovat samotné přiblížení, a ne až jeho následky.",
+        "tip1": "Předpovědi pouze pro výzkum. Pmax závisí na předpokládané velikosti a nejistotě. Hodnota 1 neznamená jistou srážku. Výběrem průletu přejdete na jeho čas v aktuálním katalogu.",
         "tip2": "Po kliknutí na řádek jsou oba objekty ve vyhledávací liště; kliknutím na druhý z výsledků jej můžete prozkoumat nebo nastavit jako sekundární objekt.",
         "tip3": "Simulace skočí na 30 sekund před událostí, takže můžete sledovat samotné přiblížení, a ne až jeho následky."
       },
       "errorMsgs": {
         "noCollisionsData": "Nebyla nalezena žádná data o kolizích!",
-        "errorProcessingCollisions": "Chyba při zpracování dat SOCRATES!"
+        "errorProcessingCollisions": "Denní přehled není dostupný. Zkontrolujte připojení a klíč API a obnovte data."
       },
       "labels": {
         "dataActions": "Data o konjunkcích",

@@ -1,4 +1,5 @@
-import { html, t7e } from '@keeptrack/plugin-api';
+import { html, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import { bodySize, envelope, type Pass, parseScreen, views } from './near-miss';
 
 const labels = (key: string) => t7e(`plugins.Collisions.screen.${key}` as Parameters<typeof t7e>[0]);
@@ -8,6 +9,10 @@ type Results = ReturnType<typeof views>;
 const maxBytes = 12 * 1024 * 1024;
 const pageSize = 10;
 
+export function approachUrl(view: 'latest' | 'compact') {
+  return new URL(`/v4/close-approaches/${view}`, settingsManager.apiServer || 'https://api.keeptrack.space').href;
+}
+
 export function screenSection(): string {
   return html`
     <section class="kt-section kt-screen" id="kt-near">
@@ -15,6 +20,8 @@ export function screenSection(): string {
       <input type="file" id="kt-near-file" accept=".json,application/json" hidden />
       <button type="button" class="kt-action" id="kt-near-open"><span class="kt-action-label">${labels('open')}</span></button>
       <button type="button" class="kt-action" id="kt-near-refresh" hidden><span class="kt-action-label">${t7e('plugins.Collisions.toolbar.refresh')}</span></button>
+      <button type="button" class="kt-action" id="kt-near-compact" hidden><span class="kt-action-label">${labels('compact')}</span></button>
+      <div role="status" id="kt-near-loading" hidden>${labels('title')}…</div>
       <div role="alert" id="kt-near-error" hidden>${labels('error')}</div>
       <div id="kt-near-view" hidden>
         <p id="kt-near-source"></p>
@@ -100,12 +107,14 @@ function slowGroup(data: Results, passes: Pass[], jump: (event: Pass) => void) {
 }
 
 /** Separate local data from the remote feed and its attribution, sorts and exports. */
-export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pass) => void) {
+export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pass) => void, openCompact?: () => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector(`#kt-near-${key}`) as T;
   const file = get<HTMLInputElement>('file');
   const search = get<HTMLInputElement>('search');
   const previous = get<HTMLButtonElement>('prev');
   const next = get<HTMLButtonElement>('next');
+  let daily = hosted;
+  let loadedAt = 0;
   let data: Results | undefined;
   let tab: Tab = 'other';
   let page = 0;
@@ -145,22 +154,34 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     draw();
   }
 
+  const active = () => settingsManager.offlineMode || daily || !get('close').hidden;
+  const remoteActive = () => daily && get('close').hidden && !settingsManager.offlineMode;
+
+  function syncControls() {
+    get('refresh').hidden = settingsManager.offlineMode;
+    get('compact').hidden = !openCompact || !remoteActive();
+    root.parentElement?.classList.toggle('kt-near-active', active());
+    get('refresh').querySelector('span')!.textContent = daily ? t7e('plugins.Collisions.toolbar.refresh') : labels('title');
+  }
+
   function clear() {
     revision++;
     data = undefined;
+    get('loading').hidden = true;
     get('view').hidden = true;
     get('results').replaceChildren();
     get('error').hidden = true;
     get('close').hidden = true;
-    root.parentElement?.classList.remove('kt-near-active');
+    syncControls();
   }
 
-  async function load(read: () => Promise<Blob>) {
+  async function load(read: () => Promise<Blob>, remote = false) {
     clear();
     const current = revision;
 
-    root.parentElement?.classList.add('kt-near-active');
-    get('close').hidden = hosted;
+    get('close').hidden = remote;
+    get('loading').hidden = false;
+    syncControls();
     try {
       const blob = await read();
 
@@ -174,17 +195,28 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
       }
       const screen = parseScreen(JSON.parse(text));
 
+      if (remote && (screen.source !== 'spacetrack-gp' || Date.now() - Date.parse(screen.cutoff) > 48 * 3600000)) {
+        throw new Error('Missing or outdated GP screen');
+      }
+      loadedAt = Date.now();
       data = views(screen);
       tab = 'other';
       search.value = '';
       const utc = (stamp: string) => stamp.slice(0, 19).replace('T', ' ');
 
-      get('source').textContent = `${labels(screen.source)} · ${labels('cutoff')} ${utc(screen.cutoff)} UTC\n${utc(screen.start)} – ${utc(screen.end)} UTC`;
+      const provider = screen.source === 'spacetrack-gp' ? 'USSPACECOM / Space-Track.org · GP' : labels(screen.source);
+
+      get('source').textContent = `${provider} · ${labels('cutoff')} ${utc(screen.cutoff)} UTC\n${utc(screen.start)} – ${utc(screen.end)} UTC`;
       get('view').hidden = false;
       reset();
     } catch {
       if (current === revision) {
+        get('error').textContent = labels(remote ? 'networkError' : 'error');
         get('error').hidden = false;
+      }
+    } finally {
+      if (current === revision) {
+        get('loading').hidden = true;
       }
     }
   }
@@ -211,7 +243,7 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
   });
   search.addEventListener('input', reset);
   get('open').addEventListener('click', () => file.click());
-  get('close').addEventListener('click', clear);
+
   file.addEventListener('change', () => {
     const selected = file.files?.[0];
 
@@ -221,29 +253,55 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     }
   });
 
-  const refresh = () =>
-    load(async () => {
-      const response = await fetch('./data/close-approaches.json', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+  const refresh = () => {
+    if (settingsManager.offlineMode) {
+      return undefined;
+    }
+    daily = true;
+
+    return load(async () => {
+      const response = await apiFetch(approachUrl('latest'), { cache: 'no-store', credentials: 'omit', redirect: 'error' }, { warnOnUnauthorized: false });
 
       if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) {
         throw new Error('Screening download failed');
       }
 
       return response.blob();
-    });
+    }, true);
+  };
 
-  if (hosted) {
-    root.parentElement?.classList.add('kt-near-active');
-    get('refresh').hidden = false;
-    get('refresh').addEventListener('click', refresh);
-  }
+  get('close').addEventListener('click', () => {
+    if (daily && !settingsManager.offlineMode) {
+      refresh();
+    } else {
+      clear();
+    }
+  });
+  get('compact').addEventListener('click', () => {
+    if (!remoteActive()) {
+      return;
+    }
+    daily = false;
+    clear();
+    openCompact?.();
+  });
+  get('refresh').addEventListener('click', refresh);
+  syncControls();
 
   return {
-    active: () => hosted || !get('close').hidden,
-    onOpen: () => {
-      if (hosted && !revision) {
+    active,
+    onLogin: () => {
+      if (remoteActive() && !data) {
         refresh();
       }
+    },
+    onOpen: () => {
+      syncControls();
+      if (remoteActive() && get('loading').hidden && (!data || Date.now() - loadedAt > 3600000)) {
+        return refresh();
+      }
+
+      return undefined;
     },
   };
 }

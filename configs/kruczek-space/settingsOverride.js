@@ -36,6 +36,9 @@ const settingsOverride = {
   // The aurora has no daylight or ground check: from the pad it shows as a green beam on the northern horizon.
   isDrawAurora: false,
   isAutoStart: true,
+  // Where Craftworks may be opened from and talk to the game; the first one is opened. The localhost ones only count
+  // when the game runs on localhost. Craftworks has no public address yet: add its https one here when it does.
+  kruczekSpaceCraftworks: ['http://127.0.0.1:5173/', 'http://localhost:5173/', 'http://127.0.0.1:5587/'],
 };
 
 // Expose these to the console

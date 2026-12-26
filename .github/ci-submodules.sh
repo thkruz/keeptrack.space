@@ -4,17 +4,23 @@ set -euo pipefail
 result="${RUNNER_TEMP:?}/ci-submodules"
 
 case "${1:-}" in
-  full|oss)
+  full|oss|coverage)
     paths=()
     if [[ $1 == oss ]]; then
       paths=(-- src/engine/ootk)
     fi
     update=(git submodule update --init --recursive --jobs 3)
+    first=(--depth 1)
+    if [[ $1 == coverage ]]; then
+      # OOTK and vendor are excluded from coverage. Only Pro is required.
+      update=(bash .github/ci-coverage-source.sh)
+      first=(--filter=blob:none)
+    fi
     # Redirect all streams so the runner can finish this step immediately.
     (
       status=0
-      if ! timeout --kill-after=5s 30s "${update[@]}" --depth 1 "${paths[@]}"; then
-        echo '::warning::Shallow submodule checkout failed or timed out. Retrying without a depth limit.'
+      if ! timeout --kill-after=5s 30s "${update[@]}" "${first[@]}" "${paths[@]}"; then
+        echo '::warning::Submodule checkout failed or timed out. Retrying once.'
         timeout --kill-after=5s 90s "${update[@]}" "${paths[@]}" || status=$?
       fi
       # Publish only after git exits. A missing result must never count as success.
@@ -35,7 +41,7 @@ case "${1:-}" in
     [[ $(< "$result.status") == 0 ]]
     ;;
   *)
-    echo "Usage: $0 full|oss|wait" >&2
+    echo "Usage: $0 full|oss|coverage|wait" >&2
     exit 2
     ;;
 esac

@@ -218,14 +218,26 @@ jobs:
     permissions:
       contents: read
     steps:
-      - *checkout
+      # Only the report runner can omit public assets. Vitest reads index.html.
+      - name: Checkout Code
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/public/*
+            /public/index.html
       - *retry-checkout
 
       - name: Set up SSH
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - *start-full
+      - name: Start coverage source checkout
+        run: bash .github/ci-submodules.sh coverage
 
       - *setup-pnpm
       - *setup-node

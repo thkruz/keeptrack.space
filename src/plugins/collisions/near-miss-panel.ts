@@ -246,7 +246,6 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
 
   const refresh = () => {
     daily = true;
-    get('refresh').hidden = false;
     get('refresh').querySelector('span')!.textContent = t7e('plugins.Collisions.toolbar.refresh');
 
     return load(async () => {
@@ -275,9 +274,11 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     openCompact?.();
   });
   get('refresh').addEventListener('click', refresh);
+  get('refresh').hidden = false;
   if (hosted) {
     root.parentElement?.classList.add('kt-near-active');
-    get('refresh').hidden = false;
+  } else {
+    get('refresh').querySelector('span')!.textContent = labels('title');
   }
 
   const remoteActive = () => daily && get('close').hidden && get('loading').hidden;

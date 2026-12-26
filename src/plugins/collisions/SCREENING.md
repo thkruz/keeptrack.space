@@ -1,6 +1,6 @@
 # KeepTrack close approaches
 
-Open **Collisions** to load [the daily screen](https://api.keeptrack.space/v4/close-approaches/latest) with the usual KeepTrack API key. Refresh reloads the feed. **Top 20** shows the compact review list with the same data and retains Pro exports. Set `settingsOverride.plugins.Collisions` to `{ enabled: true, keepTrackScreen: false }` to start in compact mode. The daily screen is the default for both builds.
+Open **Collisions** to load [the daily screen](https://api.keeptrack.space/v4/close-approaches/latest) with the usual KeepTrack API key. Refresh reloads the feed. **Top 20** shows the compact review list with the same data and retains Pro exports. Set `settingsOverride.plugins.Collisions` to `{ enabled: true, keepTrackScreen: false }` to start in compact mode. In compact mode, select **Close approaches** to switch back to the daily screen. The daily screen is the default for both builds.
 
 **Open screening file** reads an archive locally. Closing it returns to the selected mode. Select a pass to jump to 30 seconds before its predicted closest approach. The simulator uses its current catalog, so positions can differ from an earlier forecast.
 

@@ -62,6 +62,23 @@ describe('Close approaches panel', () => {
     expect(panel.active()).toBe(true);
   });
 
+  it('offers the daily GP screen on compact startup without fetching until selected', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
+    const network = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) });
+
+    vi.stubGlobal('fetch', network);
+    const { panel, query } = setup(false);
+
+    panel.onOpen();
+    expect(panel.active()).toBe(false);
+    expect(network).not.toHaveBeenCalled();
+    expect(query('#kt-near-refresh').hidden).toBe(false);
+    query('#kt-near-refresh').click();
+    await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
+    expect(panel.active()).toBe(true);
+    expect(network).toHaveBeenCalledExactlyOnceWith('https://api.keeptrack.space/v4/close-approaches/latest', expect.objectContaining({ redirect: 'error' }));
+  });
+
   it('discards late files and oversized input without replacing the selected list or contacting a server', async () => {
     const network = vi.fn();
 

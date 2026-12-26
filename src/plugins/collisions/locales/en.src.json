@@ -49,7 +49,7 @@
         "imgCaption": "Close approaches · KeepTrack · Pmax",
         "columnsHeading": "Reading the Table",
         "columns": "Each result gives both NORAD IDs, closest approach in UTC, distance in metres and relative speed. Pmax is the model maximum for the displayed sizes. Top 500 by model Pmax. Review sets aside verified pairs within Starlink or OneWeb. Below 100 m/s. Expand a pair for all passes, nearest first. No score.",
-        "howToUse": "Open Collisions to load the daily feed. Search by NORAD ID or select a group. Select a pass to jump to its time. Top 20 opens the compact list. Refresh returns to the daily screen. Open screening file reads a saved snapshot locally.",
+        "howToUse": "Open Collisions to load the daily feed. Search by NORAD ID or select a group. Select a pass to jump to its time. Top 20 opens the compact list. Close approaches returns to the daily screen. Open screening file reads a saved snapshot locally.",
         "tip1": "Predictions for research only. Pmax varies with assumed size and uncertainty. A value of 1 does not mean certain impact. Select a pass to jump to its time using the current catalog.",
         "tip2": "After clicking a row, both objects are in the search bar; click the second one in the results to inspect it or set it as a secondary object.",
         "tip3": "The simulation jumps to 30 seconds before the event so you can watch the approach rather than the aftermath."

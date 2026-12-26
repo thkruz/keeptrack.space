@@ -1,5 +1,5 @@
 import { exp2, Fn, ivec2, max, min, pow, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import type { PreparePass, ThreeEffect } from './effect';
 import { FullPass, lightTarget, Picture, type PictureInput, passUv, pictureOf, type Texel, type Vec2, type Vec3, type Vec4 } from './pass';
 
@@ -55,7 +55,9 @@ export class Bloom implements ThreeEffect<BloomInput> {
   private readonly sources_ = this.targets_.map(({ texture }) => new Picture(texture));
   /** The next smaller level, which each level but the last gets on top */
   private readonly smaller_ = this.targets_.slice(1).map(({ texture }) => new Picture(texture));
-  private readonly exposure_ = new Picture(this.targets_[0].texture);
+  /** Not one of the levels: without an exposure this stays in place, and a pass must not read what it draws. */
+  private readonly noExposure_ = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  private readonly exposure_ = new Picture(this.noExposure_);
   private readonly hasExposure_ = uniform(0);
   private readonly gain_ = uniform(1);
   private readonly gamma_ = uniform(1);
@@ -65,6 +67,7 @@ export class Bloom implements ThreeEffect<BloomInput> {
   private readonly up_: FullPass[];
 
   constructor() {
+    this.noExposure_.needsUpdate = true;
     const one = vec2(1) as unknown as Vec2;
     const spread = vec2(this.radius_) as unknown as Vec2;
 
@@ -94,9 +97,7 @@ export class Bloom implements ThreeEffect<BloomInput> {
         this.smaller_[i - 1].show(source);
       }
     });
-    if (exposure) {
-      this.exposure_.show(exposure);
-    }
+    this.exposure_.show(exposure ?? { texture: this.noExposure_, width: 1, height: 1 });
     this.hasExposure_.value = exposure ? 1 : 0;
     this.gain_.value = gain;
     this.gamma_.value = gamma;
@@ -127,6 +128,7 @@ export class Bloom implements ThreeEffect<BloomInput> {
 
   dispose(): void {
     this.targets_.forEach((target) => target.dispose());
+    this.noExposure_.dispose();
     [...this.down_, ...this.up_].forEach((pass) => pass.dispose());
   }
 

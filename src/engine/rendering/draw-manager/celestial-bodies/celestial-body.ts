@@ -711,6 +711,9 @@ export abstract class CelestialBody {
       return;
     }
     const positionAt = (time: Date) => this.getTeme(time, SolarBody.Sun)?.position;
+
+    // getJ2000 returns a position up to ten minutes old, and one stale anchor bends the curve around it.
+    this.lastJ2000 = null;
     const samples = sampleOrbitPath(positionAt, now, timeslice, this.orbitPathSegments_);
 
     if (samples) {

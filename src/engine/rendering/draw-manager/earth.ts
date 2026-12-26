@@ -51,7 +51,7 @@ import { PersistenceManager, StorageKey } from '../../utils/persistence-manager'
 import { DepthManager } from '../depth-manager';
 import { OrbitPathLine } from '../line-manager/orbit-path';
 import { PlanetColors } from './celestial-bodies/celestial-body';
-import { sampleOrbitPath } from './celestial-bodies/orbit-path-samples';
+import { ORBIT_ANCHOR_COUNT, RELATIVE_ORBIT_ANCHOR_COUNT, sampleOrbitPath } from './celestial-bodies/orbit-path-samples';
 import { cloudEvolutionPhase } from './cloud-evolution';
 import { CloudFadeState, isSatelliteLockedCamera, sanitiseCloudMaxOpacity } from './cloud-visibility';
 import {
@@ -953,7 +953,9 @@ export class Earth {
     const orbitPositions: [number, number, number][] = [];
 
     if (this.svCache.length === 0) {
-      const samples = sampleOrbitPath((time) => this.getTeme(time, settingsManager.centerBody).position, now, timeslice, this.orbitPathSegments_) ?? [];
+      const centerBody = settingsManager.centerBody;
+      const anchorCount = centerBody === SolarBody.Sun ? ORBIT_ANCHOR_COUNT : RELATIVE_ORBIT_ANCHOR_COUNT;
+      const samples = sampleOrbitPath((time) => this.getTeme(time, centerBody).position, now, timeslice, this.orbitPathSegments_, anchorCount) ?? [];
 
       this.svCache = samples.map(([x, y, z]) => ({ x: x as Kilometers, y: y as Kilometers, z: z as Kilometers }));
     }

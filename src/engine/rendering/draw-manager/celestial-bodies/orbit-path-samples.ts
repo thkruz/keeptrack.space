@@ -31,6 +31,12 @@ export type RotationColumns = [number, number, number][];
  */
 export const ORBIT_ANCHOR_COUNT = 129;
 
+/**
+ * Anchors for a path seen from another planet, which loops once per revolution of the faster of the two: Earth's year
+ * seen from Mercury has four loops, and 129 anchors would miss it by thousands of kilometers.
+ */
+export const RELATIVE_ORBIT_ANCHOR_COUNT = 1025;
+
 /** Instants at which the J2000-to-TEME rotation is computed for a decades-long trail. */
 const ROTATION_ANCHOR_COUNT = 257;
 
@@ -71,13 +77,14 @@ export const sampleOrbitPath = (
   positionAt: (time: Date) => { x: number; y: number; z: number } | null | undefined,
   startSeconds: number,
   stepSeconds: number,
-  count: number
+  count: number,
+  anchorCount = ORBIT_ANCHOR_COUNT
 ): number[][] | null => {
   const anchors: number[][] = [];
   const span = stepSeconds * (count - 1);
 
-  for (let i = 0; i < ORBIT_ANCHOR_COUNT; i++) {
-    const position = positionAt(new Date((startSeconds + (span * i) / (ORBIT_ANCHOR_COUNT - 1)) * 1000));
+  for (let i = 0; i < anchorCount; i++) {
+    const position = positionAt(new Date((startSeconds + (span * i) / (anchorCount - 1)) * 1000));
 
     if (!position) {
       return null;

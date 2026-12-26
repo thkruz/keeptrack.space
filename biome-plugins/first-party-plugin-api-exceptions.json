@@ -524,6 +524,14 @@
         "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/star-field.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the stars behind the scene."
+      },
+      {
         "file": "src/plugins-pro/aurora/aurora-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [

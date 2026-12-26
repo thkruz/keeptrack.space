@@ -42,6 +42,9 @@ const settingsOverride = {
   isDrawAurora: false,
   // The eye of the game is on a sunlit rocket. Adapting to the black sky behind it makes the rocket glow.
   autoExposure: false,
+  // 'always' keeps the stars visible in sunlight; 'real' leaves space nearly black, as a camera sees it. To compare them
+  // in one build, open the game with ?ks-stars=always or ?ks-stars=real.
+  kruczekSpaceStars: 'always',
   isAutoStart: true,
   // Where Craftworks may be opened from and talk to the game; the first one is opened. The localhost ones only count
   // when the game runs on localhost. Craftworks has no public address yet: add its https one here when it does.

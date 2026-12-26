@@ -203,3 +203,41 @@ describe('WebGpuGlContext state getters', () => {
     expect(gl.getParameter(GL.CURRENT_PROGRAM)).toBeNull();
   });
 });
+
+describe('WebGpuGlContext.getActiveUniform', () => {
+  const link = () => {
+    const { gl } = setup();
+    const program = gl.createProgram();
+    const add = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+
+      gl.shaderSource(shader, `#version 300 es\nprecision highp float;\n${source}`);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    };
+
+    add(GL.VERTEX_SHADER, 'layout(location=0) in vec3 p;\nuniform mat4 vp;\nvoid main(){gl_Position=vp*vec4(p,1.);}');
+    add(GL.FRAGMENT_SHADER, 'uniform vec2 tires[6];\nuniform sampler2D grain;\nout vec4 color;\nvoid main(){color=vec4(texture(grain,tires[0]).r+tires[5].x);}');
+    gl.linkProgram(program);
+
+    return { gl, program };
+  };
+
+  it('lists plain uniforms, arrays under their first element, then samplers', () => {
+    const { gl, program } = link();
+    const count = gl.getProgramParameter(program, GL.ACTIVE_UNIFORMS) as number;
+    const listed = Array.from({ length: count }, (_, i) => gl.getActiveUniform(program, i));
+
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        { name: 'vp', size: 1 },
+        { name: 'tires[0]', size: 6 },
+        { name: 'grain', size: 1 },
+      ])
+    );
+    for (const info of listed) {
+      expect(gl.getUniformLocation(program, info!.name)).not.toBeNull();
+    }
+    expect(gl.getActiveUniform(program, count)).toBeNull();
+  });
+});

@@ -997,7 +997,6 @@
         "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "HostEventBus",
           "centeredBodyMatrix",
           "getHostRenderer"
         ],
@@ -1010,6 +1009,17 @@
           "getHostRenderer"
         ],
         "reason": "First-party render pass: a surface visit owns the canvas through the exclusive view slot of the host renderer, which RendererService leaves out."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/approach.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "HostEventBus",
+          "centeredBodyMatrix",
+          "getHostRenderer",
+          "presentMainCanvas"
+        ],
+        "reason": "First-party graphics hook: follows the host frame loop to sink the camera over the landing site and copies the last globe frame for the crossfade."
       },
       {
         "file": "src/plugins-pro/curiosity-scene/assets.ts",

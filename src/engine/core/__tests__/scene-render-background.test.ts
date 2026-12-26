@@ -475,21 +475,12 @@ describe('Scene.renderBackground', () => {
   });
 
   describe('asteroid belt and optional scenery', () => {
-    it('draws the asteroid belt between the planets and the optional scenery', () => {
+    it('leaves the asteroid belt to renderOpaque, after the frame averaging', () => {
       scene.asteroidBelt = { draw: vi.fn(() => calls.push('belt')) };
-      scene.worldShift = [1, 2, 3];
-      scene.renderBackground(renderer, camera());
-
-      expect(scene.asteroidBelt.draw).toHaveBeenCalledWith('pcm', expect.anything(), [1, 2, 3], null);
-      expect(calls.indexOf('belt')).toBeGreaterThan(calls.indexOf('earth.surface'));
-      expect(calls.indexOf('belt')).toBeLessThan(calls.indexOf(`emit:${EventBusEvent.drawOptionalScenery}`));
-    });
-
-    it('does nothing for a missing belt', () => {
-      scene.asteroidBelt = null;
       scene.renderBackground(renderer, camera());
 
       expect(calls).not.toContain('belt');
+      expect(scene.isAsteroidBeltDue_).toBe(true);
       expect(calls).toContain(`emit:${EventBusEvent.drawOptionalScenery}`);
     });
   });

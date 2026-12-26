@@ -23,8 +23,9 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
-import { DEG2RAD, SpaceObjectType } from '@ootk/src/main';
+import { SpaceObjectType } from '@ootk/src/main';
 import { ChebyshevBody } from './chebyshev-body';
+import type { BodyAttitude } from './planet-orientation';
 
 /** Texture resolutions every asteroid ships. */
 export enum AsteroidTextureQuality {
@@ -32,11 +33,6 @@ export enum AsteroidTextureQuality {
   /** Procedural regolith maps top out here; Vesta has real imagery and overrides it. */
   HIGH = '2k',
 }
-
-/** Milliseconds per day, for the spin phase. */
-const MS_PER_DAY = 86400000;
-/** J2000.0 epoch (2000-01-01 12:00 TT), the reference for every published spin element. */
-const J2000_EPOCH_MS = Date.UTC(2000, 0, 1, 11, 58, 55, 816);
 
 /**
  * A main-belt asteroid rendered as a real body: JPL Horizons ephemeris compressed to
@@ -47,11 +43,6 @@ const J2000_EPOCH_MS = Date.UTC(2000, 0, 1, 11, 58, 55, 816);
  * in the silhouette, which is the only thing you can see from any distance. Second, they are
  * NOT tidally locked to anything, so unlike the moons in planet-moon.ts their orientation
  * comes from a published pole and rotation rate rather than from where their parent is.
- *
- * Spin follows the same simplification the planets already use in `CelestialBody`: the pole's
- * declination tilts the body and W spins it, while the pole's right ascension is dropped. That
- * costs a fixed azimuthal offset of the spin axis and keeps the rotation rate, axial tilt and
- * phase correct, which is what reads on screen.
  */
 export abstract class Asteroid extends ChebyshevBody {
   type: SpaceObjectType = SpaceObjectType.ASTEROID;
@@ -61,6 +52,8 @@ export abstract class Asteroid extends ChebyshevBody {
 
   /** Measured triaxial shape, with the craters big enough to alter the outline. */
   abstract get shape(): IrregularBodyShape;
+  /** Right ascension of the spin axis, degrees (J2000). */
+  protected abstract get poleRaDeg(): number;
   /** Declination of the spin axis, degrees (IAU pole, or the best published solution). */
   protected abstract get poleDecDeg(): number;
   /** Prime meridian angle at J2000, degrees. */
@@ -72,11 +65,15 @@ export abstract class Asteroid extends ChebyshevBody {
     return AsteroidTextureQuality.HIGH;
   }
 
-  /** Texture basename, which is also the body's lowercase name. */
+  protected get textureFormat(): 'jpg' | 'webp' {
+    return 'jpg';
+  }
+
+  /** Texture basename. */
   protected abstract get textureSlug(): string;
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/${this.textureSlug}${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/${this.textureSlug}${this.textureQuality}.${this.textureFormat}`;
   }
 
   useHighestQualityTexture(): void {
@@ -105,19 +102,8 @@ export abstract class Asteroid extends ChebyshevBody {
     });
   }
 
-  /**
-   * `ChebyshevBody` deliberately leaves orientation alone (a dwarf planet at 40 AU is never
-   * more than a dot), but an asteroid can be flown right up to, and a rock this irregular
-   * sitting perfectly still looks broken. The rotation is refreshed every frame even when the
-   * position itself is served from its cache.
-   */
-  updatePosition(simTime: Date): void {
-    super.updatePosition(simTime);
-
-    const daysFromEpoch = (simTime.getTime() - J2000_EPOCH_MS) / MS_PER_DAY;
-    const spinDeg = (((this.primeMeridianAtEpochDeg + this.spinRateDegPerDay * daysFromEpoch) % 360) + 360) % 360;
-
-    this.rotation = [0, (this.poleDecDeg - 90) * DEG2RAD, spinDeg * DEG2RAD];
+  protected get attitude(): BodyAttitude {
+    return { poleRaDeg: this.poleRaDeg, poleDecDeg: this.poleDecDeg, primeMeridianDeg: this.primeMeridianAtEpochDeg, spinDegPerDay: this.spinRateDegPerDay };
   }
 
   typeToString(): string {

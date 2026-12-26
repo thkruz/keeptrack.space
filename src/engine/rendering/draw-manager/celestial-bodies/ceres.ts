@@ -21,17 +21,19 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
+import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { KM_PER_AU } from 'astronomy-engine';
 import { PlanetColors } from './celestial-body';
 import { ceresChebyshevCoeffs } from './ceres-chebyshev';
 import { DwarfPlanet } from './dwarf-planet';
+import type { BodyAttitude } from './planet-orientation';
 
 export enum CeresTextureQuality {
   POTATO = '512',
-  MEDIUM = '2k',
-  HIGH = '4k',
+  ULTRA = '4k',
 }
 
 export class Ceres extends DwarfPlanet {
@@ -42,7 +44,6 @@ export class Ceres extends DwarfPlanet {
   meanDistanceToSun = (2.77 * KM_PER_AU) as Kilometers;
   type: SpaceObjectType = SpaceObjectType.DWARF_PLANET;
   eci: TemeVec3;
-  rotation = [0, 0, 0];
   color = PlanetColors.CERES;
   textureQuality: CeresTextureQuality = CeresTextureQuality.POTATO;
   protected interpolator_ = new ChebyshevInterpolator(ceresChebyshevCoeffs);
@@ -51,11 +52,42 @@ export class Ceres extends DwarfPlanet {
     return 'Ceres' as SolarBody;
   }
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/ceres${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/ceres-hamo${this.textureQuality}.webp`;
+  }
+
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** The Dawn pictures have light and shadow of their own, strong toward the poles. */
+  protected readonly reliefHeightKm_ = 0.2;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/ceres-hamo-slopes.webp`;
+  }
+
+  /** Semi-axes: Park et al. 2016 (Nature 537, 515). The slopes are measured from this shape. */
+  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+    return new SphereGeometry(gl, {
+      radius: this.RADIUS,
+      ellipsoid: { a: 482.1, b: 445.9 },
+      isMapPlanetocentric: true,
+      widthSegments: this.NUM_WIDTH_SEGS,
+      heightSegments: this.NUM_HEIGHT_SEGS,
+    });
+  }
+
+  /** WGCCRE 2015 report. */
+  protected get attitude(): BodyAttitude {
+    return { poleRaDeg: 291.418, poleDecDeg: 66.764, primeMeridianDeg: 170.65, spinDegPerDay: 952.1532 };
   }
 
   useHighestQualityTexture(): void {
-    this.textureQuality = CeresTextureQuality.HIGH;
+    this.textureQuality = CeresTextureQuality.ULTRA;
     this.loadTexture();
   }
 }

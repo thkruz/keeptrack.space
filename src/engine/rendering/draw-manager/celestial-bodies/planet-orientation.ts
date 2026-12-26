@@ -59,3 +59,21 @@ export const planetRotation = (body: Body, simTime: Date): Vec3 => {
   // astronomy-engine gives right ascension in hours.
   return poleToRotation(axis.ra * 15, axis.dec, axis.spin, simTime);
 };
+
+/** Pole and spin as the IAU publishes them (WGCCRE reports), degrees. */
+export interface BodyAttitude {
+  /** Right ascension and declination (J2000) of the pole that the body turns about counterclockwise. */
+  poleRaDeg: number;
+  poleDecDeg: number;
+  /** Prime meridian angle W at J2000. */
+  primeMeridianDeg: number;
+  spinDegPerDay: number;
+}
+
+const MS_PER_DAY = 86400000;
+/** J2000.0 epoch (2000-01-01 12:00 TT), the reference for every published spin element. */
+const J2000_EPOCH_MS = Date.UTC(2000, 0, 1, 11, 58, 55, 816);
+
+/** Attitude of a body at `simTime`, for a map with longitude 0 in the middle. */
+export const attitudeAt = ({ poleRaDeg, poleDecDeg, primeMeridianDeg, spinDegPerDay }: BodyAttitude, simTime: Date): Vec3 =>
+  poleToRotation(poleRaDeg, poleDecDeg, (primeMeridianDeg + (spinDegPerDay * (simTime.getTime() - J2000_EPOCH_MS)) / MS_PER_DAY) % 360, simTime);

@@ -163,3 +163,21 @@ describe('SphereGeometry ellipsoid mode (WGS84)', () => {
     expect(noTex.combined[2 * 5 * 6 + 2]).toBeCloseTo(WGS84_B_KM, 9);
   });
 });
+
+describe('SphereGeometry with a planetocentric map', () => {
+  it('takes the map row from the angle at the center of the body', () => {
+    const ceres = { a: 482.1, b: 445.9 } as typeof WGS84;
+    const params = { radius: ceres.a, widthSegments: W, heightSegments: H, ellipsoid: ceres } as Params;
+    const geodetic = capture(params).combined;
+    const { combined } = capture({ ...params, isMapPlanetocentric: true });
+
+    for (let row = 0; row <= H; row++) {
+      const [x, y, z] = vertexOf(combined, row, 1);
+
+      expect(vertexOf(combined, row, 1).slice(0, 3)).toEqual(vertexOf(geodetic, row, 1).slice(0, 3));
+      expect(vertexOf(combined, row, 1)[7]).toBeCloseTo(0.5 - Math.atan2(z, Math.hypot(x, y)) / Math.PI, 6);
+    }
+    // At 30 degrees the two differ by 3.8 degrees of latitude.
+    expect(Math.abs(vertexOf(combined, 4, 1)[7] - vertexOf(geodetic, 4, 1)[7]) * 180).toBeCloseTo(3.7, 0);
+  });
+});

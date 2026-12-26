@@ -28,11 +28,11 @@ import { vec3 } from 'gl-matrix';
 import { PlanetColors } from './celestial-body';
 import { DwarfPlanet } from './dwarf-planet';
 import { PlanetAtmosphere } from './planet-atmosphere';
+import type { BodyAttitude } from './planet-orientation';
 import { plutoChebyshevCoeffs } from './pluto-chebyshev';
 export enum PlutoTextureQuality {
   POTATO = '512',
-  MEDIUM = '2k',
-  HIGH = '4k',
+  ULTRA = '4k',
 }
 
 export class Pluto extends DwarfPlanet {
@@ -43,10 +43,11 @@ export class Pluto extends DwarfPlanet {
   meanDistanceToSun = (39.482 * KM_PER_AU) as Kilometers;
   type: SpaceObjectType = SpaceObjectType.DWARF_PLANET;
   eci: TemeVec3;
-  rotation = [0, 0, (Math.PI * 7) / 10];
   color = PlanetColors.MARS;
   textureQuality: PlutoTextureQuality = PlutoTextureQuality.POTATO;
   protected interpolator_ = new ChebyshevInterpolator(plutoChebyshevCoeffs);
+  /** Every frame, like Charon, so that neither is drawn at an older moment than the other. */
+  protected minimumPositionUpdateIntervalMs_ = 0;
 
   /**
    * Thin blue haze, seen by New Horizons up to 200 km above the ground. It throws most light forward, so it is a faint
@@ -73,11 +74,35 @@ export class Pluto extends DwarfPlanet {
     return 'Pluto' as SolarBody;
   }
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/pluto${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/pluto-nh${this.textureQuality}.webp`;
+  }
+
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  protected get isStreamedMapGray_(): boolean {
+    return true;
+  }
+
+  /** The New Horizons pictures have light and shadow of their own. */
+  protected readonly reliefHeightKm_ = 0.2;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/pluto-nh-slopes.webp`;
+  }
+
+  /** WGCCRE 2015 report. Longitude 0 faces Charon. */
+  protected get attitude(): BodyAttitude {
+    return { poleRaDeg: 132.993, poleDecDeg: -6.163, primeMeridianDeg: 302.695, spinDegPerDay: 56.3625225 };
   }
 
   useHighestQualityTexture(): void {
-    this.textureQuality = PlutoTextureQuality.HIGH;
+    this.textureQuality = PlutoTextureQuality.ULTRA;
     this.loadTexture();
   }
 

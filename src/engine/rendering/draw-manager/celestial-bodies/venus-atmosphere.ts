@@ -248,8 +248,9 @@ export class VenusAtmosphere extends CelestialBody {
     gl.uniform1f(this.mesh.material.uniforms.opacity, this.opacity);
   }
 
-  protected readonly shaders = {
-    frag: glsl`
+  protected get shaders() {
+    return {
+      frag: glsl`
       uniform sampler2D sampler;
       uniform vec3 sunPos;
       uniform vec3 tintColor;
@@ -281,7 +282,7 @@ export class VenusAtmosphere extends CelestialBody {
         ${DepthManager.getLogDepthFragCode()}
       }
     `,
-    vert: glsl`
+      vert: glsl`
       out vec2 v_texcoord;
       out vec3 v_normal;
       out vec3 vVertToCamera;
@@ -295,5 +296,6 @@ export class VenusAtmosphere extends CelestialBody {
         ${DepthManager.getLogDepthVertCode()}
       }
     `,
-  };
+    };
+  }
 }

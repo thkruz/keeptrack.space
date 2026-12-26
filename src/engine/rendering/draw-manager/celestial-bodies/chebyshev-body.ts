@@ -11,6 +11,7 @@ import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, TEME, Vector
 import { vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
 import { trailRotationTable } from './orbit-path-samples';
+import { attitudeAt, type BodyAttitude } from './planet-orientation';
 export abstract class ChebyshevBody extends CelestialBody {
   protected abstract interpolator_: ChebyshevInterpolator;
 
@@ -21,7 +22,22 @@ export abstract class ChebyshevBody extends CelestialBody {
     super.draw(sunPosition, tgtBuffer);
   }
 
+  /** Pole and spin of the body, or null to leave its attitude alone (it is never more than a dot, or its map is invented). */
+  protected get attitude(): BodyAttitude | null {
+    return null;
+  }
+
   updatePosition(simTime: Date): void {
+    this.updateHeliocentricPosition_(simTime);
+    const attitude = this.attitude;
+
+    // Every frame, also while the position is reused: some of these turn in a few hours.
+    if (attitude) {
+      this.rotation = attitudeAt(attitude, simTime);
+    }
+  }
+
+  private updateHeliocentricPosition_(simTime: Date): void {
     /*
      * Deep-space satellites start with a null interpolator until their ephemeris fetch
      * resolves. update() guards on isLoaded_, but Scene.updateWorldShift calls
@@ -55,8 +71,6 @@ export abstract class ChebyshevBody extends CelestialBody {
     posTeme.z = (posTeme.z + sunPos.z) as Kilometers;
 
     this.position = [posTeme.x, posTeme.y, posTeme.z];
-
-    // There is intentionally no rotation update for Chebyshev bodies at this time
   }
 
   /**

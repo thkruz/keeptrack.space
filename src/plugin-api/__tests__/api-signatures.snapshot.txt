@@ -4403,13 +4403,16 @@
 @keeptrack/plugin-api/rendering PlanetMoonSpec :: interface
 @keeptrack/plugin-api/rendering PlanetMoonSpec.air :: PlanetAtmosphereSettings
 @keeptrack/plugin-api/rendering PlanetMoonSpec.color :: rgbaArray
+@keeptrack/plugin-api/rendering PlanetMoonSpec.hasTiles :: boolean
 @keeptrack/plugin-api/rendering PlanetMoonSpec.highQualityTier :: string
 @keeptrack/plugin-api/rendering PlanetMoonSpec.name :: SolarBody
 @keeptrack/plugin-api/rendering PlanetMoonSpec.parent :: SolarBody
 @keeptrack/plugin-api/rendering PlanetMoonSpec.primeMeridianOffsetRad :: number
 @keeptrack/plugin-api/rendering PlanetMoonSpec.radiusKm :: number
+@keeptrack/plugin-api/rendering PlanetMoonSpec.relief :: number
 @keeptrack/plugin-api/rendering PlanetMoonSpec.shape :: IrregularBodyShape
 @keeptrack/plugin-api/rendering PlanetMoonSpec.texture :: string
+@keeptrack/plugin-api/rendering PlanetMoonSpec.textureFormat :: "jpg" | "webp"
 @keeptrack/plugin-api/rendering PlanetMoonSpec.tint :: [number, number, number]
 @keeptrack/plugin-api/rendering PluginLineColor :: object type
 @keeptrack/plugin-api/rendering PluginLineColor.[Symbol.iterator] :: () => ArrayIterator<number>

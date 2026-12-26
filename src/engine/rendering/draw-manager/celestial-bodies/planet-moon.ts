@@ -218,8 +218,8 @@ export abstract class PlanetMoon extends CelestialBody {
   /**
    * Body-fixed orientation. Every moon here is tidally locked, so +X (the prime meridian
    * and, for the irregular ones, the shape model's long axis) points at the planet and +Z
-   * is the orbit normal. Built as a basis rather than the base class's Euler triple because
-   * those three angles cannot express an arbitrary orientation.
+   * is the orbit normal. Built as a basis because both axes are known here; the base class's
+   * three angles would first have to be worked out from it.
    */
   private bodyFixedRotation_(simTime: Date, parentToMoonTeme: vec3): mat4 {
     /*

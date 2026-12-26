@@ -27,8 +27,7 @@ import { CelestialBody, PlanetColors } from './celestial-body';
 
 export enum MercuryTextureQuality {
   POTATO = '512',
-  HIGH = '4k',
-  ULTRA = '8k',
+  ULTRA = '4k',
 }
 
 export class Mercury extends CelestialBody {
@@ -41,8 +40,24 @@ export class Mercury extends CelestialBody {
   eci: TemeVec3;
   textureQuality: MercuryTextureQuality = MercuryTextureQuality.POTATO;
 
+  /** MESSENGER enhanced color: it shows differences between rocks that the eye would not see. */
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/mercury${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/mercury-mdis${this.textureQuality}.webp`;
+  }
+
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** At the default setting of 2.5 this shows the ground 1.25 times as high as it is, like the Moon. */
+  protected readonly reliefHeightKm_ = 0.5;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/mercury-mdis-slopes.webp`;
   }
 
   getName(): SolarBody {

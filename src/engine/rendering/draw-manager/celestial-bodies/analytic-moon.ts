@@ -49,6 +49,12 @@ export interface PlanetMoonSpec {
   texture: string;
   /** Suffix of the largest texture shipped for this moon, e.g. `4k`. */
   highQualityTier: string;
+  /** `jpg` when left out. */
+  textureFormat?: 'jpg' | 'webp';
+  /** True when the map can be streamed in more detail. */
+  hasTiles?: boolean;
+  /** For a picture of slopes `<texture>-slopes.webp`: how strongly it shows. At the default relief setting of 2.5, 0.4 is as high as life. */
+  relief?: number;
   /**
    * RGB multiplier applied to the texture in the fragment shader.
    *
@@ -90,6 +96,7 @@ export class AnalyticMoon extends PlanetMoon {
   declare orbitalPeriod: Seconds;
   declare color: rgbaArray;
   declare protected readonly shape?: IrregularBodyShape;
+  declare protected readonly reliefHeightKm_: number;
   declare protected readonly primeMeridianOffsetRad: number;
   readonly parentBody: SolarBody;
   readonly semiMajorAxisKm: number;
@@ -97,7 +104,9 @@ export class AnalyticMoon extends PlanetMoon {
 
   private readonly name_: SolarBody;
   private readonly textureBase_: string;
+  private readonly textureFormat_: 'jpg' | 'webp';
   private readonly highQualityTier_: string;
+  private readonly hasTiles_: boolean;
   private readonly atmosphere_: PlanetAtmosphere | null;
   private textureTier_ = DEFAULT_TEXTURE_TIER;
 
@@ -108,8 +117,11 @@ export class AnalyticMoon extends PlanetMoon {
     this.RADIUS = spec.radiusKm;
     this.color = spec.color;
     this.textureBase_ = spec.texture;
+    this.textureFormat_ = spec.textureFormat ?? 'jpg';
     this.highQualityTier_ = spec.highQualityTier;
     this.shape = spec.shape;
+    this.hasTiles_ = spec.hasTiles ?? false;
+    this.reliefHeightKm_ = spec.relief ?? 0;
     this.primeMeridianOffsetRad = spec.primeMeridianOffsetRad ?? 0;
     this.tintColor = spec.tint ?? [1, 1, 1];
     this.atmosphere_ = spec.air ? new PlanetAtmosphere(this, spec.air) : null;
@@ -133,12 +145,24 @@ export class AnalyticMoon extends PlanetMoon {
     return moonCentricPositionJ2000(this.elements, simTime);
   }
 
+  protected get canStreamMap_(): boolean {
+    return this.hasTiles_;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return this.reliefHeightKm_ > 0;
+  }
+
+  protected getBumpTexturePath_(): string | null {
+    return this.hasSlopeMap_ ? `${settingsManager.installDirectory}textures/${this.textureBase_}-slopes.webp` : null;
+  }
+
   getName(): SolarBody {
     return this.name_;
   }
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/${this.textureBase_}${this.textureTier_}.jpg`;
+    return `${settingsManager.installDirectory}textures/${this.textureBase_}${this.textureTier_}.${this.textureFormat_}`;
   }
 
   useHighestQualityTexture(): void {

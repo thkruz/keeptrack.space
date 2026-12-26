@@ -31,8 +31,9 @@ import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
 import {
-  createEmptyMap,
+  createEmptyTiles,
   SLOPE_GLSL,
+  STREAMED_GRAY_MAP_GLSL,
   STREAMED_MAP_GLSL,
   STREAMED_MAP_UNIFORMS,
   STREAMED_SLOPE_GLSL,
@@ -40,6 +41,7 @@ import {
   type StreamedMap,
   type StreamedMapHook,
   streamedMapSource,
+  type TileTextures,
 } from './streamed-map';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
@@ -177,7 +179,7 @@ export abstract class CelestialBody {
   /** Height in km that a bump-map value of 1.0 represents (before exaggeration). With {@link hasSlopeMap_}: a factor for the slopes. */
   protected readonly reliefHeightKm_: number = 0;
 
-  /** True when {@link getBumpTexturePath_} is a picture of slopes made from real heights, not of heights. A getter, like {@link canStreamMap_}. */
+  /** True when {@link getBumpTexturePath_} is a picture of slopes made from real heights, not of heights. */
   protected get hasSlopeMap_(): boolean {
     return false;
   }
@@ -201,9 +203,22 @@ export abstract class CelestialBody {
     }
   }
 
-  /** True for bodies whose map can be streamed in more detail; see {@link streamedMapSource}. A getter, as the shader is built before subclass fields exist. */
+  /** True for bodies whose map can be streamed in more detail; see {@link streamedMapSource}. */
   protected get canStreamMap_(): boolean {
     return false;
+  }
+
+  /** True when the tiles are gray and only the picture has color. */
+  protected get isStreamedMapGray_(): boolean {
+    return false;
+  }
+
+  private get colorGlsl_(): string {
+    if (!this.canStreamMap_) {
+      return 'vec3 surfaceColor(vec2 uv) { return texture(sampler, uv).rgb; }';
+    }
+
+    return this.isStreamedMapGray_ ? STREAMED_GRAY_MAP_GLSL : STREAMED_MAP_GLSL;
   }
 
   private get slopeGlsl_(): string {
@@ -217,8 +232,8 @@ export abstract class CelestialBody {
   private streamedMap_: StreamedMap | null = null;
   /** The hook that made {@link streamedMap_}; another hook, or none, makes it out of date. */
   private streamedMapHook_: StreamedMapHook | null = null;
-  /** Stand-ins while there is no streamed map: every sampler of a shader needs a texture. */
-  private emptyMap_: Pick<StreamedMap, 'images' | 'table' | 'gutter' | 'slopeLayer'> | null = null;
+  /** Stand-ins while there are no tiles: every sampler of a shader needs a texture. */
+  private emptyTiles_: TileTextures | null = null;
 
   /** Extra uniforms used by {@link surfaceGlsl_}. */
   protected get surfaceUniforms_(): string[] {
@@ -250,6 +265,7 @@ export abstract class CelestialBody {
       this.gl_ = gl;
       const geometry = this.createGeometry_(gl);
       const texture = await GlUtils.initTexture(gl, this.getTexturePath());
+      const { vert, frag } = this.shaders;
       const material = new ShaderMaterial(gl, {
         uniforms: {
           sampler: null as unknown as WebGLUniformLocation,
@@ -266,8 +282,8 @@ export abstract class CelestialBody {
           ),
         },
         map: texture,
-        vertexShader: this.shaders.vert,
-        fragmentShader: this.shaders.frag,
+        vertexShader: vert,
+        fragmentShader: frag,
         glslVersion: GLSL3,
       });
 
@@ -461,19 +477,31 @@ export abstract class CelestialBody {
         worldOffset: [-this.relativeSatPos.x, -this.relativeSatPos.y, -this.relativeSatPos.z],
       });
     }
-    this.emptyMap_ ??= createEmptyMap(gl);
-    const map = this.streamedMap_ ?? this.emptyMap_;
+    this.emptyTiles_ ??= createEmptyTiles(gl);
+    const color = this.streamedMap_?.color ?? this.emptyTiles_;
 
-    gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map.images);
-    gl.activeTexture(gl.TEXTURE4);
-    gl.bindTexture(gl.TEXTURE_2D, map.table);
+    this.bindTiles_(gl, color, 3);
     gl.uniform1i(uniforms.uMapTiles, 3);
     gl.uniform1i(uniforms.uMapTable, 4);
-    gl.uniform1f(uniforms.uMapGutter, map.gutter);
+    gl.uniform1f(uniforms.uMapGutter, color.gutter);
     if (this.hasSlopeMap_) {
-      gl.uniform1f(uniforms.uMapSlopeLayer, map.slopeLayer);
+      const slopes = this.streamedMap_?.slopes;
+      const tiles = slopes ?? this.emptyTiles_;
+
+      this.bindTiles_(gl, tiles, 5);
+      gl.uniform1i(uniforms.uSlopeTiles, 5);
+      gl.uniform1i(uniforms.uSlopeTable, 6);
+      gl.uniform1f(uniforms.uSlopeGutter, tiles.gutter);
+      gl.uniform1f(uniforms.uSlopeLayer, slopes?.layersUp ?? 0);
     }
+  }
+
+  /** Tiles go to the given texture unit, their table to the next. */
+  private bindTiles_(gl: WebGL2RenderingContext, tiles: TileTextures, unit: number): void {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tiles.images);
+    gl.activeTexture(gl.TEXTURE0 + unit + 1);
+    gl.bindTexture(gl.TEXTURE_2D, tiles.table);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {
@@ -646,8 +674,10 @@ export abstract class CelestialBody {
     planetObject.setPickable(gl, isVisible);
   }
 
-  protected readonly shaders = {
-    frag: glsl`
+  /** Built when the mesh is made, not with the object: what it holds can depend on what a subclass sets in its constructor. */
+  protected get shaders() {
+    return {
+      frag: glsl`
       uniform sampler2D sampler;
       uniform vec3 sunPos;
       uniform vec3 tintColor;
@@ -664,7 +694,7 @@ export abstract class CelestialBody {
 
       ${this.surfaceGlsl_}
 
-      ${this.canStreamMap_ ? STREAMED_MAP_GLSL : 'vec3 surfaceColor(vec2 uv) { return texture(sampler, uv).rgb; }'}
+      ${this.colorGlsl_}
 
       ${this.slopeGlsl_}
 
@@ -705,7 +735,7 @@ export abstract class CelestialBody {
         ${DepthManager.getLogDepthFragCode()}
       }
     `,
-    vert: glsl`
+      vert: glsl`
       uniform float drawPosition;
       out vec2 v_texcoord;
       out vec3 v_normal;
@@ -722,7 +752,8 @@ export abstract class CelestialBody {
         ${DepthManager.getLogDepthVertCode()}
       }
     `,
-  };
+    };
+  }
 
   /**
    * Camera distance, in body radii, at which this body's own orbit path is fully faded out

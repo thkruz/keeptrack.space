@@ -21,7 +21,10 @@
       "flyTo": "Volar a {name}",
       "close": "Cerrar",
       "picture": "Imagen (editada):",
-      "needsSensor": "Seleccione un sensor para ver cuándo sale y se pone."
+      "needsSensor": "Seleccione un sensor para ver cuándo sale y se pone.",
+      "mapEnhancedColor": "Los colores están realzados para distinguir las rocas. A simple vista, Mercurio es gris.",
+      "mapUnseenSouth": "El extremo sur estaba a oscuras cuando pasó New Horizons. Se muestra con un color uniforme.",
+      "mapTitan": "Este mapa muestra tipos de terreno, como llanuras, dunas y lagos. No es una fotografía. El radar ha visto en detalle el 32 % de Titán; el resto se dedujo con otros instrumentos."
     }
   }
 }

@@ -422,23 +422,26 @@ theodore.kruczek at gmail dot com.
        * MobileManager.checkMobileMode();
        * We need to know if we are on a small screen before starting webgl
        */
-      await renderer.glInit();
-
-      sceneInstance.init({ gl: renderer.gl });
-      sceneInstance.loadScene();
-
-      dotsManagerInstance.init(settingsManager);
-
-      catalogManagerInstance.initObjects();
-
+      // Start the position worker before the catalog build can occupy the main
+      // thread. It can download and initialize alongside the graphics context.
       catalogManagerInstance.init();
-      colorSchemeManagerInstance.init(renderer, this.threads);
+      // Catalog downloads can overlap graphics startup. Parsing still needs
+      // the scene, static objects and color worker.
+      const sceneReady = renderer.glInit().then(() => {
+        sceneInstance.init({ gl: renderer.gl });
+        sceneInstance.loadScene();
+
+        dotsManagerInstance.init(settingsManager);
+        catalogManagerInstance.initObjects();
+        colorSchemeManagerInstance.init(renderer, this.threads);
+      });
 
       if (settingsManager.noCatalogOnLoad) {
         // Empty catalog — still adds stars, sensors, planets, etc.
+        await sceneReady;
         await CatalogLoader.parse({});
       } else {
-        await CatalogLoader.load(); // Needs Object Manager and gl first
+        await Promise.all([sceneReady, CatalogLoader.load(sceneReady)]);
       }
 
       lineManagerInstance.init();
@@ -484,8 +487,11 @@ theodore.kruczek at gmail dot com.
   private essentialsReadyAtMs_ = -1;
 
   private postStart_() {
-    // UI Changes after everything starts -- DO NOT RUN THIS EARLY IT HIDES THE CANVAS
-    UiManager.postStart();
+    // Install validation, resize GPU targets and resolve delayed icons once.
+    // Later ticks only poll the workers, which may take several seconds.
+    if (this.postStartElapsed_ === 0) {
+      UiManager.postStart();
+    }
 
     const essentialThreads = this.threads.filter((t) => t.isEssential);
     const optionalThreads = this.threads.filter((t) => !t.isEssential);

@@ -10,6 +10,9 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import * as echarts from 'echarts';
 import { vi } from 'vitest';
+import { loadCharts } from '../../shared/chart-loader';
+
+beforeAll(() => loadCharts());
 
 describe('Inc2AltPlots_class', () => {
   beforeEach(() => {

@@ -1,6 +1,9 @@
+import { settingsManager } from '../core/engine-settings';
+import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';
 import { BufferGeometry, GeometryParams } from './buffer-geometry';
 import { buildIrregularSurface, IrregularBodyShape } from './irregular-body-shape';
+import { type BodySurface, GlbWorkerClient } from './mesh/loaders/glb-worker-client';
 
 interface IrregularBodyGeometryParams extends GeometryParams {
   shape: IrregularBodyShape;
@@ -22,7 +25,31 @@ export class IrregularBodyGeometry extends BufferGeometry {
 
   private readonly vertices_: Float32Array;
 
-  constructor(gl: WebGL2RenderingContext, { shape, widthSegments, heightSegments, attributes = {} }: IrregularBodyGeometryParams) {
+  private static readonly builders_ = new WeakMap<WebGL2RenderingContext, GlbWorkerClient>();
+
+  /** Share one idle-terminating mesh worker across the asteroids and irregular moons. */
+  static async create(gl: WebGL2RenderingContext, params: IrregularBodyGeometryParams): Promise<IrregularBodyGeometry> {
+    let prepared: BodySurface | undefined;
+
+    if (typeof Worker === 'function' && !settingsManager.isDisablePropagationWorkers) {
+      let builder = IrregularBodyGeometry.builders_.get(gl);
+
+      if (!builder) {
+        builder = new GlbWorkerClient(`${settingsManager.installDirectory}js/glbDecodeWorker.js?v=${__VERSION_DATE__}`);
+        IrregularBodyGeometry.builders_.set(gl, builder);
+      }
+      try {
+        prepared = await builder.buildBody(params.shape, params.widthSegments, params.heightSegments);
+      } catch (error) {
+        // Embeds may block workers. Generate the identical surface locally.
+        errorManagerInstance.debug(error);
+      }
+    }
+
+    return new IrregularBodyGeometry(gl, params, prepared);
+  }
+
+  constructor(gl: WebGL2RenderingContext, { shape, widthSegments, heightSegments, attributes = {} }: IrregularBodyGeometryParams, prepared?: BodySurface) {
     super({
       type: 'IrregularBodyGeometry',
       attributes: {
@@ -55,7 +82,7 @@ export class IrregularBodyGeometry extends BufferGeometry {
     this.widthSegments = widthSegments;
     this.heightSegments = heightSegments;
 
-    const surface = buildIrregularSurface(shape, widthSegments, heightSegments);
+    const surface = prepared ?? buildIrregularSurface(shape, widthSegments, heightSegments);
 
     this.vertices_ = surface.positions;
     this.maxRadiusKm = surface.maxRadiusKm;

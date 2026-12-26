@@ -1,8 +1,8 @@
 import { type ClickDragOptions, type EChartsData, FocusTarget, getEl, html, type IHelpConfig, KeepTrackPlugin, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
 import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
-import * as echarts from 'echarts';
-import 'echarts-gl';
+import type * as echarts from 'echarts';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import { buildOrbitPlotSeries, redrawOrbitPlotOnSelectionChange } from './orbit-plot-series';
 
 type EChartsOption = echarts.EChartsOption;
@@ -84,15 +84,15 @@ export class EcfPlot extends KeepTrackPlugin {
 
   createPlot(data: EChartsData, chartDom: HTMLElement) {
     // Dont Load Anything if the Chart is Closed
-    if (!this.isMenuButtonActive) {
+    if (!this.isMenuButtonActive || deferChart(chartDom, this.scope_, () => this.createPlot(data, chartDom), true)) {
       return;
     }
 
     // Delete any old charts and start fresh
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
     }
-    this.chart = echarts.init(chartDom);
+    this.chart = getCharts().init(chartDom);
 
     const X_AXIS = 'X';
     const Y_AXIS = 'Y';

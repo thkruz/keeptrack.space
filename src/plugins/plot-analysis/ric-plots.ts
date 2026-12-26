@@ -17,8 +17,9 @@ import {
 } from '@keeptrack/plugin-api';
 import { SatMath, SatMathApi } from '@keeptrack/plugin-api/analysis';
 import scatterPlot3Png from '@public/img/icons/scatter-plot3.png';
-import * as echarts from 'echarts';
+import type * as echarts from 'echarts';
 import { BaseObject, Satellite } from 'ootk';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import { assessRelationship, RicAssessment, RicRelationship } from './ric-plots-assessment';
 import { buildRicChartOption, RicChartLabels, RicPoint } from './ric-plots-chart';
 import './ric-plots.css';
@@ -199,15 +200,15 @@ export class RicPlot extends KeepTrackPlugin {
 
   createPlot(points: RicPoint[], chartDom: HTMLElement) {
     // Dont Load Anything if the Chart is Closed
-    if (!this.isMenuButtonActive) {
+    if (!this.isMenuButtonActive || deferChart(chartDom, this.scope_, () => this.createPlot(points, chartDom))) {
       return;
     }
 
     // Delete any old charts and start fresh
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
     }
-    this.chart = echarts.init(chartDom);
+    this.chart = getCharts().init(chartDom);
 
     // Keep the fullscreen chart filling the menu when the window is resized.
     if (this.resizeHandler_) {

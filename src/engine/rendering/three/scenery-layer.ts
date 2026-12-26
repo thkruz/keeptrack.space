@@ -310,7 +310,7 @@ export class SceneryLayer {
       isWebGpu: this.host_.isWebGpu,
       isShared,
       pictureSize: this.pictureSize_ as unknown as Vec2,
-      effect: this.host_.effects?.get(part.owner),
+      effect: this.host_.effects?.get(part.effectOwner ?? part.owner),
     });
     const look = this.looks_.get(part.kind)!(params, part.options ?? {}, EARTH_TOOLS);
     const program: Program = { material: this.materialOf_(look), look, params, ready: new Set(), hasFailed: false, isShared };

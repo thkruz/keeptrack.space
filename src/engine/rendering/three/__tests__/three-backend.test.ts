@@ -19,8 +19,8 @@ describe('isThreeWanted', () => {
     expect(isThreeWanted(setting)).toBe(expected);
   });
 
-  it('is off by default', () => {
-    expect(new GraphicsSettings().isThreeEnabled).toBe(false);
+  it('is on by default', () => {
+    expect(new GraphicsSettings().isThreeEnabled).toBe(true);
   });
 });
 

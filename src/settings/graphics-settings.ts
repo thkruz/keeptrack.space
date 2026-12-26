@@ -291,7 +291,7 @@ export class GraphicsSettings {
    */
   rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
   /** Loads three.js beside the engine, for the parts that have moved to it. Off: the engine draws everything. */
-  isThreeEnabled = false;
+  isThreeEnabled = true;
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context
    * creation). True (default) lets the Screenshot/ScreenRecorder plugins read the

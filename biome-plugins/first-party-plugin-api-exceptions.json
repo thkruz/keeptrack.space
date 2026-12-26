@@ -278,6 +278,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-shapes.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/three-fx/clouds/cloud-types.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
@@ -985,6 +991,7 @@
         "file": "src/plugins-pro/earth-atmosphere/hq-graphics.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getSceneryLayer",
           "Mesh",
           "ShaderMaterial"
         ],

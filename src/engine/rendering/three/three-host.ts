@@ -10,6 +10,7 @@ import { type EngineTarget, EngineTargets } from './engine-targets';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
 import { SceneryLayer } from './scenery-layer';
+import { checkShaders } from './shader-errors';
 import { restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
@@ -232,7 +233,7 @@ export class ThreeHost {
       }
       renderer.setRenderTarget(target);
 
-      return renderer.compileAsync(object, camera);
+      return checkShaders(renderer.compileAsync(object, camera));
     } finally {
       renderer.setRenderTarget(null);
       this.restoreEngineState(null);
@@ -298,7 +299,7 @@ export class ThreeHost {
       }
       renderer.setRenderTarget(target);
 
-      return renderer.compileAsync(object, this.camera_);
+      return checkShaders(renderer.compileAsync(object, this.camera_));
     } finally {
       renderer.setRenderTarget(null);
       if (!layer) {

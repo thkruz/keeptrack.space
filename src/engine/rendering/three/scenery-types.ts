@@ -56,6 +56,8 @@ export interface SceneryCanvas {
 export interface SceneryPart {
   /** Keeps its shader and shape from frame to frame */
   owner: object;
+  /** Owner of the effect that the look reads, when that is not `owner` */
+  effectOwner?: object;
   /**
    * Parts with the same family share one shader, for many parts of one kind such as map tiles. They need the same kind,
    * options, and names of values and pictures.

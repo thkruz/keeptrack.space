@@ -5,21 +5,23 @@ import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
 import { EngineTextures } from './model-textures';
 import { getSceneryLookLoader } from './scenery';
-import { SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
-import { SceneryParams, type Vec2 } from './scenery-params';
-import { SCENERY_VERTEX_FLOATS, type SceneryPart, type SceneryShape } from './scenery-types';
+import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
+import { carry, SceneryParams, type Vec2 } from './scenery-params';
+import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
 import type { PaneRect, ThreeView } from './three-host';
 
 const NO_MATRIX = new THREE.Matrix4();
 
 /** The factors of the engine's `gl.blendFunc` for the same part */
-const BLEND_FACTORS: Record<Exclude<SceneryBlend, 'solid'>, [THREE.BlendingSrcFactor, THREE.BlendingDstFactor]> = {
+const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.BlendingDstFactor]> = {
+  solid: [THREE.OneFactor, THREE.ZeroFactor],
   mixed: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
   covered: [THREE.OneFactor, THREE.OneMinusSrcAlphaFactor],
   sky: [THREE.OneMinusSrcColorFactor, THREE.OneMinusSrcColorFactor],
   added: [THREE.SrcAlphaFactor, THREE.OneFactor],
   veil: [THREE.OneFactor, THREE.SrcAlphaFactor],
   glow: [THREE.OneFactor, THREE.OneMinusSrcColorFactor],
+  alpha: [THREE.ZeroFactor, THREE.OneFactor],
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
@@ -28,13 +30,22 @@ interface SceneryHost extends ModelHost {
 }
 
 /** The canvas and the engine's scenery picture need shaders of their own: another format and sample count. */
-type Place = 'canvas' | 'target';
+type Place = 'canvas' | 'target' | 'painting';
 
-interface Entry {
-  mesh: THREE.Mesh;
+/** A shader with its numbers and pictures */
+interface Program {
+  material: THREE.Material;
+  look: SceneryLook;
   params: SceneryParams;
   ready: Set<Place>;
   hasFailed: boolean;
+  isShared: boolean;
+}
+
+interface Entry {
+  mesh: THREE.Mesh;
+  shape: SceneryShape | null;
+  program: Program;
 }
 
 /**
@@ -46,21 +57,29 @@ interface Entry {
  */
 export class SceneryLayer {
   readonly scene = new THREE.Scene();
+  /** Holds the one part that fills a picture */
+  private readonly painting_ = new THREE.Scene();
 
   private readonly looks_ = new Map<string, SceneryLookMaker>(Object.entries(SCENERY_LOOKS));
   private readonly textures_: EngineTextures;
   private readonly entries_ = new WeakMap<object, Entry>();
-  private readonly shapes_ = new WeakMap<SceneryShape, THREE.BufferGeometry>();
+  private readonly families_ = new WeakMap<object, Program>();
+  private readonly indices_ = new WeakMap<SceneryShape['indices'], THREE.BufferAttribute>();
+  private readonly shapes_ = new WeakMap<SceneryShape, { geometry: THREE.BufferGeometry; users: number }>();
   private readonly pictureSize_ = uniform(new THREE.Vector2(1, 1));
   private readonly loading_ = new Set<string>();
   private view_: ThreeView | null = null;
   /** One at a time. On WebGL2 three.js would otherwise change the state of the context between our draws. */
   private isCompiling_ = false;
+  /** What to free when the shader that is being prepared is ready */
+  private readonly releases_: (() => void)[] = [];
 
   constructor(private readonly host_: SceneryHost) {
     this.textures_ = new EngineTextures(host_.isWebGpu);
-    this.scene.matrixAutoUpdate = false;
-    this.scene.matrixWorldAutoUpdate = false;
+    for (const scene of [this.scene, this.painting_]) {
+      scene.matrixAutoUpdate = false;
+      scene.matrixWorldAutoUpdate = false;
+    }
   }
 
   begin(view: ThreeView): void {
@@ -78,45 +97,137 @@ export class SceneryLayer {
     if (!view) {
       return false;
     }
-    let entry = this.entries_.get(part.owner);
+    const entry = this.entryOf_(part);
 
-    if (!entry && !this.looks_.has(part.kind)) {
+    if (!entry) {
       this.flush();
-      this.loadLook_(part.kind);
 
       return false;
     }
-    if (!entry) {
-      entry = this.create_(part);
-      this.entries_.set(part.owner, entry);
-    }
     const place: Place = view.target ? 'target' : 'canvas';
 
-    if (!entry.hasFailed) {
+    const { program } = entry;
+
+    if (!program.hasFailed) {
       this.update_(entry, part);
     }
-    if (entry.hasFailed || !entry.ready.has(place)) {
+    if (program.hasFailed || !program.ready.has(place)) {
       this.flush();
       this.warmUp_(entry, place, view);
 
       return false;
     }
-    entry.params.sendCopies(part);
+    program.params.sendCopies(part);
     entry.mesh.renderOrder = this.scene.children.length;
     this.scene.add(entry.mesh);
 
     return true;
   }
 
-  /** Frees the shader and vertices of a part that will not come back. */
+  /**
+   * Fills a picture with a look that has `isPainted`, at once. Parts that wait keep waiting.
+   *
+   * Set the framebuffer and the viewport again afterward, also when this returns false: then the caller must draw the
+   * picture itself.
+   */
+  paint(canvas: SceneryCanvas, part: SceneryPart): boolean {
+    const outer = this.view_;
+
+    if (!outer) {
+      return false;
+    }
+    const entry = this.entryOf_(part);
+
+    if (!entry || entry.program.hasFailed) {
+      return false;
+    }
+    const { width, height } = canvas;
+    const view: ThreeView = { ...outer, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } };
+
+    this.update_(entry, part);
+    if (!entry.program.ready.has('painting')) {
+      this.warmUp_(entry, 'painting', view);
+
+      return false;
+    }
+    const size = this.pictureSize_.value;
+    const { x, y } = size;
+
+    size.set(width, height);
+    this.painting_.add(entry.mesh);
+    try {
+      this.host_.render(this.painting_, view);
+    } finally {
+      this.painting_.clear();
+      size.set(x, y);
+    }
+
+    return true;
+  }
+
+  private entryOf_(part: SceneryPart): Entry | null {
+    let entry = this.entries_.get(part.owner);
+
+    if (!entry && !this.looks_.has(part.kind)) {
+      this.loadLook_(part.kind);
+
+      return null;
+    }
+    if (!entry) {
+      entry = this.create_(part);
+      this.entries_.set(part.owner, entry);
+    }
+
+    return entry;
+  }
+
+  /** Frees what a part that will not come back used: its vertices, and its shader unless a family shares that. */
   remove(owner: object): void {
     const entry = this.entries_.get(owner);
 
     if (entry) {
       this.scene.remove(entry.mesh);
-      entry.mesh.geometry.dispose();
-      (entry.mesh.material as THREE.Material).dispose();
       this.entries_.delete(owner);
+      this.free_(() => {
+        this.releaseGeometry_(entry);
+        if (!entry.program.isShared) {
+          entry.program.material.dispose();
+        }
+      });
+    }
+  }
+
+  private releaseGeometry_({ mesh, shape }: Entry): void {
+    const shared = shape && this.shapes_.get(shape);
+
+    if (shared && --shared.users > 0) {
+      return;
+    }
+    if (shape) {
+      this.shapes_.delete(shape);
+    }
+    // Other shapes can use the same indices.
+    mesh.geometry.setIndex(null);
+    mesh.geometry.dispose();
+  }
+
+  /** Frees the shader of a family. Remove its parts first. */
+  removeFamily(family: object): void {
+    const program = this.families_.get(family);
+
+    this.families_.delete(family);
+    this.free_(() => program?.material.dispose());
+  }
+
+  /**
+   * Waits while a shader is being prepared. three.js would wait forever for a shader that is deleted before it is
+   * ready (WebGL2), and no other part would get one.
+   */
+  private free_(release: () => void): void {
+    if (this.isCompiling_) {
+      this.releases_.push(release);
+    } else {
+      release();
     }
   }
 
@@ -157,37 +268,64 @@ export class SceneryLayer {
     );
   }
 
-  private warmUp_(entry: Entry, place: Place, view: ThreeView): void {
-    if (this.isCompiling_ || entry.hasFailed) {
+  private warmUp_({ mesh, program }: Entry, place: Place, view: ThreeView): void {
+    if (this.isCompiling_ || program.hasFailed) {
       return;
     }
     this.isCompiling_ = true;
     this.host_
-      .compile(entry.mesh, view)
+      .compile(mesh, view)
       .then(
         () => {
-          entry.ready.add(place);
+          program.ready.add(place);
         },
         (error: unknown) => {
-          entry.hasFailed = true;
+          program.hasFailed = true;
           errorManagerInstance.debug(`three.js could not prepare the shader of a part of the scenery: ${error}`);
         }
       )
       .finally(() => {
         this.isCompiling_ = false;
+        this.releases_.splice(0).forEach((release) => release());
       });
   }
 
   private create_(part: SceneryPart): Entry {
-    const params = new SceneryParams(part, this.textures_, { isWebGpu: this.host_.isWebGpu, pictureSize: this.pictureSize_ as unknown as Vec2 });
-    const look = this.looks_.get(part.kind)!(params, part.options ?? {});
-    const geometry = part.shape ? this.geometryOf_(part.shape) : look.geometry;
-    const mesh = prepare(new THREE.Mesh(geometry, this.materialOf_(look)));
+    const program = this.programOf_(part);
+    const geometry = part.shape ? this.geometryOf_(part.shape) : program.look.geometry;
 
-    return { mesh, params, ready: new Set(), hasFailed: false };
+    return { mesh: prepare(new THREE.Mesh(geometry, program.material)), shape: part.shape, program };
   }
 
-  private materialOf_({ blend, color, clip, depth, isAlphaKept = false, isDepthTested = true, isDepthWritten = false }: SceneryLook): THREE.NodeMaterial {
+  private programOf_(part: SceneryPart): Program {
+    const shared = part.family && this.families_.get(part.family);
+
+    if (shared) {
+      return shared;
+    }
+    const isShared = part.family !== undefined;
+    const params = new SceneryParams(part, this.textures_, { isWebGpu: this.host_.isWebGpu, isShared, pictureSize: this.pictureSize_ as unknown as Vec2 });
+    const look = this.looks_.get(part.kind)!(params, part.options ?? {}, EARTH_TOOLS);
+    const program: Program = { material: this.materialOf_(look), look, params, ready: new Set(), hasFailed: false, isShared };
+
+    if (part.family) {
+      this.families_.set(part.family, program);
+    }
+
+    return program;
+  }
+
+  private materialOf_({
+    blend,
+    color,
+    clip,
+    depth,
+    depthPull,
+    isAlphaKept = false,
+    isDepthTested = true,
+    isDepthWritten = false,
+    isPainted = false,
+  }: SceneryLook): THREE.NodeMaterial {
     const material = new THREE.NodeMaterial();
 
     // Also for solid parts: three.js then keeps the order in which the parts were added.
@@ -197,7 +335,7 @@ export class SceneryLayer {
     material.depthTest = isDepthTested;
     material.depthWrite = isDepthWritten;
     material.depthFunc = THREE.LessEqualDepth;
-    if (blend === 'solid') {
+    if (blend === 'solid' && !isAlphaKept) {
       material.blending = THREE.NoBlending;
     } else {
       material.blending = THREE.CustomBlending;
@@ -205,41 +343,70 @@ export class SceneryLayer {
       if (isAlphaKept) {
         material.blendSrcAlpha = THREE.ZeroFactor;
         material.blendDstAlpha = THREE.OneFactor;
+      } else if (blend === 'alpha') {
+        material.blendSrcAlpha = THREE.OneFactor;
+        material.blendDstAlpha = THREE.ZeroFactor;
       }
     }
     if (clip) {
       material.vertexNode = clip;
     }
     material.fragmentNode = color;
-    material.depthNode = depth ?? this.host_.depth.logDepth({ clip });
+    if (isPainted) {
+      material.depthTest = false;
+
+      return material; // WebGPU refuses a shader with a depth when the picture has none
+    }
+    const usual = depth ?? this.host_.depth.logDepth({ clip });
+
+    material.depthNode = depthPull ? usual.sub(depthPull) : usual;
 
     return material;
   }
 
   private geometryOf_(shape: SceneryShape): THREE.BufferGeometry {
-    let geometry = this.shapes_.get(shape);
+    let shared = this.shapes_.get(shape);
 
-    if (!geometry) {
+    if (!shared) {
       const vertices = new THREE.InterleavedBuffer(shape.vertices, SCENERY_VERTEX_FLOATS);
 
-      geometry = new THREE.BufferGeometry();
+      const geometry = new THREE.BufferGeometry();
+
       geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(vertices, 3, 0));
       geometry.setAttribute('normal', new THREE.InterleavedBufferAttribute(vertices, 3, 3));
       geometry.setAttribute('uv', new THREE.InterleavedBufferAttribute(vertices, 2, 6));
-      geometry.setIndex(new THREE.BufferAttribute(shape.indices, 1));
-      this.shapes_.set(shape, geometry);
+      geometry.setIndex(this.indicesOf_(shape.indices));
+      shared = { geometry, users: 0 };
+      this.shapes_.set(shape, shared);
     }
+    shared.users++;
 
-    return geometry;
+    return shared.geometry;
   }
 
-  private update_({ mesh, params }: Entry, part: SceneryPart): void {
+  private indicesOf_(numbers: SceneryShape['indices']): THREE.BufferAttribute {
+    let indices = this.indices_.get(numbers);
+
+    if (!indices) {
+      indices = new THREE.BufferAttribute(numbers, 1);
+      this.indices_.set(numbers, indices);
+    }
+
+    return indices;
+  }
+
+  private update_({ mesh, program }: Entry, part: SceneryPart): void {
     const { elements } = mesh.matrixWorld;
 
     mesh.matrixWorld.fromArray((part.matrix ?? NO_MATRIX.elements) as number[]);
     for (let axis = 0; axis < 3; axis++) {
       elements[12 + axis] += part.offset?.[axis] ?? 0;
     }
-    params.update(part);
+    if (program.isShared) {
+      // The numbers are read when the mesh is drawn, so they must not change before that.
+      carry(mesh, part);
+    } else {
+      program.params.update(part);
+    }
   }
 }

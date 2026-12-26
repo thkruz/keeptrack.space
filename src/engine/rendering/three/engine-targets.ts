@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { GlTexture } from '../webgpu/gl-objects';
 import { EngineTextures } from './model-textures';
 
-/** A framebuffer of the engine with one color and one depth texture, one sample per pixel. */
+/** A framebuffer of the engine with one color texture and maybe a depth texture, one sample per pixel. */
 export interface EngineTarget {
   framebuffer: WebGLFramebuffer;
   color: WebGLTexture;
-  depth: WebGLTexture;
+  depth: WebGLTexture | null;
   width: number;
   height: number;
 }
@@ -43,12 +43,15 @@ export class EngineTargets {
   }
 
   private create_({ color, depth, width, height }: EngineTarget): THREE.RenderTarget {
-    const target = new THREE.RenderTarget(width, height, { depthBuffer: true, stencilBuffer: false, samples: 0 });
+    const target = new THREE.RenderTarget(width, height, { depthBuffer: depth !== null, stencilBuffer: false, samples: 0 });
 
     target.texture = this.attachment_(color, 'image', width, height);
     target.texture.type = THREE.HalfFloatType;
-    target.depthTexture = this.attachment_(depth, 'depth', width, height) as unknown as THREE.DepthTexture;
     engineTargets.add(target);
+    if (!depth) {
+      return target;
+    }
+    target.depthTexture = this.attachment_(depth, 'depth', width, height) as unknown as THREE.DepthTexture;
     // three.js clears the depth of a target the first time it draws there, even without autoClear. This one has a picture.
     (this.renderer_ as unknown as { _textures: { get(key: object): { depthInitialized?: boolean } } })._textures.get(target).depthInitialized = true;
 

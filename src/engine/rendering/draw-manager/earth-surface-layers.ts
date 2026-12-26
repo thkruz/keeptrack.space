@@ -79,6 +79,7 @@ export interface EarthSurfaceOverlay {
   readonly id: string;
   /** Overlays that are not ready are skipped this frame. */
   isReady(): boolean;
+  /** Must call `getSceneryLayer()?.flush()` before it draws without three.js: until then the surface may only be collected. */
   draw(context: EarthSurfaceDrawContext): void;
 }
 

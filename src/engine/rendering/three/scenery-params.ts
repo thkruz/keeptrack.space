@@ -1,7 +1,7 @@
-import { attribute, positionGeometry, uniform, uniformTexture, vec4 } from 'three/tsl';
+import { attribute, cameraProjectionMatrix, floor, positionGeometry, positionView, uniform, uniformTexture, varying, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { EngineTextures } from './model-textures';
-import type { SceneryPart, SceneryValue } from './scenery-types';
+import type { SceneryPart, SceneryPicture, SceneryValue } from './scenery-types';
 
 export type Float = THREE.Node<'float'>;
 export type Vec2 = THREE.Node<'vec2'>;
@@ -15,7 +15,7 @@ export interface PictureNode {
   bias(amount: number): PictureNode & Vec4;
   grad(dx: Vec2, dy: Vec2): PictureNode & Vec4;
   depth(layer: THREE.Node<'int'>): PictureNode & Vec4;
-  level(level: number): PictureNode & Vec4;
+  level(level: number | Float): PictureNode & Vec4;
   load(texel: THREE.Node<'ivec2'>): PictureNode & Vec4;
   size(level: THREE.Node<'int'>): THREE.Node<'ivec2'>;
 }
@@ -23,15 +23,28 @@ export interface PictureNode {
 /** What the shaders of all parts share */
 export interface SceneryFrame {
   isWebGpu: boolean;
+  /** Many meshes use these nodes, each with the numbers and pictures of its own part (see {@link carry}). */
+  isShared?: boolean;
   /** Width and height, in pixels, of the pane or picture being drawn */
   pictureSize: Vec2;
 }
+
+const PART = 'sceneryPart';
+
+/** Gives a mesh the part whose numbers it shows. Only for meshes that share their shader. */
+export const carry = (mesh: THREE.Mesh, part: SceneryPart): void => {
+  mesh.userData[PART] = part;
+};
 
 type Settable = { value: number | THREE.Vector2 | THREE.Vector3 | THREE.Vector4 | THREE.Matrix3 | THREE.Matrix4 };
 
 const white = (isLayers: boolean): THREE.Texture => {
   const pixel = new Uint8Array([255, 255, 255, 255]);
   const picture = isLayers ? new THREE.DataArrayTexture(pixel, 1, 1, 1) : new THREE.DataTexture(pixel, 1, 1);
+
+  // three.js builds a shader without a sampler for a "nearest" picture. The real picture would then never be smoothed.
+  picture.minFilter = THREE.LinearFilter;
+  picture.magFilter = THREE.LinearFilter;
 
   picture.needsUpdate = true;
 
@@ -78,22 +91,43 @@ export class SceneryParams {
       this.pictures_.set(name, uniformTexture(isLayers ? WHITE_LAYERS : WHITE) as unknown as PictureNode);
     }
     this.update(part_);
+    if (frame_.isShared) {
+      this.readFromMesh_();
+    }
+  }
+
+  /** three.js asks every node for its value again before each mesh. */
+  private readFromMesh_(): void {
+    type PerObject = { onObjectUpdate(read: (frame: { object: THREE.Object3D }) => void): void };
+
+    for (const [name, node] of this.values_) {
+      (node as unknown as PerObject).onObjectUpdate(({ object }) => this.setValue_(node, (object.userData[PART] as SceneryPart).values[name]));
+    }
+    for (const [name, node] of this.pictures_) {
+      (node as unknown as PerObject).onObjectUpdate(({ object }) => this.setPicture_(node, (object.userData[PART] as SceneryPart).pictures![name]));
+    }
+  }
+
+  private setValue_(node: Settable, value: SceneryValue): void {
+    if (typeof value === 'number') {
+      node.value = value;
+    } else {
+      (node.value as THREE.Vector3).fromArray(value as number[]);
+    }
+  }
+
+  private setPicture_(node: PictureNode, { source, isLayers }: SceneryPicture): void {
+    const none = isLayers ? WHITE_LAYERS : WHITE;
+
+    node.value = source ? this.textures_.get(source, isLayers ? 'layers' : 'image') : none;
   }
 
   update({ values, pictures }: SceneryPart): void {
     for (const [name, value] of Object.entries(values)) {
-      const node = this.values_.get(name)!;
-
-      if (typeof value === 'number') {
-        node.value = value;
-      } else {
-        (node.value as THREE.Vector3).fromArray(value as number[]);
-      }
+      this.setValue_(this.values_.get(name)!, value);
     }
-    for (const [name, { source, isLayers }] of Object.entries(pictures ?? {})) {
-      const none = isLayers ? WHITE_LAYERS : WHITE;
-
-      this.pictures_.get(name)!.value = source ? this.textures_.get(source, isLayers ? 'layers' : 'image') : none;
+    for (const [name, picture] of Object.entries(pictures ?? {})) {
+      this.setPicture_(this.pictures_.get(name)!, picture);
     }
   }
 
@@ -177,6 +211,16 @@ export class SceneryParams {
   onScreen(clip: Vec4): Vec4 {
     // Our WebGPU pictures have their bottom row first.
     return vec4(clip.x, this.frame_.isWebGpu ? clip.y.negate() : clip.y, clip.w.mul(0.5), clip.w) as unknown as Vec4;
+  }
+
+  /** Middle of the pixel that is being drawn, from the bottom left of the view. Same as `gl_FragCoord` in a view that fills the canvas. */
+  pixel(): Vec2 {
+    const clip = varying(cameraProjectionMatrix.mul(positionView)) as unknown as Vec4;
+    const ndc = clip.xy.div(clip.w);
+    const up = this.frame_.isWebGpu ? ndc.y.negate() : ndc.y;
+
+    // Rounding keeps texels and patterns exact.
+    return floor(vec2(ndc.x, up).mul(0.5).add(0.5).mul(this.pictureSize)).add(0.5) as unknown as Vec2;
   }
 
   float(name: string): Float {

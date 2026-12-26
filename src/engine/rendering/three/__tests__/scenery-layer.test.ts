@@ -5,7 +5,7 @@ import { DepthNodes } from '../depth-nodes';
 import { registerSceneryLook } from '../scenery';
 import { SceneryLayer } from '../scenery-layer';
 import type { SceneryLookMaker } from '../scenery-looks';
-import type { SceneryPart } from '../scenery-types';
+import type { SceneryCanvas, SceneryPart } from '../scenery-types';
 import type { ThreeView } from '../three-host';
 
 const VIEW = { projection: [], view: [], pane: null, stage: 'test' } as unknown as ThreeView;
@@ -58,7 +58,105 @@ registerSceneryLook('copies-look', () =>
   })
 );
 
+registerSceneryLook('painted-look', () => Promise.resolve((p) => ({ ...LOOK(p), blend: 'solid', isPainted: true })));
+registerSceneryLook('picture-look', () => Promise.resolve((p) => ({ ...LOOK(p), color: p.picture('map').sample(vec4(0).xy as never) as unknown as THREE.Node<'vec4'> })));
+
+/** The material that a part is drawn with */
+const materialOf = async (kind: string, isAlphaKept = false) => {
+  const { layer, host } = setup();
+
+  registerSceneryLook(`${kind}-seen`, () => Promise.resolve((p) => ({ ...LOOK(p), blend: kind as never, isAlphaKept })));
+  await prepareParts(layer, [part(1, `${kind}-seen`)]);
+
+  return (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as THREE.NodeMaterial;
+};
+
 describe('SceneryLayer', () => {
+  it('changes only the alpha with the blend "alpha"', async () => {
+    const { blendSrc, blendDst, blendSrcAlpha, blendDstAlpha } = await materialOf('alpha');
+
+    expect([blendSrc, blendDst]).toEqual([THREE.ZeroFactor, THREE.OneFactor]);
+    expect([blendSrcAlpha, blendDstAlpha]).toEqual([THREE.OneFactor, THREE.ZeroFactor]);
+  });
+
+  it('can keep the alpha under a solid part', async () => {
+    const material = await materialOf('solid', true);
+
+    expect(material.blending).toBe(THREE.CustomBlending);
+    expect([material.blendSrc, material.blendDst]).toEqual([THREE.OneFactor, THREE.ZeroFactor]);
+    expect([material.blendSrcAlpha, material.blendDstAlpha]).toEqual([THREE.ZeroFactor, THREE.OneFactor]);
+  });
+
+  describe('paint', () => {
+    const CANVAS = { framebuffer: {}, texture: {}, width: 16, height: 9 } as SceneryCanvas;
+    const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart) => {
+      for (let i = 0; i < 4; i++) {
+        layer.begin(VIEW);
+        if (layer.paint(CANVAS, painting)) {
+          return true;
+        }
+        layer.finish();
+        await settle();
+      }
+
+      return false;
+    };
+
+    it('leaves the picture to the caller outside a pass', () => {
+      expect(setup().layer.paint(CANVAS, part(1, 'painted-look'))).toBe(false);
+    });
+
+    it('fills the picture at once and leaves the parts that wait', async () => {
+      const { layer, drawn, host } = setup();
+      const waiting = part(1);
+      const painting = part(7, 'painted-look');
+
+      await prepareParts(layer, [waiting]);
+      expect(await paintUntilReady(layer, painting)).toBe(true);
+      layer.finish();
+      drawn.length = 0;
+      host.render.mockClear();
+      layer.begin(VIEW);
+      layer.add(waiting);
+      expect(layer.paint(CANVAS, painting)).toBe(true);
+      expect(drawn).toEqual([[7]]);
+      layer.finish();
+      expect(drawn).toEqual([[7], [1]]);
+      const views = (host.render.mock.calls as unknown as [THREE.Scene, ThreeView][]).map(([, view]) => view);
+
+      expect(views[0].target).toEqual({ framebuffer: CANVAS.framebuffer, color: CANVAS.texture, depth: null, width: 16, height: 9 });
+      expect(views[1]).toBe(VIEW);
+    });
+
+    it('uses no depth, because the picture has none', async () => {
+      const { layer, host } = setup();
+
+      await paintUntilReady(layer, part(1, 'painted-look'));
+      const material = (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as THREE.NodeMaterial;
+
+      expect(material.depthNode).toBeNull();
+      expect([material.depthTest, material.depthWrite]).toEqual([false, false]);
+    });
+
+    it('leaves the picture to the caller for good when the shader fails', async () => {
+      const { layer, host } = setup(() => Promise.reject(new Error('bad shader')));
+
+      expect(await paintUntilReady(layer, part(1, 'painted-look'))).toBe(false);
+      expect(host.compile).toHaveBeenCalledTimes(1);
+      expect(host.render).not.toHaveBeenCalled();
+    });
+  });
+
+  it('smooths a picture that arrives later', async () => {
+    const { layer, host } = setup();
+
+    await prepareParts(layer, [{ ...part(1, 'picture-look'), pictures: { map: { source: null } } }]);
+    const { fragmentNode } = (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as unknown as { fragmentNode: { value: THREE.Texture } };
+
+    // With "nearest", three.js makes a WebGPU shader that never smooths any picture.
+    expect([fragmentNode.value.minFilter, fragmentNode.value.magFilter]).toEqual([THREE.LinearFilter, THREE.LinearFilter]);
+  });
+
   it('leaves everything to the engine outside a pass', () => {
     expect(setup().layer.add(part(1))).toBe(false);
   });
@@ -170,6 +268,61 @@ describe('SceneryLayer', () => {
 
     expect(drawn).toEqual([]);
     expect(layer.add(planet)).toBe(false);
+  });
+
+  it('frees a part that is removed while its shader is being prepared only when that is done', async () => {
+    let finish = () => {};
+    const { layer, host } = setup(() => new Promise((resolve) => (finish = resolve)));
+    const planet = part(1);
+
+    for (let i = 0; i < 3; i++) {
+      layer.begin(VIEW);
+      layer.add(planet);
+      layer.finish();
+      await settle();
+    }
+    const mesh = (host.compile.mock.calls as unknown as [THREE.Mesh<THREE.BufferGeometry, THREE.Material>][])[0][0];
+    const freed = vi.fn();
+
+    mesh.material.addEventListener('dispose', freed);
+    mesh.geometry.addEventListener('dispose', freed);
+    layer.remove(planet.owner);
+    expect(freed).not.toHaveBeenCalled();
+    finish();
+    await settle();
+    expect(freed).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the vertices that another part still uses', async () => {
+    const { layer, host } = setup();
+    const [a, b] = [part(1), part(2)];
+
+    await prepareParts(layer, [a, b]);
+    const { geometry } = (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0];
+    const freed = vi.fn();
+
+    geometry.addEventListener('dispose', freed);
+    layer.remove(a.owner);
+    expect(freed).not.toHaveBeenCalled();
+    expect(geometry.index).not.toBeNull();
+    layer.remove(b.owner);
+    expect(freed).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepares one shader for a family, and frees it with the family', async () => {
+    const { layer, host } = setup();
+    const family = {};
+    const tiles = [part(1), part(2)].map((p) => ({ ...p, family }));
+
+    await prepareParts(layer, tiles);
+    expect(host.compile).toHaveBeenCalledTimes(1);
+    const freed = vi.fn();
+
+    ((host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as THREE.Material).addEventListener('dispose', freed);
+    tiles.forEach(({ owner }) => layer.remove(owner));
+    expect(freed).not.toHaveBeenCalled();
+    layer.removeFamily(family);
+    expect(freed).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the canvas opaque and uses its own depth when a look asks for that', async () => {

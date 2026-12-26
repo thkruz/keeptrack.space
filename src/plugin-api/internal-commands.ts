@@ -9,7 +9,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { type StreamedMapHook, streamedMapSource } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
-import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import type { Earth, EarthAtmosphereRenderHook, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHook, EarthSurfaceScenery } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
@@ -50,12 +50,16 @@ export interface EarthAtmosphereProgram {
   readonly vertexShader: string;
   readonly fragmentShader: string;
   readonly hook: EarthAtmosphereRenderHook | null;
+  /** The same look for three.js. Without it the engine draws the atmosphere with these shaders. */
+  readonly scenery?: EarthAtmosphereScenery;
 }
 
 /** The earth surface pieces the high-quality graphics controller swaps: stock shaders (read) and the surface mesh. */
 export interface EarthSurfaceHandle {
   readonly shaders: { readonly surfaceVert: string; readonly surfaceFrag: string };
   surfaceMesh: Mesh;
+  /** What three.js draws in place of the mesh's shader. Set a new object for every change of the shader. */
+  surfaceScenery: EarthSurfaceScenery;
 }
 
 export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
@@ -83,6 +87,7 @@ export function setEarthAtmosphere(program: EarthAtmosphereProgram, options: { r
     return false;
   }
   earth.atmosphereHook = program.hook;
+  earth.atmosphereScenery = program.scenery ?? null;
   earth.shaders.atmosphereVert = program.vertexShader;
   earth.shaders.atmosphereFrag = program.fragmentShader;
   if (options.rebuild && earth.atmosphereMesh) {
@@ -304,6 +309,12 @@ export function getEarthSurface(): EarthSurfaceHandle | null {
       },
       set surfaceMesh(mesh: Mesh) {
         earth.surfaceMesh = mesh;
+      },
+      get surfaceScenery() {
+        return earth.surfaceScenery;
+      },
+      set surfaceScenery(scenery: EarthSurfaceScenery) {
+        earth.surfaceScenery = scenery;
       },
     };
   }

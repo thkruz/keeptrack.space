@@ -86,10 +86,12 @@ export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export type { StreamedMap, StreamedMapHook, StreamedMapView } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
+export { cloudEvolutionValues } from '@app/engine/rendering/draw-manager/cloud-evolution';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
   type EarthAtmosphereBindContext,
   type EarthAtmosphereRenderHook,
+  type EarthAtmosphereScenery,
   type EarthAuroraHook,
   type EarthCloudLayerContext,
   type EarthCloudLayerHook,

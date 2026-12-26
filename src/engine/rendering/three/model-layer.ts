@@ -27,6 +27,9 @@ const ATTRIBUTES = ['position', 'normal', 'diffuse', 'uv'];
 /** Stands in for a map that a material does not have. It is never read. */
 const NO_TEXTURE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 
+// With "nearest", three.js builds a shader that never smooths the real picture that comes later.
+NO_TEXTURE.minFilter = THREE.LinearFilter;
+NO_TEXTURE.magFilter = THREE.LinearFilter;
 NO_TEXTURE.needsUpdate = true;
 
 /** OBJ models have no materials of this kind. */
@@ -44,6 +47,8 @@ export class ModelLayer {
   private model_: MeshModel | null = null;
   private mesh_: THREE.Mesh<THREE.BufferGeometry, ModelMaterial[]> | null = null;
   private state_: 'cold' | 'compiling' | 'ready' | 'failed' = 'cold';
+  /** Settles when three.js is done with the shader it is preparing */
+  private compiling_: Promise<void> = Promise.resolve();
   /** WebGL2: sides whose shader is ready. All models share these. */
   private readonly warmSides_ = new Set<THREE.Side>();
 
@@ -92,15 +97,20 @@ export class ModelLayer {
 
     target.matrixWorld.copy(mesh.matrixWorld);
     this.state_ = 'compiling';
-    this.host_.compile(target, view).then(
+    this.compiling_ = this.host_.compile(target, view).then(
       () => {
+        if (this.mesh_ !== mesh) {
+          return;
+        }
         if (next) {
           this.warmSides_.add(next.side);
         }
         this.state_ = next ? 'cold' : 'ready';
       },
       (error: unknown) => {
-        this.state_ = 'failed';
+        if (this.mesh_ === mesh) {
+          this.state_ = 'failed';
+        }
         errorManagerInstance.debug(`three.js could not prepare the satellite model shader: ${error}`);
       }
     );
@@ -194,12 +204,23 @@ export class ModelLayer {
   }
 
   private dispose_(): void {
-    if (this.mesh_) {
-      this.scene.remove(this.mesh_);
-      this.mesh_.geometry.dispose();
-      this.mesh_.material.forEach((material) => {
-        material.dispose();
-      });
+    const mesh = this.mesh_;
+
+    if (mesh) {
+      this.scene.remove(mesh);
+      const free = () => {
+        mesh.geometry.dispose();
+        mesh.material.forEach((material) => {
+          material.dispose();
+        });
+      };
+
+      // On WebGL2 three.js would wait forever for a shader that is deleted before it is ready.
+      if (this.state_ === 'compiling') {
+        this.compiling_.then(free);
+      } else {
+        free();
+      }
     }
     this.mesh_ = null;
     this.model_ = null;

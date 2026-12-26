@@ -39,6 +39,8 @@ import { GLSL3 } from '@app/engine/rendering/material';
 import { Mesh } from '@app/engine/rendering/mesh';
 import { ShaderMaterial } from '@app/engine/rendering/shader-material';
 import { SphereEllipsoidRadii, SphereGeometry } from '@app/engine/rendering/sphere-geometry';
+import { bodyPlace, getSceneryLayer } from '@app/engine/rendering/three/scenery';
+import type { SceneryValue } from '@app/engine/rendering/three/scenery-types';
 import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { glsl } from '@app/engine/utils/development/formatter';
@@ -52,7 +54,7 @@ import { DepthManager } from '../depth-manager';
 import { OrbitPathLine } from '../line-manager/orbit-path';
 import { PlanetColors } from './celestial-bodies/celestial-body';
 import { ORBIT_ANCHOR_COUNT, RELATIVE_ORBIT_ANCHOR_COUNT, sampleOrbitPath } from './celestial-bodies/orbit-path-samples';
-import { cloudEvolutionPhase } from './cloud-evolution';
+import { cloudEvolutionPhase, cloudEvolutionValues } from './cloud-evolution';
 import { CloudFadeState, isSatelliteLockedCamera, sanitiseCloudMaxOpacity } from './cloud-visibility';
 import {
   AtmosphereSettings,
@@ -79,6 +81,29 @@ export const getEarthEllipsoid = (heightKm = 0): SphereEllipsoidRadii => ({ a: W
 
 /** Geodetic height of the atmosphere shell: the old sphere was 1.025 x the radius, kept as 2.5 % of a. */
 export const EARTH_ATMOSPHERE_HEIGHT_KM = WGS84_A_KM * 0.025;
+
+const NO_OFFSET = [0, 0, 0];
+
+/** How three.js draws the surface */
+export interface EarthSurfaceScenery {
+  /** Name of a registered look. Null leaves the surface to the shader of the engine. */
+  kind: string | null;
+  choices?: Readonly<Record<string, string | number | boolean>>;
+  /** More numbers for the shader. The names must stay the same. */
+  values?: () => Record<string, number | number[]>;
+}
+
+/** How three.js draws the atmosphere */
+export interface EarthAtmosphereScenery {
+  /** Name of a registered look. It must use `choices.isDepthTested`. */
+  kind: string;
+  choices?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * More numbers and pictures. When it exists, everything behind the atmosphere is drawn first, so that it can copy
+   * the picture. The target is bound then.
+   */
+  prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
+}
 
 /** Per-frame values the engine hands to an {@link EarthAtmosphereRenderHook}. All positions are in the render (inertial, worldShift-translated) frame, in km. */
 export interface EarthAtmosphereBindContext {
@@ -178,6 +203,8 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
  * Optional hook by which a plugin draws the aurora, after the atmosphere, in place of the built-in shell. It is asked even
  * while `settingsManager.isDrawAurora` is off, so `isActive()` must check that. The hook owns its GL state and must leave no
  * VAO bound; the engine restores blending off and depth writes on after `draw`.
+ *
+ * `draw` must call `getSceneryLayer()?.flush()` before it draws without three.js.
  */
 export interface EarthAuroraHook {
   /** True when the hook draws the aurora this frame (it replaces the shell). */
@@ -190,6 +217,8 @@ export interface EarthAuroraHook {
  * before the atmosphere. While `isActive()` is true the surface shader skips its painted clouds and
  * the surface overlays are told no clouds are drawn. The hook owns its GL state and must leave
  * no VAO bound; the engine restores blending off and depth writes on after `draw`.
+ *
+ * `draw` must call `getSceneryLayer()?.flush()` before it draws without three.js: until then the surface may only be collected.
  */
 export interface EarthCloudLayerHook {
   /** True when the hook draws the clouds this frame (it replaces the painted ones). */
@@ -440,6 +469,9 @@ export class Earth {
       return;
     }
 
+    if (this.drawAuroraWithThree_(this.auroraMesh)) {
+      return;
+    }
     const gl = this.gl_;
 
     this.auroraMesh.program.use();
@@ -467,6 +499,18 @@ export class Earth {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+  }
+
+  private drawAuroraWithThree_(mesh: Mesh): boolean {
+    const scenery = getSceneryLayer();
+    const shape = mesh.geometry?.sceneryShape;
+
+    if (!scenery || !shape) {
+      return false;
+    }
+    const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
+
+    return scenery.add({ owner: mesh, kind: 'earthAurora', shape, ...place, values: { ...place.values, glow: this.glowNumber_ } });
   }
 
   /** Let the plugin draw the aurora. False when there is none, it is off, or it just failed (the shell draws instead). */
@@ -1086,6 +1130,79 @@ export class Earth {
   private drawEarthSurface_(tgtBuffer: WebGLFramebuffer | null) {
     const gl = this.gl_;
 
+    if (!this.drawSurfaceWithThree_()) {
+      this.drawSurfaceMesh_(gl, tgtBuffer);
+    }
+    this.drawSurfaceOverlays_(gl, tgtBuffer);
+    this.drawCloudLayer_(gl, tgtBuffer);
+  }
+
+  private surfaceScenery_: EarthSurfaceScenery = { kind: 'earth' };
+
+  /** What the surface looks like with three.js. A plugin that changes the surface shader sets its own. */
+  get surfaceScenery(): EarthSurfaceScenery {
+    return this.surfaceScenery_;
+  }
+
+  set surfaceScenery(scenery: EarthSurfaceScenery) {
+    if (scenery !== this.surfaceScenery_) {
+      getSceneryLayer()?.remove(this.surfaceScenery_);
+      this.surfaceScenery_ = scenery;
+    }
+  }
+
+  /** False when three.js is off or not ready, or a plugin needs the shader of the engine */
+  private drawSurfaceWithThree_(): boolean {
+    const scenery = getSceneryLayer();
+    const { kind, choices, values } = this.surfaceScenery;
+    const shape = this.surfaceMesh.geometry?.sceneryShape;
+
+    if (!scenery || !shape) {
+      return false;
+    }
+    if (kind === null) {
+      scenery.flush();
+
+      return false;
+    }
+    const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
+
+    return scenery.add({
+      owner: this.surfaceScenery,
+      kind,
+      options: { choices },
+      shape,
+      ...place,
+      values: { ...place.values, ...this.surfaceValues_(), ...values?.() },
+      pictures: Object.fromEntries(Object.entries(this.surfacePictures_()).map(([name, source]) => [name, { source }])),
+    });
+  }
+
+  /** The numbers of {@link setSurfaceUniforms_} for the three.js shader (three/earth-surface.ts) */
+  private surfaceValues_(): Record<string, SceneryValue> {
+    const sm = settingsManager;
+    const zoom = sm.centerBody === SolarBody.Earth ? (ServiceLocator.getMainCamera().zoomLevel() / 2) ** 0.5 : 1;
+    const nearness = Math.min(1, Math.max(0, (1 - zoom) / 2));
+    // An empty picture has no clouds, so its shader code can be skipped.
+    const isClouds = sm.isDrawCloudsMap && !this.isCloudLayerReplacingPaintedClouds();
+
+    return {
+      isLit: Number(sm.isEarthAmbientLighting),
+      isNightAsDay: Number(sm.isDrawNightAsDay),
+      isGray: Number(sm.isEarthGrayScale),
+      hasGrid: Number(sm.isDrawGraticule),
+      /** Night lights fade in as the camera comes closer. */
+      nightStrength: nearness * nearness * (3 - 2 * nearness) * (sm.earthNightBrightness ?? 1) * (sm.themeNightLightsGain ?? 1),
+      reliefScale: sm.terrainReliefExaggeration ?? 2.5,
+      cloudOpacity: isClouds ? this.cloudOpacity_ : 0,
+      cloudShift: this.cloudPosition_,
+      ...cloudEvolutionValues(this.cloudTimeDays_, sm.cloudEvolutionStrength ?? 0),
+      borderOpacity: sm.isDrawPoliticalMap ? this.politicalFade_ : 0,
+      coverageOpacity: this.isDrawCoverageOverlay ? this.coverageOverlayOpacity : 0,
+    };
+  }
+
+  private drawSurfaceMesh_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): void {
     this.surfaceMesh.program.use();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
 
@@ -1101,9 +1218,6 @@ export class Earth {
     gl.bindVertexArray(null);
 
     gl.disable(gl.BLEND);
-
-    this.drawSurfaceOverlays_(gl, tgtBuffer);
-    this.drawCloudLayer_(gl, tgtBuffer);
   }
 
   /** The cloud texture the layer hook should use, or null when it does not draw this frame (no hook, clouds off or unloaded, hook idle). */
@@ -1197,13 +1311,71 @@ export class Earth {
     });
   }
 
+  /** How much closer the depth test sees the atmosphere, in steps of the depth buffer (2^-24) */
+  private atmosphereDepthPull_(): number {
+    return RADIUS_OF_EARTH * 50 * (1 - ServiceLocator.getMainCamera().zoomLevel());
+  }
+
+  private atmosphereScenery_: EarthAtmosphereScenery | null = null;
+  /** One part with the depth test and one without */
+  private atmosphereOwners_ = [{}, {}];
+
+  /** What the atmosphere looks like with three.js. Null leaves it to the shader of the plugin. */
+  set atmosphereScenery(scenery: EarthAtmosphereScenery | null) {
+    this.atmosphereOwners_.forEach((owner) => getSceneryLayer()?.remove(owner));
+    this.atmosphereOwners_ = [{}, {}];
+    this.atmosphereScenery_ = scenery;
+  }
+
+  /** False when the engine must draw the atmosphere. What is behind it has been drawn then. */
+  private drawAtmosphereWithThree_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null, isDepthTested: boolean): boolean {
+    const layer = getSceneryLayer();
+    const scenery = this.atmosphereScenery_;
+    const shape = this.atmosphereMesh?.geometry.sceneryShape;
+
+    if (!layer || !scenery || !shape) {
+      layer?.flush();
+
+      return false;
+    }
+    if (scenery.prepare) {
+      layer.flush();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
+    }
+    const ctx = this.atmosphereContext_();
+    const own = scenery.prepare?.(gl, ctx);
+    const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
+
+    return layer.add({
+      owner: this.atmosphereOwners_[Number(isDepthTested)],
+      kind: scenery.kind,
+      options: { choices: { ...scenery.choices, isDepthTested } },
+      shape,
+      ...place,
+      values: {
+        ...place.values,
+        intensity: this.atmosphereIntensity_,
+        depthPull: this.atmosphereDepthPull_() * 2 ** -24,
+        cameraAltitude: ctx.cameraAltitudeKm,
+        minSunCosine: ctx.minSunCosine ?? 0,
+        isHdr: Number(ctx.isHdrTarget),
+        ...own?.values,
+      },
+      pictures: Object.fromEntries(Object.entries(own?.pictures ?? {}).map(([name, source]) => [name, { source }])),
+    });
+  }
+
   private drawEarthAtmosphere_(tgtBuffer: WebGLFramebuffer | null) {
     if (!this.atmosphereMesh) {
       return;
     }
-
     const gl = this.gl_;
+    // Avoids the atmosphere showing through the Moon from far away
+    const isDepthTested = settingsManager.centerBody !== SolarBody.Earth || ServiceLocator.getMainCamera().calcDistanceBasedOnZoom() >= 2e5;
 
+    if (this.drawAtmosphereWithThree_(gl, tgtBuffer, isDepthTested)) {
+      return;
+    }
     this.atmosphereMesh.program.use();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
 
@@ -1214,16 +1386,15 @@ export class Earth {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     this.bindAtmosphereHook_(gl);
 
-    // disable depth test unless zoomed out (avoid atmosphere showing through the moon when zoomed out)
-    if (settingsManager.centerBody === SolarBody.Earth && ServiceLocator.getMainCamera().calcDistanceBasedOnZoom() < 2e5) {
-      gl.disable(gl.DEPTH_TEST);
-    } else {
+    if (isDepthTested) {
       gl.enable(gl.DEPTH_TEST);
+    } else {
+      gl.disable(gl.DEPTH_TEST);
     }
     gl.depthMask(false); // Disable depth writing
 
     gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(0.0, -RADIUS_OF_EARTH * 50 * (1 - ServiceLocator.getMainCamera().zoomLevel()));
+    gl.polygonOffset(0.0, -this.atmosphereDepthPull_());
 
     gl.bindVertexArray(this.atmosphereMesh.geometry.vao);
     /*
@@ -1288,10 +1459,14 @@ export class Earth {
       return;
     }
 
+    hook.bind(gl, this.atmosphereMesh.material.uniforms, this.atmosphereContext_());
+  }
+
+  private atmosphereContext_(): EarthAtmosphereBindContext {
     const mv = this.modelViewMatrix_;
     const camera = ServiceLocator.getMainCamera();
 
-    hook.bind(gl, this.atmosphereMesh.material.uniforms, {
+    return {
       lightDirection: this.lightDirection,
       earthCenter: [mv[12], mv[13], mv[14]],
       cameraPosition: camera.getForwardVector(),
@@ -1300,7 +1475,7 @@ export class Earth {
       polarRadiusKm: WGS84_B_KM,
       isHdrTarget: this.isHdrSceneTarget,
       minSunCosine: settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0,
-    });
+    };
   }
 
   private setAtmosphereUniforms_(gl: WebGL2RenderingContext) {
@@ -1560,105 +1735,47 @@ export class Earth {
    * This is run once per frame to set the textures for the earth.
    */
   private setTextures_(gl: WebGL2RenderingContext) {
-    this.bindDayAndNightTextures_(gl);
-    this.bindRelief_(gl);
-    this.bindOverlayTextures_(gl);
+    const { uniforms } = this.surfaceMesh.material;
+    const pictures = this.surfacePictures_();
+    const samplers = [
+      [gl.TEXTURE0, uniforms.uDayMap, pictures.day],
+      [gl.TEXTURE1, uniforms.uNightMap, pictures.night],
+      [gl.TEXTURE2, uniforms.uBumpMap, pictures.relief],
+      [gl.TEXTURE3, uniforms.uSpecMap, pictures.shine],
+      [gl.TEXTURE4, uniforms.uPoliticalMap, pictures.borders],
+      [gl.TEXTURE5, uniforms.uCloudsMap, pictures.clouds],
+      [gl.TEXTURE6, uniforms.uCoverageMap, pictures.coverage],
+    ] as const;
+
+    samplers.forEach(([slot, location, picture], unit) => {
+      gl.uniform1i(location, unit);
+      gl.activeTexture(slot);
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+    });
+    gl.uniform1f(uniforms.uPoliticalFade, this.politicalFade_);
   }
 
-  private bindDayAndNightTextures_(gl: WebGL2RenderingContext): void {
-    this.bindDayTexture_(gl);
-    this.bindNightTexture_(gl);
-  }
-
-  private bindDayTexture_(gl: WebGL2RenderingContext): void {
+  /** The picture each part of the surface shader reads this frame, in the order of its texture units */
+  private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', WebGLTexture | null> {
     const sm = settingsManager;
-    const dayKey = sm.earthTextureStyle + sm.earthDayTextureQuality;
-
-    // Day Map: real texture > black (isBlackEarth) > gray failure placeholder
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uDayMap, 0);
-    gl.activeTexture(gl.TEXTURE0);
-    if (this.textureDay[dayKey] && !sm.isBlackEarth) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureDay[dayKey]);
-    } else if (sm.isBlackEarth) {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.dayBlack);
-    } else if (this.failedDayKeys_.has(dayKey)) {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.day);
-    } else {
-      // Not yet loaded (or unknown state): use the visible-degraded placeholder
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.day);
-    }
-  }
-
-  private bindNightTexture_(gl: WebGL2RenderingContext): void {
-    const sm = settingsManager;
+    const none = this.placeholders_;
     const nightKey = sm.earthTextureStyle + sm.earthNightTextureQuality;
+    const dayAtNight = this.textureDay[nightKey];
+    const night = sm.isDrawNightAsDay ? dayAtNight : this.textureNight[nightKey] || dayAtNight;
+    const day = this.textureDay[sm.earthTextureStyle + sm.earthDayTextureQuality];
 
-    // Night Map
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uNightMap, 1);
-    gl.activeTexture(gl.TEXTURE1);
-
-    if ((!this.textureNight[nightKey] && !this.textureDay[nightKey]) || sm.isBlackEarth) {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.night);
-    } else if (!sm.isDrawNightAsDay && this.textureNight[nightKey]) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureNight[nightKey]);
-    } else if (this.textureDay[nightKey] && !sm.isBlackEarth) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureDay[nightKey]);
-    }
-  }
-
-  private bindRelief_(gl: WebGL2RenderingContext): void {
-    const sm = settingsManager;
-
-    // Bump Map
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uBumpMap, 2);
-    gl.activeTexture(gl.TEXTURE2);
-    if (sm.isDrawBumpMap && this.textureBump[sm.earthBumpTextureQuality]) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureBump[sm.earthBumpTextureQuality]);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.bump);
-    }
-
-    // Specular Map
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uSpecMap, 3);
-    gl.activeTexture(gl.TEXTURE3);
-    if (sm.isDrawSpecMap && this.textureSpec[sm.earthSpecTextureQuality]) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureSpec[sm.earthSpecTextureQuality]);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.spec);
-    }
-  }
-
-  private bindOverlayTextures_(gl: WebGL2RenderingContext): void {
-    const sm = settingsManager;
-
-    // Political Map (vector-rasterized from GeoJSON; placeholder until first rasterization)
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uPoliticalMap, 4);
-    gl.activeTexture(gl.TEXTURE4);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uPoliticalFade, this.politicalFade_);
-    if (sm.isDrawPoliticalMap && this.politicalTexture) {
-      gl.bindTexture(gl.TEXTURE_2D, this.politicalTexture);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.political);
-    }
-
-    // Clouds Map
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uCloudsMap, 5);
-    gl.activeTexture(gl.TEXTURE5);
-    if (sm.isDrawCloudsMap && this.textureClouds[sm.earthCloudTextureQuality]) {
-      gl.bindTexture(gl.TEXTURE_2D, this.textureClouds[sm.earthCloudTextureQuality]);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.clouds);
-    }
-
-    // Coverage overlay (generic engine hook; fed by a plugin). Bind the real
-    // texture only when enabled, otherwise the transparent placeholder.
-    gl.uniform1i(this.surfaceMesh.material.uniforms.uCoverageMap, 6);
-    gl.activeTexture(gl.TEXTURE6);
-    if (this.isDrawCoverageOverlay && this.coverageTexture) {
-      gl.bindTexture(gl.TEXTURE_2D, this.coverageTexture);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, this.placeholders_.coverage);
-    }
+    return {
+      // The gray placeholder also stands in for a map that is not loaded yet or failed to load.
+      day: sm.isBlackEarth ? none.dayBlack : day || none.day,
+      night: (!sm.isBlackEarth && night) || none.night,
+      relief: (sm.isDrawBumpMap && this.textureBump[sm.earthBumpTextureQuality]) || none.bump,
+      shine: (sm.isDrawSpecMap && this.textureSpec[sm.earthSpecTextureQuality]) || none.spec,
+      // Drawn from GeoJSON; the placeholder until that is done
+      borders: (sm.isDrawPoliticalMap && this.politicalTexture) || none.political,
+      clouds: (sm.isDrawCloudsMap && this.textureClouds[sm.earthCloudTextureQuality]) || none.clouds,
+      // Fed by a plugin
+      coverage: (this.isDrawCoverageOverlay && this.coverageTexture) || none.coverage,
+    };
   }
 
   /**

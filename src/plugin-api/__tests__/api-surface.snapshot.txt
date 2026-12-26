@@ -834,6 +834,7 @@ DsWorkerOutMsgType type
 EarthAtmosphereBindContext type
 EarthAtmosphereProgram type
 EarthAtmosphereRenderHook type
+EarthAtmosphereScenery type
 EarthAuroraHook type
 EarthCloudLayerContext type
 EarthCloudLayerHook type
@@ -888,6 +889,7 @@ attachSatInfoBoxHost value
 attachTopMenuNavHost value
 checkDeclaredPluginApi value
 clearSwath value
+cloudEvolutionValues value
 constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value

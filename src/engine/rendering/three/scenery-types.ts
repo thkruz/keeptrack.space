@@ -24,6 +24,8 @@ export interface SceneryOptions {
   finish?: SurfaceFinish;
   relief?: 'none' | 'heights' | 'slopes';
   tiles?: 'none' | 'color' | 'gray';
+  /** Choices of a look that a plugin made */
+  choices?: Readonly<Record<string, string | number | boolean>>;
   /** Radius (km), drawn width (km) and optical depth of each thin ring */
   rings?: readonly (readonly [number, number, number])[];
 }
@@ -42,10 +44,23 @@ export interface SceneryCopies {
   moving?: number;
 }
 
+/** A picture of the engine without depth, which a look fills. Its framebuffer holds only this texture. */
+export interface SceneryCanvas {
+  framebuffer: WebGLFramebuffer;
+  texture: WebGLTexture;
+  width: number;
+  height: number;
+}
+
 /** Something that is drawn behind the dots and lines: the sky, a planet, its rings or its air. */
 export interface SceneryPart {
   /** Keeps its shader and shape from frame to frame */
   owner: object;
+  /**
+   * Parts with the same family share one shader, for many parts of one kind such as map tiles. They need the same kind,
+   * options, and names of values and pictures.
+   */
+  family?: object;
   /** Name of a registered look */
   kind: string;
   options?: SceneryOptions;

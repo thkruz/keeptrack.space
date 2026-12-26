@@ -23,8 +23,10 @@ import {
   vec4,
 } from 'three/tsl';
 import type * as THREE from 'three/webgpu';
+import * as earth from './earth-nodes';
+import { auroraShell, earthSurface } from './earth-surface';
 import type { Float, SceneryParams, Vec3, Vec4 } from './scenery-params';
-import { bodySurface, cloudDeck, fromCenter, ringOpticalDepth, surfaceUv } from './scenery-surface';
+import { bodyNormal, bodySurface, cloudDeck, fromCenter, ringOpticalDepth, surfaceUv } from './scenery-surface';
 import type { SceneryOptions } from './scenery-types';
 
 /**
@@ -32,15 +34,18 @@ import type { SceneryOptions } from './scenery-types';
  * - `covered`: the color is already weighted by its opacity.
  * - `veil`: the color is added, and alpha says how much of what is behind still shows.
  * - `glow`: light that adds up but cannot pass white.
+ * - `alpha`: replaces only the alpha, and leaves the color.
  * - `tint`: multiplies what is behind by twice the color, so 0.5 changes nothing.
  */
-export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'tint';
+export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'alpha' | 'tint';
 
 export interface SceneryLook {
   color: Vec4;
   blend: SceneryBlend;
   /** Leaves the alpha of the canvas as it is, for looks whose alpha is not their opacity */
   isAlphaKept?: boolean;
+  /** For {@link SceneryLayer.paint}: fills a picture that has no depth */
+  isPainted?: boolean;
   isDepthTested?: boolean;
   isDepthWritten?: boolean;
   /** Clip position, for looks that place their own vertices */
@@ -49,9 +54,16 @@ export interface SceneryLook {
   geometry?: THREE.BufferGeometry;
   /** Depth from 0 to 1, for looks that are not where their vertices are */
   depth?: Float;
+  /** Moves the usual depth toward the camera, by a part of the whole depth range */
+  depthPull?: Float;
 }
 
-export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions) => SceneryLook;
+/** Shaders of the Earth for the looks of plugins, which cannot import them */
+export const EARTH_TOOLS = { ...earth, earthSurface, bodyNormal, fromCenter, surfaceUv };
+
+export type SceneryTools = typeof EARTH_TOOLS;
+
+export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions, tools: SceneryTools) => SceneryLook;
 
 /** Half-width of the shadow edge in planet radii; wider than life (about 0.0005) so that it reads as soft. */
 const SHADOW_SOFTNESS = 0.006;
@@ -206,4 +218,6 @@ export const SCENERY_LOOKS: Record<string, SceneryLookMaker> = {
   saturnRings,
   thinRings,
   air,
+  earth: (p) => ({ blend: 'mixed', isDepthWritten: true, color: earthSurface(p) }),
+  earthAurora: (p) => ({ blend: 'added', color: auroraShell(p) }),
 };

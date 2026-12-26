@@ -712,9 +712,9 @@ export class Scene {
     if (scenery) {
       // Before Earth, so that one pass of three.js draws everything. Depth sorts the two out.
       this.drawMoonBackground_(renderer);
-      scenery.finish();
     }
     this.drawEarthBackground_(renderer, camera);
+    scenery?.finish();
     if (!scenery) {
       this.drawMoonBackground_(renderer);
     }
@@ -1039,7 +1039,9 @@ export class Scene {
       profiler.endGpu(GpuStage.politicalMap);
     }
 
+    renderer.threeHost?.scenery.begin(this.sceneryView_(camera, GpuStage.planets));
     this.drawEarthOpaque_(renderer, camera);
+    renderer.threeHost?.scenery.finish();
 
     const isModelInScenery = this.isModelInScenery_;
 

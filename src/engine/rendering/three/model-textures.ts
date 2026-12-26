@@ -15,6 +15,23 @@ const CONSTANTS: Record<number, number> = {
   0x2703: THREE.LinearMipmapLinearFilter,
 };
 
+/** Filters that read the smaller versions of a picture */
+const isMipFilter = (filter: number): boolean => filter >= 0x2700;
+
+/**
+ * The picture without its smaller versions, which can be empty. WebGL ignores them with a filter such as LINEAR, but
+ * three.js would read them on WebGPU.
+ */
+const largestOnly = (texture: GPUTexture): GPUTexture =>
+  ({
+    width: texture.width,
+    height: texture.height,
+    depthOrArrayLayers: texture.depthOrArrayLayers,
+    format: texture.format,
+    mipLevelCount: 1,
+    createView: (descriptor: GPUTextureViewDescriptor) => texture.createView(descriptor),
+  }) as unknown as GPUTexture;
+
 /** The part of a texture node that reads one texel of a depth picture. */
 export interface DepthTextureNode {
   value: THREE.Texture;
@@ -23,7 +40,7 @@ export interface DepthTextureNode {
 
 /** Lets three.js read textures that the engine made, without a copy. The engine keeps owning them. */
 export class EngineTextures {
-  private readonly wrappers_ = new WeakMap<object, THREE.ExternalTexture>();
+  private readonly wrappers_ = new WeakMap<object, { wrapper: THREE.ExternalTexture; minFilter: number }>();
 
   constructor(private readonly isWebGpu_: boolean) {}
 
@@ -34,18 +51,25 @@ export class EngineTextures {
     if (!held) {
       throw new Error('The engine texture has no picture yet');
     }
-    let wrapper = this.wrappers_.get(held);
+    let known = this.wrappers_.get(held);
+    // The engine can add the smaller versions later. Always undefined on WebGL.
+    const { minFilter } = source as unknown as GlTexture;
 
-    if (!wrapper) {
-      wrapper = this.wrap_(held, source, kind);
-      this.wrappers_.set(held, wrapper);
+    if (known?.minFilter !== minFilter) {
+      known?.wrapper.dispose();
+      known = undefined;
+    }
+    if (!known) {
+      known = { wrapper: this.wrap_(held, source, kind), minFilter };
+      this.wrappers_.set(held, known);
     }
 
-    return wrapper;
+    return known.wrapper;
   }
 
   private wrap_(held: object, source: WebGLTexture, kind: 'image' | 'layers' | 'depth'): THREE.ExternalTexture {
-    const wrapper = new THREE.ExternalTexture(held as never);
+    const isWhole = !this.isWebGpu_ || isMipFilter((source as unknown as GlTexture).minFilter);
+    const wrapper = new THREE.ExternalTexture((isWhole ? held : largestOnly(held as GPUTexture)) as never);
 
     if (kind === 'layers') {
       Object.assign(wrapper, { isArrayTexture: true });

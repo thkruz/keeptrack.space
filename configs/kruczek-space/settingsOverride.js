@@ -30,6 +30,7 @@ const settingsOverride = {
   isDisablePropagationWorkers: true,
   isDisableSensors: true,
   isDisableLaunchSites: true,
+  isDisableDeepSpaceProbes: true,
   isDisableAsciiCatalog: true,
   isDrawSun: true,
   isDrawMilkyWay: true,

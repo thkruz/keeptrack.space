@@ -126,6 +126,8 @@ export interface EngineSettings {
   simulationTime: Date | null;
   // data
   isDisableLaunchSites: boolean;
+  /** Do not fetch or draw the deep-space probes (Voyager, New Horizons and so on). */
+  isDisableDeepSpaceProbes?: boolean;
   isDisableSensors: boolean;
   isDisablePropagationWorkers: boolean;
   staleGpThresholdHours: number;

@@ -3,6 +3,7 @@ import cspocJpg from '@public/img/wallpaper/cspoc.jpg';
 import cspoc2Jpg from '@public/img/wallpaper/cspoc2.jpg';
 import epfl1Jpg from '@public/img/wallpaper/epfl-1.jpg';
 import epfl2Jpg from '@public/img/wallpaper/epfl-2.jpg';
+import issEarthJpg from '@public/img/wallpaper/iss-earth.jpg';
 import marsJpg from '@public/img/wallpaper/mars.jpg';
 import moonJpg from '@public/img/wallpaper/moon.jpg';
 import opsJpg from '@public/img/wallpaper/ops.jpg';
@@ -20,6 +21,7 @@ export const wallpapers: string[] = [
   cspocJpg,
   cspoc2Jpg,
   blueMarbleJpg,
+  issEarthJpg,
   moonJpg,
   thuleJpg,
   rocketJpg,

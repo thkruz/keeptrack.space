@@ -40,8 +40,8 @@ export class Mercury extends CelestialBody {
   eci: TemeVec3;
   textureQuality: MercuryTextureQuality = MercuryTextureQuality.POTATO;
 
-  /** Mercury is almost gray. Its albedo in blue, green and red is 0.105, 0.142 and 0.158 (Mallama et al. 2017, table 7), here for display. */
-  tintColor: [number, number, number] = [1.05, 1, 0.87];
+  /** Mercury is almost gray. Its albedo from ultraviolet to infrared (Mallama et al. 2017, table 7) as the eye and an sRGB screen see it. */
+  tintColor: [number, number, number] = [1.06, 0.99, 0.88];
 
   /** MESSENGER pictures in gray: their own color is false. */
   getTexturePath(): string {

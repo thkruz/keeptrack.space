@@ -490,6 +490,23 @@
         "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the reentry glow, parachutes and legs with the scene's logarithmic depth."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/recovery-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "Needs the scene's WebGL context to draw the recovery effects."
+      },
+      {
         "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
         "kind": "graphics-hook",
         "symbols": [

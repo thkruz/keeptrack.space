@@ -439,6 +439,47 @@ describe('CameraTransition', () => {
       expect(transition.heldBody).toBeNull();
     });
 
+    it('starts a short move in the direction the camera already faces', () => {
+      // A flight cut short: the camera is near the old body and looks along +x, not at that body.
+      const aside = mat4.fromValues(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+
+      mat4.translate(aside, aside, [0, 50, 0]);
+      transition.beginCenterBody(aside, [0, 0, 0]);
+      const near = [-100, 0, 0];
+      const forward = (v: mat4) => [v[1], v[5], v[9]];
+
+      expect(forward(aside)).toEqual([1, 0, 0]);
+      transition.apply(toView, near);
+      fakeTime = 1001;
+      for (const [i, x] of forward(transition.apply(toView, near)!).entries()) {
+        expect(x).toBeCloseTo([1, 0, 0][i], 2);
+      }
+      expect(eyeOf(transition.apply(toView, near)!)[0]).toBeCloseTo(-100, 0);
+      expect(eyeOf(transition.apply(toView, near)!)[1]).toBeCloseTo(-50, 0);
+      fakeTime = 1000 + transition.duration - 1;
+      const end = forward(transition.apply(toView, near)!);
+
+      for (const [i, x] of forward(toView).entries()) {
+        expect(end[i]).toBeCloseTo(x, 1);
+      }
+    });
+
+    it('stays with the body it leaves as that body moves on', () => {
+      transition.beginCenterBody(fromView, [0, 0, 0], 'Deimos');
+      expect(transition.leftBody).toBe('Deimos');
+      transition.followLeftBody([10, 20, 30]);
+      expect(transition.heldWorldShift).toEqual([-10, -20, -30]);
+
+      // Drawn around the moved body, the picture starts as it was.
+      const start = eyeOf(transition.apply(toView, [-10, -20, -30], null, wsNew)!);
+
+      for (const [i, x] of eyeOf(fromView).entries()) {
+        expect(start[i]).toBeCloseTo(x, 2);
+      }
+      transition.cancel();
+      expect(transition.leftBody).toBeNull();
+    });
+
     it('jumps when only a flight was allowed and the bodies are too close for one', () => {
       transition.beginCenterBody(fromView, [0, 0, 0], 'Mars', true);
       expect(transition.apply(toView, [-100, 0, 0])).toBeNull();

@@ -839,7 +839,7 @@ export class WebGLRenderer {
       sceneInstance.searchBox.update(null);
 
       // Update mesh for deep-space satellite when centered (no satellite selected)
-      const deepSpaceSat = sceneInstance.deepSpaceSatellites?.[settingsManager.centerBody];
+      const deepSpaceSat = sceneInstance.centeredProbe;
 
       if (deepSpaceSat) {
         // Re-anchor the frame's world shift to the probe BEFORE baking the mesh
@@ -849,7 +849,10 @@ export class WebGLRenderer {
         // (Earth's orbital motion dominates the relative rate), so baking against
         // the stale shift left the mesh ~40 km off-origin for one frame per step -
         // a 1 Hz blink at close zoom.
-        sceneInstance.setWorldShiftBase([-deepSpaceSat.position[0], -deepSpaceSat.position[1], -deepSpaceSat.position[2]]);
+        // Not while a flight leaves the probe: the base is then the destination, and the held shift is already fresh.
+        if (!sceneInstance.isHeldOnPreviousBody) {
+          sceneInstance.setWorldShiftBase([-deepSpaceSat.position[0], -deepSpaceSat.position[1], -deepSpaceSat.position[2]]);
+        }
         this.meshManager.updateForBody(deepSpaceSat.position, deepSpaceSat.getModelName());
       }
     }

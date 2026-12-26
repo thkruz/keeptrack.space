@@ -1,4 +1,5 @@
 import { mat3, quat, vec3 } from 'gl-matrix';
+import type { FlightObstacle } from './camera-transition';
 
 /**
  * The path of a camera that flies from one body to another across a distance far larger than either view of them.
@@ -38,6 +39,9 @@ const RAMP = 0.3;
 const TURN_END = 0.4;
 /** How much farther out than its start the camera rounds a body that is in the way. */
 const DETOUR_LIFT = 0.2;
+/** How far from its center the path rounds a third body, and how long before and after it the path bends, in radii. */
+const OBSTACLE_CLEARANCE = 1.5;
+const OBSTACLE_BEND = 4;
 
 const smooth = (x: number): number => {
   const t = Math.min(Math.max(x, 0), 1);
@@ -113,6 +117,24 @@ const sideways = (along: number, ownAlong: number, radius: number, own: number):
   return Math.max(own, along >= 0 ? lifted : Math.sqrt(Math.max(lifted * lifted - along * along, 0)));
 };
 
+/** The sideways step that takes the path (`first` to `last` along the line of travel) around a third body that is on it. */
+const aroundObstacle = (position: vec3, radius: number, direction: vec3, [first, last]: readonly [number, number], along: number, spare: vec3): vec3 => {
+  const at = vec3.dot(position, direction);
+  const away = vec3.scaleAndAdd(vec(), vec3.negate(vec(), position), direction, at);
+  const distance = vec3.length(away);
+  const missing = OBSTACLE_CLEARANCE * radius - distance;
+
+  if (at <= first || at >= last || missing <= 0) {
+    return vec();
+  }
+  vec3.copy(away, distance > 1e-6 * radius ? vec3.scale(away, away, 1 / distance) : spare);
+
+  // Both ends of the trip stay where they are, also for a moon that is nearer to its planet than the usual bend.
+  const bend = Math.min(OBSTACLE_BEND * radius, at - first, last - at);
+
+  return vec3.scale(away, away, missing * smooth(1 - Math.abs(along - at) / bend));
+};
+
 /**
  * How many times over the view changes scale during the trip (natural logarithm), or null when the bodies are so close
  * to each other that the trip is an ordinary camera move.
@@ -130,8 +152,9 @@ export const flightScale = (fromDistance: number, toDistance: number, separation
  * @param from the view left, relative to the first body
  * @param to the view at the end, relative to the destination
  * @param separation from the first body to the destination, km
+ * @param obstacles other bodies to go around
  */
-export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separation: Vec3Like): FlightFrame => {
+export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separation: Vec3Like, obstacles: readonly FlightObstacle[] = []): FlightFrame => {
   const start = copy(from.eye);
   const end = copy(to.eye);
   const between = copy(separation);
@@ -164,6 +187,19 @@ export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separat
   const side = vec3.scale(vec(), startSide, sideways(alongStart, startAlong, startRadius, startOwn) * (1 - change));
 
   vec3.scaleAndAdd(side, side, endSide, sideways(-alongEnd, -endAlong, endRadius, endOwn) * change);
+
+  for (const { position, radius } of obstacles) {
+    const away = aroundObstacle(
+      copy(position),
+      radius + Math.max(startRadius, endRadius) / OBSTACLE_CLEARANCE,
+      direction,
+      [startAlong, vec3.length(between) + endAlong],
+      alongStart,
+      startSide
+    );
+
+    vec3.add(side, side, away);
+  }
 
   const eye = vec3.scaleAndAdd(vec(), side, direction, isNearStart ? alongStart : alongEnd);
 

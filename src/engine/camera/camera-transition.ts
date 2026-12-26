@@ -1,6 +1,12 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { FlightPose, flightFrame, flightScale } from './camera-flight';
 
+/** A third body the path must not go through, such as Jupiter between two of its moons. `position` in km, relative to the body left. */
+export interface FlightObstacle {
+  position: ArrayLike<number>;
+  radius: number;
+}
+
 /**
  * A followed object whose live ECI position (km) the transition can read each frame.
  * Satellites and missiles satisfy this structurally, so the transition module stays
@@ -107,7 +113,7 @@ export class CameraTransition {
   private baseDuration_ = 500;
   private leftBody_: string | null = null;
   /** See {@link heldWorldShift}. */
-  private heldWorldShift_: [number, number, number] | null = null;
+  private isHeld_ = false;
 
   // Target-centered look-at blend buffers. When both endpoints follow a real object, the blend
   // runs in the worldShift-ed frame (object near the origin, small coordinates) and interpolates
@@ -147,12 +153,24 @@ export class CameraTransition {
    * the destination then, and at that distance 32-bit positions are too coarse to draw the first body without shaking.
    */
   get heldWorldShift(): [number, number, number] | null {
-    return this.isActive_ && this.isCenterBodyTransition_ ? this.heldWorldShift_ : null;
+    return this.isActive_ && this.isCenterBodyTransition_ && this.isHeld_ ? this.fromWorldShift_() : null;
   }
 
   /** The body that {@link heldWorldShift} keeps the scene centered on. */
   get heldBody(): string | null {
     return this.heldWorldShift ? this.leftBody_ : null;
+  }
+
+  /** The body a center-body move started from, for as long as the move lasts. */
+  get leftBody(): string | null {
+    return this.isActive_ && this.isCenterBodyTransition_ ? this.leftBody_ : null;
+  }
+
+  /** The body left keeps moving along its orbit. Call before the scene is placed, so that both use the same position. */
+  followLeftBody(eci: ArrayLike<number>): void {
+    for (let i = 0; i < 3; i++) {
+      this.fromBodyPos_[i] = eci[i];
+    }
   }
 
   /**
@@ -233,7 +251,7 @@ export class CameraTransition {
       vec3.set(this.fromOffset_, this.fromPose_.eye[0], this.fromPose_.eye[1], this.fromPose_.eye[2]);
     }
     this.isFlightOnly_ = isFlightOnly;
-    this.heldWorldShift_ = this.fromWorldShift_();
+    this.isHeld_ = true;
     this.duration_ = this.baseDuration_;
 
     this.fromAnchor_ = null;
@@ -271,13 +289,19 @@ export class CameraTransition {
    * tiny standoff used for small/close debris. Falls back to the rotation-slerp blend when either
    * endpoint is not a focused target (e.g. Earth-centered starts/ends).
    */
-  apply(currentViewMatrix: mat4, currentWorldShift: number[], toAnchor?: TransitionAnchor | null, centerWorldShift = currentWorldShift): mat4 | null {
+  apply(
+    currentViewMatrix: mat4,
+    currentWorldShift: number[],
+    toAnchor?: TransitionAnchor | null,
+    centerWorldShift = currentWorldShift,
+    obstacles: readonly FlightObstacle[] = []
+  ): mat4 | null {
     if (!this.isActive_) {
       return null;
     }
 
     if (this.isCenterBodyTransition_) {
-      return this.applyCenterBody_(currentViewMatrix, currentWorldShift, centerWorldShift);
+      return this.applyCenterBody_(currentViewMatrix, currentWorldShift, centerWorldShift, obstacles);
     }
 
     const elapsed = performance.now() - this.startTime_;
@@ -354,7 +378,7 @@ export class CameraTransition {
    * otherwise a blend that keeps the center in view. `centerWorldShift` centers the scene on the destination;
    * `currentWorldShift` is what this frame is drawn with, which may still be centered on the body left.
    */
-  private applyCenterBody_(currentViewMatrix: mat4, currentWorldShift: number[], centerWorldShift: number[]): mat4 | null {
+  private applyCenterBody_(currentViewMatrix: mat4, currentWorldShift: number[], centerWorldShift: number[], obstacles: readonly FlightObstacle[]): mat4 | null {
     const to = this.poseOf_(currentViewMatrix);
     const from = this.fromPose_!;
     const separation = centerWorldShift.map((shift, i) => -shift - this.fromBodyPos_[i]);
@@ -384,7 +408,7 @@ export class CameraTransition {
     const center = currentWorldShift.map((shift, i) => shift - centerWorldShift[i]);
 
     if (flight === null) {
-      this.heldWorldShift_ = null;
+      this.isHeld_ = false;
       const eased = t * t * (3 - 2 * t);
       // An even change of scale instead of an even change of distance, which would spend all its frames at the far end.
       const part = scale < 0.01 ? eased : (fromDistance - fromDistance ** (1 - eased) * toDistance ** eased) / (fromDistance - toDistance);
@@ -394,17 +418,44 @@ export class CameraTransition {
 
       const blended = this.applyCenteredBlend_(currentViewMatrix, part, eased);
 
-      return blended && mat4.translate(blended, blended, [-center[0], -center[1], -center[2]]);
+      return blended && mat4.translate(blended, this.keepHeading_(blended, eased), [-center[0], -center[1], -center[2]]);
     }
 
-    const frame = flightFrame(t, from, to, separation);
+    const around = obstacles.map(({ position, radius }) => ({ position: this.fromBodyPos_.map((v, i) => position[i] - v), radius }));
+    const frame = flightFrame(t, from, to, separation, around);
     const near = frame.isNearStart ? currentWorldShift.map((shift, i) => shift + this.fromBodyPos_[i]) : center;
 
-    this.heldWorldShift_ = frame.isNearStart ? this.fromWorldShift_() : null;
+    this.isHeld_ = frame.isNearStart;
     vec3.set(this.eyeShifted_, frame.eye[0] + near[0], frame.eye[1] + near[1], frame.eye[2] + near[2]);
     this.writeViewMatrix_(frame.right, frame.forward, frame.up, this.eyeShifted_, this.effectiveViewMatrix_);
 
     return this.effectiveViewMatrix_;
+  }
+
+  /**
+   * The centered blend starts by looking at the body left. A view that looks elsewhere, such as that of a flight cut
+   * short, keeps its own direction at first and turns from there.
+   */
+  private keepHeading_(view: mat4, eased: number): mat4 {
+    const { eye, right, forward, up } = this.fromPose_!;
+    const distance = Math.hypot(eye[0], eye[1], eye[2]);
+
+    if (-(forward[0] * eye[0] + forward[1] * eye[1] + forward[2] * eye[2]) / distance > 1 - 1e-6) {
+      return view;
+    }
+    const facing = mat4.create();
+
+    mat4.lookAt(facing, [eye[0] / distance, eye[1] / distance, eye[2] / distance], [0, 0, 0], [up[0], up[1], up[2]]);
+    // Both as rotations from the world to the camera, in this app's order of axes: right, forward, up.
+    const centered = quat.fromMat3(quat.create(), [facing[0], -facing[2], facing[1], facing[4], -facing[6], facing[5], facing[8], -facing[10], facing[9]]);
+    const own = quat.fromMat3(quat.create(), [right[0], forward[0], up[0], right[1], forward[1], up[1], right[2], forward[2], up[2]]);
+    const turn = quat.multiply(quat.create(), own, quat.invert(centered, centered));
+
+    quat.normalize(turn, turn);
+    quat.slerp(turn, turn, quat.create(), eased);
+
+    // The turn is about the camera itself, which is the origin of the view.
+    return mat4.multiply(view, mat4.fromQuat(mat4.create(), turn), view);
   }
 
   /** The world shift that centers the scene on the body left. */

@@ -876,11 +876,25 @@ export class Camera {
     // Apply camera transition blending (smooth satellite selection changes). Pass the live
     // focused object so the blend keeps it centered (see CameraTransition.apply); `target` is
     // the id:-1 sentinel when nothing is focused, which resolves to no anchor.
-    const { worldShift, worldShiftBase } = Scene.getInstance();
-    const blendedView = this.transition.apply(this.matrixWorldInverse, worldShift, Camera.getTransitionAnchor_(target), worldShiftBase ? [...worldShiftBase] : undefined);
+    const scene = Scene.getInstance();
+    const { worldShift, worldShiftBase } = scene;
+    const obstacles = this.transition.leftBody ? scene.getFlightObstacles(this.transition.leftBody) : undefined;
+    const blendedView = this.transition.apply(
+      this.matrixWorldInverse,
+      worldShift,
+      Camera.getTransitionAnchor_(target),
+      worldShiftBase ? [...worldShiftBase] : undefined,
+      obstacles
+    );
 
     if (blendedView) {
       mat4.copy(this.matrixWorldInverse, blendedView);
+    } else if (scene.isHeldOnPreviousBody && !this.worldShiftOverride && !this.isSatelliteFocusedMode_(this.cameraType)) {
+      /*
+       * This view is centered on the new body, but the frame is still placed around the one a flight left. That is the
+       * other pane of a split view, and the frame in which a flight ends early or a slow frame skips past its end.
+       */
+      mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [worldShiftBase[0] - worldShift[0], worldShiftBase[1] - worldShift[1], worldShiftBase[2] - worldShift[2]]);
     }
   }
 

@@ -420,6 +420,15 @@ describe('Scene.renderBackground', () => {
       expect(calls).not.toContain('mars.draw');
     });
 
+    it('draws each body once when a flight goes between two of the same system', () => {
+      sm.centerBody = SolarBody.Pluto;
+      bodies[SolarBody.Pluto] = makeBody('pluto');
+      bodies[SolarBody.Charon] = makeBody('charon');
+      scene.applyWorldShiftForCamera({ worldShiftOverride: null, transition: { heldWorldShift: [1, 2, 3], heldBody: SolarBody.Charon } });
+      scene.renderBackground(renderer, camera());
+      expect(calls.filter((c) => c === 'pluto.draw' || c === 'charon.draw').sort()).toEqual(['charon.draw', 'pluto.draw']);
+    });
+
     it('draws the center body and its companions when centered on a binary dwarf planet', () => {
       sm.centerBody = SolarBody.Pluto;
       const companions = systemCompanionsOf(SolarBody.Pluto);

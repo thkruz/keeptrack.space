@@ -112,6 +112,40 @@ describe('camera flight between bodies', () => {
     expect(missed(1, to) / toKm).toBeLessThan(1e-4);
   });
 
+  // Moons on opposite sides of their planet: Metis is only 1.8 radii from the center of Jupiter.
+  it.each([
+    ['exactly between them', 0, 1.8],
+    ['a little off the line', 0.5, 1.8],
+    ['far from both', 0.2, 20],
+  ])('goes around a planet that is %s', (_name, offLine, moonRadii) => {
+    const radius = 71492;
+    const separation = [2 * moonRadii * radius, 0, 0];
+    const obstacle = { position: [moonRadii * radius, offLine * radius, 0], radius };
+
+    for (const eye of [
+      [0, 0, 1],
+      [0, 1, 0],
+      [-1, 0, 0],
+    ]) {
+      const from = lookingAtBody(eye.map((x) => x * 300));
+      const to = lookingAtBody(eye.map((x) => x * 200));
+      const nearest = (obstacles: (typeof obstacle)[]) =>
+        Math.min(
+          ...steps.map((t) => {
+            const frame = flightFrame(t, from, to, separation, obstacles);
+            const base = frame.isNearStart ? 0 : separation[0];
+
+            return Math.hypot(frame.eye[0] + base - obstacle.position[0], frame.eye[1] - obstacle.position[1], frame.eye[2]);
+          })
+        );
+
+      expect(nearest([])).toBeLessThan(radius);
+      expect(nearest([obstacle])).toBeGreaterThan(1.05 * radius);
+      expect(Math.hypot(...Array.from(flightFrame(0, from, to, separation, [obstacle]).eye).map((x, i) => x - from.eye[i]))).toBeLessThan(0.1);
+      expect(Math.hypot(...Array.from(flightFrame(1, from, to, separation, [obstacle]).eye).map((x, i) => x - to.eye[i]))).toBeLessThan(0.1);
+    }
+  });
+
   it('is only for trips much longer than the two views', () => {
     expect(flightScale(45000, 20000, separationOf(MARS))).toBeGreaterThan(10);
     expect(flightScale(45000, 10000, 384400)).not.toBeNull();

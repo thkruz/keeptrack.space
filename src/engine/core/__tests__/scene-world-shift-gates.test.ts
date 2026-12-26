@@ -1,3 +1,4 @@
+import { CameraTransition } from '@app/engine/camera/camera-transition';
 import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SolarBody } from '@app/engine/core/interfaces';
@@ -5,6 +6,8 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
+import { registerPlanetSystem } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
+import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -130,6 +133,58 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
       expect(rendered).not.toHaveBeenCalled();
       expect(scene.worldShiftBase_).toEqual([0, 0, 0]);
+    });
+  });
+
+  describe('a flight between bodies', () => {
+    it('stays centered on the body it left while that body moves along its orbit', () => {
+      const deimos = Object.create(CelestialBody.prototype);
+      const time = new Date('2025-01-01T00:00:00Z');
+      const transition = new CameraTransition();
+
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ transition } as never);
+
+      deimos.updatePosition = vi.fn(() => {
+        deimos.position = [11, 22, 33];
+      });
+      vi.spyOn(scene, 'getBodyById').mockImplementation((body) => (body === SolarBody.Deimos ? deimos : null));
+      sm.centerBody = SolarBody.Earth;
+      transition.beginCenterBody(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 5, 0, 1]), [-1, -2, -3], SolarBody.Deimos);
+      scene.updateWorldShift(time);
+
+      expect(deimos.updatePosition).toHaveBeenCalledWith(time);
+      expect(scene.worldShift).toEqual([-11, -22, -33]);
+      expect(scene.isHeldOnPreviousBody).toBe(true);
+    });
+
+    it('goes around the Sun and the planet of a moon, but not around its own two ends', () => {
+      const system = registerPlanetSystem(SolarBody.Jupiter, [SolarBody.Io, SolarBody.Europa]);
+
+      scene.sun.eci = { x: 1, y: 2, z: 3 };
+      vi.spyOn(scene, 'getBodyById').mockReturnValue({ position: [4, 5, 6], RADIUS: 71492 });
+      sm.centerBody = SolarBody.Europa;
+      expect(scene.getFlightObstacles(SolarBody.Io)).toEqual([
+        { position: [1, 2, 3], radius: 695700 },
+        { position: [4, 5, 6], radius: 71492 },
+      ]);
+      expect(scene.getFlightObstacles(SolarBody.Jupiter)).toHaveLength(1);
+      sm.centerBody = SolarBody.Mars;
+      expect(scene.getFlightObstacles(SolarBody.Moon)[1]).toEqual({ position: [0, 0, 0], radius: RADIUS_OF_EARTH });
+      sm.centerBody = SolarBody.Sun;
+      expect(scene.getFlightObstacles(SolarBody.Earth)).toEqual([]);
+      system.dispose();
+    });
+
+    it('draws the spacecraft it left, not the one it goes to, until the scene moves on', () => {
+      const saved = scene.deepSpaceSatellites;
+
+      scene.deepSpaceSatellites = { probe: { name: 'probe' } };
+      sm.centerBody = SolarBody.Earth;
+      scene.applyWorldShiftForCamera({ transition: { heldWorldShift: [1, 2, 3], heldBody: 'probe' } } as never);
+      expect(scene.centeredProbe).toBe(scene.deepSpaceSatellites.probe);
+      scene.applyWorldShiftForCamera(null);
+      expect(scene.centeredProbe).toBeNull();
+      scene.deepSpaceSatellites = saved;
     });
   });
 

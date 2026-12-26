@@ -301,6 +301,27 @@ describe('GlUtils.initTexture retry policy', () => {
     await expect(promise).rejects.toThrow(/Failed to load image.*Failed to fetch/u);
   });
 
+  it.each([408, 429])('retries %i and honors Retry-After', async (status) => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(makeResponse(status, { 'Retry-After': '2' }))
+      .mockResolvedValueOnce(makeOkResponse());
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = GlUtils.initTexture(fakeGl, `http://example.test/textures/limited-${status}.png`);
+
+    promise.catch(() => {
+      /* asserted below */
+    });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.runAllTimersAsync();
+    await expect(promise).resolves.toBeDefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('does NOT retry AbortError', async () => {
     const abortErr = new DOMException('Aborted', 'AbortError');
     const fetchMock = vi.fn<typeof fetch>().mockRejectedValueOnce(abortErr);

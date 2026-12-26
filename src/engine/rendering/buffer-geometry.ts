@@ -101,8 +101,15 @@ export class BufferGeometry {
     return this.combinedBuffer;
   }
 
-  setIndex(gl: WebGL2RenderingContext, array: number[]) {
+  setIndex(gl: WebGL2RenderingContext, array: number[] | Uint16Array | Uint32Array) {
     this.indexLength = array.length;
+
+    if (array instanceof Uint16Array || array instanceof Uint32Array) {
+      this.indexType = array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+      this.index = GlUtils.createElementArrayBuffer(gl, array);
+
+      return;
+    }
 
     // Use 32-bit indices when vertex count exceeds Uint16 range
     let maxVal = 0;

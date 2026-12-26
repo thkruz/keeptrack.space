@@ -365,6 +365,21 @@ describe('MeshRenderer', () => {
 
     expect(drawSpy).toHaveBeenCalledTimes(1);
 
+    // A flight is leaving it: the zoom is already that of a far planet, the camera is still near the probe.
+    zoomSpy.mockReturnValue(5_000_000);
+    settingsManager.centerBody = savedCenter;
+    scene.applyWorldShiftForCamera({ transition: { heldWorldShift: [0, 0, 0], heldBody: 'probe' } } as never);
+    const savedView = camera.matrixWorldInverse;
+
+    camera.matrixWorldInverse = mat4.fromTranslation(mat4.create(), [0, 10, 0]);
+    renderer.draw(mat4.create(), mat4.create());
+    expect(drawSpy).toHaveBeenCalledTimes(2);
+    camera.matrixWorldInverse = mat4.fromTranslation(mat4.create(), [0, 5_000_000, 0]);
+    renderer.draw(mat4.create(), mat4.create());
+    expect(drawSpy).toHaveBeenCalledTimes(2);
+    camera.matrixWorldInverse = savedView;
+    scene.applyWorldShiftForCamera(null);
+
     scene.deepSpaceSatellites = savedProbes;
     settingsManager.centerBody = savedCenter;
   });

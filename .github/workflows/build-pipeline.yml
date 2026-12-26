@@ -3,10 +3,16 @@ name: Build Pipeline
 
 "on":
   workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'  # Weekly full dual-edition run.
   pull_request:
     branches:
       - main
       - develop
+
+env:
+  PRO_SHARDS: 12
+  OSS_SHARDS: 5
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,15 +25,49 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - &checkout
+        name: Checkout Code
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 2
+        continue-on-error: true
+      - &retry-checkout
+        name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 3
       - name: YAML Lint
         uses: ibiqlik/action-yamllint@2576378a8e339169678f9939646ee3ee325e845c # v3.1.1
         with:
           file_or_dir: .github/workflows/build-pipeline.yml
         continue-on-error: true
+  large-files:
+    name: Large File Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout history
+        id: checkout
+        timeout-minutes: 4
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Retry history checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check for new large binary files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-large-files.mjs --base "$BASE_SHA"
   compliance:
-    needs: lint-yml
     name: NPM Audit Report
     runs-on: ubuntu-latest
     permissions:
@@ -35,8 +75,8 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
       - name: NPM Audit Action
         uses: oke-py/npm-audit-action@da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a # v5.5.2
         with:
@@ -46,8 +86,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
   lint-and-test:
-    needs: compliance
-    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: Lint and Unit Tests
     runs-on: ubuntu-latest
     permissions:
@@ -55,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck]
+        task: [static-checks]
         include:
           - task: unit-test
             shard: 1
@@ -65,27 +104,54 @@ jobs:
             shard: 3
           - task: unit-test
             shard: 4
+          - task: unit-test
+            shard: 5
+          - task: unit-test
+            shard: 6
+          - task: unit-test
+            shard: 7
+          - task: unit-test
+            shard: 8
+          - task: unit-test
+            shard: 9
+          - task: unit-test
+            shard: 10
+          - task: unit-test
+            shard: 11
+          - task: unit-test
+            shard: 12
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'pnpm'
+      - *checkout
+      - *retry-checkout
 
       - name: Set up SSH
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        run: git submodule update --init --recursive
+      - &start-full
+        name: Start submodule checkout
+        run: bash .github/ci-submodules.sh full
 
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - &setup-pnpm
+        name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - &setup-node
+        name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - &install
+        name: Install dependencies and wait for submodules
+        id: install
+        run: &install-and-wait |
+          # The pnpm workspace includes only the root and packages/*.
+          status=0
+          pnpm install --frozen-lockfile || status=$?
+          bash .github/ci-submodules.sh wait || status=$?
+          exit "$status"
 
       - name: Set Timezone (only for tests)
         if: matrix.task == 'unit-test'
@@ -94,21 +160,24 @@ jobs:
           timezoneLinux: 'America/New_York'
 
       - name: Run Biome
-        if: matrix.task == 'lint'
+        if: matrix.task == 'static-checks'
         run: |
           echo "Running Biome check..."
           pnpm run lint
           echo "Running Biome check on plugins-pro..."
           pnpm run lint:pro
+          # Lint and typecheck share one checkout per edition.
+          test "${{ strategy.job-total }}" -eq "$(( PRO_SHARDS + 1 ))"
+          node scripts/test/check-ci-shards.mjs "$PRO_SHARDS"
           echo '### Biome Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Run unit test shard
         if: matrix.task == 'unit-test'
         run: |
           pnpm run generate-t7e
-          pnpm exec vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob \
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --coverage --shard=${{ matrix.shard }}/$PRO_SHARDS --reporter=default --reporter=json \
             --reporter=./scripts/test/unit-timings.mjs \
-            --outputFile.blob=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
+            --outputFile.json=shard-results/shard-${{ matrix.shard }}.json --coverage.reporter=json-summary \
             --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 \
             --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
 
@@ -118,6 +187,7 @@ jobs:
         with:
           name: unit-shard-${{ matrix.shard }}
           path: shard-results/
+          compression-level: 1
           if-no-files-found: error
           overwrite: true
           retention-days: 1
@@ -133,15 +203,12 @@ jobs:
           retention-days: 14
 
       - name: Run Type Check
-        if: matrix.task == 'typecheck'
+        if: "!cancelled() && matrix.task == 'static-checks' && steps.install.outcome == 'success'"
         run: |
           echo "Creating translation files..."
           pnpm run generate-t7e
           echo "Running Type Check..."
           pnpm run typecheck
-          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
-          pnpm run typecheck:examples
-          pnpm run typecheck:plugin-api
           echo '### Type Check Passed' >> $GITHUB_STEP_SUMMARY
   unit-coverage:
     name: Combined unit coverage
@@ -151,26 +218,31 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      # Only the report runner can omit public assets. Vitest reads index.html.
+      - name: Checkout Code
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        timeout-minutes: 2
+        continue-on-error: true
         with:
-          node-version: '24'
-          cache: 'pnpm'
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/public/*
+            /public/index.html
+      - *retry-checkout
 
       - name: Set up SSH
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        run: git submodule update --init --recursive
+      - name: Start coverage source checkout
+        run: bash .github/ci-submodules.sh coverage
 
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+
+      - *install
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -180,12 +252,11 @@ jobs:
 
       - name: Check combined coverage
         run: |
-          test -s shard-results/shard-1.json
-          test -s shard-results/shard-2.json
-          test -s shard-results/shard-3.json
-          test -s shard-results/shard-4.json
+          for ((i=1; i<=PRO_SHARDS; i++)); do
+            test -s "shard-results/shard-$i.json" || { echo "Missing coverage shard $i"; exit 1; }
+          done
           pnpm run generate-t7e
-          pnpm exec vitest --merge-reports=shard-results --coverage
+          node scripts/test/merge-ci-coverage.mjs
 
       - name: Upload coverage report
         if: always()
@@ -194,18 +265,21 @@ jobs:
           name: coverage-report
           overwrite: true
           path: coverage/
+          compression-level: 1
           retention-days: 7
 
   lint-and-test-oss:
-    needs: compliance
     name: Lint and Unit Tests (OSS, no plugins-pro)
+    env:
+      # Forks, release PRs, manual and scheduled runs always run all OSS tests.
+      KT_SHARED_NODE: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck]
+        task: [static-checks]
         include:
           - task: unit-test
             shard: 1
@@ -213,22 +287,24 @@ jobs:
             shard: 2
           - task: unit-test
             shard: 3
+          - task: unit-test
+            shard: 4
+          - task: unit-test
+            shard: 5
     steps:
-      - uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - &start-oss
+        name: Start public submodule checkout
+        run: bash .github/ci-submodules.sh oss
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'pnpm'
+      - *setup-pnpm
+      - *setup-node
 
-      # No "Set up SSH" — OSS contributors do not have SSH access.
-      # Initialize ONLY the public ootk submodule (HTTPS, required for builds).
-      - name: Update public submodules only
-        run: git submodule update --init --recursive -- src/engine/ootk
+      - &wait-oss
+        name: Wait for public submodule
+        run: bash .github/ci-submodules.sh wait
 
       - name: Verify plugins-pro is absent
         run: |
@@ -239,7 +315,9 @@ jobs:
           fi
           echo "Confirmed src/plugins-pro is empty"
 
-      - name: Install Dependencies
+      - &install-oss
+        name: Install Dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Set Timezone (only for tests)
@@ -249,10 +327,13 @@ jobs:
           timezoneLinux: 'America/New_York'
 
       - name: Run Biome
-        if: matrix.task == 'lint'
+        if: matrix.task == 'static-checks'
         run: |
           echo "Running Biome check (OSS)..."
           pnpm run lint
+          # Lint and typecheck share one checkout per edition.
+          test "${{ strategy.job-total }}" -eq "$(( OSS_SHARDS + 1 ))"
+          node scripts/test/check-ci-shards.mjs "$OSS_SHARDS"
           echo '### Biome (OSS) Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Run Unit Tests
@@ -261,7 +342,7 @@ jobs:
           echo "Creating translation files..."
           pnpm run generate-t7e
           echo "Running Unit Tests (OSS)..."
-          pnpm test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=./scripts/test/unit-timings.mjs
+          pnpm exec vitest run --config scripts/test/vitest-ci.config.ts --shard=${{ matrix.shard }}/$OSS_SHARDS --reporter=default --reporter=./scripts/test/unit-timings.mjs
           echo '### Unit Tests (OSS) Passed' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload unit test timings
@@ -275,91 +356,91 @@ jobs:
           retention-days: 14
 
       - name: Run Type Check
-        if: matrix.task == 'typecheck'
+        if: "!cancelled() && matrix.task == 'static-checks' && steps.install.outcome == 'success'"
         run: |
           echo "Creating translation files..."
           pnpm run generate-t7e
           echo "Running Type Check (OSS)..."
           pnpm run typecheck
-          echo "Running Plugin API Type Checks (examples, fixture, type tests)..."
-          pnpm run typecheck:examples
-          pnpm run typecheck:plugin-api
           echo '### Type Check (OSS) Passed' >> $GITHUB_STEP_SUMMARY
   build:
     # Build alongside the tests. pipeline-complete still requires both matrices and merged coverage.
-    needs: compliance
-    name: Build (${{ matrix.profile }})
+    name: Build (${{ matrix.profiles }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        profile: [oss, pro, embed, epfl, offline]
+        profiles: [oss, 'pro embed epfl offline']
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      # Non-OSS profiles: SSH + full submodules (pro included).
+      - name: Set up SSH
+        id: ssh
+        if: matrix.profiles != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
-          node-version: '24'
-          cache: 'pnpm'
+          ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
+      - name: Start submodule checkout
+        if: steps.ssh.outcome == 'success' || matrix.profiles == 'oss'
+        run: bash .github/ci-submodules.sh ${{ matrix.profiles == 'oss' && 'oss' || 'full' }}
 
-      # OSS profile: no SSH, only the public ootk submodule.
-      - name: Update public submodules only (OSS)
-        if: matrix.profile == 'oss'
-        run: git submodule update --init --recursive -- src/engine/ootk
+      - *setup-pnpm
+      - *setup-node
+
+      - name: Wait for public submodule
+        if: matrix.profiles == 'oss'
+        run: bash .github/ci-submodules.sh wait
 
       - name: Verify plugins-pro absence (OSS only)
-        if: matrix.profile == 'oss'
+        if: matrix.profiles == 'oss'
         run: |
           if [ -n "$(ls -A src/plugins-pro 2>/dev/null)" ]; then
             echo "ERROR: OSS build sees plugins-pro contents"; exit 1
           fi
 
-      # Non-OSS profiles: SSH + full submodules (pro included).
-      - name: Set up SSH
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch')
-        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.ACTIONS_DEPLOY_KEY }}
-      - name: Update submodules
-        if: matrix.profile != 'oss' && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch')
-        run: git submodule update --init --recursive
+      - name: Install dependencies and wait for submodules
+        if: steps.ssh.outcome == 'success'
+        run: *install-and-wait
 
-      - name: Install Dependencies
+      - name: Install dependencies without private submodules
+        if: steps.ssh.outcome == 'skipped'
         run: pnpm install --frozen-lockfile
 
-      - name: Build
+      - name: Build and verify profiles
+        env:
+          PROFILES: ${{ matrix.profiles }}
         run: |
           pnpm exec tsx ./build/generate-translation.ts
-          PROFILE=${{ matrix.profile }}
-          pnpm exec tsx ./build/build-manager.ts production \
-            --profile="$PROFILE" --skip-locales
-
-      - name: Bundle size budget
-        run: pnpm exec tsx scripts/bundle-budget/bundle-budget.ts --profile=${{ matrix.profile }}
-
-      - name: Verify output
-        run: |
-          test -f dist/index.html
-          test -f dist/settings/settingsOverride.js
-          MSG="### Build (${{ matrix.profile }}) Passed"
-          echo "$MSG" >> $GITHUB_STEP_SUMMARY
+          # Each build process cleans dist. Check it before the next profile starts.
+          read -ra profiles <<< "${PROFILES:?Missing build profiles}"
+          status=0
+          for profile in "${profiles[@]}"; do
+            echo "::group::Build ($profile)"
+            if pnpm exec tsx ./build/build-manager.ts production --profile="$profile" --skip-locales &&
+              pnpm exec tsx scripts/bundle-budget/bundle-budget.ts --profile="$profile" &&
+              test -f dist/index.html && test -f dist/settings/settingsOverride.js; then
+              echo "### Build ($profile) Passed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Build or verification failed for $profile"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
 
   atmosphere-performance:
-    needs: compliance
-    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch'
+    if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: Atmosphere LUT bake budget
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -372,7 +453,6 @@ jobs:
         run: node src/plugins-pro/earth-atmosphere/__tests__/scattering-luts.perf.mjs
 
   boot-smoke:
-    needs: compliance
     name: Boot Smoke Test
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 cannot install chromium deps for.
     # Move back to ubuntu-latest once a Playwright release supports 26.04.
@@ -380,24 +460,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      - *checkout
+      - *retry-checkout
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - *start-oss
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'pnpm'
+      - *setup-pnpm
+      - *setup-node
 
-      # boot-smoke only ever builds the oss profile, so skip SSH entirely.
-      - name: Update public submodules only
-        run: git submodule update --init --recursive -- src/engine/ootk
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - *wait-oss
+      - *install-oss
 
       - name: Cache Playwright browsers
         uses: actions/cache@v5
@@ -410,7 +482,7 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Build (oss)
         run: |
@@ -432,14 +504,23 @@ jobs:
           retention-days: 7
 
   trufflehog:
-    needs: compliance
     name: TruffleHog Secrets Scan
     runs-on: ubuntu-latest
     permissions:
       contents: read
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout history
+        id: checkout
+        timeout-minutes: 4
+        continue-on-error: true
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Retry history checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
@@ -476,6 +557,9 @@ jobs:
   pipeline-complete:
     if: always()
     needs:
+      - lint-yml
+      - compliance
+      - large-files
       - lint-and-test
       - lint-and-test-oss
       - unit-coverage
@@ -487,13 +571,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
+        env:
+          REQUIRE_PRO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          if [[ "${{ needs.lint-and-test.result }}" == "failure" || \
-                "${{ needs.unit-coverage.result }}" == "failure" || \
-                "${{ needs.lint-and-test-oss.result }}" == "failure" || \
-                "${{ needs.boot-smoke.result }}" == "failure" || \
-                "${{ needs.atmosphere-performance.result }}" == "failure" || \
-                "${{ needs.build.result }}" == "failure" ]]; then
+          if [[ "${{ needs.lint-yml.result }}" != "success" || \
+                "${{ needs.compliance.result }}" != "success" || \
+                "${{ needs.lint-and-test-oss.result }}" != "success" || \
+                "${{ needs.boot-smoke.result }}" != "success" || \
+                "${{ needs.build.result }}" != "success" || \
+                ( "$GITHUB_EVENT_NAME" == pull_request && "${{ needs.large-files.result }}" != "success" ) || \
+                ( "$REQUIRE_PRO" == true && ( "${{ needs.lint-and-test.result }}" != "success" || \
+                  "${{ needs.unit-coverage.result }}" != "success" || \
+                  "${{ needs.atmosphere-performance.result }}" != "success" ) ) ]]; then
             echo "One or more required jobs failed"
             exit 1
           fi

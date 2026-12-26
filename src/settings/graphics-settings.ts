@@ -65,7 +65,7 @@ export class GraphicsSettings {
   isDrawCloudsMap = true;
 
   // Pro "High quality graphics" (opt-in, applied by the Pro EarthAtmosphere plugin; all default off)
-  /** Sun glint on the oceans. */
+  /** @deprecated Replaced by oceanQuality; has no effect. */
   hqOceanGlint = false;
   /** Soft day/night terminator with warm night lights. */
   hqSoftTerminator = false;
@@ -79,6 +79,16 @@ export class GraphicsSettings {
   cloudEvolutionStrength = 0.5;
   /** Maximum cloud opacity (0.3..1): multiplies the final opacity and ground shadow of every cloud drawing (painted, lit 2D layer, tiled earth). */
   cloudMaxOpacity = 0.95;
+  /** Pro: rays spent on the simulated volumetric clouds. They need WebGPU; without it, or when 'off', the lit 2D layer draws. */
+  cloudSimQuality: 'off' | 'low' | 'medium' | 'high' = 'medium';
+  /** Aurora drawn as curtains with height instead of a thin shell (Pro). Used where the aurora itself is on. */
+  auroraVolumeQuality: 'off' | 'low' | 'high' = 'low';
+  /** Sunlight on a sea roughened by wind (Pro). 'high' adds fine streaks and swell. */
+  oceanQuality: 'off' | 'low' | 'high' = 'low';
+  /** Average frames for smooth edges (Pro, HDR). 'performance' also draws the scenery smaller and scales it up. */
+  temporalAntialiasing: 'off' | 'performance' | 'quality' = 'quality';
+  /** Follow the brightness of the picture, with film-style color (Pro, HDR). */
+  autoExposure = true;
   /** Pro: lit 2D cloud layer (sunlight through the atmosphere, relief shading, ground shadows) while volumetric clouds are off. */
   cloudLayer2d = true;
   /** Pro 2D cloud layer: how dark a full cloud's ground shadow is (0..1). */
@@ -275,6 +285,11 @@ export class GraphicsSettings {
    * as-is (clamped to 3). Fill-rate cost scales with the square of this value.
    */
   canvasPixelRatio = 1;
+  /**
+   * Graphics API. 'auto' uses WebGPU where the browser and GPU support it and WebGL2 everywhere else; the other two
+   * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
+   */
+  rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context
    * creation). True (default) lets the Screenshot/ScreenRecorder plugins read the
@@ -473,6 +488,8 @@ export class GraphicsSettings {
    * 0 turns it off and restores the previous look exactly; 1 is the default.
    */
   meshEarthshineStrength = 1;
+  /** Shadows a 3D satellite model casts on itself: sharp ones from the Sun, soft ones where parts are close together. */
+  satelliteShadowQuality: 'off' | 'low' | 'high' = 'high';
   /**
    * Master switch for the flag decal feature. Off until the projection is reworked: the decal is
    * projected along the camera direction, so the flag stays locked to the camera instead of

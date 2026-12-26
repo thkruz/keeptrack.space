@@ -29,16 +29,27 @@ import { CelestialBody, PlanetColors } from './celestial-body';
 
 export enum MoonTextureQuality {
   POTATO = '512',
-  LOW = '1k',
-  MEDIUM = '2k',
-  HIGH = '4k',
-  ULTRA = '8k',
+  ULTRA = '4k',
 }
+
+/** Tilt of Earth's equator to the ecliptic (rad). The Moon's axis stays within 1.6 degrees of the ecliptic pole. */
+const OBLIQUITY = (23.4393 * Math.PI) / 180;
+
+/**
+ * Rotation (rad, about x then y then z) that turns the same side of the Moon to Earth, as in reality. The middle of the
+ * near side is the middle of the texture, which the sphere puts on its +x side.
+ * @param position Moon position as seen from Earth's center, in the equatorial frame.
+ */
+export const nearSideRotation = (position: ArrayLike<number>): [number, number, number] => {
+  const eclipticY = position[1] * Math.cos(OBLIQUITY) + position[2] * Math.sin(OBLIQUITY);
+
+  return [OBLIQUITY, 0, Math.atan2(-eclipticY, -position[0])];
+};
 
 export class Moon extends CelestialBody {
   readonly RADIUS = 1737.4;
-  protected readonly NUM_HEIGHT_SEGS = 128;
-  protected readonly NUM_WIDTH_SEGS = 128;
+  protected readonly NUM_HEIGHT_SEGS = settingsManager.isMobileModeEnabled ? 48 : 128;
+  protected readonly NUM_WIDTH_SEGS = settingsManager.isMobileModeEnabled ? 32 : 128;
   orbitalPeriod = (27.321661 * 24 * 3600) as Seconds;
   readonly parentBody = SolarBody.Earth;
   readonly semiMajorAxisKm = 384400;
@@ -47,14 +58,40 @@ export class Moon extends CelestialBody {
   textureQuality: MoonTextureQuality = MoonTextureQuality.POTATO;
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/moonmap${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/moon-lroc${this.textureQuality}.webp`;
   }
 
-  /** Calibrated by eye at the default 2.5x: the bump map is contrast-stretched, not true LOLA heights. */
-  protected readonly reliefHeightKm_ = 2.5;
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
 
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** At the default setting of 2.5 this shows the ground 1.25 times as high as it is: near the real look, with plains still readable. */
+  protected readonly reliefHeightKm_ = 0.5;
+
+  /**
+   * Moon dust sends light back the way it came, so a full Moon is evenly bright to its edge and does not look like a ball
+   * (Lommel-Seeliger law). The light of the ground, `lit`, already has the sun's angle in it.
+   */
+  protected get surfaceGlsl_(): string {
+    return `
+      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
+        float mu0 = max(dot(normal, toSun), 0.0);
+        float mu = max(dot(normal, toCamera), 0.0);
+        // The floor keeps the edge of the night side dark.
+        vec3 color = 1.3 * lit / max(mu0 + mu, 0.6);
+        float peak = max(color.r, max(color.g, color.b));
+        return color / (1.0 + 0.4 * peak * peak);
+      }
+    `;
+  }
+
+  /** Slopes from LOLA laser heights. */
   protected getBumpTexturePath_(): string {
-    return `${settingsManager.installDirectory}textures/moonbump4k.jpg`;
+    return `${settingsManager.installDirectory}textures/moon-lroc-slopes4k.webp`;
   }
 
   getName(): SolarBody {
@@ -71,8 +108,9 @@ export class Moon extends CelestialBody {
       return;
     }
     this.updatePosition(simTime);
+    this.rotation = nearSideRotation(this.position);
     this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
-    if (settingsManager.centerBody !== this.getName() || FocusTarget.getInstance().primaryId !== -1) {
+    if (!Scene.getInstance().isCenteredOn(this.getName()) || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
       // Summed in doubles before the single translate, for the reason CelestialBody.update explains.

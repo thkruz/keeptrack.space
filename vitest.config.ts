@@ -23,6 +23,10 @@ try {
 
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
+// A full run loads the machine, so tests and hooks get more time. This is an environment variable
+// because Vitest does not pass --hookTimeout on to the projects.
+const isLoadedRun = Boolean(process.env.CI || process.env.KEEPTRACK_FULL_TEST_RUN);
+
 export const baseConfig = defineConfig({
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
@@ -74,8 +78,8 @@ export const baseConfig = defineConfig({
      * that take well under a second here take 4-9 s there and trip the 5 s
      * default. Keep the defaults locally so a real hang still fails fast.
      */
-    testTimeout: process.env.CI ? 30_000 : 5_000,
-    hookTimeout: process.env.CI ? 30_000 : 10_000,
+    testTimeout: isLoadedRun ? 30_000 : 5_000,
+    hookTimeout: isLoadedRun ? 30_000 : 10_000,
     environment: 'jsdom',
     environmentOptions: { jsdom: { html: readFileSync('./public/index.html', 'utf8'), url: 'https://app.keeptrack.space' } },
     globals: true,
@@ -94,6 +98,7 @@ export const baseConfig = defineConfig({
         'test/**',
         'dist/**',
         'src/engine/ootk/**',
+        'vendor/**',
         '**/*.d.ts',
         '**/*.test.ts',
         '**/*.test.js',
@@ -133,6 +138,7 @@ export const baseConfig = defineConfig({
       // Pro mesh-geometry checks use node:test and run with node --test.
       'src/plugins-pro/scripts/public-payloads/*.test.mjs',
       'offline/**',
+      'vendor/**',
       'dist/**',
       'src/admin/**',
       'src/engine/ootk/**',
@@ -172,6 +178,8 @@ export const baseConfig = defineConfig({
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),
       // Bare `ootk` (used by external plugins) resolves to the in-tree submodule.
       ootk: path.resolve(__dirname, './src/engine/ootk/src/main.ts'),
+      // KLGS runs its own tests; only its source is used here.
+      '@klgs/passes': path.resolve(__dirname, './vendor/klgs/packages/passes/src'),
     },
   },
 });
@@ -189,8 +197,18 @@ if (existsSync(proList)) {
 
 const { include, setupFiles, environment, environmentOptions, ...sharedTestOptions } = baseConfig.test!;
 
-export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = []) {
+export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: string[] = [], ciForkFiles?: string[]) {
   const domFiles = [...defaultDomFiles, ...scopedDomFiles];
+  const app = { environment, environmentOptions, setupFiles };
+  const exclude = [...nodeFiles, ...domFiles];
+  // Keep Node and plain JSDOM on their regular forks. Only CI reuses processes
+  // for the larger app fixture, with a fresh VM context for each eligible file.
+  const appProjects = ciForkFiles
+    ? [
+        { extends: true as const, test: { ...app, name: 'app', pool: 'vmForks' as const, include, exclude: [...exclude, ...ciForkFiles] } },
+        { extends: true as const, test: { ...app, name: 'app-forks', pool: 'forks' as const, include: ciForkFiles, exclude } },
+      ]
+    : [{ extends: true as const, test: { ...app, name: 'app', include, exclude } }];
 
   return defineConfig({
     ...baseConfig,
@@ -202,7 +220,7 @@ export function createHostConfig(nodeExcludes: string[] = [], scopedDomFiles: st
           extends: true,
           test: { name: 'dom', environment: 'jsdom', environmentOptions: { jsdom: { url: 'https://app.keeptrack.space' } }, include: domFiles },
         },
-        { extends: true, test: { name: 'app', environment, environmentOptions, setupFiles, include, exclude: [...nodeFiles, ...domFiles] } },
+        ...appProjects,
       ],
     },
   });

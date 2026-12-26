@@ -50,6 +50,27 @@ describe('orbitCruncher worker', () => {
     expect(posted.at(-1)?.payload).toBe('ready');
   });
 
+  it('builds an orbit record on first draw, reuses it and drops it on a catalog change', () => {
+    const create = vi.spyOn(Sgp4, 'createSatrec');
+    const draw = () =>
+      onMessage({
+        data: { typ: MSG.SATELLITE_UPDATE, id: 0, simulationTime: Date.UTC(2008, 8, 20) },
+      } as unknown as Parameters<typeof onMessage>[0]);
+
+    try {
+      initSat(1);
+      expect(create).not.toHaveBeenCalled();
+      draw();
+      draw();
+      expect(create).toHaveBeenCalledTimes(1);
+      initSat(2);
+      draw();
+      expect(create).toHaveBeenCalledTimes(2);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   // Regression: a single bad object in the catalog used to throw 'Invalid Object
   // Data' mid-init, so postMessage('ready') never ran and boot hung forever at
   // "Building 3D Models…" (stalled worker: orbitCruncher.js). One bad object must
@@ -104,6 +125,30 @@ describe('orbitCruncher worker', () => {
     ).not.toThrow();
 
     expect(posted.at(-1)?.payload).toBe('ready');
+  });
+
+  it('caches a failed first draw as empty and recovers when the elements are repaired', () => {
+    initSat(1);
+    const create = vi.spyOn(Sgp4, 'createSatrec').mockImplementationOnce(() => {
+      throw new Error('invalid elements');
+    });
+    const draw = (edit = {}) => {
+      onMessage({
+        data: { typ: MSG.SATELLITE_UPDATE, id: 0, simulationTime: Date.UTC(2008, 8, 20), ...edit },
+      } as unknown as Parameters<typeof onMessage>[0]);
+
+      return (posted.at(-1)!.payload as { pointsOut: Float32Array }).pointsOut;
+    };
+
+    try {
+      expect(draw().every((v) => v === 0)).toBe(true);
+      expect(draw().every((v) => v === 0)).toBe(true);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(draw({ tle1: TLE1, tle2: TLE2 }).some((v) => v !== 0)).toBe(true);
+      expect(create).toHaveBeenCalledTimes(2);
+    } finally {
+      create.mockRestore();
+    }
   });
 
   it('draws an empty orbit (all zeros) for a skipped no-TLE object rather than crashing', () => {

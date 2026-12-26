@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { classifyDeclarations, compileAgainstDeclarations, DECLARATIONS_DIR, emitFacadeDeclarations, type EmitResult } from '../lib/api-declarations';
+import { classifyDeclarations, compileAgainstDeclarations, DECLARATIONS_DIR, emitDeclarationRoots, emitFacadeDeclarations, type EmitResult } from '../lib/api-declarations';
+import { inject } from 'vitest';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -17,7 +18,7 @@ describe('facade-only compile of the example plugin', () => {
   let emit: EmitResult;
 
   beforeAll(() => {
-    emit = emitFacadeDeclarations();
+    emit = inject('facade') ?? emitFacadeDeclarations();
   }, 170_000);
 
   afterEach(() => {
@@ -58,9 +59,13 @@ describe('facade-only compile of the example plugin', () => {
     const entry = join(PLANT_DIR, 'planted-public-export.ts');
 
     writeFileSync(entry, "import type { PlantedAppClass } from './leaked-app-class';\nexport declare const planted: PlantedAppClass;\n");
-    const planted = emitFacadeDeclarations(`${DECLARATIONS_DIR}-plant`, [entry]);
+    // The full facade was compiled above. The planted entry must pull in its
+    // private dependency on its own, with no other entry to mask a missed edge.
+    const planted = emitDeclarationRoots([entry], `${DECLARATIONS_DIR}-plant`);
 
     rmSync(`${DECLARATIONS_DIR}-plant`, { recursive: true, force: true });
+    expect(planted.diagnostics).toEqual([]);
+    expect(planted.files).toContain('build/plant/planted-public-export.d.ts');
     expect(classifyDeclarations(planted.files).appInternal.some((f) => f.endsWith('leaked-app-class.d.ts'))).toBe(true);
   }, 170_000);
 });

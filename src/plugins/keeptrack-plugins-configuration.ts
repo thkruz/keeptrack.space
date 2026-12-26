@@ -128,8 +128,10 @@ export type KeepTrackPluginsConfiguration = {
   CountriesMenu?: PluginConfiguration;
   ColorMenu?: PluginConfiguration;
   PlanetsMenuPlugin?: PluginConfiguration;
+  CuriosityScene?: PluginConfiguration;
   DeepSpaceMissionsPlugin?: PluginConfiguration;
   Screenshot?: PluginConfiguration;
+  PhotoMode?: PluginConfiguration;
   TimeMachine?: PluginConfiguration;
   SatellitePhotos?: PluginConfiguration;
   ScreenRecorder?: PluginConfiguration;
@@ -168,6 +170,7 @@ export type KeepTrackPluginsConfiguration = {
   GraphicsMenuPlugin?: PluginConfiguration;
   GamepadPlugin?: PluginConfiguration;
   VideoDirectorPlugin?: PluginConfiguration;
+  SkyCardPlugin?: PluginConfiguration;
   EarthPresetsPlugin?: PluginConfiguration;
   DrawLinesPlugin?: PluginConfiguration;
   ViewInfoRmbPlugin?: PluginConfiguration;

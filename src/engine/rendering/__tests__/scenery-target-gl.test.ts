@@ -28,6 +28,7 @@ const CONSTS = {
   TEXTURE0: 100,
   TEXTURE1: 101,
   TEXTURE2: 102,
+  TEXTURE3: 103,
   TRIANGLES: 30,
   ALWAYS: 31,
   ONE: 32,
@@ -152,6 +153,8 @@ const makeGl = (opts: FakeOpts = {}) => {
     'uniform1i',
     'uniform1f',
     'uniform2f',
+    'uniform4f',
+    'uniformMatrix4fv',
     'drawArrays',
     'depthFunc',
     'blendFunc',
@@ -176,6 +179,56 @@ const makeHook = (over: Partial<SceneryTargetHook> = {}): SceneryTargetHook => (
 });
 
 const CLEAR = [0, 0, 0, 1];
+
+const PASSES = {
+  temporal: { renderScale: 0.5 },
+  exposure: { key: 0.25, strength: 0.6, minEv: -1, maxEv: 2, dimRate: 3, brightenRate: 1 },
+  focus: { distance: 1, radius: 0.01 },
+};
+
+describe('SceneryTarget optional passes', () => {
+  const withPasses = (over = {}) => makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, ...over }) });
+
+  it('draws the scenery smaller, moves it by less than a pixel each frame and keeps the canvas size for the result', () => {
+    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+
+    expect(t.begin(withPasses(), CLEAR)).toBe(true);
+    expect(t.plan).toMatchObject({ width: 100, height: 50, outputWidth: 200, outputHeight: 100 });
+    const first = t.jitter;
+
+    t.resolve(withPasses());
+    t.begin(withPasses(), CLEAR);
+
+    expect(t.jitter).not.toEqual(first);
+    expect(Math.abs(first![0])).toBeLessThanOrEqual(1 / 100);
+    expect(Math.abs(first![1])).toBeLessThanOrEqual(1 / 50);
+  });
+
+  it('has no offset and full size without temporal antialiasing', () => {
+    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+
+    t.begin(withPasses({ temporal: null }), CLEAR);
+
+    expect(t.jitter).toBeNull();
+    expect(t.plan).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('still draws when a pass cannot be compiled', () => {
+    const { gl, raw, o } = makeGl();
+    const t = new SceneryTarget(gl);
+    const plain = makeHook();
+
+    t.begin(plain, CLEAR);
+    t.resolve(plain);
+    o.compileOk = false;
+
+    expect(t.begin(withPasses(), CLEAR)).toBe(true);
+    expect(t.jitter).toBeNull();
+    raw.drawArrays.mockClear();
+    t.resolve(plain);
+    expect(raw.drawArrays).toHaveBeenCalled();
+  });
+});
 
 describe('SceneryTarget', () => {
   it('starts idle and unallocated', () => {
@@ -586,6 +639,19 @@ describe('SceneryTarget', () => {
 
       expect(add).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function));
       expect(remove).toHaveBeenCalledWith('webglcontextrestored', add.mock.calls[0][1]);
+    });
+
+    it('frees what the optional passes made', () => {
+      const { gl, raw } = makeGl();
+      const t = new SceneryTarget(gl);
+      const hook = makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES }) });
+
+      t.begin(hook, CLEAR);
+      t.resolve(hook);
+      t.dispose();
+
+      expect(raw.deleteTexture.mock.calls.filter(([x]) => x)).toHaveLength(raw.createTexture.mock.calls.length);
+      expect(raw.deleteFramebuffer.mock.calls.filter(([x]) => x)).toHaveLength(raw.createFramebuffer.mock.calls.length);
     });
 
     it('is safe on a target that never allocated', () => {

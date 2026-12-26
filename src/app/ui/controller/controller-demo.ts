@@ -248,10 +248,19 @@ export class ControllerDemo {
     if (!ids.length) {
       return;
     }
-    const index = ids.indexOf(this.selected);
-    const first = direction > 0 ? 0 : ids.length - 1;
+    let index = ids.indexOf(this.selected);
 
-    this.track(ids[index < 0 ? first : (index + direction + ids.length) % ids.length]);
+    if (index < 0) {
+      index = direction > 0 ? -1 : ids.length;
+    }
+    for (let tries = 0; tries < ids.length; tries++) {
+      index = (index + direction + ids.length) % ids.length;
+      if (ControllerDemo.hasPosition_(ids[index])) {
+        this.track(ids[index]);
+
+        return;
+      }
+    }
   }
 
   /** Jump to a random satellite, never debris or a rocket body. */
@@ -260,9 +269,22 @@ export class ControllerDemo {
       .getActiveSats()
       .filter((sat) => sat.sccNum && sat.type === SpaceObjectType.PAYLOAD && Number(sat.id) !== this.selected);
 
-    if (sats.length) {
-      this.track(Number(sats[Math.floor(Math.random() * sats.length)].id));
+    while (sats.length) {
+      const [sat] = sats.splice(Math.floor(Math.random() * sats.length), 1);
+
+      if (ControllerDemo.hasPosition_(Number(sat.id))) {
+        this.track(Number(sat.id));
+
+        return;
+      }
     }
+  }
+
+  /** About one catalog payload in ten has decayed or has no valid orbit now. Those sit at 0,0,0 and cannot be selected. */
+  private static hasPosition_(id: number): boolean {
+    const position = ServiceLocator.getCatalogManager().getSat(id)?.position;
+
+    return !!position && (position.x !== 0 || position.y !== 0 || position.z !== 0);
   }
 
   private showcase_(): number[] {

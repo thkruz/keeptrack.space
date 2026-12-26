@@ -81,7 +81,9 @@
 }
 
 .sat-info-key {
-  max-width: 80px;
+  /* #346: 80px wrapped "Cross Track Sigma" and "Dec (topo, J2000)". 128px is what the 360px box leaves beside the
+     220px value column; rows are flex, so a narrower box shrinks the two instead of overflowing. */
+  max-width: 128px;
   font-size: 11px;
   line-height: 1.3;
   color: var(--kt-text-strong);

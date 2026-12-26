@@ -1,3 +1,5 @@
+import { SolarBody } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import {
   BEHAVIOR_SETTING_KEYS,
@@ -13,6 +15,7 @@ import {
   applySettingsEach,
   NULLABLE_SETTING_KEYS,
   updateBehaviorSettings,
+  updateCameraSettings,
   updateDisplaySettings,
   updateFilterSettings,
   updateGraphicsSettings,
@@ -69,6 +72,14 @@ describe('settings command ranges (F-017)', () => {
   it('numberOfEcfOrbitsToDraw admits 0, which the ecf=0 URL parameter writes', () => {
     expect(() => updateDisplaySettings({ numberOfEcfOrbitsToDraw: 0 })).not.toThrow();
     expect(() => updateDisplaySettings({ numberOfEcfOrbitsToDraw: 11 })).toThrow(RangeError);
+  });
+
+  it('centerBody admits a spacecraft in the scene, which the planets menu writes back after drawing the orbits', () => {
+    ServiceLocator.getScene().deepSpaceSatellites = { 'Pioneer 11': {} } as never;
+    expect(() => updateCameraSettings({ centerBody: 'Pioneer 11' as SolarBody })).not.toThrow();
+    expect(settingsManager.centerBody).toBe('Pioneer 11');
+    expect(() => updateCameraSettings({ centerBody: 'Pioneer 99' as SolarBody })).toThrow(/centerBody must be one of/u);
+    updateCameraSettings({ centerBody: SolarBody.Earth });
   });
 
   it('applySettingsEach skips a rejected entry with one warning and applies the rest', () => {

@@ -26,7 +26,7 @@ import { meshAssetUrls } from './mesh/mesh-assets';
 import type { MeshBounds } from './mesh/mesh-bounds';
 import type { MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
-import { MeshRenderer } from './mesh/mesh-renderer';
+import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
 import type { PbrGpu } from './mesh/pbr-material';
 
 export interface Geometry {
@@ -132,11 +132,16 @@ export class MeshManager {
   private gl_: WebGL2RenderingContext;
   isReady: boolean;
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
+  /** True when the selected model's buffers are there and the camera is close enough to draw it. */
+  get isDrawable(): boolean {
+    return this.isReady && !!this.meshRenderer_?.isDrawable;
+  }
+
+  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null, pass: MeshPass = 'canvas') {
     if (!this.isReady || !this.meshRenderer_) {
       return;
     }
-    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer);
+    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer, pass);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {
@@ -155,7 +160,9 @@ export class MeshManager {
       this.meshRegistry_ = new MeshRegistry();
       this.meshRenderer_ = new MeshRenderer(this, gl);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
-      this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`), ['.glb']);
+      this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`, (layers) => this.meshRenderer_.setSurfaceDetail(layers)), [
+        '.glb',
+      ]);
 
       settingsManager.selectedColor = [0.0, 0.0, 0.0, 0.0];
 

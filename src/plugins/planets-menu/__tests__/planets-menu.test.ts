@@ -9,14 +9,14 @@ import { registerMarsMoons } from '@app/engine/rendering/draw-manager/celestial-
 import { clearPlanetSystems } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { settingsManager } from '@app/settings/settings';
-import { setupDefaultHtml } from '@test/environment/standard-env';
+import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
 import { standardPluginMenuButtonTests, standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
 
 // eslint-disable-next-line max-lines-per-function
 describe('PlanetsMenuPlugin', () => {
   beforeEach(() => {
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     /*
      * Solar-system bodies are contributed content, so a test that wants any has to register
      * them - the app does it in registerSolarSystemContent() before the plugins load. Only
@@ -522,7 +522,8 @@ describe('PlanetsMenuPlugin', () => {
         settingsManager.isDisablePlanets = true;
         const plugin = new PlanetsMenuPlugin();
 
-        plugin.addHtml();
+        plugin.init();
+        EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
 
         const disableSpy = vi.spyOn(plugin, 'setBottomIconToDisabled').mockImplementation(() => undefined);
         const hideSpy = vi.spyOn(plugin, 'hideBottomIcon');

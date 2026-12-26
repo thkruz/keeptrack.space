@@ -87,6 +87,7 @@ export class PluginDrawer {
    */
   /** Body class mirroring the drawer rail-mode class, so CSS does not need a root-level :has(). */
   static readonly RAIL_BODY_CLASS = 'kt-drawer-rail';
+  private static readonly OPEN_BODY_CLASS = 'plugin-drawer-open';
   private static readonly RAIL_HOVER_INTENT_MS = 150;
   /** A press older than this is not used to resolve a click. */
   private static readonly PRESS_MEMORY_MS = 1000;
@@ -187,6 +188,7 @@ export class PluginDrawer {
     this.drawerEl_?.classList.add('open');
     this.overlayEl_?.classList.add('open');
     this.hamburgerEl_?.classList.add('open');
+    document.body.classList.add(PluginDrawer.OPEN_BODY_CLASS);
   }
 
   close(): void {
@@ -197,6 +199,7 @@ export class PluginDrawer {
     this.drawerEl_?.classList.remove('open');
     this.overlayEl_?.classList.remove('open');
     this.hamburgerEl_?.classList.remove('open');
+    document.body.classList.remove(PluginDrawer.OPEN_BODY_CLASS);
 
     // Re-enter rail mode after closing on tablet+ (rail is always active)
     if (this.isRailMode_ && !this.isMobileMode_) {
@@ -285,10 +288,10 @@ export class PluginDrawer {
         ].join('')
       : '';
 
-    // The search trigger only opens the command palette, so only show it when the
-    // CommandPalette plugin is loaded (it's pro-only; absent in OSS builds).
+    // Phone search uses the same catalog as the magnifier. Keep commands separate so matching
+    // tool names ("Deep Space Missions" for ISS) cannot push the satellite below the keyboard.
     const hasCommandPalette = PluginRegistry.checkIfLoaded('CommandPalettePlugin');
-    const searchHtml = hasCommandPalette
+    const paletteHtml = hasCommandPalette
       ? [
           '    <div class="drawer-search" id="drawer-search-trigger" role="button" tabindex="0">',
           `      <img class="drawer-search-icon" src=${searchPng} alt="${t7e('pluginDrawer.search' as TranslationKey)}" />`,
@@ -307,7 +310,7 @@ export class PluginDrawer {
       closeHtml,
       '<div class="drawer-inner">',
       '  <div class="drawer-top-actions">',
-      searchHtml,
+      this.isMobileMode_ ? this.phoneSearchHtml_(hasCommandPalette) : paletteHtml,
       launcherHtml,
       '  </div>',
       // Stable slot for the onboarding "Get started" card. It must live OUTSIDE
@@ -619,9 +622,29 @@ export class PluginDrawer {
     }
   }
 
+  private phoneSearchHtml_(hasCommandPalette: boolean): string {
+    const button = (id: string, label: string) =>
+      `<button type="button" class="drawer-search" id="${id}"><img class="drawer-search-icon" src="${searchPng}" alt="">${label}</button>`;
+
+    return button('drawer-search-trigger', t7e('pluginDrawer.search')) + (hasCommandPalette ? button('drawer-command-trigger', t7e('pluginDrawer.modeTools')) : '');
+  }
+
   private wireSearchTrigger_(): void {
-    // Search trigger — opens command palette
     const searchTrigger = getEl('drawer-search-trigger', true);
+
+    if (this.isMobileMode_) {
+      searchTrigger?.addEventListener('click', () => {
+        this.close();
+        // Focus in the tap handler so mobile browsers open their software keyboard.
+        const search = getEl('search', true) as HTMLInputElement | null;
+
+        search?.focus();
+        search?.select();
+      });
+      getEl('drawer-command-trigger', true)?.addEventListener('click', PluginDrawer.openCommandPalette_);
+
+      return;
+    }
 
     if (searchTrigger) {
       searchTrigger.addEventListener('click', () => {

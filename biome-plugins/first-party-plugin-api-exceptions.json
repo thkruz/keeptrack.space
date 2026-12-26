@@ -142,6 +142,23 @@
     "$comment": "Exact (file, symbol) pairs allowed to import @keeptrack/plugin-api/internal (decided 2026-12-16). Every entry carries a kind from the closed list in scripts/check-plugin-api-boundary.mjs (see INTERNAL_PAIR_KINDS); a missing or unknown kind fails the gate. Plugins reach each other only through the public capabilities (provideCapability, getCapability). A pair the file no longer imports fails the gate as stale.",
     "firstParty": [
       {
+        "file": "src/plugins-pro/shared/graphics/aurora-volume/aurora-volume-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthAuroraHook",
+          "EarthLayerContext"
+        ],
+        "reason": "First-party graphics hook: draws the volumetric aurora in the earth's aurora slot, so it needs the hook and context types that are not public."
+      },
+      {
+        "file": "src/plugins-pro/photo-mode/photo-mode.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "setSceneryOnly"
+        ],
+        "reason": "First-party graphics: photo mode hides satellites, orbits and labels while a picture is framed; a whole-scene switch, not community API."
+      },
+      {
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
         "kind": "earth-shader",
         "symbols": [
@@ -177,9 +194,12 @@
         "symbols": [
           "getMainGlContext",
           "isSceneryTargetUsable",
-          "setSceneryTargetHook"
+          "setEarthAuroraHook",
+          "setSceneryTargetHook",
+          "setSkyBackgroundHook",
+          "setStreamedMapHook"
         ],
-        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer and scenery target (HDR) hooks, and installs them only while gated content is unlocked."
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR), sky background and planet map tile hooks, and installs them only while gated content is unlocked."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
@@ -230,6 +250,7 @@
         "kind": "graphics-hook",
         "symbols": [
           "getHostRenderer",
+          "readMainViewPixels",
           "renderHostFrame",
           "restoreOptionalScenery",
           "setCloudAltitudeFade",
@@ -244,6 +265,7 @@
         "symbols": [
           "OptionalScenerySnapshot",
           "getHostRenderer",
+          "readMainViewPixels",
           "renderHostFrame",
           "restoreOptionalScenery",
           "snapshotOptionalScenery",
@@ -280,6 +302,7 @@
         "file": "src/plugins-pro/telemetry/telemetry.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainCanvas",
           "getMainGlContext",
           "requireMainCanvas",
@@ -485,6 +508,7 @@
         "file": "src/plugins-pro/debug/debug-environment.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainGlContext"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -493,6 +517,7 @@
         "file": "src/plugins-pro/debug/debug-performance.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getGraphicsApiName",
           "getMainGlContext"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -570,6 +595,7 @@
         "file": "src/plugins/screenshot/screenshot.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "presentMainCanvas",
           "requireMainCanvas"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -627,14 +653,30 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/shared/ground-view/ground-plane.ts",
+        "file": "src/plugins-pro/shared/graphics/planet-map-tiles.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "BufferAttribute",
-          "CustomMesh",
+          "StreamedMap",
+          "StreamedMapHook",
+          "StreamedMapView"
+        ],
+        "reason": "First-party graphics hook: streams high-resolution map tiles for planets; type-only imports of the hook it implements for setStreamedMapHook."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/milky-way-background.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SkyBackgroundContext",
+          "SkyBackgroundHook"
+        ],
+        "reason": "First-party graphics hook: draws the Milky Way tiles in place of the skybox picture; type-only imports of the hook it implements for setSkyBackgroundHook."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",
+        "kind": "graphics-hook",
+        "symbols": [
           "DepthManager",
-          "WebGlProgramHelper",
-          "requireMainGl"
+          "WebGlProgramHelper"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -642,7 +684,6 @@
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "getMainPostProcessingBuffer",
           "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
@@ -693,6 +734,7 @@
         "file": "src/plugins-pro/earth-atmosphere/hdr-resolve.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "SceneryExposureSettings",
           "SceneryTargetHook",
           "SceneryTargetSettings"
         ],
@@ -786,20 +828,30 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
+        "file": "src/plugins-pro/shared/graphics/cloud-sim/gpu-pass-timer.ts",
+        "kind": "cloud",
+        "symbols": [
+          "NativeGpu"
+        ],
+        "reason": "Times the simulated clouds' GPU passes with a timestamp query, so it needs the GPU device type that is not public."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-sim/cloud-sim-hook.ts",
+        "kind": "cloud",
+        "symbols": [
+          "EarthCloudLayerContext",
+          "EarthCloudLayerHook",
+          "NativeGpu",
+          "getNativeGpu"
+        ],
+        "reason": "First-party cloud layer: marches the simulated clouds with native WebGPU passes and composites them through the earth cloud hook, so it needs the GPU device and the hook types that are not public."
+      },
+      {
         "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",
         "kind": "graphics-hook",
         "symbols": [
           "EarthCloudLayerContext",
           "EarthCloudLayerHook"
-        ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
-      },
-      {
-        "file": "src/plugins-pro/shared/ground-view/cardinal-labels.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "BufferAttribute",
-          "WebGlProgramHelper"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
@@ -932,6 +984,60 @@
           "registerDustField"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "account-host",
+        "symbols": [
+          "isProContentAllowed"
+        ],
+        "reason": "Reads whether gated content is unlocked before showing the Mars surface entry (a read of the login gate)."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "centeredBodyMatrix",
+          "getHostRenderer"
+        ],
+        "reason": "First-party graphics hook: places the surface site on the drawn Mars globe with its draw transform and hands the host renderer to the visit."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/visit.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "bodySunDirection",
+          "getHostRenderer"
+        ],
+        "reason": "First-party render pass: a surface visit owns the canvas through the exclusive view slot of the host renderer, which RendererService leaves out, and lights the site with the direction of the sun the host draws."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/approach.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "HostEventBus",
+          "centeredBodyMatrix",
+          "getHostRenderer",
+          "presentMainCanvas"
+        ],
+        "reason": "First-party graphics hook: follows the host frame loop to sink the camera over the landing site and copies the last globe frame for the crossfade."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/assets.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GlbWorkerClient",
+          "uploadPbrTextures"
+        ],
+        "reason": "First-party graphics hook: decodes and uploads the surface model with the host GLB worker and texture path instead of shipping a second loader."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/landscape.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GLB_VERTEX_FLOATS"
+        ],
+        "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output for its own vertex array."
       }
     ]
   },

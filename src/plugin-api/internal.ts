@@ -85,14 +85,29 @@ export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/as
 export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
+export type { StreamedMap, StreamedMapHook, StreamedMapView } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
-export { type EarthAtmosphereBindContext, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+export {
+  type EarthAtmosphereBindContext,
+  type EarthAtmosphereRenderHook,
+  type EarthAuroraHook,
+  type EarthCloudLayerContext,
+  type EarthCloudLayerHook,
+  type EarthLayerContext,
+} from '@app/engine/rendering/draw-manager/earth';
 export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
+export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
+export { type ExclusiveView } from '@app/engine/rendering/exclusive-view';
 export { Mesh } from '@app/engine/rendering/mesh';
+export { GlbWorkerClient } from '@app/engine/rendering/mesh/loaders/glb-worker-client';
+export { uploadPbrTextures } from '@app/engine/rendering/mesh/loaders/pbr-textures';
+export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
+export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
+export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**
@@ -190,21 +205,27 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
+  bodySunDirection,
+  centeredBodyMatrix,
   clearSwath,
   type EarthAtmosphereProgram,
   type EarthTextureKind,
   getEarthMapTextures,
   getEarthSurface,
+  getGraphicsApiName,
   getHostColorData,
   getMainCanvas,
   getMainGlContext,
   getMainPostProcessingBuffer,
+  getNativeGpu,
   getSwathTargetId,
   isEarthReady,
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
   type OptionalScenerySnapshot,
+  presentMainCanvas,
+  readMainViewPixels,
   refreshSwath,
   registerEarthSurfaceOverlay,
   reinitEarth,
@@ -217,10 +238,14 @@ export {
   setDebugMobilePicking,
   setDebugPickingOverlay,
   setEarthAtmosphere,
+  setEarthAuroraHook,
   setEarthCloudLayerHook,
   setEarthCoverageOverlay,
   setEarthTextureStyle,
+  setSceneryOnly,
   setSceneryTargetHook,
+  setSkyBackgroundHook,
+  setStreamedMapHook,
   setSwathParams,
   setSwathTarget,
   snapshotOptionalScenery,

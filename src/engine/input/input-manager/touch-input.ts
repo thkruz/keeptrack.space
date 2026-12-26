@@ -359,11 +359,14 @@ export class TouchInput {
     const select = (id: number) => {
       if (userActionGate.allowSelection(id)) {
         FocusTarget.getInstance().requestSelect(id);
+        if (id === -1) {
+          EventBus.getInstance().emit(EventBusEvent.emptySkyClicked, { x: evt.x, y: evt.y });
+        }
       }
     };
 
     if (!inputManager.pickAfterRotation(evt.x, evt.y, select)) {
-      select(inputManager.getSatIdFromCoord(evt.x, evt.y));
+      inputManager.requestSatIdFromCoord(evt.x, evt.y, select);
     }
   }
 
@@ -479,7 +482,7 @@ export class TouchInput {
     };
 
     if (!inputManager.pickAfterRotation(x, y, openMenu)) {
-      openMenu(inputManager.getSatIdFromCoord(x, y));
+      inputManager.requestSatIdFromCoord(x, y, openMenu);
     }
   }
 

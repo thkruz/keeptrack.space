@@ -241,7 +241,7 @@ describe('CelestialBody.updatePosition', () => {
     return sun;
   };
 
-  it('adds the sun position and skips rotation when the body is not the centre body', () => {
+  it('adds the sun position and orients the body even when it is not the center body', () => {
     const body = new TestBody();
     const sun = setup(body);
 
@@ -250,7 +250,7 @@ describe('CelestialBody.updatePosition', () => {
 
     expect(sun.updateEci).toHaveBeenCalled();
     expect(body.position).toEqual([11, 22, 33]);
-    expect(body.rotation).toEqual([0, 0, 0]);
+    expect(body.rotation[2]).not.toBe(0);
   });
 
   it('computes rotation from the rotation axis when it is the centre body', () => {
@@ -260,7 +260,7 @@ describe('CelestialBody.updatePosition', () => {
     settingsManager.centerBody = SolarBody.Mars;
     body.updatePosition(new Date(1e12));
 
-    expect(body.rotation[0]).toBe(0);
+    expect(Number.isFinite(body.rotation[0])).toBe(true);
     expect(Number.isFinite(body.rotation[1])).toBe(true);
     expect(body.rotation[2]).not.toBe(0);
   });
@@ -290,7 +290,7 @@ describe('CelestialBody.update', () => {
     body.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
     body.position = [100, 0, 0];
     vi.spyOn(body, 'updatePosition').mockImplementation(() => undefined);
-    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, 0, 0] } as never);
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, 0, 0], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
     vi.spyOn(FocusTarget.getInstance(), 'getPrimaryObject').mockReturnValue(null);
 
     return body;
@@ -319,6 +319,16 @@ describe('CelestialBody.update', () => {
     expect(body['modelViewMatrix_'][13]).toBeCloseTo(5);
     expect(body['modelViewMatrix_'][14]).toBeCloseTo(7);
     expect(Array.from(positionData.slice(6, 9))).toEqual([100, 5, 7]);
+  });
+
+  it('keeps its own place as the centre body while a flight to it is still near the body it left', () => {
+    const body = make();
+
+    settingsManager.centerBody = SolarBody.Mars;
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, 0, 0], isCenteredOn: () => false } as never);
+    body.update(new Date());
+
+    expect(body['modelViewMatrix_'][12]).toBeCloseTo(body.position[0] - 100, 0);
   });
 
   it('skips the translation for the centre body and the dot write without a position buffer', () => {

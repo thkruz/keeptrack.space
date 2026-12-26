@@ -40,7 +40,7 @@
         "enterTargetNumber": "Saisissez un numéro de catalogue de la cible.",
         "targetNotFound": "Satellite cible introuvable dans le catalogue.",
         "targetSameAsSource": "Le satellite cible ne peut pas être identique au satellite source.",
-        "fovRange": "Le champ de vision doit être un nombre compris entre 0 et 180 degrés.",
+        "fovRange": "Le champ de vision doit être un nombre compris entre 0 et 90 degrés.",
         "redRange": "La valeur de la composante rouge doit être un nombre compris entre 0 et 1.",
         "greenRange": "La valeur de la composante verte doit être un nombre compris entre 0 et 1.",
         "blueRange": "La valeur de la composante bleue doit être un nombre compris entre 0 et 1.",

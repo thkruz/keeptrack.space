@@ -154,7 +154,10 @@ interface AdditionalCatalogs_ {
 }
 
 export class CatalogLoader {
-  static filterTLEDatabase(resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null): void {
+  private static readonly BATCH_SIZE_ = 128;
+  private static readonly YIELD_INTERVAL_MS_ = 48;
+
+  static async filterTLEDatabase(resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null): Promise<void> {
     let tempObjData: Satellite[] = [];
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
@@ -162,22 +165,71 @@ export class CatalogLoader {
     catalogManagerInstance.cosparIndex = <{ [key: string]: number }>{};
 
     const notionalSatNum = 400000; // Start at 400,000 to avoid conflicts with real satellites
+    // Don't expose an intermediate catalog during a live swap. Only split the initial mobile load.
+    const thread = catalogManagerInstance.satCruncherThread;
+    const prepare = settingsManager.isMobileModeEnabled && !settingsManager.isDisablePropagationWorkers && thread?.isAwaitingCatalog && resp.length >= 1024;
+    let deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+    let sent = 0;
 
     for (let i = 0; i < resp.length; i++) {
       CatalogLoader.addSccNum_(resp, i);
-
-      if (!CatalogLoader.convertSccNum_(resp, i)) {
-        continue;
+      if (CatalogLoader.convertSccNum_(resp, i)) {
+        CatalogLoader.processAllSats_(resp, i, catalogManagerInstance, tempObjData, notionalSatNum);
       }
+      if (prepare && (i + 1) % CatalogLoader.BATCH_SIZE_ === 0) {
+        if (tempObjData.length - sent >= 512) {
+          const chunk = tempObjData.slice(sent);
 
-      CatalogLoader.processAllSats_(resp, i, catalogManagerInstance, tempObjData, notionalSatNum);
+          thread.prepareTles(
+            chunk.map((sat) => sat.tle1),
+            chunk.map((sat) => sat.tle2)
+          );
+          sent = tempObjData.length;
+        }
+        if (performance.now() >= deadline) {
+          // biome-ignore lint/performance/noAwaitInLoops: sequential chunks let the loading screen repaint in catalog order.
+          await CatalogLoader.yieldToBrowser_();
+          deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+        }
+      }
     }
 
-    tempObjData = CatalogLoader.mergeSecondaryCatalogs_(extraSats, asciiCatalog, jsCatalog, catalogManagerInstance, tempObjData);
+    tempObjData = CatalogLoader.mergeSecondaryCatalogs_(extraSats, asciiCatalog, prepare ? null : jsCatalog, catalogManagerInstance, tempObjData);
+    if (prepare && jsCatalog) {
+      for (let i = 0; i < jsCatalog.length; i += CatalogLoader.BATCH_SIZE_) {
+        CatalogLoader.processJsCatalog_(jsCatalog.slice(i, i + CatalogLoader.BATCH_SIZE_), catalogManagerInstance, tempObjData);
+        if (performance.now() >= deadline) {
+          // biome-ignore lint/performance/noAwaitInLoops: secondary rows may override earlier objects and must stay ordered.
+          await CatalogLoader.yieldToBrowser_();
+          deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+        }
+      }
+    }
 
     CatalogLoader.addNonSatelliteObjects_(catalogManagerInstance, tempObjData);
 
     catalogManagerInstance.objectCache = tempObjData;
+  }
+
+  private static yieldToBrowser_(): Promise<void> {
+    const { scheduler } = globalThis as { scheduler?: { yield?: () => Promise<void> } };
+
+    return scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  // Synthetic Vimpel objects are merged last but contain many old, resonant orbits.
+  // Give the worker a head start with the same zeroed SCC as the Satellite constructor.
+  private static prepareVimpel_(rows: JsSat[], catalog: CatalogManager): void {
+    const tle1s: string[] = [];
+    const tle2s: string[] = [];
+
+    for (const { TLE1, TLE2 } of rows) {
+      if (typeof TLE1 === 'string' && TLE1[7] === 'V' && typeof TLE2 === 'string' && !CatalogLoader.shouldSkipRegime_(TLE2)) {
+        tle1s.push(CatalogLoader.applyConfidence_(`${TLE1.slice(0, 2)}00000${TLE1.slice(7)}`, CatalogSource.VIMPEL));
+        tle2s.push(`${TLE2.slice(0, 2)}00000${TLE2.slice(7)}`);
+      }
+    }
+    catalog.satCruncherThread.prepareTles(tle1s, tle2s);
   }
 
   /** Converts the SCC number of one row to 6 digits; returns false when the row is malformed and must be skipped. */
@@ -438,7 +490,7 @@ export class CatalogLoader {
        * Filter TLEs
        * Sets catalogManagerInstance.satData internally to reduce memory usage
        */
-      CatalogLoader.filterTLEDatabase(resp, extraSats, asciiCatalog, jsCatalog);
+      await CatalogLoader.filterTLEDatabase(resp, extraSats, asciiCatalog, jsCatalog);
 
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
@@ -1200,11 +1252,17 @@ export class CatalogLoader {
    * TODO: This should be done by the catalog-manager itself
    */
   private static addSccNum_(resp: KeepTrackTLEFile[], i: number) {
-    resp[i].sccNum = resp[i].tle1.substring(2, 7).trim().padStart(5, '0');
-    // Also update TLE1
-    resp[i].tle1 = <TleLine1>(resp[i].tle1.substring(0, 2) + resp[i].sccNum + resp[i].tle1.substring(7));
-    // Also update TLE2
-    resp[i].tle2 = <TleLine2>(resp[i].tle2.substring(0, 2) + resp[i].sccNum + resp[i].tle2.substring(7));
+    const row = resp[i];
+    const scc = row.tle1.substring(2, 7).trim().padStart(5, '0');
+
+    row.sccNum = scc;
+    // Most rows already contain the correct fixed-width number on both lines.
+    if (row.tle1.substring(2, 7) !== scc) {
+      row.tle1 = <TleLine1>(row.tle1.substring(0, 2) + scc + row.tle1.substring(7));
+    }
+    if (row.tle2.substring(2, 7) !== scc) {
+      row.tle2 = <TleLine2>(row.tle2.substring(0, 2) + scc + row.tle2.substring(7));
+    }
   }
 
   /**
@@ -1226,6 +1284,18 @@ export class CatalogLoader {
     }
     if (settingsManager.isEnableJscCatalog) {
       jsCatalog = CatalogLoader.getJscCatalog_(settingsManager);
+      // This smaller file often arrives well before the primary JSON is parsed.
+      if (settingsManager.isMobileModeEnabled && !settingsManager.isDisablePropagationWorkers && !settingsManager.dataSources.externalTLEsOnly) {
+        const catalog = ServiceLocator.getCatalogManager();
+
+        if (catalog.satCruncherThread?.isAwaitingCatalog) {
+          jsCatalog = jsCatalog.then((rows) => {
+            CatalogLoader.prepareVimpel_(rows, catalog);
+
+            return rows;
+          });
+        }
+      }
     }
     if (settingsManager.dataSources.externalTLEs) {
       externalCatalog = CatalogLoader.getExternalCatalog_(settingsManager);
@@ -2299,6 +2369,9 @@ export class CatalogLoader {
 
     const score = CatalogLoader.SOURCE_CONFIDENCE_[source ?? ''] ?? CatalogLoader.DEFAULT_CONFIDENCE_;
 
+    if (tle1[64] === String(score)) {
+      return tle1 as TleLine1;
+    }
     return `${tle1.substring(0, 64)}${score}${tle1.substring(65)}` as TleLine1;
   }
 

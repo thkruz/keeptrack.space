@@ -24,12 +24,11 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { Kilometers, Seconds, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
+import { PlanetAtmosphere } from './planet-atmosphere';
 
 export enum MarsTextureQuality {
   POTATO = '512',
-  LOW = '1k',
-  HIGH = '4k',
-  ULTRA = '8k',
+  ULTRA = '4k',
 }
 
 export class Mars extends CelestialBody {
@@ -39,12 +38,57 @@ export class Mars extends CelestialBody {
   orbitalPeriod = (1.8808 * 365.25 * 24 * 3600) as Seconds;
   meanDistanceToSun = 227943824 as Kilometers;
   eci: TemeVec3;
-  rotation = [0, 0, (Math.PI * 7) / 10];
   color = PlanetColors.MARS;
   textureQuality = MarsTextureQuality.POTATO;
+  /** Radii and scale height: NASA Mars fact sheet. */
+  private readonly atmosphere_ = new PlanetAtmosphere(this, {
+    equatorialRadiusKm: this.RADIUS,
+    polarRadiusKm: this.RADIUS,
+    scaleHeightKm: 11,
+    heightExaggeration: 2.5,
+    verticalOpticalDepth: 0.035,
+    dayColor: [0.82, 0.66, 0.54],
+    twilightColor: [0.42, 0.5, 0.64],
+  });
+
+  async init(gl: WebGL2RenderingContext): Promise<void> {
+    await super.init(gl);
+    await this.atmosphere_.init(gl);
+  }
+
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  /** The Viking pictures have light and shadow of their own, so the slopes (MOLA heights) add less than on the Moon. */
+  protected readonly reliefHeightKm_ = 0.3;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/mars-mola-slopes.webp`;
+  }
+
+  /**
+   * Mars is dusty, so its disk is more evenly bright than a smooth ball (Minnaert's law with k = 0.7), and the brightest
+   * plains are rolled off so automatic exposure does not turn them white.
+   */
+  protected get surfaceGlsl_(): string {
+    return `
+      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
+        float mu0 = max(dot(normal, toSun), 0.0);
+        float mu = max(dot(normal, toCamera), 0.05);
+        vec3 color = 0.8 * lit * pow(max(mu0 * mu, 0.02), -0.3);
+        float peak = max(color.r, max(color.g, color.b));
+        return color / (1.0 + 0.5 * peak * peak);
+      }
+    `;
+  }
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/mars${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/mars-viking${this.textureQuality}.webp`;
   }
 
   useHighestQualityTexture(): void {
@@ -61,5 +105,12 @@ export class Mars extends CelestialBody {
       return;
     }
     super.draw(sunPosition, tgtBuffer);
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
+    this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 }

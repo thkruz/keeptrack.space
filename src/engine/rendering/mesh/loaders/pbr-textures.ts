@@ -6,6 +6,7 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
   let pixels = 0;
   let textureBytes = 0;
   const textureFormats: string[] = [];
+  const widths: number[] = [];
 
   try {
     const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -17,6 +18,7 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
         if (!result?.levels.length) {
           throw new Error('KTX2 texture was not transcoded by worker');
         }
+        widths.push(result.levels[0].width);
         pixels += result.levels[0].width * result.levels[0].height;
         if (pixels > 16 * 1024 * 1024) {
           throw new Error('GLB texture resolution budget exceeded');
@@ -53,6 +55,7 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
         imageOrientation: 'none',
       });
       try {
+        widths.push(bitmap.width);
         pixels += bitmap.width * bitmap.height;
         if (bitmap.width > 4096 || bitmap.height > 4096 || pixels > 16 * 1024 * 1024) {
           throw new Error('GLB texture resolution budget exceeded');
@@ -85,6 +88,11 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
         }
       } finally {
         bitmap.close();
+      }
+    }
+    for (const { material } of source.groups) {
+      if (material && material.maps[0] >= 0) {
+        material.isPatternBase = widths[material.maps[0]] <= 128;
       }
     }
     return { groups: source.groups, textures, textureBytes, textureFormats };

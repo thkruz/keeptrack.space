@@ -15,6 +15,10 @@ export interface EarthshineResult {
   strength: number;
   /** Linear RGB tint of the reflected light. */
   color: [number, number, number];
+  /** Sine of the Earth's angular radius seen from the satellite. Absent when there is no Earth to reflect. */
+  disk?: number;
+  /** User gain, for the reflected Earth, whose brightness does not come from `strength`. */
+  gain?: number;
 }
 
 /** Mean Earth Bond albedo. */
@@ -60,5 +64,5 @@ export const computeEarthshine = (position: ArrayLike<number>, sunDirection: Arr
     EARTHSHINE_COLOR_DAY[2] + (EARTHSHINE_COLOR_TERMINATOR[2] - EARTHSHINE_COLOR_DAY[2]) * warm,
   ];
 
-  return { direction: nadir, strength, color };
+  return { direction: nadir, strength, color, disk: Math.min(0.9999, EARTH_RADIUS_KM / r), gain };
 };

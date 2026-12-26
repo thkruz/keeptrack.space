@@ -83,6 +83,10 @@ export interface SettingsView {
   readonly apiServer: string;
   /** Read by plugins. */
   readonly asteroidBeltObjectCount: number;
+  /** Read by plugins (read and written). */
+  readonly auroraVolumeQuality: 'off' | 'low' | 'high';
+  /** Read by plugins (read and written). */
+  readonly autoExposure: boolean;
   /** Read by plugins. */
   readonly autoRotateSpeed: number;
   /** Read by plugins (read and written). */
@@ -105,6 +109,8 @@ export interface SettingsView {
   readonly cloudLayer2dShadowStrength: number;
   /** Read by plugins (read and written). */
   readonly cloudMaxOpacity: number;
+  /** Read by plugins (read and written). */
+  readonly cloudSimQuality: 'off' | 'low' | 'medium' | 'high';
   /** Read by plugins. */
   readonly colorSchemeInstances: DeepReadonly<{
     ObjectTypeColorScheme: { enabled: boolean };
@@ -379,6 +385,8 @@ export interface SettingsView {
   readonly nearZoomLevel: Kilometers;
   /** Read by plugins (read and written). */
   readonly numberOfEcfOrbitsToDraw: number;
+  /** Read by plugins (read and written). */
+  readonly oceanQuality: 'off' | 'low' | 'high';
   /** Read by plugins. */
   readonly offlineIconBehavior: OfflineIconBehavior;
   /** Read by plugins. */
@@ -393,6 +401,10 @@ export interface SettingsView {
   readonly orbitSegments: number;
   /** Read by plugins (read and written). */
   readonly plugins: DeepReadonly<KeepTrackPluginsConfiguration>;
+  /** Read by plugins (read and written). */
+  readonly satelliteShadowQuality: 'off' | 'low' | 'high';
+  /** Read by plugins (read and written). */
+  readonly temporalAntialiasing: 'off' | 'performance' | 'quality';
   /** Read by plugins (read and written). */
   readonly satLabelMode: SatLabelMode;
   /** Read by plugins (read and written). */
@@ -518,7 +530,8 @@ const integerAtLeast =
 const RULES: Partial<Record<SettingsKey, Validator>> = {
   satLabelMode: enumOf(Object.values(SatLabelMode)),
   theme: enumOf(UI_THEME_IDS),
-  centerBody: enumOf(Object.values(SolarBody)),
+  // The camera can also center on a spacecraft, which is named by its key in the scene ("Voyager 1").
+  centerBody: (v, next) => (Object.hasOwn(ServiceLocator.getScene()?.deepSpaceSatellites ?? {}, String(v)) ? null : enumOf(Object.values(SolarBody))(v, next)),
   isDrawAtmosphere: enumOf(Object.values(AtmosphereSettings).filter((v) => typeof v === 'number')),
   graphicsQuality: enumOf(['low', 'medium', 'high', 'ultra']),
   searchLimit: integerAtLeast(1),
@@ -804,6 +817,8 @@ const VIEW_KEYS_ = new Set<string>([
   'activeMenuMode',
   'apiServer',
   'asteroidBeltObjectCount',
+  'auroraVolumeQuality',
+  'autoExposure',
   'autoRotateSpeed',
   'cameraMovementSpeed',
   'cameraMovementSpeedMin',
@@ -815,6 +830,7 @@ const VIEW_KEYS_ = new Set<string>([
   'cloudLayer2dShadingStrength',
   'cloudLayer2dShadowStrength',
   'cloudMaxOpacity',
+  'cloudSimQuality',
   'colorSchemeInstances',
   'colors',
   'copyrightOveride',
@@ -937,6 +953,7 @@ const VIEW_KEYS_ = new Set<string>([
   'minimumSearchCharacters',
   'nearZoomLevel',
   'numberOfEcfOrbitsToDraw',
+  'oceanQuality',
   'offlineIconBehavior',
   'offlineMode',
   'orbitEclipseAlpha',
@@ -944,6 +961,8 @@ const VIEW_KEYS_ = new Set<string>([
   'orbitGroupAlpha',
   'orbitSegments',
   'plugins',
+  'satelliteShadowQuality',
+  'temporalAntialiasing',
   'satLabelMode',
   'satShader',
   'searchLimit',

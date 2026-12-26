@@ -45,17 +45,26 @@ Legacy assets can preserve their shading exactly with optional material metadata
 ```
 
 These extras supplement standard glTF material factors; other glTF viewers can ignore them.
-The ISS GLB retains the 109 m span and centered origin of its OBJ fallback. Its
-PBR materials distinguish exposed alloy, off-white painted panels, dark spacecraft blankets,
-and photovoltaic cells. Authored base-color, roughness/metalness and normal maps add seams,
-fasteners, access covers and subtle surface variation; the ISS embeds these as KTX2.
-The detailed GLB restores module geometry from the original assembly and adds an open truss,
-six segmented radiator wings, docking collars, handrails, equipment pallets and cupola windows.
-Sixteen surface groups distinguish the main modules and hardware; cylindrical module UVs
-and planar panel UVs preserve the intended surface scale. It has 88,551 triangles and fourteen
-embedded textures. These are reference-informed illustrative details, not a dated flight configuration.
-The OBJ fallback retains the earlier simplified geometry and flat colors.
-Keep its OBJ and MTL available until fallback support is retired deliberately.
+There are two ISS models, both 109 m wide with a centered origin:
+
+| Model | File | Used by |
+|---|---|---|
+| High detail, 133,208 triangles | `iss.glb` in the Pro plugins repo | Pro builds |
+| Low detail, 6,193 triangles | `public/meshes/iss.obj` and `iss.mtl` here | Free builds, and Pro builds when the GLB cannot load |
+
+Both models, with their materials and textures, are Kruczek Labs' own work. The foil and fabric textures in the
+GLB are built from two public domain (CC0) ambientCG images, Foil001 and Fabric048; the GLB records them.
+Both point -Z forward (Harmony leads, the Russian segment trails), +Y away from Earth and -X to port (Kibo).
+`iss-model-direction.test.ts` and the Pro `iss-glb.test.ts` check this. Do not add an `iss.obj` to the Pro
+repo: it would replace the free model in Pro builds.
+
+The GLB's PBR materials distinguish exposed alloy, off-white painted panels, dark spacecraft blankets
+and solar cells. It has 24 surface groups and 18 embedded textures (14 KTX2, 4 PNG).
+These are reference-informed illustrative details, not a dated flight configuration.
+
+Tiangong follows the same rule: `tiangong.glb` (104,604 triangles) in the Pro repo, and `public/meshes/tiangong.obj`
+and `tiangong.mtl` (17,358 triangles) here. One generator in the private `space-toys` repo writes both. It shows the
+station with two Shenzhou and one Tianzhou docked.
 
 Earth-pointing payloads use a geocentric local orbital frame. Author the Earth-facing deck on
 local -Y, zenith on +Y, and forward on -Z (velocity projected onto the local horizontal).
@@ -82,3 +91,20 @@ as well as decode latency when migrating another asset. The decoder is pinned to
 `MeshVertexLayout` is owned by the renderer. GLB does not fabricate an OBJ `Mesh` object.
 Readiness, color rendering and occlusion use GPU buffers and layout descriptors. GLB uses
 a 72-byte interleaved vertex stride; the legacy OBJ path keeps its 80-byte layout.
+
+## Surfaces
+
+Each PBR material gets a surface class (`surface-class.ts`) from its name, or from its PBR numbers when the name says
+nothing: foil, solar cell, radiator, paint, metal, composite, hull, nozzle and so on. The shader (`surface-shader.ts`)
+then adds detail for that class at real scale, projected from object space, so a model needs no texture coordinates or
+images. Name materials after what they are made of (`GoldFoil`, `ThermalRadiators`, `CellGlass`).
+
+- The tileable detail layers (`surface-textures.ts`) are generated once in the GLB worker. Nothing is downloaded.
+- A material with its own roughness or normal map gets no procedural detail. A solar-cell image over 128 px keeps its colors.
+- Shader branches must depend on uniforms only. WebGPU rejects texture lookups in per-pixel branches.
+- `mesh-shadow.ts` draws two depth pictures of the selected model: one from the Sun (up to 2048 px, redrawn only when the
+  model or Sun direction changes) for sharp shadows, and an atlas from 32 directions, drawn once per model, that darkens
+  corners and gaps. `satelliteShadowQuality` sets their size. Both switch off on devices that cannot draw them.
+- Metals reflect an analytic Earth (size, day side, clouds). There is no cube map.
+- Below 10 m the mesh depth uses a series for `log2(1 + w)`. It needs a 32-bit float depth buffer to help. A 24-bit
+  buffer still shows sawtooth edges on CubeSats.

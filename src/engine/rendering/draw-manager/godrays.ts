@@ -228,20 +228,23 @@ export class Godrays {
     }
     const gl = this.gl_;
 
-    if (this.fbWidth_ === gl.drawingBufferWidth && this.fbHeight_ === gl.drawingBufferHeight) {
+    // The scenery can be drawn smaller than the canvas, and its viewport applies here too.
+    const { width, height } = ServiceLocator.getScene().scenerySize;
+
+    if (this.fbWidth_ === width && this.fbHeight_ === height) {
       return;
     }
 
     gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.drawingBufferWidth, gl.drawingBufferHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.renderBuffer);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
 
-    this.fbWidth_ = gl.drawingBufferWidth;
-    this.fbHeight_ = gl.drawingBufferHeight;
+    this.fbWidth_ = width;
+    this.fbHeight_ = height;
   }
 
   /*

@@ -17,6 +17,7 @@
         "nightAsDay": "将夜晚显示为白天",
         "graticule": "显示经纬网",
         "politicalMap": "显示国界",
+        "satelliteShadows": "卫星阴影",
         "dimOrbitInEclipse": "地影中的轨道线变暗",
         "orbitEclipseAlpha": "阴影中减暗强度",
         "orbitFadeFactor": "轨道线淡出"
@@ -28,11 +29,13 @@
         "nightAsDay": "像白天一样照亮地球的夜晚一侧",
         "graticule": "在地球上绘制纬线和经线",
         "politicalMap": "在地球上绘制国家边界",
+        "satelliteShadows": "让 3D 卫星在自身上投下阴影，并使边角和缝隙变暗。手机始终使用“低”。",
         "dimOrbitInEclipse": "将卫星处于地球阴影中的那段轨道线调暗",
         "orbitEclipseAlpha": "地球阴影中轨道线的不透明度：0.05 几乎隐藏，1 表示不减暗",
         "orbitFadeFactor": "轨道线在淡出前保持明亮的长度：数值越低淡出越早"
       },
       "options": {
+        "off": "关闭",
         "low": "低",
         "medium": "中",
         "high": "高",

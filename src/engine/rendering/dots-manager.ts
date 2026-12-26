@@ -190,6 +190,7 @@ export class DotsManager {
         u_minSize: <WebGLUniformLocation>(<unknown>null),
         u_maxSize: <WebGLUniformLocation>(<unknown>null),
         u_starMinSize: <WebGLUniformLocation>(<unknown>null),
+        u_dotOpacity: <WebGLUniformLocation>(<unknown>null),
         worldOffset: <WebGLUniformLocation>(<unknown>null),
         logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
         u_flatMapMode: <WebGLUniformLocation>(<unknown>null),
@@ -366,7 +367,15 @@ export class DotsManager {
       gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
     }
 
-    if (mainCamera.cameraType === CameraType.PLANETARIUM) {
+    // A capture (e.g. a simulated telescope image) needs the regular dots, not those of the view it borrows
+    const sizes = ServiceLocator.getRenderer().isCapturing ? null : mainCamera.dotSizesOverride;
+
+    gl.uniform1f(this.programs.dots.uniforms.u_dotOpacity, sizes?.opacity ?? 1);
+    if (sizes) {
+      gl.uniform1f(this.programs.dots.uniforms.u_minSize, sizes.minSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, sizes.maxSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, sizes.starMinSize);
+    } else if (mainCamera.cameraType === CameraType.PLANETARIUM) {
       gl.uniform1f(this.programs.dots.uniforms.u_minSize, this.settings_.satShader.minSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_maxSize, this.settings_.satShader.maxSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, this.settings_.satShader.minSizePlanetarium);
@@ -1889,6 +1898,13 @@ export class DotsManager {
 
                 gl_Position = position;
                 ${DepthManager.getLogDepthVertCode()}
+
+                // Stars share one depth, the farthest. The squares of a close double star cover each
+                // other completely, and rounding noise in the depth would choose which one the mouse
+                // finds. With equal depth the one drawn last wins, and the catalog has the brightest last.
+                if (!u_flatMapMode && !u_polarViewMode && gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2) {
+                    gl_Position.z = gl_Position.w;
+                }
 
                 float pickSize;
                 if (u_polarViewMode) {

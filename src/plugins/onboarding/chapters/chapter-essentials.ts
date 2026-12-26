@@ -30,7 +30,7 @@ export const essentialsChapter: ChapterDefinition = {
       body: l('chapters.essentials.steps.commandPalette.body'),
       isAvailable: () => !!findPlugin('CommandPalettePlugin'),
       beforeEnter: openDrawer,
-      target: () => getEl('drawer-search-trigger', true),
+      target: () => getEl('drawer-command-trigger', true) ?? getEl('drawer-search-trigger', true),
       placement: 'right',
       actionButton: {
         label: l('buttons.openIt'),

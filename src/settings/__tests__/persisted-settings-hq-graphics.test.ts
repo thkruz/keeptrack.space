@@ -15,48 +15,57 @@ describe('HQ graphics persisted setting', () => {
   it('restores every field from a complete saved blob', () => {
     const s = restore(
       JSON.stringify({
-        oceanGlint: true,
+        ocean: 'high',
         softTerminator: true,
         filmicTonemap: true,
         clouds: 'volumetric',
         cloudAmount: 0.4,
         cloudEvolution: 0.25,
         cloudMaxOpacity: 0.6,
+        cloudSim: 'high',
         cloudLayer2d: false,
         cloudLayer2dShadow: 0.2,
         cloudLayer2dShading: 0.7,
         atmosphere: 'scattering',
+        auroraVolume: 'high',
+        satelliteShadows: 'off',
       })
     );
 
-    expect(s.hqOceanGlint).toBe(true);
+    expect(s.oceanQuality).toBe('high');
     expect(s.hqSoftTerminator).toBe(true);
     expect(s.hqFilmicTonemap).toBe(true);
     expect(s.hqClouds).toBe('volumetric');
     expect(s.hqCloudAmount).toBe(0.4);
     expect(s.cloudEvolutionStrength).toBe(0.25);
     expect(s.cloudMaxOpacity).toBe(0.6);
+    expect(s.cloudSimQuality).toBe('high');
     expect(s.cloudLayer2d).toBe(false);
     expect(s.cloudLayer2dShadowStrength).toBe(0.2);
     expect(s.cloudLayer2dShadingStrength).toBe(0.7);
     expect(s.hqAtmosphere).toBe('scattering');
+    expect(s.auroraVolumeQuality).toBe('high');
+    expect(s.satelliteShadowQuality).toBe('off');
   });
 
   it('turns the flags off, nulls the choices and applies the defaults for an empty blob', () => {
     const s = restore('{}');
 
-    expect(s.hqOceanGlint).toBe(false);
+    expect(s.oceanQuality).toBe('low');
     expect(s.hqSoftTerminator).toBe(false);
     expect(s.hqFilmicTonemap).toBe(false);
     expect(s.hqClouds).toBeNull();
     expect(s.hqCloudAmount).toBeNull();
     expect(s.cloudEvolutionStrength).toBe(0.5);
     expect(s.cloudMaxOpacity).toBe(0.95);
+    expect(s.cloudSimQuality).toBe('medium');
     // Layer 2D is on unless explicitly false.
     expect(s.cloudLayer2d).toBe(true);
     expect(s.cloudLayer2dShadowStrength).toBe(0.5);
     expect(s.cloudLayer2dShadingStrength).toBe(1);
     expect(s.hqAtmosphere).toBeNull();
+    expect(s.auroraVolumeQuality).toBe('low');
+    expect(s.satelliteShadowQuality).toBe('high');
   });
 
   it('accepts painted clouds and shell atmosphere and rejects other strings', () => {
@@ -66,10 +75,30 @@ describe('HQ graphics persisted setting', () => {
     expect(restore(JSON.stringify({ clouds: 'bogus', atmosphere: 'bogus' })).hqAtmosphere).toBeNull();
   });
 
-  it('only treats a literal true as an enabled flag', () => {
-    const s = restore(JSON.stringify({ oceanGlint: 'true', softTerminator: 1, filmicTonemap: 'yes' }));
+  it('keeps the aurora, ocean and shadow levels through a save, and rejects unknown ones', () => {
+    for (const level of ['off', 'low', 'high'] as const) {
+      const s = restore(JSON.stringify({ auroraVolume: level, ocean: level, satelliteShadows: level }));
 
-    expect(s.hqOceanGlint).toBe(false);
+      expect([s.auroraVolumeQuality, s.oceanQuality, s.satelliteShadowQuality]).toEqual([level, level, level]);
+    }
+    const s = restore(JSON.stringify({ auroraVolume: 'ultra', satelliteShadows: true }));
+
+    expect([s.auroraVolumeQuality, s.satelliteShadowQuality]).toEqual(['low', 'high']);
+  });
+
+  it('keeps edge smoothing and automatic exposure through a save, with both on by default', () => {
+    const chosen = restore(JSON.stringify({ temporalAntialiasing: 'performance', autoExposure: false }));
+
+    expect([chosen.temporalAntialiasing, chosen.autoExposure]).toEqual(['performance', false]);
+    const fresh = restore(JSON.stringify({ temporalAntialiasing: 'ultra' }));
+
+    expect([fresh.temporalAntialiasing, fresh.autoExposure]).toEqual(['quality', true]);
+  });
+
+  it('only treats a literal true as an enabled flag', () => {
+    const s = restore(JSON.stringify({ ocean: true, softTerminator: 1, filmicTonemap: 'yes' }));
+
+    expect(s.oceanQuality).toBe('low');
     expect(s.hqSoftTerminator).toBe(false);
     expect(s.hqFilmicTonemap).toBe(false);
   });
@@ -106,11 +135,11 @@ describe('HQ graphics persisted setting', () => {
   it('keeps the existing values when the blob is not valid JSON', () => {
     const settings = new SettingsManager();
 
-    settings.hqOceanGlint = true;
+    settings.oceanQuality = 'high';
     settings.cloudMaxOpacity = 0.7;
     applyPersistedSetting(settings, StorageKey.SETTINGS_HQ_GRAPHICS, '{not json');
 
-    expect(settings.hqOceanGlint).toBe(true);
+    expect(settings.oceanQuality).toBe('high');
     expect(settings.cloudMaxOpacity).toBe(0.7);
   });
 });

@@ -1,0 +1,29 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "恒星",
+      "spacecraft": "宇宙探査機",
+      "brightness": "明るさ",
+      "magnitude": "{mag}等級",
+      "temperature": "表面温度",
+      "distanceFrom": "{parent}からの距離",
+      "distanceFromSun": "太陽からの距離",
+      "orbit": "公転周期",
+      "days": "{n}日",
+      "years": "{n}年",
+      "constellation": "星座",
+      "now": "現在",
+      "azEl": "方位 {az}°  仰角 {el}°",
+      "belowHorizon": "地平線の下",
+      "rises": "出",
+      "sets": "入り",
+      "never": "なし",
+      "flyTo": "{name}へ移動",
+      "close": "閉じる",
+      "picture": "画像（加工済み）:",
+      "needsSensor": "センサーを選択すると、出と入りの時刻が表示されます。",
+      "mapUnseenSouth": "ニュー・ホライズンズが通過したとき、南の端は暗闇の中でした。その部分は単色で表示しています。",
+      "mapTitan": "この地図は平原、砂丘、湖などの地形の種類を示すもので、写真ではありません。レーダーで詳しく観測されたのはタイタンの32%で、残りは他の観測機器から推定されています。"
+    }
+  }
+}

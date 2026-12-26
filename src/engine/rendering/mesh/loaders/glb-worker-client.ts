@@ -1,10 +1,15 @@
 import type { DecodedGlb } from './glb-decode';
 import type { KtxTarget } from './ktx2-format';
 
-export type GlbDecodeReply = { id: number; mesh: DecodedGlb; error?: never } | { id: number; error: string; mesh?: never };
+export type GlbDecodeReply =
+  | { id: number; mesh: DecodedGlb; surface?: never; error?: never }
+  | { id: number; surface: Uint8Array[][]; mesh?: never; error?: never }
+  | { id: number; error: string; mesh?: never; surface?: never };
+
+type WorkerJob = { data: ArrayBuffer; target?: KtxTarget } | { job: 'surface' };
 
 interface PendingDecode {
-  resolve: (mesh: DecodedGlb) => void;
+  resolve: (reply: GlbDecodeReply) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -23,7 +28,32 @@ export class GlbWorkerClient {
     private readonly idleMs_ = 30_000
   ) {}
 
-  decode(data: ArrayBuffer, target?: KtxTarget): Promise<DecodedGlb> {
+  dispose(): void {
+    this.fail_(new Error('GLB decoder disposed'));
+  }
+
+  async decode(data: ArrayBuffer, target?: KtxTarget): Promise<DecodedGlb> {
+    const { mesh } = await this.run_({ data, ...(target ? { target } : {}) }, [data]);
+
+    if (!(mesh?.vertices instanceof Float32Array) || !(mesh.indices instanceof Uint16Array || mesh.indices instanceof Uint32Array)) {
+      throw new Error('Malformed GLB worker response');
+    }
+
+    return mesh;
+  }
+
+  /** Mip chains of the procedural surface layers. Takes most of a second, so never on the main thread. */
+  async buildSurface(): Promise<Uint8Array[][]> {
+    const { surface } = await this.run_({ job: 'surface' }, []);
+
+    if (!surface?.length) {
+      throw new Error('Malformed surface worker response');
+    }
+
+    return surface;
+  }
+
+  private run_(job: WorkerJob, transfer: Transferable[]): Promise<GlbDecodeReply> {
     if (this.disabled_) {
       return Promise.reject(new Error('GLB decoding worker is unavailable'));
     }
@@ -47,7 +77,7 @@ export class GlbWorkerClient {
         const timer = setTimeout(() => this.fail_(new Error('GLB worker timed out')), this.timeoutMs_);
 
         this.pending_.set(id, { resolve, reject, timer });
-        this.worker_.postMessage({ id, data, ...(target ? { target } : {}) }, [data]);
+        this.worker_.postMessage({ id, ...job }, transfer);
       } catch (error) {
         this.fail_(error instanceof Error ? error : new Error(String(error)));
         reject(error);
@@ -65,10 +95,8 @@ export class GlbWorkerClient {
     this.pending_.delete(message.id);
     if (message.error !== undefined) {
       pending.reject(new Error(message.error));
-    } else if (message.mesh?.vertices instanceof Float32Array && (message.mesh.indices instanceof Uint16Array || message.mesh.indices instanceof Uint32Array)) {
-      pending.resolve(message.mesh);
     } else {
-      pending.reject(new Error('Malformed GLB worker response'));
+      pending.resolve(message);
     }
     if (this.pending_.size === 0) {
       this.idleTimer_ = setTimeout(() => {

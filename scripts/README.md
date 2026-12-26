@@ -101,6 +101,7 @@ anyone.
 | Tool | Run with | What it does |
 | --- | --- | --- |
 | `fetch-tle.ts` | `npx tsx scripts/fetch-tle.ts` | Pull the latest TLE set from the KeepTrack API into `public/tle/tle.json`. |
+| `fetch-vimpel.ts` | `npx tsx scripts/fetch-vimpel.ts` | Refresh the bundled JSC Vimpel catalog, `public/tle/vimpel.json`. `build/release-prep.ts` does this for every release. |
 | `slim-natural-earth.ts` | `npx tsx scripts/slim-natural-earth.ts` | Slim the Natural Earth admin-0 country GeoJSON for runtime use by the political map. |
 | `missile-scenario/` | `npm run missile:scenarios -- --all` | Bake the notional missile raid scenarios the app offers as presets. Config, geography data and the generator core live alongside the CLI. |
 

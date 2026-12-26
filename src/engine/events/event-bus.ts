@@ -13,6 +13,7 @@ import type { TextureStatus } from '../rendering/texture-load-registry';
 import { errorManagerInstance } from '../utils/errorManager';
 import type { AccountUserInfo } from './account-user';
 import { EventBusEvent, PluginActionSubject } from './event-bus-events';
+import type { EmptySkyClick, SkyObject } from './sky-object';
 
 /** Engine boot steps the splash screen can announce; the app maps each to its own text. */
 export type LoadingStatus = 'painting' | 'models';
@@ -65,6 +66,8 @@ export interface EngineEventMap {
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
   [EventBusEvent.focusChanged]: [number, number];
   [EventBusEvent.planetSelected]: [SolarBody];
+  [EventBusEvent.skyObjectClicked]: [SkyObject];
+  [EventBusEvent.emptySkyClicked]: [EmptySkyClick];
   [EventBusEvent.earthCenteredForSelection]: [boolean];
   [EventBusEvent.earthLookApplied]: [];
   [EventBusEvent.selectionCleared]: [];

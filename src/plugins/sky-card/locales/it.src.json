@@ -1,0 +1,29 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Stella",
+      "spacecraft": "Sonda spaziale",
+      "brightness": "Luminosità",
+      "magnitude": "Magnitudine {mag}",
+      "temperature": "Temperatura superficiale",
+      "distanceFrom": "Distanza da {parent}",
+      "distanceFromSun": "Distanza dal Sole",
+      "orbit": "Periodo orbitale",
+      "days": "{n} giorni",
+      "years": "{n} anni",
+      "constellation": "Costellazione",
+      "now": "Adesso",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Sotto l’orizzonte",
+      "rises": "Sorge",
+      "sets": "Tramonta",
+      "never": "Mai",
+      "flyTo": "Vola verso {name}",
+      "close": "Chiudi",
+      "picture": "Immagine (modificata):",
+      "needsSensor": "Seleziona un sensore per vedere quando sorge e tramonta.",
+      "mapUnseenSouth": "L’estremo sud era al buio quando è passata New Horizons. È mostrato in tinta unita.",
+      "mapTitan": "Questa mappa mostra tipi di terreno, come pianure, dune e laghi. Non è una fotografia. Il radar ha visto in dettaglio il 32% di Titano; il resto è ricavato da altri strumenti."
+    }
+  }
+}

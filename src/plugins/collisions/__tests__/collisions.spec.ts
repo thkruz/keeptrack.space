@@ -3,7 +3,7 @@ import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Collisions Plugin', () => {
-  test('open side menu, verify table and toolbar, then close', async ({ page }) => {
+  test('open side menu, verify daily results and toolbar, then close', async ({ page }) => {
     await waitForAppReady(page, {
       plugins: { Collisions: { enabled: true } },
       settings: { isMobileModeEnabled: true },
@@ -25,18 +25,10 @@ test.describe('Collisions Plugin', () => {
     await expect(sideMenu).toBeVisible({ timeout: 5_000 });
     await expect(bottomIcon).toHaveClass(/bmenu-item-selected/u);
 
-    // Verify the toolbar buttons exist
-    const fetchBtn = page.locator('#Collisions-fetch-btn');
-    const refreshBtn = page.locator('#Collisions-refresh-btn');
-
-    await expect(fetchBtn).toBeAttached();
-    await expect(refreshBtn).toBeAttached();
-
-    // Verify the collision results container exists. The OSS build renders a
-    // #Collisions-table; the Pro build replaces it with a #Collisions-results card list.
-    const results = page.locator('#Collisions-table, #Collisions-results');
-
-    await expect(results).toBeAttached();
+    await expect(page.locator('#kt-near-refresh')).toBeVisible();
+    await expect(page.locator('#kt-near-open')).toBeVisible();
+    await expect(page.locator('#kt-near-results')).toBeAttached();
+    await expect(page.locator('#Collisions-fetch-btn')).not.toBeVisible();
 
     // Close via DOM click (toast notifications may intercept Playwright clicks)
     await page.evaluate(() => {

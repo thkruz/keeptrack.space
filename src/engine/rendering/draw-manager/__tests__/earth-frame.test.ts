@@ -64,7 +64,7 @@ describe('Earth.update', () => {
     camera = { getCamPosEarthCentered: () => [WGS84_A_KM + 1000, 0, 0], cameraType: 0 };
     vi.spyOn(ServiceLocator, 'getTimeManager').mockImplementation(() => ({ gmst, simulationTimeObj: new Date(Date.UTC(2025, 5, 21, 12)) }) as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation(() => camera as never);
-    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [10, 20, 30] } as never);
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [10, 20, 30], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
     FocusTarget.getInstance().reset();
     settingsManager.centerBody = SolarBody.Earth;
     settingsManager.cloudEvolutionStrength = 0;
@@ -316,6 +316,87 @@ describe('Earth cloud layer', () => {
       earth['drawCloudLayer_'](rec.gl, null);
       expect(hook.draw).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('Earth aurora hook', () => {
+  let earth: Earth;
+  let rec: ReturnType<typeof recordingGl>;
+  let hook: { isActive: ReturnType<typeof vi.fn>; draw: ReturnType<typeof vi.fn> };
+  let shell: { program: { use: ReturnType<typeof vi.fn> } };
+  const target = {} as WebGLFramebuffer;
+  const projection = new Float32Array(16).fill(2);
+
+  beforeEach(() => {
+    earth = new Earth();
+    rec = recordingGl();
+    hook = { isActive: vi.fn(() => true), draw: vi.fn() };
+    // The shell's first call; stopping there is enough to know that it was reached.
+    shell = {
+      program: {
+        use: vi.fn(() => {
+          throw new Error('shell');
+        }),
+      },
+    };
+    earth['gl_'] = rec.gl;
+    earth['modelViewMatrix_'] = mat4.create();
+    earth.lightDirection = [0, 1, 0];
+    earth.auroraMesh = shell as never;
+    earth.auroraHook = hook as never;
+    settingsManager.isDrawAurora = true;
+    settingsManager.isEarthGrayScale = false;
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ matrixWorldInverse: mat4.lookAt(mat4.create(), [7000, 0, 0], [0, 0, 0], [0, 0, 1]) } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection } as never);
+  });
+
+  afterEach(() => {
+    settingsManager.isDrawAurora = false;
+    settingsManager.isEarthGrayScale = false;
+    vi.restoreAllMocks();
+  });
+
+  it('draws in place of the shell and leaves the GL state clean', () => {
+    earth.drawAuroraPass(target);
+
+    const ctx = hook.draw.mock.calls[0][0];
+
+    expect(ctx).toMatchObject({ gl: rec.gl, targetFramebuffer: target, projectionMatrix: projection, lightDirection: [0, 1, 0] });
+    expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
+    expect(shell.program.use).not.toHaveBeenCalled();
+    expect(named(rec.calls, 'bindFramebuffer').at(-1)).toEqual(['bindFramebuffer', 'FRAMEBUFFER', target]);
+    expect(named(rec.calls, 'bindVertexArray')).toEqual([['bindVertexArray', null]]);
+    expect(named(rec.calls, 'disable')).toEqual([['disable', 'BLEND']]);
+    expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
+  });
+
+  it('leaves the picture to the shell when it is idle or missing', () => {
+    hook.isActive.mockReturnValue(false);
+    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    earth.auroraHook = null;
+    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    expect(hook.draw).not.toHaveBeenCalled();
+  });
+
+  it('is asked while the shell is switched off, but not on a gray Earth', () => {
+    settingsManager.isDrawAurora = false;
+    earth.drawAuroraPass(target);
+    expect(hook.draw).toHaveBeenCalledTimes(1);
+    settingsManager.isEarthGrayScale = true;
+    earth.drawAuroraPass(target);
+    expect(hook.draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the shell for good when the hook throws', () => {
+    const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
+
+    hook.draw.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    expect(earth.auroraHook).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
   });
 });
 

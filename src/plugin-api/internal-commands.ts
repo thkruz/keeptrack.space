@@ -4,17 +4,54 @@
  */
 
 import type { Disposable } from '@app/engine/core/disposable';
+import type { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import type { Earth, EarthAtmosphereRenderHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import { type StreamedMapHook, streamedMapSource } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
+import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
+import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
+import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
+import { vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
+
+/** Borrow the centered body's draw transform, including the renderer's orientation and time basis. */
+export function centeredBodyMatrix(id: SolarBody) {
+  const scene = ServiceLocator.getScene();
+  const body = scene?.isCenteredOn(id) ? scene.getBodyById(id) : null;
+
+  return body && 'surfaceMatrix' in body ? body.surfaceMatrix : null;
+}
+
+/**
+ * Unit vector from a body's center to the sun in body-fixed axes (z north, x at longitude 0), at the simulation time.
+ * The same direction the surface pass lights the globe with, also while another view owns the canvas.
+ */
+export function bodySunDirection(id: SolarBody): [number, number, number] | null {
+  const scene = ServiceLocator.getScene();
+  const body = scene?.getBodyById(id);
+
+  if (!body || !('updatePosition' in body) || !('rotation' in body)) {
+    return null;
+  }
+  body.updatePosition(ServiceLocator.getTimeManager().simulationTimeObj);
+  const { eci } = scene.sun;
+  const sun = vec3.fromValues(eci.x - body.position[0], eci.y - body.position[1], eci.z - body.position[2]);
+
+  // The inverse of the draw transform's rotateX, rotateY, rotateZ.
+  vec3.rotateX(sun, sun, [0, 0, 0], -body.rotation[0]);
+  vec3.rotateY(sun, sun, [0, 0, 0], -body.rotation[1]);
+  vec3.rotateZ(sun, sun, [0, 0, 0], -body.rotation[2]);
+  vec3.normalize(sun, sun);
+
+  return [sun[0], sun[1], sun[2]];
+}
 
 /** Draw the mobile picking debug overlay. */
 export function setDebugMobilePicking(isOn: boolean): void {
@@ -103,6 +140,18 @@ export function setEarthCloudLayerHook(hook: EarthCloudLayerHook | null): boolea
   return true;
 }
 
+/** Fill the earth's single aurora slot (null brings the built-in shell back). False before the earth exists. */
+export function setEarthAuroraHook(hook: EarthAuroraHook | null): boolean {
+  const earth = earth_();
+
+  if (!earth) {
+    return false;
+  }
+  earth.auroraHook = hook;
+
+  return true;
+}
+
 /** Install (or clear) the scenery target hook (HDR resolve). False before the scene exists. */
 export function setSceneryTargetHook(hook: SceneryTargetHook | null): boolean {
   const scene = scene_();
@@ -115,6 +164,18 @@ export function setSceneryTargetHook(hook: SceneryTargetHook | null): boolean {
   return true;
 }
 
+/** Draw only what a camera would see (no dots, labels, orbits, lines or markers). False before the scene exists. */
+export function setSceneryOnly(isSceneryOnly: boolean): boolean {
+  const scene = scene_();
+
+  if (!scene) {
+    return false;
+  }
+  scene.isSceneryOnly = isSceneryOnly;
+
+  return true;
+}
+
 /** False once the engine gave up on the scenery target (no float format, incomplete framebuffer); true before it exists. */
 export function isSceneryTargetUsable(): boolean {
   return scene_()?.sceneryTarget?.isUsable ?? true;
@@ -123,6 +184,14 @@ export function isSceneryTargetUsable(): boolean {
 /** The main view's WebGL2 context, or null before the renderer exists. */
 export function getMainGlContext(): WebGL2RenderingContext | null {
   return ServiceLocator.getRenderer()?.gl ?? null;
+}
+
+/**
+ * Native WebGPU access for passes WebGL2 cannot express, or null when the app runs on WebGL2. A plugin that uses it must
+ * keep a WebGL2 path (or draw nothing) for that case.
+ */
+export function getNativeGpu(): NativeGpu | null {
+  return asWebGpu(getMainGlContext())?.gpu ?? null;
 }
 
 /** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
@@ -150,6 +219,43 @@ export function requireMainCanvas(): HTMLCanvasElement {
   }
 
   return canvas;
+}
+
+/**
+ * Makes sure the main canvas holds the last drawn picture. Call it right before copying the canvas: a WebGPU canvas is
+ * empty again once the browser has shown it. Does nothing on WebGL2, which keeps its picture.
+ */
+export function presentMainCanvas(): void {
+  asWebGpu(getMainGlContext())?.present();
+}
+
+/**
+ * The main view's pixels (RGBA, bottom row first) as drawn when this is called. WebGL2 waits for the GPU; WebGPU delivers
+ * them a moment later.
+ */
+export async function readMainViewPixels(width: number, height: number): Promise<Uint8Array> {
+  const gl = requireMainGl();
+  const pixels = new Uint8Array(width * height * 4);
+  const webGpu = asWebGpu(gl);
+
+  if (!webGpu) {
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  } else if (!(await webGpu.readPixelsAsync(0, 0, width, height, gl.UNSIGNED_BYTE, pixels))) {
+    throw new Error('The main view could not be read');
+  }
+
+  return pixels;
+}
+
+/** Which graphics API draws the main view. */
+export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
+  const gl = getMainGlContext();
+
+  if (asWebGpu(gl)) {
+    return 'webgpu';
+  }
+
+  return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
 }
 
 /** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
@@ -271,11 +377,21 @@ export function isEarthTextureLoaded(kind: EarthTextureKind, quality: string): b
   return !!textures[kind]?.[quality];
 }
 
-/** True when the Milky Way texture at `quality` has been downloaded (false before the skybox exists). */
+/** Install (or clear) the hook that draws the Milky Way in place of the skybox pictures. Works before the scene exists. */
+export function setSkyBackgroundHook(hook: SkyBackgroundHook | null): void {
+  SkyBoxSphere.backgroundHook = hook;
+}
+
+/** Install (or clear) the hook that streams a planet's or moon's map in detail. Works before the scene exists. */
+export function setStreamedMapHook(hook: StreamedMapHook | null): void {
+  streamedMapSource.hook = hook;
+}
+
+/** True when the Milky Way texture that serves `quality` has been downloaded (false before the skybox exists). */
 export function isMilkyWayTextureLoaded(quality: string): boolean {
   const textures = scene_()?.skybox?.textureMilkyWay as Record<string, unknown> | undefined;
 
-  return !!textures?.[quality];
+  return !!textures?.[SkyBoxSphere.pictureQuality(quality as MilkyWayTextureQuality)];
 }
 
 /** Id of the satellite the swath layer follows, -1 when it is off or before the scene exists. */

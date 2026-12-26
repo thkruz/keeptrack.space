@@ -266,12 +266,12 @@ export const pluginManifest: PluginDescriptor[] = [
     ossClassName: 'LookAnglesPlugin',
     defaultConfig: { enabled: true, order: 20 },
   },
-  // Off because not ready: self-described @experimental and NOT PRODUCTION READY; RF model is first-order and unvalidated, surfaced only in the EXPERIMENTAL menu mode (disabled in cd3af70c).
+  // Listed only in the EXPERIMENTAL menu mode: the RF model is a first-order estimate, and its help says so.
   {
     configKey: 'LinkBudgetPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/link-budget/link-budget') : undefined,
     proClassName: 'LinkBudgetPlugin',
-    defaultConfig: { enabled: false, order: 94 },
+    defaultConfig: { enabled: true, order: 94 },
     isLoginRequired: true,
   },
   {
@@ -750,6 +750,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 233 },
   },
   {
+    configKey: 'CuriosityScene',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
+    proClassName: 'CuriosityScene',
+    defaultConfig: { enabled: true, order: 235 },
+  },
+  {
     configKey: 'DeepSpaceMissionsPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/deep-space-missions-menu/deep-space-missions-menu') : undefined,
     proClassName: 'DeepSpaceMissionsPlugin',
@@ -1050,6 +1056,18 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 510 },
   },
   {
+    configKey: 'SkyCardPlugin',
+    ossImport: () => import('./sky-card/sky-card'),
+    ossClassName: 'SkyCardPlugin',
+    defaultConfig: { enabled: true },
+  },
+  {
+    configKey: 'PhotoMode',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/photo-mode/photo-mode') : undefined,
+    proClassName: 'PhotoMode',
+    defaultConfig: { enabled: true, order: 451 },
+  },
+  {
     configKey: 'EarthPresetsPlugin',
     ossImport: () => import('./earth-presets/earth-presets'),
     ossClassName: 'EarthPresetsPlugin',
@@ -1103,7 +1121,7 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'FavoritesMenuPlugin',
     defaultConfig: { enabled: true },
   },
-  // Off: registered disabled from day one (df4cc8c5) but the reason was not recorded; needs a maintainer decision.
+  // Off: links the desktop app to the phone app. Turn it on when the phone beta starts.
   {
     configKey: 'CompanionLinkPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/companion-link/companion-link') : undefined,
@@ -1112,7 +1130,7 @@ export const pluginManifest: PluginDescriptor[] = [
     isLoginRequired: true,
   },
 
-  // Off: shipped enabled in b3031739, then deliberately disabled in 46a74dd4 without a recorded reason; needs a maintainer decision.
+  // Off: installs community plugins. Turn it on when there is a community plugin to install.
   {
     configKey: 'PluginManagerPlugin',
     ossImport: () => import('./plugin-manager/plugin-manager'),

@@ -43,6 +43,7 @@ import {
   Radians,
   RaeVec3,
   Satellite,
+  SatelliteRecord,
   Sgp4,
   SpaceObjectType,
   Sun,
@@ -58,6 +59,8 @@ import { setupTimeVariables } from './positionCruncher/calculations';
 import { resetPosition, resetVelocity } from './positionCruncher/satCache';
 import { isBufferAllocationFailure } from './shared/buffer-allocation';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
+
+export type { PositionCruncherIncomingMsg } from './constants';
 
 export interface CruncherSat {
   // Satellites
@@ -291,6 +294,47 @@ const handlePauseMsg_ = (m: PositionCruncherIncomingMsg): void => {
 /** Test hook: whether a propagation cycle is pending. */
 export const isPropagationScheduled = (): boolean => propagationTimer_ !== null;
 
+// Private to initial load. No prepared object is visible to propagation, edits or the UI
+// until the final catalog supplies an identical pair of element lines.
+const preparedTles_ = new Map<string, { tle2: string; satrec: SatelliteRecord }>();
+
+const prepareTles_ = ({ data }: PositionCruncherIncomingMsg): void => {
+  if (propagationRunning || !data.tle1s || data.tle1s.length !== data.tle2s?.length || Sgp4.isWasmBackendActive) {
+    return;
+  }
+  const { j } = setupTimeVariables(dynamicOffsetEpoch, staticOffset, propRate, false, []);
+
+  for (let i = 0; i < data.tle1s.length; i++) {
+    const tle1 = data.tle1s[i];
+    const tle2 = data.tle2s[i];
+
+    try {
+      const satrec = Sgp4.createSatrec(tle1, tle2);
+
+      // Long-period resonances integrate from epoch in 12-hour steps. SGP4 retains those
+      // steps and resets them on a rewind. The actual first frame still uses its own time.
+      if (satrec.irez && Number.isFinite(j)) {
+        Sgp4.propagate(satrec, (j - satrec.jdsatepoch) * 1440);
+      }
+      preparedTles_.set(tle1, { tle2, satrec });
+    } catch {
+      // A candidate may be rejected or replaced during the merge. OBJ_DATA remains authoritative.
+    }
+  }
+};
+
+const takeSatrec_ = (tle1: string, tle2: string): SatelliteRecord => {
+  const prepared = preparedTles_.get(tle1);
+
+  if (prepared?.tle2 === tle2) {
+    preparedTles_.delete(tle1); // Duplicate rows must never share mutable propagation state.
+
+    return prepared.satrec;
+  }
+
+  return Sgp4.createSatrec(tle1, tle2);
+};
+
 /**
  * Builds and pushes a single objCache entry from one incoming satData record.
  * Satellites (with tle1+tle2) get a satrec plus derived apogee/perigee; everything else
@@ -303,14 +347,14 @@ const buildCacheEntry_ = (obj: CruncherSat): void => {
   // Sensors, Missiles, and Markers don't have TLEs
   if (!tle1 || !tle2) {
     // Sensors Start Active; Markers and Missiles Start Inactive
-    obj.active = Boolean(obj.lat);
+    obj.active = typeof obj.lat === 'number';
     objCache.push({ ...obj, ...{ active: obj.active } });
 
     return;
   }
 
   // perform and store sat init calcs
-  const satrec = Sgp4.createSatrec(tle1, tle2);
+  const satrec = takeSatrec_(tle1, tle2);
   const meanMotion = (satrec.no * 60 * 24) / TAU; // convert rads/minute to rev/day
   const semiMajorAxis = (8681663.653 / meanMotion) ** (2 / 3);
   const apogee = <Kilometers>(semiMajorAxis * (1 + satrec.ecco) - RADIUS_OF_EARTH);
@@ -339,6 +383,7 @@ const handleObjDataMsg_ = (m: PositionCruncherIncomingMsg): void => {
     buildCacheEntry_(satData[i]);
   }
 
+  preparedTles_.clear();
   resetForCatalogSwap(len, m.data.fieldOfViewSetLength ?? 0, m.data.seqNum ?? catalogSeqNum);
 
   if (m.data.isLowPerf) {
@@ -521,6 +566,7 @@ const isCatalogScopedEdit_ = (typ: PosCruncherMsgType): boolean =>
 
 export const onmessageProcessing = (m: PositionCruncherIncomingMsg) => {
   if (isSgp4WasmBackendMsg(m.data)) {
+    preparedTles_.clear();
     handleSgp4WasmBackendMsg(m.data);
 
     return;
@@ -561,6 +607,7 @@ const MESSAGE_HANDLERS_ = new Map<number, (m: PositionCruncherIncomingMsg) => vo
   [PosCruncherMsgType.OFFSET, handleOffsetMsg_],
   [PosCruncherMsgType.PAUSE, handlePauseMsg_],
   [PosCruncherMsgType.OBJ_DATA, handleCatalogMsg_],
+  [PosCruncherMsgType.PREPARE_TLES, prepareTles_],
   [PosCruncherMsgType.SAT_EDIT, handleSatEditMsg_],
   [PosCruncherMsgType.SAT_EDIT_BATCH, handleSatEditBatchMsg_],
   [PosCruncherMsgType.NEW_MISSILE, handleNewMissileMsg_],
@@ -769,6 +816,7 @@ export const checkForNaN = (satPos: Float32Array, satVel: Float32Array): void =>
 };
 
 export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSiderealTime, gmstNext: number, isSunExclusion: boolean, cycleDtSec = 0) => {
+  const badObjectIds: number[] = [];
   // Recomputed lazily once per cycle; the previous per-satellite Sun.eci() calls
   // cost tens of milliseconds per cycle in sunlight view
   cycleSunEci_ = null;
@@ -794,11 +842,11 @@ export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSidereal
         }
         continue;
       }
-      isContinue = !updateSatellite(now, i, gmst, j, isSunExclusion);
+      isContinue = !updateSatellite(now, i, gmst, j, isSunExclusion, badObjectIds);
     } else if (objCache[i].ra) {
       updateStar(i, now, gmst);
       resetVelocity(satVel, i);
-    } else if (objCache[i].lat) {
+    } else if (typeof objCache[i].lat === 'number') {
       updateLandObject(i, gmst);
       resetVelocity(satVel, i);
     } else if (objCache[i].latList) {
@@ -818,6 +866,14 @@ export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSidereal
         break;
       }
     }
+  }
+
+  // A stale catalog can produce hundreds of reentries in the first tick. Send one
+  // notification before its position frame, preserving the single-id protocol.
+  if (badObjectIds.length === 1) {
+    postMessage({ badObjectId: badObjectIds[0], seqNum: catalogSeqNum });
+  } else if (badObjectIds.length > 1) {
+    postMessage({ badObjectIds, seqNum: catalogSeqNum });
   }
 };
 
@@ -1031,17 +1087,11 @@ const writeValidatedSatState_ = (i: number, m: number, pv: { position: TemeVec3;
 };
 
 /**
- * Marks a satellite as a reentry: deactivates it, zeroes its position/velocity, and notifies
- * the main thread so it stops being rendered.
+ * Deactivates a reentry and zeroes its position and velocity.
  */
 const markSatelliteAsBad_ = (i: number): void => {
   // This is probably a reentry and should be skipped from now on.
   objCache[i].active = false;
-
-  postMessage({
-    badObjectId: i,
-    seqNum: catalogSeqNum,
-  });
 
   satPos[i * 3] = 0;
   satPos[i * 3 + 1] = 0;
@@ -1110,7 +1160,7 @@ const updateSatelliteInViewSingle_ = (i: number, position: TemeVec3, gmst: Green
   }
 };
 
-export const updateSatellite = (now: Date, i: number, gmst: GreenwichMeanSiderealTime, j: number, isSunExclusion: boolean): boolean => {
+export const updateSatellite = (now: Date, i: number, gmst: GreenwichMeanSiderealTime, j: number, isSunExclusion: boolean, badObjectIds?: number[]): boolean => {
   const satelliteData = objCache[i] as unknown as Satellite; // This is checked in updateSatCache
 
   // Skip reentries
@@ -1126,6 +1176,11 @@ export const updateSatellite = (now: Date, i: number, gmst: GreenwichMeanSiderea
     }
   } catch {
     markSatelliteAsBad_(i);
+    if (badObjectIds) {
+      badObjectIds.push(i);
+    } else {
+      postMessage({ badObjectId: i, seqNum: catalogSeqNum });
+    }
 
     return false;
   }

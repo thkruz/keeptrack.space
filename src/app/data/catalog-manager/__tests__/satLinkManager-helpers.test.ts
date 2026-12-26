@@ -19,17 +19,17 @@ describe('SatLinkManager helpers', () => {
     vi.restoreAllMocks();
   });
 
-  it('registerLinkUser_ files a user under every constellation it links to (iridium shares the WGS list)', () => {
+  it('registerLinkUser_ files a user under every constellation it links to', () => {
     const m = make();
 
     m.registerLinkUser_({ linkAehf: true, linkWgs: true, linkIridium: true, linkGalileo: true, linkStarlink: true }, 'Radar');
     m.registerLinkUser_({}, 'Nothing');
 
     expect(m.aehfUsers).toEqual(['Radar']);
-    expect(m.wgsUsers).toEqual(['Radar', 'Radar']);
+    expect(m.wgsUsers).toEqual(['Radar']);
     expect(m.galileoUsers).toEqual(['Radar']);
     expect(m.starlinkUsers).toEqual(['Radar']);
-    expect(m.iridiumUsers).toEqual([]);
+    expect(m.iridiumUsers).toEqual(['Radar']);
   });
 
   it('onCruncher_ registers control sites by id and sensors by name', () => {
@@ -42,6 +42,18 @@ describe('SatLinkManager helpers', () => {
 
     expect(m.starlinkUsers).toEqual([7]);
     expect(m.aehfUsers).toEqual(['Sensor A']);
+  });
+
+  it('onCruncher_ files linkIridium-only control sites and sensors under Iridium, not WGS', () => {
+    const m = make();
+
+    vi.spyOn(m, 'idToSatnum_').mockImplementation(() => undefined);
+    catalogWith({ staticSet: [{ name: 'Sensor A', linkIridium: true }] });
+
+    m.onCruncher_([{ id: 7, linkIridium: true }]);
+
+    expect(m.iridiumUsers).toEqual([7, 'Sensor A']);
+    expect(m.wgsUsers).toEqual([]);
   });
 
   it('onCruncher_ registers nothing and does not throw for a null control site list and a null staticSet', () => {

@@ -122,9 +122,9 @@
   color: var(--colorPrimaryLighten2) !important;
 }
 
-#logo-edition {
+#logo-edition,
+#logo-since {
   position: absolute;
-  right: 0;
   bottom: -0.55em;
   font-family: 'nasalization', sans-serif;
   font-size: 3.4vh;
@@ -138,9 +138,25 @@
     0px 0px 14px rgb(0 0 0);
 }
 
+#logo-edition {
+  right: 0;
+}
+
+/* Above the logo: under it, long edition labels leave no room on phones */
+#logo-since {
+  bottom: auto;
+  top: -1.15em;
+  left: 0;
+  white-space: nowrap;
+}
+
 @media (max-width: 800px) {
-  #logo-edition {
+  #logo-edition,
+  #logo-since {
     font-size: 2.2vh;
+  }
+
+  #logo-edition {
     bottom: -0.35em;
   }
 }
@@ -188,6 +204,20 @@
   }
 }
 
+/* The start button takes the place of the progress text. The fixed height keeps the logo still when they swap. */
+#loader-text-row {
+  display: grid;
+  flex: none;
+  align-items: center;
+  justify-items: start;
+  height: 64px;
+  margin-top: 1rem;
+}
+
+#loader-text-row > * {
+  grid-area: 1 / 1;
+}
+
 #loader-text {
   display: block;
   line-height: 50px;
@@ -211,6 +241,136 @@
   text-shadow:
     0px 0px 8px rgb(0 0 0),
     0px 0px 8px rgb(0 0 0);
+}
+
+/*
+ * First screen: the Kruczek Labs logo, its three engines and the legal text on black, then the picture. The app loads behind it, so it adds no wait,
+ * and it ignores the pointer, so a start button that is ready early still works.
+ */
+#loading-engines {
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 7.5vh, 76px);
+  padding: 0 6%;
+  background: #000000;
+  pointer-events: none;
+  animation: loading-engines-out 0.6s ease-in 1.8s forwards;
+}
+
+@keyframes loading-engines-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+#loading-engines svg {
+  display: block;
+}
+
+/* One line, KRUCZEK beside LABS: the widths keep both words the same height */
+#loading-engines-lab {
+  display: flex;
+  justify-content: space-between;
+  width: min(88vw, 125vh, 900px);
+}
+
+#loading-engines-lab svg:first-child {
+  width: 62.47%;
+}
+
+#loading-engines-lab svg:last-child {
+  width: 33.38%;
+}
+
+/* One third of the row for each engine */
+#loading-engines-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  justify-items: center;
+  width: min(100%, 1050px);
+}
+
+#loading-engines-row svg {
+  height: min(19vh, 24vw, 180px);
+  max-width: 86%;
+}
+
+#loading-engines-legal {
+  max-width: 1000px;
+  font-size: clamp(10px, 1.5vh, 15px);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--kt-gray-200, #e0e0e0);
+}
+
+/* Lines of about equal length, so no statement ends with one or two words alone */
+.legal-line {
+  display: block;
+  text-wrap: balance;
+}
+
+.legal-line:lang(ja) {
+  word-break: auto-phrase;
+}
+
+/* Phones held upright: LABS goes under KRUCZEK at the same width, and the legal statements get space between them */
+@media (orientation: portrait) {
+  #loading-engines-lab {
+    flex-direction: column;
+    gap: 1.2vw;
+    width: min(78vw, 72vh, 620px);
+  }
+
+  #loading-engines-lab svg:first-child,
+  #loading-engines-lab svg:last-child {
+    width: 100%;
+  }
+
+  #loading-engines-legal {
+    font-size: clamp(11px, 1.4vh, 15px);
+    line-height: 1.35;
+  }
+
+  #loading-engines-legal .legal-line + .legal-line {
+    margin-top: 0.7em;
+  }
+
+  #copyright-notice {
+    box-sizing: border-box;
+    padding: 0 6%;
+  }
+
+  #copyright-notice .legal-line + .legal-line {
+    margin-top: 0.35em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loading-engines {
+    animation-duration: 0.01s;
+  }
+}
+
+/* Phones held sideways: keep a two-line hint clear of the logo */
+@media (max-height: 450px) {
+  /* The public version's longer notice runs on as one paragraph here, to stay below the start button */
+  #copyright-notice:has(.legal-line:nth-child(4)) .legal-line {
+    display: inline;
+  }
+
+  #loading-hint {
+    top: 36px;
+    font-size: 1em;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
 }
 
 /*
@@ -279,5 +439,19 @@
   100% {
     box-shadow: 0 0 0 0 rgba(186, 22, 12, 0.7);
     transform: translateX(-50%) scale(1);
+  }
+}
+
+/* Phones held sideways: a smaller gap and start button, so the button stays above the copyright notice */
+@media (max-height: 450px) {
+  #loader-text-row {
+    height: 40px;
+  }
+
+  #start-app-btn {
+    height: 40px;
+    padding: 0 24px;
+    font-size: 1.2rem;
+    line-height: 40px;
   }
 }

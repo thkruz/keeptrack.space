@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolve } from 'node:path';
 import { classifyDeclarations, computeDeclarationClosure, emitFacadeDeclarations, type DeclarationClosure } from '../lib/api-declarations';
+import { inject } from 'vitest';
 import { REPO_ROOT } from '../lib/paths';
 
 /**
@@ -58,7 +59,7 @@ describe('public declaration closure', () => {
   let closure: DeclarationClosure;
 
   beforeAll(() => {
-    expect(emitFacadeDeclarations().diagnostics).toEqual([]);
+    expect((inject('facade') ?? emitFacadeDeclarations()).diagnostics).toEqual([]);
     closure = computeDeclarationClosure();
   }, 170_000);
 

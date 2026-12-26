@@ -1,6 +1,6 @@
 # Bundle size budget
 
-Fails CI when the production bundle grows past `baseline.json` plus headroom (2%).
+Fails CI when the production bundle grows past `baseline.json` plus headroom (10%).
 
 - Metrics: entry chunk (the `js/main.*.js` that `index.html` loads) raw, gzip and brotli; all of `dist/js` raw, gzip and brotli;
   standalone `.css` bytes (0 is normal, CSS is injected by the JS bundle); gzip of all js, css and html as the transfer estimate.

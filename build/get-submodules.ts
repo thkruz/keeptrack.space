@@ -56,7 +56,10 @@ function ensureSubmodules() {
   const subs = listSubmodules();
   const optionalNames = new Set(['src/plugins-pro']); // mark expected-to-fail here
 
-  const required = subs.filter((s) => !optionalNames.has(s.name));
+  // Only plugins-pro imports KLGS, so an OSS checkout does not fetch it.
+  const proOnlyNames = new Set(isSubmoduleRegistered('src/plugins-pro') ? [] : ['vendor/klgs']);
+
+  const required = subs.filter((s) => !optionalNames.has(s.name) && !proOnlyNames.has(s.name));
   const optional = subs.filter((s) => optionalNames.has(s.name));
 
   if (required.length === 0 && optional.length === 0) {

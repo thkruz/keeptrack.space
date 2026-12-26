@@ -42,7 +42,8 @@ works across the boundary). Ship your own icon: copy the PNG into your plugin an
 ## First-party boundary (enforced)
 
 Built-in plugins (`src/plugins`, and Pro `src/plugins-pro`) follow the same import rule as external ones: only
-`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder.
+`@keeptrack/plugin-api` (and its subpaths), `ootk`, `vitest` in tests, and the plugin's own folder. Pro plugins may also import `@klgs/passes/*`, the ground
+segment logic in the `vendor/klgs` submodule; OSS plugins may not, because OSS checkouts do not fetch it.
 `@keeptrack/plugin-api/internal` is not part of the plugin contract. It is a release gate, not a guideline:
 
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
@@ -115,6 +116,9 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 (+ `ISettingToggleControl`, `ISettingNumberControl`, `ISettingSelectControl`, `ISettingButtonControl`).
 
 **Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
+A click on a star, planet, moon or far spacecraft emits `skyObjectClicked` with a `SkyObject` (`SkyStar`, `SkyBody` or
+`SkySpacecraft`) and leaves the camera where it is; a click on nothing emits `emptySkyClicked` with an `EmptySkyClick`.
+Both since 2.3.0.
 
 **Boot state:** `isAppInitialized()`, `isAppReady()`.
 
@@ -415,7 +419,7 @@ internal (`test/type-tests/plugin-api/dots-orbit-services.ts` checks both).
 
 First-party plugins that install engine hooks (atmosphere, clouds, high-quality surface, graphics quality and the
 satellite swath) use the graphics commands in `@keeptrack/plugin-api/internal` (`setEarthAtmosphere`,
-`setEarthCloudLayerHook`, `setSceneryTargetHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
+`setEarthCloudLayerHook`, `setSceneryTargetHook`, `setSkyBackgroundHook`, `setStreamedMapHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
 `reinitSkybox`, the texture checks and the swath commands). They tolerate a missing scene:
 setters return `false`, queries return neutral values and actions do nothing. They are not part of the public
 contract.
@@ -601,6 +605,7 @@ Still deprecated and kept in v14. Each has live callers or saved data that still
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
+- `settingsManager.hqOceanGlint`: use `oceanQuality` (`'off'`, `'low'` or `'high'`). The old value is ignored.
 - `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.

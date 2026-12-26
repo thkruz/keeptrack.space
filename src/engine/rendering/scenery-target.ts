@@ -13,9 +13,14 @@
  *     depth-test against the Earth and Moon as they do without the target;
  *   - a bloom chain (bright pass above `bloomThreshold` in linear light, five-level 13-tap
  *     downsample, tent upsample) whose result the hook receives as `bloom`;
+ *   - the optional steps in scenery-passes.ts (temporal antialiasing, depth of field, automatic exposure);
  *   - allocation, resize, context loss and the fallback to the plain frame when the float
  *     formats are not available or a framebuffer is incomplete.
  */
+
+import { DepthManager } from './depth-manager';
+import { ExposurePass, FocusPass, type PassTools, type SceneryExposureSettings, type SceneryFocusSettings, type SceneryTemporalSettings, TemporalPass } from './scenery-passes';
+import { halton, modelFarKm, reproject, type SceneryFrame } from './scenery-reprojection';
 
 /** Number of levels in the bloom pyramid. Level 0 is half the drawing-buffer size. */
 export const SCENERY_BLOOM_LEVELS = 5;
@@ -31,10 +36,18 @@ export interface SceneryTargetSettings {
   gamma: number;
   /** Multiplier for the Sun disc (encoded value) in the godrays composite. 1 leaves it alone. */
   sunBoost: number;
+  /** Average jittered frames, and optionally draw the scenery smaller than the canvas. */
+  temporal?: SceneryTemporalSettings | null;
+  /** Follow the brightness of the picture. */
+  exposure?: SceneryExposureSettings | null;
+  /** Fixed correction in stops, on top of the automatic one. */
+  exposureBias?: number;
+  /** Depth of field. */
+  focus?: SceneryFocusSettings | null;
 }
 
 export interface SceneryResolveContext {
-  /** Drawing-buffer size of the target. */
+  /** Drawing-buffer size of the canvas. */
   width: number;
   height: number;
 }
@@ -46,7 +59,9 @@ export interface SceneryResolveContext {
  *   vec3 sceneryResolve(vec3 sceneEncoded, vec3 bloomLinear, vec2 fragCoord)
  *
  * returning the final display-encoded colour. The engine wraps it in a `main` that fetches the
- * scene colour and depth, samples the bloom, and writes `gl_FragDepth`.
+ * scene colour (with the exposure applied) and depth, samples the bloom, and writes `gl_FragDepth`.
+ * The bloom picture is also there as `uBloomTex` (linear light, exposure applied, read it with
+ * textureLod) when `uBloomEnabled` is above 0.5.
  */
 export interface SceneryTargetHook {
   /** True when the target should be used this frame. */
@@ -62,14 +77,18 @@ export interface SceneryTargetHook {
 export type SceneryTargetStatus = 'idle' | 'active' | 'unsupported' | 'incomplete' | 'error';
 
 export interface SceneryAttachmentPlan {
+  /** Size the scenery is drawn at. */
   width: number;
   height: number;
+  /** Size of the canvas, which the finished picture and the bloom follow. */
+  outputWidth: number;
+  outputHeight: number;
   /** Size of each bloom level, level 0 first. */
   bloom: Array<{ width: number; height: number }>;
 }
 
 /** Sizes of every attachment for a drawing buffer, or null for an empty (zero-size) buffer. */
-export const planSceneryAttachments = (width: number, height: number, levels = SCENERY_BLOOM_LEVELS): SceneryAttachmentPlan | null => {
+export const planSceneryAttachments = (width: number, height: number, levels = SCENERY_BLOOM_LEVELS, renderScale = 1): SceneryAttachmentPlan | null => {
   const w = Math.floor(width);
   const h = Math.floor(height);
 
@@ -87,11 +106,12 @@ export const planSceneryAttachments = (width: number, height: number, levels = S
     bloom.push({ width: bw, height: bh });
   }
 
-  return { width: w, height: h, bloom };
+  return { width: Math.max(1, Math.round(w * renderScale)), height: Math.max(1, Math.round(h * renderScale)), outputWidth: w, outputHeight: h, bloom };
 };
 
 /** True when two plans need the same allocations. */
-export const isSamePlan = (a: SceneryAttachmentPlan | null, b: SceneryAttachmentPlan | null): boolean => !!a && !!b && a.width === b.width && a.height === b.height;
+export const isSamePlan = (a: SceneryAttachmentPlan | null, b: SceneryAttachmentPlan | null): boolean =>
+  !!a && !!b && a.width === b.width && a.height === b.height && a.outputWidth === b.outputWidth && a.outputHeight === b.outputHeight;
 
 /** Name of the extension that makes RGBA16F renderable, or null when the context has neither. */
 export const findFloatColorExtension = (gl: Pick<WebGL2RenderingContext, 'getExtension'>): 'EXT_color_buffer_float' | 'EXT_color_buffer_half_float' | null => {
@@ -114,25 +134,34 @@ void main() {
 
 const DOWN_FRAG = `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uSrc;
+uniform sampler2D uExposureTex;
 uniform vec2 uSrcTexel;
 uniform vec2 uDstSize;
 uniform float uIsFirst;
 uniform float uThreshold;
 uniform float uGamma;
+uniform float uGain;
 out vec4 fragColor;
+
+float gain = 1.0;
 
 vec3 fetchTap(vec2 uv) {
   vec3 c = texture(uSrc, uv).rgb;
   if (uIsFirst > 0.5) {
-    // Bright pass: only light above the threshold in linear terms reaches the bloom.
-    c = max(pow(max(c, vec3(0.0)), vec3(uGamma)) - vec3(uThreshold), vec3(0.0));
+    // Bright pass: only light above the threshold in linear terms reaches the bloom. The color is scaled as a whole:
+    // a threshold per channel would strip the weaker ones and an orange light would glow red.
+    c = pow(max(c, vec3(0.0)), vec3(uGamma)) * gain;
+    float peak = max(c.r, max(c.g, c.b));
+    c *= max(peak - uThreshold, 0.0) / max(peak, 1e-6);
     c = min(c, vec3(64.0));
   }
   return c;
 }
 
 void main() {
+  gain = uGain * exp2(texelFetch(uExposureTex, ivec2(0), 0).r);
   vec2 uv = gl_FragCoord.xy / uDstSize;
   vec2 t = uSrcTexel;
   vec3 a = fetchTap(uv + t * vec2(-2.0, 2.0));
@@ -187,6 +216,12 @@ uniform sampler2D uDepthTex;
 uniform sampler2D uBloomTex;
 uniform vec2 uResolution;
 uniform float uBloomEnabled;
+uniform sampler2D uExposureTex;
+uniform float uGain;
+uniform float uGamma;
+uniform float uSharpen;
+uniform vec4 uDepthMap;
+uniform float uModelDepth;
 out vec4 fragColor;
 
 ${resolveSource}
@@ -194,11 +229,32 @@ ${resolveSource}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 scene = texelFetch(uSceneTex, p, 0).rgb;
+  if (uSharpen > 0.0) {
+    // Give back the edge contrast the averaging costs, never past the brightest or darkest neighbor.
+    ivec2 last = ivec2(uResolution) - 1;
+    vec3 a = texelFetch(uSceneTex, min(p + ivec2(1, 0), last), 0).rgb;
+    vec3 b = texelFetch(uSceneTex, max(p - ivec2(1, 0), ivec2(0)), 0).rgb;
+    vec3 c = texelFetch(uSceneTex, min(p + ivec2(0, 1), last), 0).rgb;
+    vec3 d = texelFetch(uSceneTex, max(p - ivec2(0, 1), ivec2(0)), 0).rgb;
+    vec3 lo = min(scene, min(min(a, b), min(c, d)));
+    vec3 hi = max(scene, max(max(a, b), max(c, d)));
+    scene = clamp(scene + (scene - 0.25 * (a + b + c + d)) * uSharpen, lo, hi);
+  }
+  scene *= pow(uGain * exp2(texelFetch(uExposureTex, ivec2(0), 0).r), 1.0 / uGamma);
   vec3 bloom = uBloomEnabled > 0.5 ? texture(uBloomTex, gl_FragCoord.xy / uResolution).rgb : vec3(0.0);
   fragColor = vec4(sceneryResolve(scene, bloom, gl_FragCoord.xy), 1.0);
-  gl_FragDepth = texelFetch(uDepthTex, p, 0).r;
+  float depth = texelFetch(uDepthTex, clamp(ivec2(gl_FragCoord.xy * uDepthMap.xy + uDepthMap.zw), ivec2(0), textureSize(uDepthTex, 0) - 1), 0).r;
+  // The model's depth moves with the jitter; whoever drew it into the target draws its depth again, held still.
+  gl_FragDepth = depth < uModelDepth ? 1.0 : depth;
 }
 `;
+
+/** What the bloom and the resolve read. */
+interface Picture {
+  color: WebGLTexture;
+  /** 1x1: the automatic correction in stops. */
+  exposure: WebGLTexture;
+}
 
 interface BloomLevel {
   width: number;
@@ -214,6 +270,11 @@ interface Resources {
   framebuffer: WebGLFramebuffer;
   bloom: BloomLevel[];
 }
+
+/** Sub-pixel offsets before the sequence repeats, at full size. A smaller picture needs more to cover each pixel. */
+const JITTER_COUNT = 16;
+/** Edge contrast given back after averaging. */
+const TEMPORAL_SHARPEN = 0.35;
 
 interface ProgramInfo {
   program: WebGLProgram;
@@ -233,11 +294,32 @@ export class SceneryTarget {
   private resolve_: (ProgramInfo & { source: string }) | null = null;
   /** Set by the canvas `webglcontextrestored` event: every object held above belongs to the lost context. */
   private isContextRestored_ = false;
+  private readonly tools_: PassTools;
+  private readonly temporal_: TemporalPass;
+  private readonly exposure_: ExposurePass;
+  private readonly focus_: FocusPass;
+  /** Settings of the frame between begin() and resolve(). */
+  private settings_: SceneryTargetSettings | null = null;
+  private frame_: SceneryFrame | null = null;
+  private previousFrame_: SceneryFrame | null = null;
+  private jitterIndex_ = 0;
+  private jitterPixels_: [number, number] = [0, 0];
+  private canvasViewport_: Int32Array | null = null;
+  /** Holds 0: the exposure correction while automatic exposure is off. */
+  private noExposure_: WebGLTexture | null = null;
   private readonly onContextRestored_ = (): void => {
     this.isContextRestored_ = true;
   };
 
   constructor(private readonly gl_: WebGL2RenderingContext) {
+    this.tools_ = {
+      gl: gl_,
+      compile: (fragment, names) => this.compile_(fragment, names),
+      makeTexture: (width, height, format) => this.makeTexture_(width, height, format),
+    };
+    this.temporal_ = new TemporalPass(this.tools_);
+    this.exposure_ = new ExposurePass(this.tools_);
+    this.focus_ = new FocusPass(this.tools_);
     // The event replaces a per-frame isTexture/isProgram probe (each a synchronous GPU round trip).
     const canvas = gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
 
@@ -251,6 +333,18 @@ export class SceneryTarget {
 
   get plan(): SceneryAttachmentPlan | null {
     return this.res_?.plan ?? null;
+  }
+
+  /** Offset (NDC) to draw this frame's scenery with, or null while frames are not averaged. */
+  get jitter(): [number, number] | null {
+    const plan = this.res_?.plan;
+
+    return plan && this.settings_?.temporal ? [(2 * this.jitterPixels_[0]) / plan.width, (2 * this.jitterPixels_[1]) / plan.height] : null;
+  }
+
+  /** What the frame shows, for the passes that need depth or motion. Call between begin() and resolve(). */
+  setFrame(frame: SceneryFrame): void {
+    this.frame_ = frame;
   }
 
   /** False once the target gave up (no float format, incomplete framebuffer, shader failure). */
@@ -270,19 +364,21 @@ export class SceneryTarget {
    * Bind the target and clear it. Returns false (and leaves the default framebuffer bound) when the
    * target cannot be used this frame; the caller then renders the frame the plain way.
    */
-  begin(hook: SceneryTargetHook, clearColor: ArrayLike<number>): boolean {
+  begin(hook: SceneryTargetHook, clearColor: ArrayLike<number>, isSingleFrame = false): boolean {
     const gl = this.gl_;
 
     if (this.failed_ || gl.isContextLost()) {
       return false;
     }
 
-    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight);
+    this.dropObjectsIfContextRestored_();
+    // A capture measures one frame: nothing in it may depend on the frames before.
+    const settings = this.usableSettings_(isSingleFrame ? { ...hook.getSettings(), temporal: null, exposure: null } : hook.getSettings());
+    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight, SCENERY_BLOOM_LEVELS, settings.temporal?.renderScale);
 
     if (!plan) {
       return false;
     }
-    this.dropObjectsIfContextRestored_();
     if (!this.ensureAllocated_(plan)) {
       return false;
     }
@@ -295,6 +391,15 @@ export class SceneryTarget {
     }
 
     const res = this.res_ as Resources;
+
+    this.settings_ = settings;
+    this.frame_ = null;
+    this.advanceJitter_(plan);
+    this.canvasViewport_ = null;
+    if (plan.width !== plan.outputWidth || plan.height !== plan.outputHeight) {
+      this.canvasViewport_ = gl.getParameter(gl.VIEWPORT) as Int32Array | null;
+      gl.viewport(0, 0, plan.width, plan.height);
+    }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, res.framebuffer);
     gl.colorMask(true, true, true, true);
@@ -313,7 +418,7 @@ export class SceneryTarget {
     if (!this.res_ || gl.isContextLost()) {
       return;
     }
-    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight);
+    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight, SCENERY_BLOOM_LEVELS, this.settings_?.temporal?.renderScale);
 
     if (!plan) {
       this.release_();
@@ -345,7 +450,7 @@ export class SceneryTarget {
     }
 
     try {
-      const settings = hook.getSettings();
+      const settings = this.settings_ ?? this.usableSettings_(hook.getSettings());
       const info = this.ensureResolveProgram_(hook);
 
       if (!info || !this.ensureBloomPrograms_()) {
@@ -362,20 +467,84 @@ export class SceneryTarget {
       gl.bindVertexArray(this.vao_);
 
       const isBloom = settings.bloomIntensity > 0 && res.bloom.length > 0;
+      const picture = this.runPasses_(res, settings);
 
       if (isBloom) {
-        this.runBloom_(res, settings);
+        this.runBloom_(res, settings, picture);
       }
 
-      this.drawResolve_(info, res, hook, isBloom);
+      this.drawResolve_(info, res, hook, isBloom, settings, picture);
     } finally {
       this.restoreState_(saved);
     }
   }
 
+  /** Leaves out what this device cannot compile; the rest of the picture does not depend on it. */
+  private usableSettings_(settings: SceneryTargetSettings): SceneryTargetSettings {
+    return {
+      ...settings,
+      temporal: settings.temporal && this.temporal_.prepare() ? settings.temporal : null,
+      exposure: settings.exposure && this.exposure_.prepare() ? settings.exposure : null,
+      focus: settings.focus && this.focus_.prepare() ? settings.focus : null,
+    };
+  }
+
+  private advanceJitter_(plan: SceneryAttachmentPlan): void {
+    const count = Math.round(JITTER_COUNT * (plan.outputWidth / plan.width) ** 2);
+
+    this.jitterIndex_ = (this.jitterIndex_ + 1) % count;
+    this.jitterPixels_ = [halton(this.jitterIndex_ + 1, 2) - 0.5, halton(this.jitterIndex_ + 1, 3) - 0.5];
+  }
+
+  /** The picture the bloom and the resolve read, at canvas size, and the exposure to show it with. */
+  private runPasses_(res: Resources, settings: SceneryTargetSettings): Picture {
+    const { plan } = res;
+    const output = { width: plan.outputWidth, height: plan.outputHeight };
+    const logDepthFC = DepthManager.getConfig().logDepthBufFC;
+    let { color } = res;
+
+    if (settings.temporal) {
+      const [now, before] = [this.frame_, this.previousFrame_];
+      const isSameScene = now && before && now.model?.key === before.model?.key;
+
+      color = this.temporal_.run({ ...res, width: plan.width, height: plan.height }, output, this.jitterPixels_, logDepthFC, isSameScene ? reproject(now, before) : null);
+    } else {
+      this.temporal_.release();
+    }
+    this.previousFrame_ = this.frame_;
+
+    if (settings.focus) {
+      color = this.focus_.run(color, { texture: res.depth, width: plan.width, height: plan.height }, output, settings.gamma, logDepthFC, settings.focus, this.frame_);
+    } else {
+      this.focus_.release();
+    }
+
+    if (settings.exposure) {
+      return { color, exposure: this.exposure_.run(color, output.width, output.height, settings.gamma, settings.exposure, performance.now()) };
+    }
+    this.exposure_.release();
+
+    return { color, exposure: this.ensureNoExposure_() };
+  }
+
+  private ensureNoExposure_(): WebGLTexture {
+    if (!this.noExposure_) {
+      const { gl_: gl } = this;
+
+      // New texture storage is zero, which is the correction we want.
+      this.noExposure_ = this.makeTexture_(1, 1, gl.RGBA16F);
+    }
+
+    return this.noExposure_;
+  }
+
   dispose(): void {
     (this.gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
     this.release_();
+    if (this.noExposure_) {
+      this.gl_.deleteTexture(this.noExposure_);
+      this.noExposure_ = null;
+    }
     for (const info of [this.down_, this.up_, this.resolve_]) {
       if (info) {
         this.gl_.deleteProgram(info.program);
@@ -390,7 +559,7 @@ export class SceneryTarget {
     }
   }
 
-  private runBloom_(res: Resources, settings: SceneryTargetSettings): void {
+  private runBloom_(res: Resources, settings: SceneryTargetSettings, picture: Picture): void {
     const gl = this.gl_;
     const down = this.down_ as ProgramInfo;
     const up = this.up_ as ProgramInfo;
@@ -399,13 +568,17 @@ export class SceneryTarget {
     gl.uniform1i(down.uniforms.uSrc, 0);
     gl.uniform1f(down.uniforms.uThreshold, settings.bloomThreshold);
     gl.uniform1f(down.uniforms.uGamma, settings.gamma);
+    gl.uniform1f(down.uniforms.uGain, 2 ** (settings.exposureBias ?? 0));
+    gl.uniform1i(down.uniforms.uExposureTex, 1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, picture.exposure);
     gl.activeTexture(gl.TEXTURE0);
 
     for (let i = 0; i < res.bloom.length; i++) {
       const level = res.bloom[i];
-      const srcTex = i === 0 ? res.color : res.bloom[i - 1].texture;
-      const srcW = i === 0 ? res.plan.width : res.bloom[i - 1].width;
-      const srcH = i === 0 ? res.plan.height : res.bloom[i - 1].height;
+      const srcTex = i === 0 ? picture.color : res.bloom[i - 1].texture;
+      const srcW = i === 0 ? res.plan.outputWidth : res.bloom[i - 1].width;
+      const srcH = i === 0 ? res.plan.outputHeight : res.bloom[i - 1].height;
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, level.framebuffer);
       gl.viewport(0, 0, level.width, level.height);
@@ -447,6 +620,10 @@ export class SceneryTarget {
       this.up_ = null;
       this.resolve_ = null;
       this.vao_ = null;
+      this.noExposure_ = null;
+      this.temporal_.forget();
+      this.exposure_.forget();
+      this.focus_.forget();
     }
   }
 
@@ -454,33 +631,44 @@ export class SceneryTarget {
     return isSamePlan(this.res_?.plan ?? null, plan) || this.allocate_(plan);
   }
 
-  private drawResolve_(info: ProgramInfo, res: Resources, hook: SceneryTargetHook, isBloom: boolean): void {
+  private drawResolve_(info: ProgramInfo, res: Resources, hook: SceneryTargetHook, isBloom: boolean, settings: SceneryTargetSettings, picture: Picture): void {
+    const { plan } = res;
     const gl = this.gl_;
 
     // Resolve to the canvas over the whole drawing buffer: fragment coordinates index the target 1:1.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, res.plan.width, res.plan.height);
+    gl.viewport(0, 0, plan.outputWidth, plan.outputHeight);
     gl.useProgram(info.program);
 
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, res.color);
+    gl.bindTexture(gl.TEXTURE_2D, picture.color);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, res.depth);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, isBloom ? res.bloom[0].texture : null);
     gl.uniform1i(info.uniforms.uSceneTex, 0);
     gl.uniform1i(info.uniforms.uDepthTex, 1);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, picture.exposure);
     gl.uniform1i(info.uniforms.uBloomTex, 2);
-    gl.uniform2f(info.uniforms.uResolution, res.plan.width, res.plan.height);
+    gl.uniform1i(info.uniforms.uExposureTex, 3);
+    gl.uniform1f(info.uniforms.uGain, 2 ** (settings.exposureBias ?? 0));
+    gl.uniform1f(info.uniforms.uGamma, settings.gamma);
+    gl.uniform1f(info.uniforms.uSharpen, settings.temporal ? TEMPORAL_SHARPEN : 0);
+    const jitter = settings.temporal ? this.jitterPixels_ : [0, 0];
+
+    gl.uniform4f(info.uniforms.uDepthMap, plan.width / plan.outputWidth, plan.height / plan.outputHeight, jitter[0], jitter[1]);
+    gl.uniform1f(info.uniforms.uModelDepth, this.frame_?.model ? DepthManager.encodeDepth(modelFarKm(this.frame_)) : 0);
+    gl.uniform2f(info.uniforms.uResolution, plan.outputWidth, plan.outputHeight);
     gl.uniform1f(info.uniforms.uBloomEnabled, isBloom ? 1 : 0);
-    hook.bind(gl, info.uniforms, { width: res.plan.width, height: res.plan.height });
+    hook.bind(gl, info.uniforms, { width: plan.outputWidth, height: plan.outputHeight });
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    for (const unit of [2, 1, 0]) {
+    for (const unit of [3, 2, 1, 0]) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
@@ -498,7 +686,7 @@ export class SceneryTarget {
     const gl = this.gl_;
 
     // Context loss between begin and resolve can invalidate the viewport before the canvas event.
-    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array | null;
+    const viewport = this.canvasViewport_ ?? (gl.getParameter(gl.VIEWPORT) as Int32Array | null);
 
     if (!viewport) {
       return null;
@@ -544,10 +732,14 @@ export class SceneryTarget {
     const gl = this.gl_;
     const res = this.res_;
 
+    this.previousFrame_ = null;
     if (!res) {
       return;
     }
     try {
+      this.temporal_.release();
+      this.exposure_.release();
+      this.focus_.release();
       gl.deleteFramebuffer(res.framebuffer);
       gl.deleteTexture(res.color);
       gl.deleteTexture(res.depth);
@@ -687,7 +879,7 @@ export class SceneryTarget {
     if (!this.vao_) {
       this.vao_ = this.gl_.createVertexArray();
     }
-    this.down_ ??= this.compile_(DOWN_FRAG, ['uSrc', 'uSrcTexel', 'uDstSize', 'uIsFirst', 'uThreshold', 'uGamma']);
+    this.down_ ??= this.compile_(DOWN_FRAG, ['uSrc', 'uSrcTexel', 'uDstSize', 'uIsFirst', 'uThreshold', 'uGamma', 'uGain', 'uExposureTex']);
     this.up_ ??= this.compile_(UP_FRAG, ['uSrc', 'uSrcTexel', 'uDstSize', 'uRadius']);
 
     return !!this.down_ && !!this.up_;
@@ -702,7 +894,20 @@ export class SceneryTarget {
       this.gl_.deleteProgram(this.resolve_.program);
       this.resolve_ = null;
     }
-    const info = this.compile_(buildResolveFragment(hook.resolveSource), ['uSceneTex', 'uDepthTex', 'uBloomTex', 'uResolution', 'uBloomEnabled', ...hook.uniformNames]);
+    const info = this.compile_(buildResolveFragment(hook.resolveSource), [
+      'uSceneTex',
+      'uDepthTex',
+      'uBloomTex',
+      'uResolution',
+      'uBloomEnabled',
+      'uExposureTex',
+      'uGain',
+      'uGamma',
+      'uSharpen',
+      'uDepthMap',
+      'uModelDepth',
+      ...hook.uniformNames,
+    ]);
 
     if (!info) {
       return null;

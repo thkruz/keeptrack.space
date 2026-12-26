@@ -67,6 +67,10 @@ export class Jupiter extends CelestialBody {
     return Jupiter.EQUATORIAL_RADIUS_KM;
   }
 
+  protected get surfaceFinish_() {
+    return 'jupiter' as const;
+  }
+
   /** Rolls off the white zones so automatic exposure does not burn out their cloud detail. */
   protected get surfaceGlsl_(): string {
     return `

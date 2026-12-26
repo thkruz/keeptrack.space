@@ -495,6 +495,12 @@ export class WebGpuGlContext {
     this.isResolveNeeded_ = false;
   }
 
+  /** The same for a framebuffer of ours that the other renderer draws into. */
+  shareFramebuffer(framebuffer: WebGLFramebuffer): void {
+    this.settleClears_(framebuffer as unknown as GlFramebuffer);
+    this.flush();
+  }
+
   private describeTarget_(target: GlFramebuffer): PassTarget | null {
     if (target === this.canvasTarget_) {
       this.ensureCanvasTarget_();

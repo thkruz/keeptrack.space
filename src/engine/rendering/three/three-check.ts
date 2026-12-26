@@ -8,6 +8,7 @@ import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { mat4 } from 'gl-matrix';
 import { ivec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import type { EngineTarget } from './engine-targets';
 import { depthTexture, EngineTextures } from './model-textures';
 import type { ThreeHost } from './three-host';
 
@@ -106,6 +107,16 @@ in vec3 a_position;
 uniform mat4 u_projection;
 void main(void) { gl_Position = u_projection * vec4(a_position, 1.0); }`;
 
+const COPY_VERTEX = `#version 300 es
+void main(void) { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`;
+
+const COPY_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D u_picture;
+uniform vec2 u_corner;
+out vec4 fragColor;
+void main(void) { fragColor = vec4(texelFetch(u_picture, ivec2(gl_FragCoord.xy - u_corner), 0).rgb, 1.0); }`;
+
 const fragment = (): string => `#version 300 es
 precision highp float;
 uniform vec3 u_color;
@@ -181,7 +192,76 @@ const compare = (name: string, expected: Rgb, pixels: Uint8Array, offset: number
   return { name, expected: wanted, actual, isOk: wanted.every((v, i) => Math.abs(v - actual[i]) <= 1) };
 };
 
-const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthographic: boolean): Promise<CheckRow[]> => {
+const createEngineTarget = (gl: WebGL2RenderingContext, width: number, height: number): EngineTarget => {
+  const make = (internalFormat: number, format: number, type: number): WebGLTexture => {
+    const texture = gl.createTexture()!;
+
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    return texture;
+  };
+
+  gl.getExtension('EXT_color_buffer_float');
+  const color = make(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+  const depth = make(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+  const framebuffer = gl.createFramebuffer()!;
+
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+
+  return { framebuffer, color, depth, width, height };
+};
+
+const deleteEngineTarget = (gl: WebGL2RenderingContext, { framebuffer, color, depth }: EngineTarget): void => {
+  gl.deleteFramebuffer(framebuffer);
+  gl.deleteTexture(color);
+  gl.deleteTexture(depth);
+};
+
+/** Copies the target to the pane, so that both backends are read the same way. */
+const copyToPane = (gl: WebGL2RenderingContext, target: EngineTarget): void => {
+  const program = gl.createProgram()!;
+  const vao = gl.createVertexArray();
+
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, COPY_VERTEX],
+    [gl.FRAGMENT_SHADER, COPY_FRAGMENT],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(program);
+  gl.bindVertexArray(vao);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, target.color);
+  gl.uniform1i(gl.getUniformLocation(program, 'u_picture'), 0);
+  gl.uniform2f(gl.getUniformLocation(program, 'u_corner'), PANE.x, PANE.y);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindVertexArray(null);
+  gl.enable(gl.DEPTH_TEST);
+  gl.deleteVertexArray(vao);
+  gl.deleteProgram(program);
+};
+
+type CheckedView = 'perspective' | 'flat' | 'engine target';
+
+const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: CheckedView): Promise<CheckRow[]> => {
+  const isOrthographic = kind === 'flat';
   const projection = mat4.create();
   const spread = (distance: number) => (isOrthographic ? 1000 : distance);
   const { near, far, logDepthBufFC } = DepthManager.getConfig();
@@ -192,6 +272,7 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthogra
     mat4.perspective(projection, Math.PI / 2, 1, near, far);
   }
   const painter = createEnginePainter(gl);
+  const target = kind === 'engine target' ? createEngineTarget(gl, SIZE, SIZE) : null;
   const scene = new THREE.Scene();
   const paint = (when: When) => {
     CELLS.forEach((cell, index) => {
@@ -228,18 +309,30 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthogra
     gl.clearColor(...BLACK, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.BLEND);
+    const pane = target ? null : PANE;
 
+    if (target) {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+      gl.viewport(0, 0, SIZE, SIZE);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    }
     paint('before');
-    host.render(scene, { projection, view: mat4.create(), pane: PANE, isFlatMap: isOrthographic, stage: 'three-check' });
+    host.render(scene, { projection, view: mat4.create(), pane, target, isFlatMap: isOrthographic, stage: 'three-check' });
     paint('after');
-    const isPaneKept = [...(gl.getParameter(gl.SCISSOR_BOX) as Int32Array)].join() === [PANE.x, PANE.y, SIZE, SIZE].join();
+    const box = gl.getParameter(target ? gl.VIEWPORT : gl.SCISSOR_BOX) as Int32Array;
+    const isPaneKept = [...box].join() === [pane?.x ?? 0, pane?.y ?? 0, SIZE, SIZE].join();
+
+    if (target) {
+      copyToPane(gl, target);
+    }
 
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     const full = SIZE + PANE.x;
     const pixels = await readPixels(gl, 0, PANE.y, full, SIZE);
     const cell = SIZE / COUNT;
-    const label = isOrthographic ? 'flat view: ' : '';
+    const label = { perspective: '', flat: 'flat view: ', 'engine target': 'engine target: ' }[kind];
 
     return [
       ...CELLS.map(({ name, expected }, index) => {
@@ -252,6 +345,9 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, isOrthogra
       { name: `${label}pane is still set after three.js`, expected: [1], actual: [Number(isPaneKept)], isOk: isPaneKept },
     ];
   } finally {
+    if (target) {
+      deleteEngineTarget(gl, target);
+    }
     painter.dispose();
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -353,8 +449,9 @@ const checkEngineDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Pr
 };
 
 export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
-  ...(await checkView(host, gl, false)),
-  ...(await checkView(host, gl, true)),
+  ...(await checkView(host, gl, 'perspective')),
+  ...(await checkView(host, gl, 'flat')),
+  ...(await checkView(host, gl, 'engine target')),
   await checkRenderTarget(host),
   await checkEngineDepth(host, gl),
 ];

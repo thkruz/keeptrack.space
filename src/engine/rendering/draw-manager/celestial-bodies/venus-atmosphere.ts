@@ -214,7 +214,7 @@ export class VenusAtmosphere extends CelestialBody {
 
     // Nothing to blend until the fetch above lands (and modelViewMatrix_ is only non-null
     // once update has run, which can lag the load by a frame).
-    if (!this.mesh.material.map || !this.modelViewMatrix_) {
+    if (!this.mesh.material.map || !this.modelViewMatrix_ || this.drawWithThree_(sunPosition)) {
       return;
     }
 
@@ -241,6 +241,10 @@ export class VenusAtmosphere extends CelestialBody {
 
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+  }
+
+  protected sceneryExtras_() {
+    return { kind: 'clouds', values: { opacity: this.opacity } };
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {

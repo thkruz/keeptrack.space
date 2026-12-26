@@ -31,6 +31,7 @@ import { GLSL3 } from '../../material';
 import { Mesh } from '../../mesh';
 import { ShaderMaterial } from '../../shader-material';
 import { SphereGeometry } from '../../sphere-geometry';
+import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { CelestialBody, PlanetAtmosphereSettings } from './celestial-body';
 
 /** Scale heights drawn above the surface; the density there is e^-6, about 0.2%. */
@@ -114,7 +115,7 @@ export class PlanetAtmosphere {
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
     const worldMatrix = this.planet_.worldMatrix;
 
-    if (!this.isLoaded_ || !worldMatrix || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) {
+    if (!this.isLoaded_ || !worldMatrix || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere || this.drawWithThree_(worldMatrix, sunPosition)) {
       return;
     }
 
@@ -135,6 +136,35 @@ export class PlanetAtmosphere {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+  }
+
+  private drawWithThree_(worldMatrix: mat4, sunPosition: vec3): boolean {
+    const scenery = getSceneryLayer();
+    const { sceneryShape: shape } = this.mesh_.geometry;
+
+    if (!scenery || !shape) {
+      return false;
+    }
+    const { equatorialRadiusKm, polarRadiusKm, verticalOpticalDepth, dayColor, twilightColor, edgeColor, forwardScattering } = this.settings_;
+    const place = bodyPlace(worldMatrix, this.planet_.worldOffset, sunPosition);
+
+    return scenery.add({
+      owner: this,
+      kind: 'air',
+      shape,
+      ...place,
+      values: {
+        ...place.values,
+        radius: equatorialRadiusKm,
+        stretch: equatorialRadiusKm / polarRadiusKm - 1,
+        scaleHeight: this.drawnScaleHeightKm_,
+        opticalDepth: verticalOpticalDepth,
+        dayColor,
+        twilightColor,
+        edgeColor: edgeColor ?? dayColor,
+        forward: forwardScattering ?? 0.6,
+      },
+    });
   }
 
   private setUniforms_(gl: WebGL2RenderingContext, worldMatrix: mat4, sunPosition: vec3) {

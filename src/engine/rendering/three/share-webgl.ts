@@ -1,14 +1,15 @@
+import type { EngineTarget } from './engine-targets';
 import type { PaneRect } from './three-host';
 
 /**
  * Sets the WebGL state that the engine's draw code expects to find, after three.js has used the context. Covers what
  * three.js changes: `WebGLState.js` in three.js lists it.
  */
-export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect | null): void => {
+export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect | null, target: EngineTarget | null = null): void => {
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
   gl.useProgram(null);
   gl.activeTexture(gl.TEXTURE0);
 
@@ -36,7 +37,7 @@ export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect 
     gl.scissor(pane.x, pane.y, pane.width, pane.height);
     gl.enable(gl.SCISSOR_TEST);
   } else {
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.viewport(0, 0, target?.width ?? gl.drawingBufferWidth, target?.height ?? gl.drawingBufferHeight);
     gl.disable(gl.SCISSOR_TEST);
   }
 };

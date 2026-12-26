@@ -11,6 +11,7 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, mat4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
+import { getSceneryLayer } from '../three/scenery';
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -119,7 +120,7 @@ export class SkyBoxSphere {
     }
 
     // Only the picture needs its texture.
-    if (!this.isTexturesReady_) {
+    if (!this.isTexturesReady_ || this.drawWithThree_()) {
       return;
     }
 
@@ -141,6 +142,17 @@ export class SkyBoxSphere {
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(null);
+  }
+
+  private drawWithThree_(): boolean {
+    const { sceneryShape: shape } = this.mesh.geometry;
+    const source = this.textureMilkyWay[this.loadedPicture_()];
+
+    if (!shape || !source) {
+      return false;
+    }
+
+    return getSceneryLayer()?.add({ owner: this, kind: 'sky', shape, offset: ServiceLocator.getMainCamera().getCamPos(), values: {}, pictures: { map: { source } } }) ?? false;
   }
 
   private setUniforms_(gl: WebGL2RenderingContext) {

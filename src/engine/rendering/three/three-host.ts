@@ -5,8 +5,10 @@ import * as THREE from 'three/webgpu';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { DotLayer } from './dot-layer';
 import { DrawOrder } from './draw-order';
+import { type EngineTarget, EngineTargets } from './engine-targets';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
+import { SceneryLayer } from './scenery-layer';
 import { restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
@@ -28,6 +30,8 @@ export interface ThreeView {
   view: mat4;
   /** The pane being drawn, or null for the whole canvas */
   pane: PaneRect | null;
+  /** Draws into this framebuffer of the engine instead of the canvas. There are no panes then. */
+  target?: EngineTarget | null;
   /** The flat map uses plain depth. Every other view, the polar view too, uses the logarithmic depth. */
   isFlatMap?: boolean;
   /** Name of this work in the frame profiler, for example `GpuStage.fov` */
@@ -61,8 +65,11 @@ export class ThreeHost {
   readonly dots: DotLayer;
   /** The selected satellite */
   readonly models: ModelLayer;
+  /** Sky, planets, moons, rings and air */
+  readonly scenery: SceneryLayer;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
+  private readonly targets_: EngineTargets;
   private readonly camera_ = new THREE.Camera();
   private timer_: THREE.GPUTimer | null = null;
   private width_ = 0;
@@ -74,6 +81,7 @@ export class ThreeHost {
   ) {
     this.layer_ = asWebGpu(gl_);
     this.isWebGpu = this.layer_ !== null;
+    this.targets_ = new EngineTargets(renderer, this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
     this.overlay_.matrixAutoUpdate = false;
@@ -82,6 +90,7 @@ export class ThreeHost {
     this.sprites = new SpriteLayer(this.depth, this.overlay_, this.overlayOrder_, this.isWebGpu);
     this.dots = new DotLayer(this);
     this.models = new ModelLayer(this);
+    this.scenery = new SceneryLayer(this);
     // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
     renderer.onDeviceLost = () => undefined;
     this.camera_.matrixAutoUpdate = false;
@@ -132,15 +141,25 @@ export class ThreeHost {
       return;
     }
     const { layer_: layer, renderer } = this;
+    const target = view.target ? this.targets_.get(view.target) : null;
 
-    layer?.shareCanvas();
-    this.syncSize_();
+    this.share_(view);
     this.setCamera_(view);
-    this.setPane_(view.pane);
+    if (!target) {
+      this.setPane_(view.pane);
+    }
     this.depth.update(view.isFlatMap ?? false, (view.projection as number[])[15] === 1);
+    const draw = () => {
+      renderer.setRenderTarget(target);
+      try {
+        renderer.render(scene, this.camera_);
+      } finally {
+        renderer.setRenderTarget(null);
+      }
+    };
 
     if (layer) {
-      this.timed_(view.stage, () => renderer.render(scene, this.camera_));
+      this.timed_(view.stage, draw);
 
       return;
     }
@@ -149,9 +168,9 @@ export class ThreeHost {
     profiler.beginGpu(view.stage);
     try {
       renderer.resetState();
-      renderer.render(scene, this.camera_);
+      draw();
     } finally {
-      restoreEngineGlState(this.gl_, view.pane);
+      restoreEngineGlState(this.gl_, view.pane, view.target);
       profiler.endGpu(view.stage);
     }
   }
@@ -202,13 +221,12 @@ export class ThreeHost {
 
   /**
    * Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background.
-   * @param target for {@link renderAndRead}
+   * @param target for {@link renderAndRead}; by default the target of the view
    */
-  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = null): Promise<void> {
+  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.target ? this.targets_.get(view.target) : null): Promise<void> {
     const { layer_: layer, renderer } = this;
 
-    layer?.shareCanvas();
-    this.syncSize_();
+    this.share_(view);
     this.setCamera_(view);
     try {
       if (!layer) {
@@ -220,7 +238,7 @@ export class ThreeHost {
     } finally {
       renderer.setRenderTarget(null);
       if (!layer) {
-        restoreEngineGlState(this.gl_, view.pane);
+        restoreEngineGlState(this.gl_, view.pane, view.target);
       }
     }
   }
@@ -276,6 +294,16 @@ export class ThreeHost {
     const { checkThree } = await import('./three-check');
 
     return checkThree(this, this.gl_);
+  }
+
+  /** Hands over what the engine has drawn so far. */
+  private share_({ target }: ThreeView): void {
+    if (target) {
+      this.layer_?.shareFramebuffer(target.framebuffer);
+    } else {
+      this.layer_?.shareCanvas();
+    }
+    this.syncSize_();
   }
 
   /** The engine resizes the canvas for windows, pixel ratio and screenshots. Follow it, whatever the reason. */

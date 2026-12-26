@@ -21,6 +21,7 @@
 import { DepthManager } from './depth-manager';
 import { ExposurePass, FocusPass, type PassTools, type SceneryExposureSettings, type SceneryFocusSettings, type SceneryTemporalSettings, TemporalPass } from './scenery-passes';
 import { halton, modelFarKm, reproject, type SceneryFrame } from './scenery-reprojection';
+import type { EngineTarget } from './three/engine-targets';
 
 /** Number of levels in the bloom pyramid. Level 0 is half the drawing-buffer size. */
 export const SCENERY_BLOOM_LEVELS = 5;
@@ -269,6 +270,7 @@ interface Resources {
   depth: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   bloom: BloomLevel[];
+  engineTarget: EngineTarget;
 }
 
 /** Sub-pixel offsets before the sequence repeats, at full size. A smaller picture needs more to cover each pixel. */
@@ -329,6 +331,11 @@ export class SceneryTarget {
   /** The framebuffer the scenery renders into, or null when the target is not allocated. */
   get framebuffer(): WebGLFramebuffer | null {
     return this.res_?.framebuffer ?? null;
+  }
+
+  /** The framebuffer with its textures, for three.js. The same object until the target is allocated again. */
+  get engineTarget(): EngineTarget | null {
+    return this.res_?.engineTarget ?? null;
   }
 
   get plan(): SceneryAttachmentPlan | null {
@@ -799,7 +806,7 @@ export class SceneryTarget {
       const bloom: BloomLevel[] = [];
       let isComplete = mainStatus === gl.FRAMEBUFFER_COMPLETE;
 
-      this.res_ = { plan, color, depth, framebuffer, bloom };
+      this.res_ = { plan, color, depth, framebuffer, bloom, engineTarget: { framebuffer, color, depth, width: plan.width, height: plan.height } };
 
       for (const size of plan.bloom) {
         const texture = this.makeTexture_(size.width, size.height, gl.RGBA16F);

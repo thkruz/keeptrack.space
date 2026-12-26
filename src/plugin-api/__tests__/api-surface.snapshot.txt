@@ -867,6 +867,7 @@ ProvidedBody type
 SatSelection value
 ScenarioWindow value
 SceneryExposureSettings type
+SceneryLookMaker type
 SceneryTargetHook type
 SceneryTargetSettings type
 ServiceLocator value
@@ -902,6 +903,7 @@ getMainCanvas value
 getMainGlContext value
 getMainPostProcessingBuffer value
 getNativeGpu value
+getSceneryLayer value
 getSurfaceLayer value
 getSwathTargetId value
 getTopMenuNavItems value
@@ -927,6 +929,7 @@ registerDotsShaderProvider value
 registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value
+registerSceneryLook value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value

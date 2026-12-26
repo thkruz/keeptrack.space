@@ -134,6 +134,18 @@
       "category": "composition-root"
     },
     {
+      "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-belt-points.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the asteroid belt. It is loaded only while three.js draws the belt.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/ground-view/milky-way-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the Milky Way. It is loaded only while three.js draws the sky.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/symbology/symbology-dots.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that the symbology plugin adds to the dots. It is loaded only while three.js draws them.",
@@ -673,10 +685,20 @@
         "file": "src/plugins-pro/shared/ground-view/milky-way-background.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getSceneryLayer",
+          "registerSceneryLook",
           "SkyBackgroundContext",
           "SkyBackgroundHook"
         ],
-        "reason": "First-party graphics hook: draws the Milky Way tiles in place of the skybox picture; type-only imports of the hook it implements for setSkyBackgroundHook."
+        "reason": "First-party graphics hook: draws the Milky Way tiles in place of the skybox picture, for setSkyBackgroundHook."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/milky-way-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the Milky Way tiles with three.js."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",
@@ -876,10 +898,19 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
+        "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-belt-points.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this plugin draws the asteroid belt with three.js."
+      },
+      {
         "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-belt.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager"
+          "DepthManager",
+          "getSceneryLayer"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
@@ -1001,7 +1032,8 @@
         "file": "src/plugins-pro/solar-system-pack/solar-system-pack.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "registerDustField"
+          "registerDustField",
+          "registerSceneryLook"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       }

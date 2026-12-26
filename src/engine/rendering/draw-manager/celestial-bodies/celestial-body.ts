@@ -26,6 +26,8 @@ import { DOT_HIDE_BODY_RADII } from '../../body-glyph';
 import { DepthManager } from '../../depth-manager';
 import { GlUtils } from '../../gl-utils';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
+import { bodyPlace, getSceneryLayer } from '../../three/scenery';
+import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
 import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
@@ -235,6 +237,11 @@ export abstract class CelestialBody {
   /** Stand-ins while there are no tiles: every sampler of a shader needs a texture. */
   private emptyTiles_: TileTextures | null = null;
 
+  /** The same last step for three.js, by name. */
+  protected get surfaceFinish_(): 'plain' | 'jupiter' | 'mars' | 'moon' | 'saturn' {
+    return 'plain';
+  }
+
   /** Extra uniforms used by {@link surfaceGlsl_}. */
   protected get surfaceUniforms_(): string[] {
     return [];
@@ -433,7 +440,7 @@ export abstract class CelestialBody {
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_) {
+    if (!this.isLoaded_ || this.drawWithThree_(sunPosition)) {
       return;
     }
     const gl = this.gl_;
@@ -462,9 +469,72 @@ export abstract class CelestialBody {
     // Most bodies have none.
   }
 
-  private bindStreamedMap_(gl: WebGL2RenderingContext): void {
-    const { uniforms } = this.mesh.material;
+  /** False when three.js is off or not ready for this body yet. */
+  protected drawWithThree_(sunPosition: vec3): boolean {
+    const scenery = getSceneryLayer();
+    const { sceneryShape: shape } = this.mesh.geometry;
 
+    if (!scenery || !shape || !this.modelViewMatrix_) {
+      return false;
+    }
+
+    return scenery.add(this.sceneryPart_(shape, sunPosition));
+  }
+
+  /** What three.js needs for this body besides its map and relief. Plain types: this class is part of the public plugin API. */
+  protected sceneryExtras_(): {
+    /** Shader to use in place of the one for the ground of a body */
+    kind?: string;
+    rings?: readonly (readonly [number, number, number])[];
+    values?: Record<string, number | number[]>;
+    pictures?: Record<string, { source: WebGLTexture | null }>;
+  } {
+    return {};
+  }
+
+  private sceneryPart_(shape: SceneryShape, sunPosition: vec3): SceneryPart {
+    const extras = this.sceneryExtras_();
+    const place = bodyPlace(this.modelViewMatrix_, this.worldOffset, sunPosition);
+    const pictures: Record<string, SceneryPicture> = { map: { source: this.mesh.material.map } };
+    const hasRelief = this.getBumpTexturePath_() !== null;
+
+    Object.assign(place.values, { tint: this.tintColor });
+    if (hasRelief) {
+      pictures.relief = { source: this.bumpTexture_ };
+      Object.assign(place.values, { reliefScale: this.reliefScale_, radius: this.RADIUS });
+    }
+    if (this.canStreamMap_) {
+      const { color, slopes } = this.currentTiles_(this.gl_);
+
+      pictures.mapTiles = { source: color.images, isLayers: true };
+      pictures.mapTable = { source: color.table };
+      place.values.mapGutter = color.gutter;
+      if (this.hasSlopeMap_) {
+        pictures.slopeTiles = { source: slopes.images, isLayers: true };
+        pictures.slopeTable = { source: slopes.table };
+        Object.assign(place.values, { slopeGutter: slopes.gutter, slopeLayer: slopes.layersUp });
+      }
+    }
+    const relief = this.hasSlopeMap_ ? 'slopes' : 'heights';
+    const tiles = this.isStreamedMapGray_ ? 'gray' : 'color';
+
+    return {
+      owner: this,
+      kind: extras.kind ?? 'body',
+      options: { finish: this.surfaceFinish_, relief: hasRelief ? relief : 'none', tiles: this.canStreamMap_ ? tiles : 'none', rings: extras.rings },
+      shape,
+      ...place,
+      values: { ...place.values, ...extras.values },
+      pictures: { ...pictures, ...extras.pictures },
+    };
+  }
+
+  private get reliefScale_(): number {
+    return this.bumpTexture_ ? this.reliefHeightKm_ * (settingsManager.terrainReliefExaggeration ?? 2.5) : 0;
+  }
+
+  /** The tiles to draw now, after asking for the ones that this view needs. */
+  private currentTiles_(gl: WebGL2RenderingContext): { color: TileTextures; slopes: TileTextures & { readonly layersUp: number } } {
     if (this.streamedMapHook_ !== streamedMapSource.hook) {
       this.streamedMapHook_ = streamedMapSource.hook;
       this.streamedMap_ = this.streamedMapHook_?.(gl, this.getName()) ?? null;
@@ -478,21 +548,24 @@ export abstract class CelestialBody {
       });
     }
     this.emptyTiles_ ??= createEmptyTiles(gl);
-    const color = this.streamedMap_?.color ?? this.emptyTiles_;
+
+    return { color: this.streamedMap_?.color ?? this.emptyTiles_, slopes: this.streamedMap_?.slopes ?? { ...this.emptyTiles_, layersUp: 0 } };
+  }
+
+  private bindStreamedMap_(gl: WebGL2RenderingContext): void {
+    const { uniforms } = this.mesh.material;
+    const { color, slopes } = this.currentTiles_(gl);
 
     this.bindTiles_(gl, color, 3);
     gl.uniform1i(uniforms.uMapTiles, 3);
     gl.uniform1i(uniforms.uMapTable, 4);
     gl.uniform1f(uniforms.uMapGutter, color.gutter);
     if (this.hasSlopeMap_) {
-      const slopes = this.streamedMap_?.slopes;
-      const tiles = slopes ?? this.emptyTiles_;
-
-      this.bindTiles_(gl, tiles, 5);
+      this.bindTiles_(gl, slopes, 5);
       gl.uniform1i(uniforms.uSlopeTiles, 5);
       gl.uniform1i(uniforms.uSlopeTable, 6);
-      gl.uniform1f(uniforms.uSlopeGutter, tiles.gutter);
-      gl.uniform1f(uniforms.uSlopeLayer, slopes?.layersUp ?? 0);
+      gl.uniform1f(uniforms.uSlopeGutter, slopes.gutter);
+      gl.uniform1f(uniforms.uSlopeLayer, slopes.layersUp);
     }
   }
 
@@ -542,10 +615,8 @@ export abstract class CelestialBody {
     gl.uniform1f(this.mesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
     gl.uniform3fv(this.mesh.material.uniforms.tintColor, this.tintColor);
     if (this.mesh.material.uniforms.uReliefScale) {
-      const reliefScale = this.bumpTexture_ ? this.reliefHeightKm_ * (settingsManager.terrainReliefExaggeration ?? 2.5) : 0;
-
       gl.uniform1i(this.mesh.material.uniforms.bumpMap, 1);
-      gl.uniform1f(this.mesh.material.uniforms.uReliefScale, reliefScale);
+      gl.uniform1f(this.mesh.material.uniforms.uReliefScale, this.reliefScale_);
       if (!this.hasSlopeMap_) {
         gl.uniform1f(this.mesh.material.uniforms.uBodyRadius, this.RADIUS);
       }

@@ -53,6 +53,7 @@ export const URANUS_RINGS: readonly (readonly [number, number, number])[] = [
 
 /** The rings are a few km wide: far less than a pixel. They are drawn at least this wide so they can be seen at all. */
 const MIN_DRAWN_WIDTH_KM = 60;
+const DRAWN_RINGS = URANUS_RINGS.map(([radius, width, depth]) => [radius, Math.max(width, MIN_DRAWN_WIDTH_KM), depth] as const);
 const INNER_KM = 41500;
 const OUTER_KM = 51500;
 
@@ -133,7 +134,7 @@ export class UranusRings extends CelestialBody {
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_ || !this.modelViewMatrix_ || settingsManager.isDisablePlanets) {
+    if (!this.isLoaded_ || !this.modelViewMatrix_ || settingsManager.isDisablePlanets || this.drawWithThree_(sunPosition)) {
       return;
     }
     const gl = this.gl_;
@@ -150,6 +151,10 @@ export class UranusRings extends CelestialBody {
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+
+  protected sceneryExtras_() {
+    return { kind: 'thinRings', rings: DRAWN_RINGS, values: { planetRadius: this.uranus_.RADIUS } };
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {

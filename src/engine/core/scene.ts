@@ -598,6 +598,11 @@ export class Scene {
     };
   }
 
+  /** Same view, drawn into the scenery target while it is active. */
+  private sceneryView_(camera: Camera, stage: string): ThreeView {
+    return { ...Scene.threeView_(camera, stage), target: this.isSceneryTargetActive_ ? (this.sceneryTarget?.engineTarget ?? null) : null };
+  }
+
   averageDrawTime = 0;
   drawTimeArray: number[] = new Array(150).fill(16);
 
@@ -690,17 +695,27 @@ export class Scene {
   /** Sun, skybox, planets, earth, asteroid belt and optional scenery, in that order. */
   private drawBackgroundBodies_(renderer: WebGLRenderer, camera: Camera, isSecondaryPass: boolean): void {
     const profiler = FrameProfiler.getInstance();
+    const scenery = renderer.threeHost?.scenery;
 
     if (settingsManager.isDrawSun && !isSecondaryPass) {
       this.drawSunChain_(renderer, camera);
     }
 
     profiler.beginGpu(GpuStage.skybox);
+    scenery?.begin(this.sceneryView_(camera, GpuStage.planets));
     this.skybox.render(renderer.postProcessingManager.curBuffer);
     profiler.endGpu(GpuStage.skybox);
 
     this.drawCenterBodyBackground_(renderer);
-    this.drawEarthAndMoonBackground_(renderer, camera);
+    if (scenery) {
+      // Before Earth, so that one pass of three.js draws everything. Depth sorts the two out.
+      this.drawMoonBackground_(renderer);
+      scenery.finish();
+    }
+    this.drawEarthBackground_(renderer, camera);
+    if (!scenery) {
+      this.drawMoonBackground_(renderer);
+    }
     this.isAsteroidBeltDue_ = true;
 
     profiler.beginGpu(GpuStage.scenery);
@@ -714,21 +729,24 @@ export class Scene {
    * resolve copies the depth), and the dots and orbits draw over them. Nothing is submitted unless the camera is out at
    * interplanetary range.
    */
-  private drawAsteroidBelt_(renderer: WebGLRenderer): void {
+  private drawAsteroidBelt_(renderer: WebGLRenderer, camera: Camera): void {
     if (!this.isAsteroidBeltDue_) {
       return;
     }
     this.isAsteroidBeltDue_ = false;
     if (this.asteroidBelt) {
       const profiler = FrameProfiler.getInstance();
+      const scenery = renderer.threeHost?.scenery;
 
       profiler.beginGpu(GpuStage.asteroidBelt);
+      scenery?.begin(Scene.threeView_(camera, GpuStage.asteroidBelt));
       this.asteroidBelt.draw(
         renderer.projectionCameraMatrix,
         ServiceLocator.getTimeManager().simulationTimeObj,
         this.worldShift as [number, number, number],
         renderer.postProcessingManager.curBuffer
       );
+      scenery?.finish();
       profiler.endGpu(GpuStage.asteroidBelt);
     }
   }
@@ -876,10 +894,14 @@ export class Scene {
     profiler.endGpu(GpuStage.planets);
   }
 
-  private drawEarthAndMoonBackground_(renderer: WebGLRenderer, camera: Camera): void {
+  private get isEarthOrMoonCentered_(): boolean {
+    return settingsManager.centerBody === SolarBody.Earth || settingsManager.centerBody === SolarBody.Moon;
+  }
+
+  private drawEarthBackground_(renderer: WebGLRenderer, camera: Camera): void {
     const profiler = FrameProfiler.getInstance();
 
-    if (settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Moon) {
+    if (!this.isEarthOrMoonCentered_) {
       return;
     }
     if (settingsManager.isDrawEarth !== false && camera.cameraType !== CameraType.ASTRONOMY && camera.cameraType !== CameraType.PLANETARIUM) {
@@ -895,6 +917,14 @@ export class Scene {
       profiler.endGpu(GpuStage.earthBackground);
       this.isEarthSurfaceDrawnInBackground_ = true;
     }
+  }
+
+  private drawMoonBackground_(renderer: WebGLRenderer): void {
+    if (!this.isEarthOrMoonCentered_) {
+      return;
+    }
+    const profiler = FrameProfiler.getInstance();
+
     profiler.beginGpu(GpuStage.planets);
     this.getBodyById(SolarBody.Moon)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
     profiler.endGpu(GpuStage.planets);
@@ -1020,7 +1050,7 @@ export class Scene {
       // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
       renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, null, 'depth');
     }
-    this.drawAsteroidBelt_(renderer);
+    this.drawAsteroidBelt_(renderer, camera);
 
     if (this.isSceneryOnly) {
       if (!isModelInScenery) {

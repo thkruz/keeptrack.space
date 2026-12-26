@@ -72,6 +72,10 @@ export class Moon extends CelestialBody {
   /** At the default setting of 2.5 this shows the ground 1.25 times as high as it is: near the real look, with plains still readable. */
   protected readonly reliefHeightKm_ = 0.5;
 
+  protected get surfaceFinish_() {
+    return 'moon' as const;
+  }
+
   /**
    * Moon dust sends light back the way it came, so a full Moon is evenly bright to its edge and does not look like a ball
    * (Lommel-Seeliger law). The light of the ground, `lit`, already has the sun's angle in it.

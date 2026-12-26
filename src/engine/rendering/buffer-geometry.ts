@@ -1,7 +1,10 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { mat4 } from 'gl-matrix';
 import { v4 as uuidv4 } from 'uuid';
 import { BufferAttribute } from './buffer-attribute';
 import { GlUtils } from './gl-utils';
+import type { SceneryShape } from './three/scenery-types';
+import { isThreeWanted } from './three/three-backend';
 
 export interface GeometryParams {
   type?: string;
@@ -43,6 +46,20 @@ export class BufferGeometry {
    * The local model-view matrix for this object.
    */
   localMvMatrix = mat4.create();
+
+  private shape_: Partial<SceneryShape> = {};
+
+  /** Vertices and indices for three.js: another object after a change, null when three.js is off. */
+  get sceneryShape(): { vertices: Float32Array; indices: Uint16Array | Uint32Array } | null {
+    return this.shape_.vertices && this.shape_.indices ? (this.shape_ as SceneryShape) : null;
+  }
+
+  /** The arrays take a few MB in all, so they are kept only when three.js needs them. */
+  private keep_(part: Partial<SceneryShape>): void {
+    if (isThreeWanted(settingsManager?.isThreeEnabled ?? false)) {
+      this.shape_ = { ...this.shape_, ...part };
+    }
+  }
 
   static id = -1;
   indexLength: number;
@@ -94,7 +111,10 @@ export class BufferGeometry {
   }
 
   setCombinedBuffer(gl: WebGL2RenderingContext, array: number[]) {
-    this.combinedBuffer = GlUtils.createArrayBuffer(gl, new Float32Array(array));
+    const vertices = new Float32Array(array);
+
+    this.combinedBuffer = GlUtils.createArrayBuffer(gl, vertices);
+    this.keep_({ vertices });
   }
 
   getCombinedBuffer() {
@@ -107,6 +127,7 @@ export class BufferGeometry {
     if (array instanceof Uint16Array || array instanceof Uint32Array) {
       this.indexType = array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
       this.index = GlUtils.createElementArrayBuffer(gl, array);
+      this.keep_({ indices: array });
 
       return;
     }
@@ -120,13 +141,11 @@ export class BufferGeometry {
       }
     }
 
-    if (maxVal > 65535) {
-      this.indexType = gl.UNSIGNED_INT;
-      this.index = GlUtils.createElementArrayBuffer(gl, new Uint32Array(array));
-    } else {
-      this.indexType = gl.UNSIGNED_SHORT;
-      this.index = GlUtils.createElementArrayBuffer(gl, new Uint16Array(array));
-    }
+    const indices = maxVal > 65535 ? new Uint32Array(array) : new Uint16Array(array);
+
+    this.indexType = maxVal > 65535 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    this.index = GlUtils.createElementArrayBuffer(gl, indices);
+    this.keep_({ indices });
   }
 
   getIndex() {

@@ -73,6 +73,7 @@ declare module '@app/engine/core/interfaces' {
      * object id instead.
      */
     badObjectId?: number;
+    badObjectIds?: number[];
     // JSON string
     satId?: number;
     sensorMarkerArray?: number[];
@@ -890,52 +891,28 @@ export class CatalogManager {
       }
     }
 
-    for (let i = 0; i < satellites.length; i++) {
-      // Static objects lack these values and including them increase the JS heap a lot
-      if (!satellites[i].active) {
+    // Track the maximum as cells fill instead of revisiting every empty bin.
+    this.orbitalPlaneDensityMax = 0;
+    for (const sat of satellites) {
+      if (!sat.active) {
         continue;
       }
-      const sat = satellites[i] as Satellite;
+      const inc = Math.floor(sat.inclination / 2) * 2;
+      const alt = Math.floor(this.calculateEffectiveAltitude_(sat) / 25) * 25;
 
-      if (satellites[i].active) {
-        const inc = Math.floor(sat.inclination / 2) * 2;
-        const alt = Math.floor(this.calculateEffectiveAltitude_(sat) / 25) * 25;
+      if (inc >= 0 && inc < 180 && alt >= 75 && alt < 40000) {
+        const count = ++this.orbitalPlaneDensity[inc][alt];
 
-        this.orbitalPlaneDensity[inc][alt] += 1;
+        this.orbitalPlaneDensityMax = Math.max(this.orbitalPlaneDensityMax, count);
       }
-
-      satellites[i].velocity = { x: 0, y: 0, z: 0 } as TemeVec3<KilometersPerSecond>;
-    }
-
-    this.orbitalPlaneDensityMax = 0;
-    for (let i = 0; i < 180; i += 2) {
-      for (let alt = 75; alt < 40000; alt += 25) {
-        if (this.orbitalPlaneDensity[i][alt] > this.orbitalPlaneDensityMax) {
-          this.orbitalPlaneDensityMax = this.orbitalPlaneDensity[i][alt];
-        }
-      }
+      sat.velocity = { x: 0, y: 0, z: 0 } as TemeVec3<KilometersPerSecond>;
     }
   }
 
   private calculateOrbitalDensity_(satellites: Satellite[], binSize: number = 25): DensityBin[] {
-    const altitudes = satellites.map((satellite) => ({
-      id: satellite.id,
-      sccNum: satellite.sccNum,
-      altitude: this.calculateEffectiveAltitude_(satellite),
-    }));
-
-    // Sort satellites by altitude
-    const sortedSatellites = [...altitudes].sort((a, b) => a.altitude - b.altitude);
-
-    /*
-     * Find min and max altitudes
-     */
-    // const minAltitude = Math.floor(sortedSatellites[0].altitude / binSize) * binSize;
     const minAltitude = 75;
-    //  const maxAltitude = Math.ceil(sortedSatellites[sortedSatellites.length - 1].altitude / binSize) * binSize;
     const maxAltitude = 2000;
 
-    // Create altitude bins
     const bins: DensityBin[] = [];
 
     for (let alt = minAltitude; alt < maxAltitude; alt += binSize) {
@@ -947,9 +924,9 @@ export class CatalogManager {
       });
     }
 
-    // Count satellites in each bin
-    for (const satellite of sortedSatellites) {
-      const binIndex = Math.floor((satellite.altitude - minAltitude) / binSize);
+    // Bin directly. Counts are independent of the order of the catalog.
+    for (const satellite of satellites) {
+      const binIndex = Math.floor((this.calculateEffectiveAltitude_(satellite) - minAltitude) / binSize);
 
       if (binIndex >= 0 && binIndex < bins.length) {
         bins[binIndex].count++;

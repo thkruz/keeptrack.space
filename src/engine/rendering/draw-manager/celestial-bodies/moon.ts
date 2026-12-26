@@ -51,8 +51,8 @@ export const nearSideRotation = (position: ArrayLike<number>): [number, number, 
 
 export class Moon extends CelestialBody {
   readonly RADIUS = 1737.4;
-  protected readonly NUM_HEIGHT_SEGS = 128;
-  protected readonly NUM_WIDTH_SEGS = 128;
+  protected readonly NUM_HEIGHT_SEGS = settingsManager.isMobileModeEnabled ? 48 : 128;
+  protected readonly NUM_WIDTH_SEGS = settingsManager.isMobileModeEnabled ? 32 : 128;
   orbitalPeriod = (27.321661 * 24 * 3600) as Seconds;
   readonly parentBody = SolarBody.Earth;
   readonly semiMajorAxisKm = 384400;

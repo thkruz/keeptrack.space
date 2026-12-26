@@ -16,6 +16,17 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
 
   // ─── Typed Send Methods ─────────────────────────────────────────────
 
+  get isAwaitingCatalog(): boolean {
+    return this.currentSeqNum_ === 0;
+  }
+
+  /** Warm the position worker while the main thread is still constructing the first catalog. */
+  prepareTles(tle1s: string[], tle2s: string[]): void {
+    if (this.isAwaitingCatalog && tle1s.length && tle1s.length === tle2s.length) {
+      this.postMessage({ typ: PosCruncherMsgType.PREPARE_TLES, tle1s, tle2s });
+    }
+  }
+
   sendCatalogData(dat: string, fieldOfViewSetLength: number, isLowPerf?: boolean): void {
     this.currentSeqNum_++;
     this.postMessage({
@@ -137,34 +148,27 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
       return;
     }
 
-    if (mData.badObjectId) {
-      if (mData.badObjectId >= 0) {
-        // Mark the satellite as inactive
-        const id = mData.badObjectId;
+    // Deactivations carry no positions. Do not run the frame listeners or
+    // readiness checks until the worker actually supplies the new buffers.
+    if (mData.badObjectIds || typeof mData.badObjectId === 'number') {
+      const cache = ServiceLocator.getCatalogManager().objectCache;
+      let changed = false;
 
-        if (id !== null) {
-          const sat = ServiceLocator.getCatalogManager().objectCache[id];
+      for (const id of mData.badObjectIds ?? [mData.badObjectId!]) {
+        const sat = cache[id];
 
-          if (!sat || !(sat instanceof Satellite)) {
-            errorManagerInstance.debug(`Received badObjectId ${id} which does not correspond to a valid satellite.`);
-
-            return;
-          }
-
-          sat.active = false;
-          this.scheduleDeactivatedEvent_();
-          /*
-           * (<any>window).decayedSats = (<any>window).decayedSats || [];
-           * (<any>window).decayedSats.push(this.satData[id].sccNum);
-           */
-          errorManagerInstance.debug(`Object ${mData.badObjectId} is inactive due to bad TLE\nSatellite ${sat.sccNum}\n${sat.tle1}\n${sat.tle2}`);
+        if (!(sat instanceof Satellite)) {
+          errorManagerInstance.debug(`Received badObjectId ${id} which does not correspond to a valid satellite.`);
+          continue;
         }
-      } else {
-        /*
-         * console.debug(`Bad sat number: ${mData.badObjectId}`);
-         * How are we getting a negative number? There is a bug somewhere...
-         */
+        sat.active = false;
+        changed = true;
       }
+      if (changed) {
+        this.scheduleDeactivatedEvent_();
+      }
+
+      return;
     }
 
     if (mData?.extraUpdate) {

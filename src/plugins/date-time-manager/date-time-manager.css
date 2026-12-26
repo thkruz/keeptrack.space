@@ -207,3 +207,101 @@
   white-space: nowrap;
   opacity: 0.85;
 }
+
+/* The date and time can scroll independently of the actions, including with the Android keyboard open. */
+body.is-mobile-mode #ui-datepicker-div {
+  --picker-top: max(var(--mobile-panel-top, var(--top-menu-height)), var(--mobile-visible-top, 0px));
+  --picker-bottom: calc(var(--mobile-visible-bottom, 100dvh) - 12px);
+  top: var(--picker-top) !important;
+  box-sizing: border-box;
+  padding: 0;
+  max-width: 100%;
+}
+
+/* Chrome's install suggestion covered the bottom 70px on the Nexus without changing visualViewport.
+   Reserve that strip only in a portrait browser. A raised keyboard already clears it. */
+@media (display-mode: browser) and (orientation: portrait) and (min-height: 500px) {
+  body.is-mobile-mode #ui-datepicker-div {
+    --picker-bottom: min(calc(100dvh - 80px), calc(var(--mobile-visible-bottom, 100dvh) - 12px));
+  }
+}
+
+/* A landscape date keyboard can leave only 106px. Use the space over the nav for the active field and actions. */
+body.is-mobile-mode.kt-short-viewport #ui-datepicker-div {
+  --picker-top: max(var(--classification-bar-height), var(--mobile-visible-top, 0px));
+  z-index: 10003 !important;
+  border-block-width: 0;
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-datepicker-layout {
+  display: flex;
+  flex-direction: column;
+  /* Allow for the desktop-width border in landscape and the phone's bottom inset. */
+  max-height: calc(var(--picker-bottom) - var(--picker-top) - env(safe-area-inset-bottom, 0px));
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-datepicker-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0.2em;
+}
+
+body.is-mobile-mode.kt-calendar-open .drawer-utility-footer {
+  visibility: hidden;
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-datepicker-buttonpane {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  padding: 6px;
+  background: var(--color-dark-background);
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-datepicker-buttonpane button {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  margin: 0;
+  padding: 4px;
+}
+
+/* The notification for a rate change must not take the following Now or Done tap. */
+body.is-mobile-mode.kt-calendar-open #toast-container {
+  top: auto;
+  bottom: calc(100dvh - var(--calendar-actions-top, 100dvh) + 24px);
+}
+
+body.is-mobile-mode.kt-calendar-open #toast-container .toast {
+  /* The shared toast style offsets cards 35px below the stack. Keep them within the reserved area. */
+  top: 0;
+  pointer-events: none !important;
+}
+
+body.is-mobile-mode.kt-calendar-open #toast-container .toast :is(button, a) {
+  pointer-events: auto !important;
+}
+
+#ui-datepicker-div .ui-slider {
+  touch-action: pan-y;
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-timepicker-div dd:not(.ui_tpicker_time) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-slider-access {
+  display: flex;
+  flex: none;
+}
+
+body.is-mobile-mode #ui-datepicker-div .ui-slider-access button {
+  width: 44px;
+  height: 44px;
+}

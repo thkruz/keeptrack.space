@@ -1,6 +1,8 @@
 import * as apiFetchMod from '@app/app/data/api-fetch';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
+import { SatCruncherThreadManager } from '@app/app/threads/sat-cruncher-thread-manager';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -239,6 +241,35 @@ describe('CatalogLoader.getAdditionalCatalogs_', () => {
     const result = CL.getAdditionalCatalogs_(makeSettings({ isEnableJscCatalog: true }));
 
     expect(result.jsCatalog).not.toBeNull();
+  });
+
+  it('prepares normalized synthetic elements once without altering the secondary catalog or warming later swaps', async () => {
+    const manager = ServiceLocator.getCatalogManager();
+    const original = manager.satCruncherThread;
+    const worker = new SatCruncherThreadManager([]);
+    const prepare = vi.spyOn(worker, 'prepareTles');
+    const synthetic = {
+      TLE1: '1      V 12104    25007.20347222 +.00000000 +00000+0 +00000-0 0 99990',
+      TLE2: '2       064.8350 009.7330 1627170 165.9900 359.1946 12.12185514 00010',
+    };
+    const rows = [synthetic, { ...synthetic, TLE1: synthetic.TLE1.replace('     V', '25544U') }];
+    const settings = makeSettings({ isEnableJscCatalog: true, isMobileModeEnabled: true });
+
+    vi.spyOn(CL, 'getJscCatalog_').mockResolvedValue(rows);
+    try {
+      manager.satCruncherThread = worker;
+      expect(await CL.getAdditionalCatalogs_(settings).jsCatalog).toBe(rows);
+      expect(prepare).toHaveBeenCalledWith(
+        ['1 00000V 12104    25007.20347222 +.00000000 +00000+0 +00000-0 0 49990'],
+        ['2 00000 064.8350 009.7330 1627170 165.9900 359.1946 12.12185514 00010']
+      );
+      expect(synthetic.TLE1).toMatch(/^1 {6}V/u);
+      worker.sendCatalogData('[]', 0);
+      expect(await CL.getAdditionalCatalogs_(settings).jsCatalog).toBe(rows);
+      expect(prepare).toHaveBeenCalledTimes(1);
+    } finally {
+      manager.satCruncherThread = original;
+    }
   });
 
   it('returns externalCatalog when external TLEs are configured', () => {

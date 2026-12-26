@@ -23,6 +23,7 @@ import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
+import { ExclusiveViewSlot } from './exclusive-view';
 import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
@@ -74,6 +75,7 @@ export class WebGLRenderer {
    * picking-dots draw so they can all be skipped together when idle.
    */
   shouldRenderPicking = true;
+  readonly exclusiveView = new ExclusiveViewSlot();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;

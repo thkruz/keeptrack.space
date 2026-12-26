@@ -180,7 +180,9 @@ export class Engine {
     profiler.endCpu(CpuStage.updateEvent);
 
     profiler.beginCpu(CpuStage.rendererUpdate);
-    this.renderer.update();
+    if (!this.renderer.exclusiveView?.active) {
+      this.renderer.update();
+    }
     profiler.endCpu(CpuStage.rendererUpdate);
   }
 
@@ -190,6 +192,18 @@ export class Engine {
     profiler.beginCpu(CpuStage.drawSubmit);
     // Whole-frame GPU busy monitor (always on; feeds the performance-downgrade gate)
     profiler.monitorFrameGpuBegin();
+    // A first-party whole-canvas view replaces the viewport passes and all post-draw picking.
+    // The engine still owns frame scheduling, time propagation and update events.
+    const exclusive = this.renderer.exclusiveView;
+
+    if (exclusive?.active) {
+      exclusive.render(this.renderer.gl, this.renderer.postProcessingManager.curBuffer, this.timeManager.simulationTimeObj);
+      profiler.monitorFrameGpuEnd();
+      profiler.endCpu(CpuStage.drawSubmit);
+      profiler.frameEnd();
+
+      return;
+    }
     ViewportManager.getInstance().renderAll(this.renderer, this.scene, this.camera);
     profiler.monitorFrameGpuEnd();
     profiler.endCpu(CpuStage.drawSubmit);

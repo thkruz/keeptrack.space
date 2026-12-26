@@ -146,6 +146,11 @@ export abstract class CelestialBody {
   /** Position in EME2000 */
   position = [0, 0, 0] as EciArr3;
   rotation = [0, 0, 0];
+
+  /** Same body-fixed to shifted-world transform as the current surface pass. Borrowed for this frame only. */
+  get surfaceMatrix(): Readonly<mat4> | null {
+    return this.modelViewMatrix_;
+  }
   mesh: Mesh;
   type: SpaceObjectType = SpaceObjectType.TERRESTRIAL_PLANET;
   planetObject: Planet | null = null;

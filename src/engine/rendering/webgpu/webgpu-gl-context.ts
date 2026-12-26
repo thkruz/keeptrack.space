@@ -438,10 +438,11 @@ export class WebGpuGlContext {
 
   /** Copies the multisampled canvas picture into the texture that is shown and read. */
   private resolveCanvas_(): void {
+    // Without multisampling there is nothing to resolve, but a pass on the canvas can still be open.
+    this.endPass_();
     if (!this.isResolveNeeded_ || !this.canvasMultisampled_) {
       return;
     }
-    this.endPass_();
     this.isResolveNeeded_ = false;
     this.ensureEncoder_()
       .beginRenderPass({
@@ -1934,6 +1935,21 @@ export class WebGpuGlContext {
 
   getAttribLocation(program: GlProgram, name: string): number {
     return program.translated?.attributes.find((a) => a.name === name)?.location ?? -1;
+  }
+
+  /** Uniforms first, then samplers: the order ACTIVE_UNIFORMS counts them in. */
+  getActiveUniform(program: GlProgram, index: number): { name: string; size: number } | null {
+    const t = program.translated;
+    const uniform = t ? [...t.uniforms][index] : undefined;
+
+    if (uniform) {
+      const [name, { length }] = uniform;
+
+      return { name: length > 1 ? `${name}[0]` : name, size: length };
+    }
+    const sampler = t?.samplers[index - t.uniforms.size];
+
+    return sampler ? { name: sampler.name, size: 1 } : null;
   }
 
   getUniformLocation(program: GlProgram, name: string): GlUniformLocation | null {

@@ -750,6 +750,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 233 },
   },
   {
+    configKey: 'CuriosityScene',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
+    proClassName: 'CuriosityScene',
+    defaultConfig: { enabled: true, order: 235 },
+  },
+  {
     configKey: 'DeepSpaceMissionsPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/deep-space-missions-menu/deep-space-missions-menu') : undefined,
     proClassName: 'DeepSpaceMissionsPlugin',

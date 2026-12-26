@@ -838,6 +838,7 @@ EarthLayerContext type
 EarthSurfaceDrawContext type
 EarthSurfaceOverlay type
 EarthTextureKind type
+ExclusiveView type
 FovPredCancelMsg type
 FovPredInMsg type
 FovPredInitMsg type
@@ -847,7 +848,9 @@ FovPredOutMsgType type
 FovPredOutProgressMsg type
 FovPredOutSweepMsg type
 FovPredTimeMsg type
+GLB_VERTEX_FLOATS value
 GalileanMoon value
+GlbWorkerClient value
 HostEventBus value
 IDotsShaderProvider type
 KeepTrackApi value
@@ -881,6 +884,8 @@ WatchlistStore value
 WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
+bodySunDirection value
+centeredBodyMatrix value
 checkDeclaredPluginApi value
 clearSwath value
 constructFirstPartyPlugin value
@@ -953,6 +958,7 @@ snapshotOptionalScenery value
 stripLateOptionalScenery value
 suspendOptionalScenery value
 toAccountUserInfo value
+uploadPbrTextures value
 
 # @keeptrack/plugin-api/rendering
 AtmosphereSettings value

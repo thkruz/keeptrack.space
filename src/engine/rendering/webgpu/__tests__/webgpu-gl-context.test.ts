@@ -171,6 +171,51 @@ describe('WebGpuGlContext device loss', () => {
   });
 });
 
+describe('WebGpuGlContext.present', () => {
+  it('ends a pass that is still open on a framebuffer before it opens its own', () => {
+    const { gl, device } = setup();
+    const create = device.createCommandEncoder.bind(device);
+    let open = 0;
+    let most = 0;
+
+    vi.spyOn(device, 'createCommandEncoder').mockImplementation(() => {
+      const encoder = create();
+      const begin = encoder.beginRenderPass.bind(encoder);
+
+      encoder.beginRenderPass = (descriptor) => {
+        const pass = begin(descriptor);
+
+        most = Math.max(most, ++open);
+        pass.end = () => {
+          open--;
+
+          return undefined;
+        };
+
+        return pass;
+      };
+
+      return encoder;
+    });
+    // The first picture settles the canvas, so the next one has nothing to resolve.
+    gl.present();
+    const texture = gl.createTexture();
+
+    gl.bindTexture(GL.TEXTURE_2D, texture);
+    gl.texImage2D(GL.TEXTURE_2D, 0, GL.RGBA8, 4, 4, 0, GL.RGBA, GL.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(GL.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, texture, 0);
+    gl.enable(GL.SCISSOR_TEST);
+    gl.scissor(0, 0, 2, 2);
+    gl.clear(GL.COLOR_BUFFER_BIT);
+    expect(open).toBe(1);
+    gl.present();
+
+    expect(most).toBe(1);
+    expect(open).toBe(0);
+  });
+});
+
 describe('WebGpuGlContext state getters', () => {
   it('returns the viewport that was set, and the canvas size before that', () => {
     const { gl } = setup();
@@ -201,5 +246,43 @@ describe('WebGpuGlContext state getters', () => {
     expect(gl.getParameter(GL.CURRENT_PROGRAM)).toBe(program);
     gl.useProgram(null);
     expect(gl.getParameter(GL.CURRENT_PROGRAM)).toBeNull();
+  });
+});
+
+describe('WebGpuGlContext.getActiveUniform', () => {
+  const link = () => {
+    const { gl } = setup();
+    const program = gl.createProgram();
+    const add = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+
+      gl.shaderSource(shader, `#version 300 es\nprecision highp float;\n${source}`);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    };
+
+    add(GL.VERTEX_SHADER, 'layout(location=0) in vec3 p;\nuniform mat4 vp;\nvoid main(){gl_Position=vp*vec4(p,1.);}');
+    add(GL.FRAGMENT_SHADER, 'uniform vec2 tires[6];\nuniform sampler2D grain;\nout vec4 color;\nvoid main(){color=vec4(texture(grain,tires[0]).r+tires[5].x);}');
+    gl.linkProgram(program);
+
+    return { gl, program };
+  };
+
+  it('lists plain uniforms, arrays under their first element, then samplers', () => {
+    const { gl, program } = link();
+    const count = gl.getProgramParameter(program, GL.ACTIVE_UNIFORMS) as number;
+    const listed = Array.from({ length: count }, (_, i) => gl.getActiveUniform(program, i));
+
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        { name: 'vp', size: 1 },
+        { name: 'tires[0]', size: 6 },
+        { name: 'grain', size: 1 },
+      ])
+    );
+    for (const info of listed) {
+      expect(gl.getUniformLocation(program, info!.name)).not.toBeNull();
+    }
+    expect(gl.getActiveUniform(program, count)).toBeNull();
   });
 });

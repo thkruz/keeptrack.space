@@ -830,7 +830,9 @@
       {
         "file": "src/plugins-pro/shared/graphics/cloud-sim/gpu-pass-timer.ts",
         "kind": "cloud",
-        "symbols": ["NativeGpu"],
+        "symbols": [
+          "NativeGpu"
+        ],
         "reason": "Times the simulated clouds' GPU passes with a timestamp query, so it needs the GPU device type that is not public."
       },
       {
@@ -982,6 +984,60 @@
           "registerDustField"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "account-host",
+        "symbols": [
+          "isProContentAllowed"
+        ],
+        "reason": "Reads whether gated content is unlocked before showing the Mars surface entry (a read of the login gate)."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "centeredBodyMatrix",
+          "getHostRenderer"
+        ],
+        "reason": "First-party graphics hook: places the surface site on the drawn Mars globe with its draw transform and hands the host renderer to the visit."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/visit.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "bodySunDirection",
+          "getHostRenderer"
+        ],
+        "reason": "First-party render pass: a surface visit owns the canvas through the exclusive view slot of the host renderer, which RendererService leaves out, and lights the site with the direction of the sun the host draws."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/approach.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "HostEventBus",
+          "centeredBodyMatrix",
+          "getHostRenderer",
+          "presentMainCanvas"
+        ],
+        "reason": "First-party graphics hook: follows the host frame loop to sink the camera over the landing site and copies the last globe frame for the crossfade."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/assets.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GlbWorkerClient",
+          "uploadPbrTextures"
+        ],
+        "reason": "First-party graphics hook: decodes and uploads the surface model with the host GLB worker and texture path instead of shipping a second loader."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/landscape.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GLB_VERTEX_FLOATS"
+        ],
+        "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output for its own vertex array."
       }
     ]
   },

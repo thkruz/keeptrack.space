@@ -4,6 +4,7 @@
  */
 
 import type { Disposable } from '@app/engine/core/disposable';
+import type { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
@@ -17,7 +18,40 @@ import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
+import { vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
+
+/** Borrow the centered body's draw transform, including the renderer's orientation and time basis. */
+export function centeredBodyMatrix(id: SolarBody) {
+  const scene = ServiceLocator.getScene();
+  const body = scene?.isCenteredOn(id) ? scene.getBodyById(id) : null;
+
+  return body && 'surfaceMatrix' in body ? body.surfaceMatrix : null;
+}
+
+/**
+ * Unit vector from a body's center to the sun in body-fixed axes (z north, x at longitude 0), at the simulation time.
+ * The same direction the surface pass lights the globe with, also while another view owns the canvas.
+ */
+export function bodySunDirection(id: SolarBody): [number, number, number] | null {
+  const scene = ServiceLocator.getScene();
+  const body = scene?.getBodyById(id);
+
+  if (!body || !('updatePosition' in body) || !('rotation' in body)) {
+    return null;
+  }
+  body.updatePosition(ServiceLocator.getTimeManager().simulationTimeObj);
+  const { eci } = scene.sun;
+  const sun = vec3.fromValues(eci.x - body.position[0], eci.y - body.position[1], eci.z - body.position[2]);
+
+  // The inverse of the draw transform's rotateX, rotateY, rotateZ.
+  vec3.rotateX(sun, sun, [0, 0, 0], -body.rotation[0]);
+  vec3.rotateY(sun, sun, [0, 0, 0], -body.rotation[1]);
+  vec3.rotateZ(sun, sun, [0, 0, 0], -body.rotation[2]);
+  vec3.normalize(sun, sun);
+
+  return [sun[0], sun[1], sun[2]];
+}
 
 /** Draw the mobile picking debug overlay. */
 export function setDebugMobilePicking(isOn: boolean): void {

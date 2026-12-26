@@ -3,8 +3,9 @@
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
-import type { SolarBody } from '@app/engine/core/interfaces';
+import { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
@@ -18,7 +19,7 @@ import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
-import { vec3 } from 'gl-matrix';
+import { type mat4, vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
 
 /** Borrow the centered body's draw transform, including the renderer's orientation and time basis. */
@@ -96,6 +97,26 @@ export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
 
 const scene_ = (): Scene | null => ServiceLocator.getScene() ?? null;
 const earth_ = (): Earth | null => scene_()?.earth ?? null;
+
+/**
+ * Draw the Moon at its exact place in every frame instead of moving it every ten minutes, and get that place for any time:
+ * TEME km from the Earth's center, for a time in ms since 1970. Null before the Moon exists. A craft close to the Moon
+ * would see the ten-minute steps (about 600 km each), and its physics must use the Moon that is drawn.
+ */
+export function followMoon(): ((ms: number) => [number, number, number]) | null {
+  const moon = scene_()?.moons?.[SolarBody.Moon];
+
+  if (!moon) {
+    return null;
+  }
+  moon.minimumUpdateIntervalSeconds = 0;
+
+  return (ms) => {
+    const { x, y, z } = moon.getTeme(new Date(ms), SolarBody.Earth).position;
+
+    return [x, y, z];
+  };
+}
 
 /** True once the scene and its earth exist (graphics plugins install their hooks from then on). */
 export function isEarthReady(): boolean {
@@ -261,6 +282,59 @@ export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
 /** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
 export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
   return ServiceLocator.getRenderer()?.postProcessingManager?.curBuffer ?? null;
+}
+
+/** The main camera while a first-party plugin steers it (see {@link borrowMainCamera}). */
+export interface BorrowedCamera {
+  /** Move the scene's floating origin: the inertial point (km) drawn at 0, 0, 0. Call it before the frame is drawn, every frame the point moves. */
+  setOrigin(eciKm: readonly [number, number, number]): void;
+  /** Things within this distance (km) of the origin move with it. Without it, frame averaging takes them for part of the Earth and they shake. */
+  setRiderRadius(km: number): void;
+  /** Projection times view, without the sub-pixel offset of frame averaging: for placing labels over the picture. */
+  steadyViewProjection(): mat4;
+  /** Give the camera back in the default Earth view. */
+  release(): void;
+}
+
+/** Outside {@link CameraType}, so no engine behavior tied to a camera type applies while a plugin holds the camera. */
+const BORROWED_CAMERA_TYPE = 40 as CameraType;
+
+/**
+ * Hand the main camera to one first-party plugin that flies its own craft. `aim` writes the view matrix each frame, relative to
+ * the origin set with {@link BorrowedCamera.setOrigin} (row 0 right, row 1 forward, row 2 up; km). The engine keeps the projection.
+ * Unlike a public camera mode, the origin moves, which is what keeps meter-size objects exact at orbital distances.
+ */
+export function borrowMainCamera(aim: (viewMatrix: mat4) => void): BorrowedCamera {
+  const camera = ServiceLocator.getMainCamera();
+
+  camera.registerCameraModeDelegate(BORROWED_CAMERA_TYPE, {
+    draw: () => aim(camera.matrixWorldInverse),
+    update: () => undefined,
+    zoomWheel: () => true,
+    handleDrag: () => true,
+    onEnter: () => undefined,
+    onExit: () => undefined,
+  });
+  camera.cameraType = BORROWED_CAMERA_TYPE;
+
+  return {
+    setOrigin: ([x, y, z]) => {
+      camera.worldShiftOverride = [-x, -y, -z];
+    },
+    setRiderRadius: (km) => {
+      camera.riderRadiusKm = km;
+    },
+    steadyViewProjection: () => {
+      const renderer = ServiceLocator.getRenderer();
+
+      return renderer.steadyProjectionCameraMatrix ?? renderer.projectionCameraMatrix;
+    },
+    release: () => {
+      camera.worldShiftOverride = null;
+      camera.riderRadiusKm = 0;
+      camera.cameraType = CameraType.FIXED_TO_EARTH;
+    },
+  };
 }
 
 /** The writable per-object RGBA colour buffer the dots shader reads. First-party offscreen passes that repaint dots (the exposure simulator); everything else uses the colour commands. */

@@ -19,6 +19,8 @@ export interface SceneryFrame {
   model: { matrix: Mat4Like; radiusKm: number; key: string } | null;
   /** The Earth (it turns, and the whole scene shifts under a selected satellite). Null when another body is centered. */
   body: { matrix: Mat4Like; radiusKm: number } | null;
+  /** Things within this distance (km) of 0, 0, 0 ride with the scene's origin (a plugin's own craft). Used when no model is drawn. */
+  riderRadiusKm?: number;
   /** Scene offset, which carries everything that is neither the model nor the Earth. */
   worldShift: ArrayLike<number>;
 }
@@ -101,6 +103,12 @@ export const viewDepthOf = (frame: SceneryFrame): number | null =>
 /** View depth (km) that separates the model from everything behind it, or 0 without a model. */
 export const modelFarKm = (frame: SceneryFrame): number => (frame.model ? Math.max(0, (viewDepthOf(frame) ?? 0) + frame.model.radiusKm) : 0);
 
+const AT_ORIGIN: Mat4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+/** What the camera follows: the satellite model, or the things that ride with a moving origin. */
+const followed = (frame: SceneryFrame): { matrix: Mat4Like; radiusKm: number } | null =>
+  frame.model ?? (frame.riderRadiusKm ? { matrix: AT_ORIGIN, radiusKm: frame.riderRadiusKm } : null);
+
 /** Null when either matrix cannot be undone, e.g. an orthographic view, where w says nothing about depth. */
 export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReprojection | null => {
   const clipNow = clipRows(now.viewProjection);
@@ -117,7 +125,8 @@ export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReproje
   if (!world) {
     return null;
   }
-  const model = now.model && prev.model ? group(rigid(now.model.matrix), rigid(prev.model.matrix), inverse, camera, clipPrev) : null;
+  const [lead, leadBefore] = [followed(now), followed(prev)];
+  const model = lead && leadBefore ? group(rigid(lead.matrix), rigid(leadBefore.matrix), inverse, camera, clipPrev) : null;
   const body = now.body && prev.body ? group(rigid(now.body.matrix), rigid(prev.body.matrix), inverse, camera, clipPrev) : null;
   const at = now.body?.matrix;
 
@@ -125,7 +134,7 @@ export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReproje
     model: model ?? world,
     body: body ?? world,
     world,
-    modelFarKm: model ? modelFarKm(now) : 0,
+    modelFarKm: model && lead ? Math.max(0, farSide(now.viewProjection, [lead.matrix[12], lead.matrix[13], lead.matrix[14]], lead.radiusKm)) : 0,
     bodyFarKm: body && now.body && at ? Math.max(0, farSide(now.viewProjection, [at[12], at[13], at[14]], now.body.radiusKm)) : 0,
   };
 };

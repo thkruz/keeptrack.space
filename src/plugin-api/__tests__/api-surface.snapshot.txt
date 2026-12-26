@@ -783,6 +783,7 @@ AzRangeTleEntry type
 AzRangeWorkerInMsg type
 AzRangeWorkerOutMsg type
 BodyProviderBuild type
+BorrowedCamera type
 BpMsgCancel type
 BpMsgStart type
 BpOutChunk type
@@ -885,6 +886,7 @@ WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 bodySunDirection value
+borrowMainCamera value
 centeredBodyMatrix value
 checkDeclaredPluginApi value
 clearSwath value
@@ -892,6 +894,7 @@ constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
+followMoon value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value

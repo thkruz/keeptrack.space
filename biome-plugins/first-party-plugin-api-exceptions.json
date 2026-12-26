@@ -478,6 +478,60 @@
         "reason": "Type-only: the interceptor extends the Breakup plugin and types the breakup API it gets from optionalPlugin_ through the first-party id map."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BorrowedCamera",
+          "borrowMainCamera",
+          "getMainCanvas",
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/moon-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "followMoon"
+        ],
+        "reason": "The flight physics near the Moon must use the Moon the scene draws, without its ten-minute steps."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the reentry glow, parachutes and legs with the scene's logarithmic depth."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/recovery-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "Needs the scene's WebGL context to draw the recovery effects."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/star-field.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the stars behind the scene."
+      },
+      {
         "file": "src/plugins-pro/aurora/aurora-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [

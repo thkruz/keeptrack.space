@@ -4,13 +4,13 @@ import { bindScreen, screenSection } from '../near-miss-panel';
 const pass = { a: 1, b: 100001, utc: '2026-11-04T00:02:00.000Z', missM: 20, speedMps: 100, radiusM: 2, pMax: 0.002 };
 const file = {
   schema: 'keeptrack.close-approaches/1',
-  source: 'mixed',
+  source: 'spacetrack-gp',
   cutoff: '2026-11-03T23:55:50.000Z',
   start: '2026-11-04T00:00:00.000Z',
   end: '2026-11-11T00:00:00.000Z',
   objects: [
-    { id: 1, name: '<img src="bad">', status: '+' },
-    { id: 100001, name: 'secondary', status: '+' },
+    { id: 1, name: '<img src="bad">', status: '', gpPayload: true },
+    { id: 100001, name: 'secondary', status: '', gpPayload: true },
   ],
   events: [pass],
 };
@@ -31,9 +31,11 @@ const blob = (content: unknown) => ({ size: 1024, text: () => Promise.resolve(JS
 describe('Close approaches panel', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('uses the configured feed once and navigates to the exact selected pass without interpreting names as HTML', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) });
 
     vi.stubGlobal('fetch', fetchMock);
@@ -42,10 +44,17 @@ describe('Close approaches panel', () => {
     panel.onOpen();
     panel.onOpen();
     await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('./data/close-approaches.json', expect.objectContaining({ credentials: 'omit', redirect: 'error' }));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      'https://api.keeptrack.space/v4/close-approaches/latest',
+      expect.objectContaining({ credentials: 'omit', redirect: 'error' })
+    );
     expect(query('.kt-near-pass img')).toBeNull();
     query('.kt-near-pass').click();
     expect(jump).toHaveBeenCalledWith(pass);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.end));
+    query('#kt-near-refresh').click();
+    await vi.waitFor(() => expect(query('#kt-near-error').hidden).toBe(false));
+    expect(query('.kt-near-pass')).toBeNull();
     fetchMock.mockResolvedValueOnce({ ok: false });
     query('#kt-near-refresh').click();
     await vi.waitFor(() => expect(query('#kt-near-error').hidden).toBe(false));

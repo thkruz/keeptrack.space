@@ -24,7 +24,7 @@ import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
 import { getCatalog } from '@keeptrack/plugin-api';
-import { bindScreen, screenSection } from './near-miss-panel';
+import { approachUrl, bindScreen, screenSection } from './near-miss-panel';
 
 //  Updated to match KeepTrack API v2
 export interface CollisionEvent {
@@ -50,7 +50,6 @@ export class Collisions extends KeepTrackPlugin {
   optionalDependencies_ = [];
   requiresInternet = false;
   private screen_?: ReturnType<typeof bindScreen>;
-  private readonly collisionDataSrc_ = 'https://api.keeptrack.space/v4/socrates/latest';
   private selectSatIdOnCruncher_: number | null = null;
   protected collisionList_: CollisionEvent[] = [];
   private isLoggedIn_ = false;
@@ -115,7 +114,7 @@ export class Collisions extends KeepTrackPlugin {
     const lbl = (key: string) => t7e(`plugins.Collisions.labels.${key}` as Parameters<typeof t7e>[0]);
     const attribution = t7e('plugins.Collisions.dataSource' as Parameters<typeof t7e>[0]).replace(
       '{link}',
-      '<a href="https://celestrak.org/SOCRATES/" target="_blank" rel="noreferrer">SOCRATES</a>'
+      '<a href="https://www.space-track.org/documentation" target="_blank" rel="noreferrer">USSPACECOM / Space-Track.org</a>'
     );
 
     return html`
@@ -202,16 +201,24 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private usesHostedScreen_(): boolean {
-    return (settingsManager.plugins?.[this.id] as { keepTrackScreen?: boolean } | undefined)?.keepTrackScreen === true;
+    return (settingsManager.plugins?.[this.id] as { keepTrackScreen?: boolean } | undefined)?.keepTrackScreen !== false;
   }
 
   protected uiManagerFinal_() {
     const root = getEl('kt-near', true);
 
     if (root && !this.screen_) {
-      this.screen_ = bindScreen(root, this.usesHostedScreen_(), (pass) => {
-        this.openPass_(pass.utc, pass.a, pass.b, `kt-${pass.a}-${pass.b}-${pass.utc}`);
-      });
+      this.screen_ = bindScreen(
+        root,
+        this.usesHostedScreen_(),
+        (pass) => {
+          this.openPass_(pass.utc, pass.a, pass.b, `kt-${pass.a}-${pass.b}-${pass.utc}`);
+        },
+        () => {
+          this.updateToolbarForLoginState_();
+          this.fetchCollisionData_();
+        }
+      );
       if (this.isMenuButtonActive) {
         this.screen_.onOpen();
       }
@@ -249,13 +256,19 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private fetchCollisionData_(): void {
-    if (this.isFetching_ || this.usesHostedScreen_() || this.screen_?.active()) {
+    if (this.isFetching_ || (this.screen_?.active() ?? this.usesHostedScreen_())) {
       return;
     }
     this.isFetching_ = true;
 
-    apiFetch(this.collisionDataSrc_)
-      .then((response) => response.json())
+    apiFetch(approachUrl('compact'), { credentials: 'omit', redirect: 'error' })
+      .then((response) => {
+        if (response.ok === false) {
+          throw new Error('Compact screening download failed');
+        }
+
+        return response.json();
+      })
       .then((collisionList: CollisionEvent[]) => {
         this.collisionList_ = collisionList;
         this.createTable_();
@@ -280,6 +293,11 @@ export class Collisions extends KeepTrackPlugin {
     this.isLoggedIn_ = true;
 
     if (this.isMenuButtonActive) {
+      if (this.screen_?.active()) {
+        this.screen_.onLogin();
+
+        return;
+      }
       this.updateToolbarForLoginState_();
       if (this.collisionList_.length === 0) {
         this.fetchCollisionData_();

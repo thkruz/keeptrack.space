@@ -78,3 +78,13 @@ describe('KeepTrack close approaches', () => {
     }
   });
 });
+
+it('checks GP payload and owner membership without inventing an operational status', () => {
+  const pair = [first, second].map((body) => ({ ...body, status: '', gpPayload: true }));
+  const gp = { ...sample, source: 'spacetrack-gp', objects: pair, events: [pass] };
+
+  expect(views(parseScreen(gp)).internal).toEqual([pass]);
+  pair[1].gpPayload = false;
+  expect(views(parseScreen(gp)).other).toEqual([pass]);
+  expect(() => parseScreen({ ...gp, source: 'mixed' })).toThrow();
+});

@@ -15,7 +15,7 @@
         "mixed": "Archivo mixto",
         "spacetrack": "Subconjunto de Space-Track",
         "cutoff": "Datos al",
-        "fastNote": "Los 500 primeros por Pmax del modelo. La revisión separa los pares operativos confirmados de una misma flota Starlink o OneWeb.",
+        "fastNote": "Los 500 primeros por Pmax del modelo. La revisión separa los pares verificados dentro de Starlink o OneWeb.",
         "slowNote": "Por debajo de 100 m/s. Despliega un par para ver todos los pases desde el más cercano. Sin puntuación.",
         "warning": "Predicciones solo para investigación. Pmax depende del tamaño supuesto y la incertidumbre. Un 1 no significa que el impacto sea seguro. Selecciona un pase para ir a su hora con el catálogo actual.",
         "assembly": "conjunto",
@@ -24,7 +24,9 @@
         "body": "solo cuerpo",
         "fleet": "estimación de flota",
         "fallback": "por defecto",
-        "extent": "Escenario con envergadura"
+        "extent": "Escenario con envergadura",
+        "compact": "Primeros 20",
+        "networkError": "Datos diarios no disponibles. Comprueba la conexión y la clave de API y actualiza."
       },
       "bottomIconLabel": "Colisiones",
       "title": "Colisiones",
@@ -40,21 +42,21 @@
         "minRange": "Distancia mín. (km)",
         "relSpeed": "Vel. rel. (km/s)"
       },
-      "dataSource": "Datos de colisiones proporcionados por CelesTrak a través de {link}.",
+      "dataSource": "KeepTrack · {link} · GP · SGP4",
       "help": {
-        "overview": "El Menú de Colisiones muestra las próximas aproximaciones cercanas (conjunciones) entre objetos catalogados, utilizando los datos de evaluación de conjunciones SOCRATES de CelesTrak. Cada fila es un evento previsto con su probabilidad y geometría, y hacer clic en una fila te lleva directamente a él en la simulación.",
+        "overview": "Acercamientos · KeepTrack · USSPACECOM / Space-Track.org · GP · SGP4. Los 500 primeros por Pmax del modelo. La revisión separa los pares verificados dentro de Starlink o OneWeb.",
         "imgAlt": "El Menú de Colisiones mostrando una tabla de próximas conjunciones",
-        "imgCaption": "Próximas conjunciones de SOCRATES, ordenadas para que los eventos de mayor riesgo sean visibles de un vistazo.",
+        "imgCaption": "Acercamientos · KeepTrack · Pmax",
         "columnsHeading": "Cómo leer la tabla",
-        "columns": "<ul><li><strong>TOCA</strong>: hora de máxima aproximación (UTC).</li><li><strong>#1 / #2</strong>: los IDs NORAD de los dos objetos involucrados.</li><li><strong>Prob. máx.</strong>: la probabilidad máxima estimada de colisión.</li><li><strong>Distancia mín. (km)</strong>: distancia mínima prevista en la máxima aproximación.</li><li><strong>Vel. rel. (km/s)</strong>: la velocidad a la que los objetos pasan uno junto al otro.</li></ul>",
-        "howToUse": "<ol><li>Abre el menú y haz clic en el icono de descarga para obtener los datos más recientes de SOCRATES (requiere conexión a internet).</li><li>Haz clic en cualquier fila: el tiempo de la simulación salta a 30 segundos antes de la máxima aproximación y se selecciona el primer objeto, con ambos IDs cargados en la barra de búsqueda.</li><li>Observa cómo se desarrolla la conjunción en el globo, o pausa y avanza paso a paso con los controles de tiempo.</li><li>Usa el icono de actualizar para descargar datos actualizados más tarde.</li></ol>",
-        "tip1": "Los datos de SOCRATES son actualizados periódicamente por CelesTrak; es un producto de cribado, no un sistema de alerta en tiempo real.",
+        "columns": "Los 500 primeros por Pmax del modelo. La revisión separa los pares verificados dentro de Starlink o OneWeb. Por debajo de 100 m/s. Despliega un par para ver todos los pases desde el más cercano. Sin puntuación.",
+        "howToUse": "Actualizar · Abrir archivo de análisis · Revisión · Todos los rápidos · Misma flota · Pares lentos. La simulación salta a 30 segundos antes del evento para que puedas observar la aproximación en lugar de sus consecuencias.",
+        "tip1": "Predicciones solo para investigación. Pmax depende del tamaño supuesto y la incertidumbre. Un 1 no significa que el impacto sea seguro. Selecciona un pase para ir a su hora con el catálogo actual.",
         "tip2": "Después de hacer clic en una fila, ambos objetos están en la barra de búsqueda; haz clic en el segundo en los resultados para inspeccionarlo o establecerlo como objeto secundario.",
         "tip3": "La simulación salta a 30 segundos antes del evento para que puedas observar la aproximación en lugar de sus consecuencias."
       },
       "errorMsgs": {
         "noCollisionsData": "¡No se encontraron datos de colisión!",
-        "errorProcessingCollisions": "¡Error al procesar los datos de SOCRATES!"
+        "errorProcessingCollisions": "Datos diarios no disponibles. Comprueba la conexión y la clave de API y actualiza."
       },
       "labels": {
         "dataActions": "Datos de conjunción",

@@ -72,6 +72,9 @@ describe.each([
     const a = accessory(body as any);
 
     if (a) {
+      // See-through parts wait until every solid body is drawn.
+      expect(a.draw).not.toHaveBeenCalled();
+      body.drawTranslucent(sun, fb);
       expect(a.draw).toHaveBeenCalledWith(sun, fb);
     }
   });

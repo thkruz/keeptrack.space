@@ -125,6 +125,7 @@ export class PlanetAtmosphere extends CelestialBody {
         disabledUniforms: {
           modelMatrix: true,
           viewMatrix: true,
+          normalMatrix: true,
         },
       });
       this.mesh.geometry.initVao(this.mesh.program);

@@ -30,7 +30,7 @@ import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
-import { createEmptyMap, STREAMED_MAP_GLSL, STREAMED_MAP_UNIFORMS, type StreamedMap, streamedMapSource } from './streamed-map';
+import { createEmptyMap, STREAMED_MAP_GLSL, STREAMED_MAP_UNIFORMS, type StreamedMap, type StreamedMapHook, streamedMapSource } from './streamed-map';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,
@@ -171,8 +171,9 @@ export abstract class CelestialBody {
     return false;
   }
 
-  /** Undefined until the first draw with a hook. */
-  private streamedMap_: StreamedMap | null | undefined;
+  private streamedMap_: StreamedMap | null = null;
+  /** The hook that made {@link streamedMap_}; another hook, or none, makes it out of date. */
+  private streamedMapHook_: StreamedMapHook | null = null;
   /** Stand-ins while there is no streamed map: every sampler of a shader needs a texture. */
   private emptyMap_: Pick<StreamedMap, 'images' | 'table' | 'gutter'> | null = null;
 
@@ -392,11 +393,17 @@ export abstract class CelestialBody {
     gl.bindVertexArray(null);
   }
 
+  /** Rings and air: see-through, so drawn once every solid body of the scene is there to show behind them. */
+  drawTranslucent(_sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null): void {
+    // Most bodies have none.
+  }
+
   private bindStreamedMap_(gl: WebGL2RenderingContext): void {
     const { uniforms } = this.mesh.material;
 
-    if (this.streamedMap_ === undefined && streamedMapSource.hook) {
-      this.streamedMap_ = streamedMapSource.hook(gl, this.getName());
+    if (this.streamedMapHook_ !== streamedMapSource.hook) {
+      this.streamedMapHook_ = streamedMapSource.hook;
+      this.streamedMap_ = this.streamedMapHook_?.(gl, this.getName()) ?? null;
     }
     // A second pane shows what is loaded: two views asking in turn would cancel each other's downloads.
     if (this.streamedMap_ && !ServiceLocator.getViewportManager()?.isSecondaryRenderPass()) {

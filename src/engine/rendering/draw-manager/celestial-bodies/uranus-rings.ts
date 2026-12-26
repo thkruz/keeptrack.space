@@ -101,6 +101,8 @@ export class UranusRings extends CelestialBody {
         disabledUniforms: {
           modelMatrix: true,
           viewMatrix: true,
+          normalMatrix: true,
+          cameraPosition: true,
         },
       });
       this.mesh.geometry.initVao(this.mesh.program);

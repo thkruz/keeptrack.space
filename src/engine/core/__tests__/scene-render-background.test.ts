@@ -5,6 +5,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { systemCompanionsOf } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon-systems';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -445,6 +446,17 @@ describe('Scene.renderBackground', () => {
       expect(drawn).toEqual(['pluto.draw', ...companions.map((c) => `${String(c)}.draw`)]);
       expect(calls).not.toContain('earth.surface');
       expect(bodies[SolarBody.Pluto].draw).toHaveBeenCalledWith(scene.sun.position, null);
+    });
+
+    it('draws rings and air after every solid body, whichever comes first', () => {
+      const solid = (id: SolarBody) => Object.assign(Object.create(CelestialBody.prototype), makeBody(id), { drawTranslucent: vi.fn(() => calls.push(`${id}.translucent`)) });
+
+      sm.centerBody = SolarBody.Pluto;
+      bodies[SolarBody.Pluto] = solid(SolarBody.Pluto);
+      bodies[SolarBody.Charon] = solid(SolarBody.Charon);
+      scene.renderBackground(renderer, camera());
+
+      expect(calls.filter((c) => /^(?:Pluto|Charon)\.(?:draw|translucent)/u.test(c))).toEqual(['Pluto.draw', 'Charon.draw', 'Pluto.translucent', 'Charon.translucent']);
     });
 
     it('draws no center body when centered on the sun', () => {

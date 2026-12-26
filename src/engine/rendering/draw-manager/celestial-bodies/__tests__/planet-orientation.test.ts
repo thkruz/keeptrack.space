@@ -1,4 +1,5 @@
 import { SolarBody } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { PlanetBody } from '@ootk/src/main';
 import { Body, HelioVector, RotationAxis } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
@@ -11,6 +12,7 @@ import { j2000ToTemeRotation } from '../orbit-path-samples';
 import { planetRotation } from '../planet-orientation';
 import { Saturn } from '../saturn';
 import { SaturnRings } from '../saturn-rings';
+import { streamedMapSource } from '../streamed-map';
 import { Uranus } from '../uranus';
 import { UranusRings } from '../uranus-rings';
 import { Venus } from '../venus';
@@ -102,5 +104,42 @@ describe('streamed maps', () => {
   it('compiles the tile samplers only for bodies that have tiles', () => {
     expect(fragOf(new Mars())).toContain('sampler2DArray uMapTiles');
     expect(fragOf(new Venus())).not.toContain('uMapTiles');
+  });
+
+  it('follows the hook when it changes or goes away', () => {
+    const gl = new Proxy({} as Record<string, unknown>, {
+      get: (target, key) => (target[key as string] ??= /^[A-Z]/u.test(String(key)) ? key : vi.fn(() => ({}))),
+    }) as unknown as WebGL2RenderingContext;
+    const mapOf = (name: string) => ({ images: name, table: `${name} table`, gutter: 4, update: vi.fn() });
+    const [first, second] = [mapOf('first'), mapOf('second')];
+    const mars = new Mars();
+    const bind = () => {
+      vi.mocked(gl.bindTexture).mockClear();
+      (mars as unknown as { bindStreamedMap_(gl: WebGL2RenderingContext): void }).bindStreamedMap_(gl);
+
+      return vi.mocked(gl.bindTexture).mock.calls.findLast(([target]) => target === gl.TEXTURE_2D_ARRAY)?.[1];
+    };
+
+    mars.mesh = { material: { uniforms: {} } } as never;
+    mars.relativeSatPos = { x: 0, y: 0, z: 0 } as never;
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: mat4.create() } as never);
+    const hook = vi.fn(() => first as never);
+
+    try {
+      streamedMapSource.hook = hook;
+      expect(bind()).toBe('first');
+      bind();
+      expect(hook).toHaveBeenCalledTimes(1);
+      streamedMapSource.hook = () => second as never;
+      expect(bind()).toBe('second');
+      streamedMapSource.hook = null;
+      first.update.mockClear();
+      second.update.mockClear();
+      expect(bind()).not.toBe('second');
+      expect(second.update).not.toHaveBeenCalled();
+    } finally {
+      streamedMapSource.hook = null;
+      vi.restoreAllMocks();
+    }
   });
 });

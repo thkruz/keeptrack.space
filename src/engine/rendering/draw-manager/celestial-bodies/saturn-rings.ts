@@ -104,6 +104,7 @@ export class SaturnRings extends CelestialBody {
         disabledUniforms: {
           modelMatrix: true,
           viewMatrix: true,
+          normalMatrix: true,
         },
       });
       this.mesh.geometry.initVao(this.mesh.program);
@@ -150,9 +151,11 @@ export class SaturnRings extends CelestialBody {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     this.setUniforms_(gl, sunPosition);
     gl.enable(gl.DEPTH_TEST);
+    // The rings hide the dots and lines drawn later; solid bodies are already drawn.
     gl.depthMask(true);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // The shader's color is already weighted by how much of the pixel the ring covers.
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
     gl.activeTexture(gl.TEXTURE1);
@@ -160,6 +163,7 @@ export class SaturnRings extends CelestialBody {
     gl.bindVertexArray(this.mesh.geometry.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
   }
 
@@ -222,9 +226,12 @@ export class SaturnRings extends CelestialBody {
           float softness = max(SHADOW_SOFTNESS * uRadii.x, fwidth(missDistance));
           float sunlight = along < 0.0 ? smoothstep(uRadii.x - softness, uRadii.x + softness, missDistance) : 1.0;
 
-          vec3 color = texture(sampler, ringUv).rgb * (0.004 + light * sunlight);
           // A slanted sight line crosses more ring.
           float cover = 1.0 - exp(-depth / max(mu, 0.3));
+          // The light already grows with the depth of the ring, so only the faint base light is weighted here.
+          // Particles of the thin C ring and Cassini Division reflect less than half as much as those of the A and B rings.
+          float albedo = mix(0.4, 1.0, smoothstep(0.1, 0.5, depth));
+          vec3 color = texture(sampler, ringUv).rgb * (0.004 * cover + light * albedo * sunlight);
 
           fragColor = vec4(color, cover);
           ${DepthManager.getLogDepthFragCode()}

@@ -77,6 +77,12 @@ export class Uranus extends CelestialBody {
     }
 
     super.draw(sunPosition, tgtBuffer);
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
     this.rings_.draw(sunPosition, tgtBuffer);
   }
 }

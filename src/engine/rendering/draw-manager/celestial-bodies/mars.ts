@@ -99,6 +99,12 @@ export class Mars extends CelestialBody {
       return;
     }
     super.draw(sunPosition, tgtBuffer);
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
     this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 }

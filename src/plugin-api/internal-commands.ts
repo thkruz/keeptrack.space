@@ -256,6 +256,10 @@ export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
 export interface BorrowedCamera {
   /** Move the scene's floating origin: the inertial point (km) drawn at 0, 0, 0. Call it before the frame is drawn, every frame the point moves. */
   setOrigin(eciKm: readonly [number, number, number]): void;
+  /** Things within this distance (km) of the origin move with it. Without it, frame averaging takes them for part of the Earth and they shake. */
+  setRiderRadius(km: number): void;
+  /** Projection times view, without the sub-pixel offset of frame averaging: for placing labels over the picture. */
+  steadyViewProjection(): mat4;
   /** Give the camera back in the default Earth view. */
   release(): void;
 }
@@ -285,8 +289,17 @@ export function borrowMainCamera(aim: (viewMatrix: mat4) => void): BorrowedCamer
     setOrigin: ([x, y, z]) => {
       camera.worldShiftOverride = [-x, -y, -z];
     },
+    setRiderRadius: (km) => {
+      camera.riderRadiusKm = km;
+    },
+    steadyViewProjection: () => {
+      const renderer = ServiceLocator.getRenderer();
+
+      return renderer.steadyProjectionCameraMatrix ?? renderer.projectionCameraMatrix;
+    },
     release: () => {
       camera.worldShiftOverride = null;
+      camera.riderRadiusKm = 0;
       camera.cameraType = CameraType.FIXED_TO_EARTH;
     },
   };

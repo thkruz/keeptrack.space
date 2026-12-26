@@ -277,6 +277,8 @@ export class Camera {
 
   /** Per-camera world shift override (2D modes pin the world at the origin). */
   worldShiftOverride: [number, number, number] | null = null;
+  /** With a moving origin: things within this distance (km) of it move with it, which the temporal pass must know. */
+  riderRadiusKm = 0;
   /** Per-camera clear color override (e.g. polar view uses dark gray). */
   clearColorOverride: [number, number, number, number] | null = null;
   /** Per-camera dot sizes (px) that replace the settings and the zoom-driven sizes; stars and planets with 0 are not drawn. */

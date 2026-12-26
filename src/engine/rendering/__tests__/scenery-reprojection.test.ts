@@ -55,6 +55,26 @@ describe('scenery reprojection', () => {
     expect(errorOf(r!.world, clip(now.viewProjection as mat4, place(0, 0, 0), [...at]), clip(before.viewProjection as mat4, place(1, 2, 3), [...at]))).toBeLessThan(PIXEL * 0.1);
   });
 
+  it('holds things that ride with a moving origin still, and not without being told', () => {
+    const vp = viewProjection([0.05, 0.02, 0.01], [0, 0, 0]);
+    const frame = (x: number, riderRadiusKm: number): SceneryFrame => ({
+      viewProjection: vp,
+      model: null,
+      body: { matrix: place(x, 0, 0), radiusKm: 6378 },
+      riderRadiusKm,
+      worldShift: [x, 0, 0],
+    });
+    const at = clip(vp as mat4, place(0, 0, 0), [0.01, 0, 0.005]);
+    const told = reproject(frame(-6500, 1), frame(-6500.13, 1))!;
+
+    expect(errorOf(told.model, at, at)).toBeLessThan(PIXEL * 0.1);
+    expect(told.modelFarKm).toBeCloseTo(Math.hypot(0.05, 0.02, 0.01) + 1, 6);
+    const untold = reproject(frame(-6500, 0), frame(-6500.13, 0))!;
+
+    expect(untold.modelFarKm).toBe(0);
+    expect(errorOf(untold.body, at, at)).toBeGreaterThan(PIXEL * 100);
+  });
+
   it('separates the model from what is behind it by view depth', () => {
     expect(viewDepthOf(now)).toBeCloseTo(Math.hypot(0.4, 0.2, 0.1), 6);
     expect(modelFarKm(now)).toBeCloseTo(Math.hypot(0.4, 0.2, 0.1) + 0.1, 6);

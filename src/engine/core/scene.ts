@@ -621,8 +621,12 @@ export class Scene {
    */
   private isEarthSurfaceDrawnInBackground_ = false;
 
+  /** Set when renderBackground drew the solar system, so renderOpaque adds the asteroid belt to the same pass. */
+  private isAsteroidBeltDue_ = false;
+
   renderBackground(renderer: WebGLRenderer, camera: Camera): void {
     this.isEarthSurfaceDrawnInBackground_ = false;
+    this.isAsteroidBeltDue_ = false;
     this.trackDrawTime_(renderer);
 
     this.updateVisualsBasedOnPerformance_();
@@ -683,13 +687,27 @@ export class Scene {
 
     this.drawCenterBodyBackground_(renderer);
     this.drawEarthAndMoonBackground_(renderer, camera);
+    this.isAsteroidBeltDue_ = true;
 
-    /*
-     * After the planets so the dust depth-tests against a planet in front of it, and before
-     * the dots/orbits of renderOpaque so those draw over it. Self-gating: nothing is
-     * submitted unless the camera is out at interplanetary range.
-     */
+    profiler.beginGpu(GpuStage.scenery);
+    EventBus.getInstance().emit(EventBusEvent.drawOptionalScenery);
+    profiler.endGpu(GpuStage.scenery);
+  }
+
+  /**
+   * Asteroid belt points. After the scenery resolve, because averaging frames smears points into dim streaks while the
+   * camera moves: they write no depth, so the average cannot follow them. A planet in front still hides them (the
+   * resolve copies the depth), and the dots and orbits draw over them. Nothing is submitted unless the camera is out at
+   * interplanetary range.
+   */
+  private drawAsteroidBelt_(renderer: WebGLRenderer): void {
+    if (!this.isAsteroidBeltDue_) {
+      return;
+    }
+    this.isAsteroidBeltDue_ = false;
     if (this.asteroidBelt) {
+      const profiler = FrameProfiler.getInstance();
+
       profiler.beginGpu(GpuStage.asteroidBelt);
       this.asteroidBelt.draw(
         renderer.projectionCameraMatrix,
@@ -699,10 +717,6 @@ export class Scene {
       );
       profiler.endGpu(GpuStage.asteroidBelt);
     }
-
-    profiler.beginGpu(GpuStage.scenery);
-    EventBus.getInstance().emit(EventBusEvent.drawOptionalScenery);
-    profiler.endGpu(GpuStage.scenery);
   }
 
   private drawSunChain_(renderer: WebGLRenderer, camera: Camera): void {
@@ -984,6 +998,7 @@ export class Scene {
       // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
       renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, null, 'depth');
     }
+    this.drawAsteroidBelt_(renderer);
 
     if (this.isSceneryOnly) {
       if (!isModelInScenery) {

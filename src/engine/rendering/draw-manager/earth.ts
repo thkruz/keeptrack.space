@@ -51,6 +51,7 @@ import { PersistenceManager, StorageKey } from '../../utils/persistence-manager'
 import { DepthManager } from '../depth-manager';
 import { OrbitPathLine } from '../line-manager/orbit-path';
 import { PlanetColors } from './celestial-bodies/celestial-body';
+import { ORBIT_ANCHOR_COUNT, RELATIVE_ORBIT_ANCHOR_COUNT, sampleOrbitPath } from './celestial-bodies/orbit-path-samples';
 import { cloudEvolutionPhase } from './cloud-evolution';
 import { CloudFadeState, isSatelliteLockedCamera, sanitiseCloudMaxOpacity } from './cloud-visibility';
 import {
@@ -951,11 +952,15 @@ export class Earth {
     const timeslice = this.orbitalPeriod / this.orbitPathSegments_;
     const orbitPositions: [number, number, number][] = [];
 
-    for (let i = 0; i < this.orbitPathSegments_; i++) {
-      const t = now + i * timeslice;
-      const newTime = new Date(t * 1000);
+    if (this.svCache.length === 0) {
+      const centerBody = settingsManager.centerBody;
+      const anchorCount = centerBody === SolarBody.Sun ? ORBIT_ANCHOR_COUNT : RELATIVE_ORBIT_ANCHOR_COUNT;
+      const samples = sampleOrbitPath((time) => this.getTeme(time, centerBody).position, now, timeslice, this.orbitPathSegments_, anchorCount) ?? [];
 
-      this.svCache[i] ??= this.getTeme(newTime, settingsManager.centerBody).position; // convert s to ms
+      this.svCache = samples.map(([x, y, z]) => ({ x: x as Kilometers, y: y as Kilometers, z: z as Kilometers }));
+    }
+
+    for (let i = 0; i < this.svCache.length; i++) {
       let x = this.svCache[i].x;
       let y = this.svCache[i].y;
       let z = this.svCache[i].z;

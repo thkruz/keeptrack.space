@@ -96,6 +96,41 @@ describe('Scene.renderOpaque', () => {
     expect(scene.earth.drawAtmospherePass).not.toHaveBeenCalled();
   });
 
+  describe('asteroid belt', () => {
+    beforeEach(() => {
+      scene.asteroidBelt = { draw: vi.fn(() => calls.push('belt')) };
+      scene.worldShift = [1, 2, 3];
+    });
+    afterEach(() => {
+      scene.asteroidBelt = null;
+      scene.isAsteroidBeltDue_ = false;
+    });
+
+    it('is drawn once, after the scenery is resolved and before the dots', () => {
+      scene.isAsteroidBeltDue_ = true;
+      scene.renderOpaque(renderer, camera());
+      scene.renderOpaque(renderer, camera());
+
+      expect(scene.asteroidBelt.draw).toHaveBeenCalledTimes(1);
+      expect(scene.asteroidBelt.draw).toHaveBeenCalledWith('pcm', expect.anything(), [1, 2, 3], 'buf');
+      expect(calls.filter((c) => c !== 'labels.update').slice(0, 4)).toEqual(['earth.draw', 'endScenery', 'belt', 'dots']);
+    });
+
+    it('is not drawn when the background did not draw the solar system', () => {
+      scene.renderOpaque(renderer, camera());
+
+      expect(scene.asteroidBelt.draw).not.toHaveBeenCalled();
+    });
+
+    it('may be missing', () => {
+      scene.asteroidBelt = null;
+      scene.isAsteroidBeltDue_ = true;
+      scene.renderOpaque(renderer, camera());
+
+      expect(calls).toContain('dots');
+    });
+  });
+
   it('draws the Earth and nothing over it in scenery-only mode', () => {
     scene.isSceneryOnly = true;
     try {

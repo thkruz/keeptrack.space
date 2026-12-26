@@ -5,6 +5,7 @@
 
 import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
+import { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
@@ -64,6 +65,26 @@ export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
 
 const scene_ = (): Scene | null => ServiceLocator.getScene() ?? null;
 const earth_ = (): Earth | null => scene_()?.earth ?? null;
+
+/**
+ * Draw the Moon at its exact place in every frame instead of moving it every ten minutes, and get that place for any time:
+ * TEME km from the Earth's center, for a time in ms since 1970. Null before the Moon exists. A craft close to the Moon
+ * would see the ten-minute steps (about 600 km each), and its physics must use the Moon that is drawn.
+ */
+export function followMoon(): ((ms: number) => [number, number, number]) | null {
+  const moon = scene_()?.moons?.[SolarBody.Moon];
+
+  if (!moon) {
+    return null;
+  }
+  moon.minimumUpdateIntervalSeconds = 0;
+
+  return (ms) => {
+    const { x, y, z } = moon.getTeme(new Date(ms), SolarBody.Earth).position;
+
+    return [x, y, z];
+  };
+}
 
 /** True once the scene and its earth exist (graphics plugins install their hooks from then on). */
 export function isEarthReady(): boolean {

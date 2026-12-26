@@ -490,6 +490,14 @@
         "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/moon-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "followMoon"
+        ],
+        "reason": "The flight physics near the Moon must use the Moon the scene draws, without its ten-minute steps."
+      },
+      {
         "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
         "kind": "graphics-hook",
         "symbols": [

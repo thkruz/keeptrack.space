@@ -206,6 +206,7 @@ export {
   clearSwath,
   type EarthAtmosphereProgram,
   type EarthTextureKind,
+  followMoon,
   getEarthMapTextures,
   getEarthSurface,
   getGraphicsApiName,

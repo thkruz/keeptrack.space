@@ -3,6 +3,7 @@
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -17,6 +18,7 @@ import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
+import type { mat4 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
 
 /** Draw the mobile picking debug overlay. */
@@ -227,6 +229,46 @@ export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
 /** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
 export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
   return ServiceLocator.getRenderer()?.postProcessingManager?.curBuffer ?? null;
+}
+
+/** The main camera while a first-party plugin steers it (see {@link borrowMainCamera}). */
+export interface BorrowedCamera {
+  /** Move the scene's floating origin: the inertial point (km) drawn at 0, 0, 0. Call it before the frame is drawn, every frame the point moves. */
+  setOrigin(eciKm: readonly [number, number, number]): void;
+  /** Give the camera back in the default Earth view. */
+  release(): void;
+}
+
+/** Outside {@link CameraType}, so no engine behavior tied to a camera type applies while a plugin holds the camera. */
+const BORROWED_CAMERA_TYPE = 40 as CameraType;
+
+/**
+ * Hand the main camera to one first-party plugin that flies its own craft. `aim` writes the view matrix each frame, relative to
+ * the origin set with {@link BorrowedCamera.setOrigin} (row 0 right, row 1 forward, row 2 up; km). The engine keeps the projection.
+ * Unlike a public camera mode, the origin moves, which is what keeps meter-size objects exact at orbital distances.
+ */
+export function borrowMainCamera(aim: (viewMatrix: mat4) => void): BorrowedCamera {
+  const camera = ServiceLocator.getMainCamera();
+
+  camera.registerCameraModeDelegate(BORROWED_CAMERA_TYPE, {
+    draw: () => aim(camera.matrixWorldInverse),
+    update: () => undefined,
+    zoomWheel: () => true,
+    handleDrag: () => true,
+    onEnter: () => undefined,
+    onExit: () => undefined,
+  });
+  camera.cameraType = BORROWED_CAMERA_TYPE;
+
+  return {
+    setOrigin: ([x, y, z]) => {
+      camera.worldShiftOverride = [-x, -y, -z];
+    },
+    release: () => {
+      camera.worldShiftOverride = null;
+      camera.cameraType = CameraType.FIXED_TO_EARTH;
+    },
+  };
 }
 
 /** The writable per-object RGBA colour buffer the dots shader reads. First-party offscreen passes that repaint dots (the exposure simulator); everything else uses the colour commands. */

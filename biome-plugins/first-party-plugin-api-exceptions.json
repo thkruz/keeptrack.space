@@ -478,6 +478,27 @@
         "reason": "Type-only: the interceptor extends the Breakup plugin and types the breakup API it gets from optionalPlugin_ through the first-party id map."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BorrowedCamera",
+          "borrowMainCamera",
+          "getMainCanvas",
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
+      },
+      {
         "file": "src/plugins-pro/aurora/aurora-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [

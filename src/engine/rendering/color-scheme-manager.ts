@@ -196,8 +196,16 @@ export class ColorSchemeManager {
   }
 
   calcColorBufsNextCruncher(): void {
+    const cruncher = ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker | null | undefined;
+
+    // Builds without a catalog turn the workers off (isDisablePropagationWorkers), so there is no message to wait for.
+    if (!cruncher) {
+      this.calculateColorBuffers();
+
+      return;
+    }
     waitForCruncher({
-      cruncher: ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker,
+      cruncher,
       cb: () => {
         ServiceLocator.getColorSchemeManager().calculateColorBuffers();
       },

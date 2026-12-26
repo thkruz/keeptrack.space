@@ -50,6 +50,7 @@ Status values: `escaped` (external values go through escapeHtml or textContent),
 | src/plugins-pro/fov-fade/fov-fade.ts | 1 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/imaging-opportunities/imaging-opportunities.ts | 3 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/keyboard-shortcuts/keyboard-shortcuts.ts | 2 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
+| src/plugins-pro/kruczek-space/space-hud.ts | 1 | safe-static | instrument labels, key names and a canvas size, all code constants |
 | src/plugins-pro/launchpad/launchpad.ts | 2 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/maneuver/maneuver.ts | 4 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |
 | src/plugins-pro/multi-view/multi-view.ts | 1 | safe-static | locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml |

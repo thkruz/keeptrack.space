@@ -201,6 +201,8 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
 export {
+  type BorrowedCamera,
+  borrowMainCamera,
   clearSwath,
   type EarthAtmosphereProgram,
   type EarthTextureKind,

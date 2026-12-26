@@ -8,6 +8,7 @@ import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import { type StreamedMapHook, streamedMapSource } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
 import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
@@ -345,6 +346,11 @@ export function isEarthTextureLoaded(kind: EarthTextureKind, quality: string): b
 /** Install (or clear) the hook that draws the Milky Way in place of the skybox pictures. Works before the scene exists. */
 export function setSkyBackgroundHook(hook: SkyBackgroundHook | null): void {
   SkyBoxSphere.backgroundHook = hook;
+}
+
+/** Install (or clear) the hook that streams a planet's or moon's map in detail. Works before the scene exists. */
+export function setStreamedMapHook(hook: StreamedMapHook | null): void {
+  streamedMapSource.hook = hook;
 }
 
 /** True when the Milky Way texture that serves `quality` has been downloaded (false before the skybox exists). */

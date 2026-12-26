@@ -2,6 +2,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { PlanetBody } from '@ootk/src/main';
 import { Body, HelioVector, RotationAxis } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
+import type { CelestialBody } from '../celestial-body';
 import { Jupiter } from '../jupiter';
 import { Mars } from '../mars';
 import { Mercury } from '../mercury';
@@ -93,4 +94,13 @@ it.each([new SaturnRings(new Saturn()), new UranusRings(new Uranus())])('ring me
   const { NUM_HEIGHT_SEGS, NUM_WIDTH_SEGS } = rings as unknown as { NUM_HEIGHT_SEGS: number; NUM_WIDTH_SEGS: number };
 
   expect((NUM_HEIGHT_SEGS + 1) * (NUM_WIDTH_SEGS + 1)).toBeLessThanOrEqual(65536);
+});
+
+describe('streamed maps', () => {
+  const fragOf = (body: CelestialBody) => (body as unknown as { shaders: { frag: string } }).shaders.frag;
+
+  it('compiles the tile samplers only for bodies that have tiles', () => {
+    expect(fragOf(new Mars())).toContain('sampler2DArray uMapTiles');
+    expect(fragOf(new Venus())).not.toContain('uMapTiles');
+  });
 });

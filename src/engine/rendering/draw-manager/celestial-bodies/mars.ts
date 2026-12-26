@@ -28,9 +28,7 @@ import { PlanetAtmosphere } from './planet-atmosphere';
 
 export enum MarsTextureQuality {
   POTATO = '512',
-  LOW = '1k',
-  HIGH = '4k',
-  ULTRA = '8k',
+  ULTRA = '4k',
 }
 
 export class Mars extends CelestialBody {
@@ -58,9 +56,8 @@ export class Mars extends CelestialBody {
     await this.atmosphere_.init(gl);
   }
 
-  /** This map runs from 0 to 360 deg east. */
-  protected get mapCenterLongitudeDeg_(): number {
-    return 180;
+  protected get canStreamMap_(): boolean {
+    return true;
   }
 
   /**
@@ -85,7 +82,7 @@ export class Mars extends CelestialBody {
   }
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/mars${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/mars-viking${this.textureQuality}.webp`;
   }
 
   useHighestQualityTexture(): void {

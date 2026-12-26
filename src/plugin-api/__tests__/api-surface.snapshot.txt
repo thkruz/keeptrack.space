@@ -872,6 +872,9 @@ ShortcutOverrides value
 SimulationCleaners value
 SkyBackgroundContext type
 SkyBackgroundHook type
+StreamedMap type
+StreamedMapHook type
+StreamedMapView type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
@@ -942,6 +945,7 @@ setPluginLoginRequired value
 setSceneryOnly value
 setSceneryTargetHook value
 setSkyBackgroundHook value
+setStreamedMapHook value
 setSwathParams value
 setSwathTarget value
 setUnregisteredPluginsFirstPartyForTests value

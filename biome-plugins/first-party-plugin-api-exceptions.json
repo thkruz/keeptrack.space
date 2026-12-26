@@ -196,9 +196,10 @@
           "isSceneryTargetUsable",
           "setEarthAuroraHook",
           "setSceneryTargetHook",
-          "setSkyBackgroundHook"
+          "setSkyBackgroundHook",
+          "setStreamedMapHook"
         ],
-        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR) and sky background hooks, and installs them only while gated content is unlocked."
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR), sky background and planet map tile hooks, and installs them only while gated content is unlocked."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
@@ -650,6 +651,16 @@
           "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/planet-map-tiles.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "StreamedMap",
+          "StreamedMapHook",
+          "StreamedMapView"
+        ],
+        "reason": "First-party graphics hook: streams high-resolution map tiles for planets; type-only imports of the hook it implements for setStreamedMapHook."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/milky-way-background.ts",

@@ -52,10 +52,10 @@ export const poleToRotation = (raDeg: number, decDeg: number, spinDeg: number, s
   return [Math.atan2(-z[1], z[2]), Math.asin(Math.min(Math.max(z[0], -1), 1)), Math.atan2(-y[0], x[0])];
 };
 
-/** Attitude of a planet at `simTime`. `mapOffsetDeg` is the east longitude in the middle of its texture. */
-export const planetRotation = (body: Body, simTime: Date, mapOffsetDeg = 0): Vec3 => {
+/** Attitude of a planet at `simTime`, for a texture with longitude 0 in the middle. */
+export const planetRotation = (body: Body, simTime: Date): Vec3 => {
   const axis = rotationAxis(body, simTime);
 
   // astronomy-engine gives right ascension in hours.
-  return poleToRotation(axis.ra * 15, axis.dec, axis.spin + mapOffsetDeg, simTime);
+  return poleToRotation(axis.ra * 15, axis.dec, axis.spin, simTime);
 };

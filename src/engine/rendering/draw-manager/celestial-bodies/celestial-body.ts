@@ -30,6 +30,7 @@ import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
+import { createEmptyMap, STREAMED_MAP_GLSL, STREAMED_MAP_UNIFORMS, type StreamedMap, streamedMapSource } from './streamed-map';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,
@@ -165,14 +166,15 @@ export abstract class CelestialBody {
     }
   }
 
-  /**
-   * Build this body's geometry. Overridden by bodies that are not spheres (the Martian
-   * moons swap in a procedural irregular shape); everything else gets a UV sphere.
-   */
-  /** East longitude in the middle of this body's texture. Maps run either -180 to 180 (0) or 0 to 360 (180). */
-  protected get mapCenterLongitudeDeg_(): number {
-    return 0;
+  /** True for bodies whose map can be streamed in more detail; see {@link streamedMapSource}. A getter, as the shader is built before subclass fields exist. */
+  protected get canStreamMap_(): boolean {
+    return false;
   }
+
+  /** Undefined until the first draw with a hook. */
+  private streamedMap_: StreamedMap | null | undefined;
+  /** Stand-ins while there is no streamed map: every sampler of a shader needs a texture. */
+  private emptyMap_: Pick<StreamedMap, 'images' | 'table' | 'gutter'> | null = null;
 
   /** Extra uniforms used by {@link surfaceGlsl_}. */
   protected get surfaceUniforms_(): string[] {
@@ -187,6 +189,10 @@ export abstract class CelestialBody {
     return 'vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) { return lit; }';
   }
 
+  /**
+   * Build this body's geometry. Overridden by bodies that are not spheres (the Martian
+   * moons swap in a procedural irregular shape); everything else gets a UV sphere.
+   */
   protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
     return new SphereGeometry(gl, {
       radius: this.RADIUS,
@@ -208,7 +214,7 @@ export abstract class CelestialBody {
           bumpMap: null as unknown as WebGLUniformLocation,
           uReliefScale: null as unknown as WebGLUniformLocation,
           uBodyRadius: null as unknown as WebGLUniformLocation,
-          ...Object.fromEntries(this.surfaceUniforms_.map((name) => [name, null as unknown as WebGLUniformLocation])),
+          ...Object.fromEntries([...this.surfaceUniforms_, ...(this.canStreamMap_ ? STREAMED_MAP_UNIFORMS : [])].map((name) => [name, null as unknown as WebGLUniformLocation])),
         },
         map: texture,
         vertexShader: this.shaders.vert,
@@ -358,7 +364,7 @@ export abstract class CelestialBody {
     this.position = [posTeme.x, posTeme.y, posTeme.z];
 
     // Not only for the center body: a planet is also drawn behind its moons.
-    this.rotation = planetRotation(this.getName() as unknown as Body, simTime, this.mapCenterLongitudeDeg_);
+    this.rotation = planetRotation(this.getName() as unknown as Body, simTime);
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
@@ -372,6 +378,9 @@ export abstract class CelestialBody {
     this.setUniforms_(gl, sunPosition);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
+    if (this.canStreamMap_) {
+      this.bindStreamedMap_(gl);
+    }
     if (this.bumpTexture_) {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.bumpTexture_);
@@ -381,6 +390,32 @@ export abstract class CelestialBody {
     gl.bindVertexArray(this.mesh.geometry.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);
+  }
+
+  private bindStreamedMap_(gl: WebGL2RenderingContext): void {
+    const { uniforms } = this.mesh.material;
+
+    if (this.streamedMap_ === undefined && streamedMapSource.hook) {
+      this.streamedMap_ = streamedMapSource.hook(gl, this.getName());
+    }
+    // A second pane shows what is loaded: two views asking in turn would cancel each other's downloads.
+    if (this.streamedMap_ && !ServiceLocator.getViewportManager()?.isSecondaryRenderPass()) {
+      this.streamedMap_.update({
+        projectionCameraMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
+        modelViewMatrix: this.modelViewMatrix_,
+        worldOffset: [-this.relativeSatPos.x, -this.relativeSatPos.y, -this.relativeSatPos.z],
+      });
+    }
+    this.emptyMap_ ??= createEmptyMap(gl);
+    const map = this.streamedMap_ ?? this.emptyMap_;
+
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map.images);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, map.table);
+    gl.uniform1i(uniforms.uMapTiles, 3);
+    gl.uniform1i(uniforms.uMapTable, 4);
+    gl.uniform1f(uniforms.uMapGutter, map.gutter);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {
@@ -564,6 +599,8 @@ export abstract class CelestialBody {
 
       ${this.surfaceGlsl_}
 
+      ${this.canStreamMap_ ? STREAMED_MAP_GLSL : 'vec3 surfaceColor(vec2 uv) { return texture(sampler, uv).rgb; }'}
+
       void main(void) {
         vec3 fragToCamera = normalize(vVertToCamera);
         if (dot(fragToCamera, v_normal) < 0.0) {
@@ -587,7 +624,7 @@ export abstract class CelestialBody {
           // Smooth normal still owns the terminator so relief cannot light the night side.
           lightFromBody = max(dot(reliefN, lightDirection), 0.0) * smoothstep(0.0, 0.05, lightFromBody);
         }
-        vec3 litTexColor = texture(sampler, v_texcoord).rgb * tintColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody);
+        vec3 litTexColor = surfaceColor(v_texcoord) * tintColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody);
         fragColor = vec4(finishSurface(litTexColor, normalize(v_normal), fragToCamera, lightDirection), 1.0);
         ${DepthManager.getLogDepthFragCode()}
       }

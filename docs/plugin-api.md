@@ -419,7 +419,7 @@ internal (`test/type-tests/plugin-api/dots-orbit-services.ts` checks both).
 
 First-party plugins that install engine hooks (atmosphere, clouds, high-quality surface, graphics quality and the
 satellite swath) use the graphics commands in `@keeptrack/plugin-api/internal` (`setEarthAtmosphere`,
-`setEarthCloudLayerHook`, `setSceneryTargetHook`, `setSkyBackgroundHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
+`setEarthCloudLayerHook`, `setSceneryTargetHook`, `setSkyBackgroundHook`, `setStreamedMapHook`, `getEarthSurface`, `getMainGlContext`, `reinitEarth`,
 `reinitSkybox`, the texture checks and the swath commands). They tolerate a missing scene:
 setters return `false`, queries return neutral values and actions do nothing. They are not part of the public
 contract.

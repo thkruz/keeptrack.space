@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Těsná přiblížení",
+        "open": "Otevřít soubor přiblížení",
+        "error": "Soubor nelze načíst. Zkontrolujte verzi, velikost a hodnoty.",
+        "prev": "Předchozí stránka",
+        "next": "Další stránka",
+        "close": "Zavřít soubor",
+        "other": "K posouzení",
+        "all": "Všechna rychlá",
+        "internal": "V rámci flotily",
+        "slow": "Pomalé dvojice",
+        "mixed": "Smíšený archiv",
+        "spacetrack": "Výběr Space-Track",
+        "cutoff": "Stav dat",
+        "fastNote": "Prvních 500 podle Pmax. Posouzení odděluje potvrzené provozní dvojice v rámci Starlink nebo OneWeb.",
+        "slowNote": "Pod 100 m/s. Rozbalte dvojici pro přehled všech průletů od nejbližšího. Bez skóre.",
+        "warning": "Předpovědi pouze pro výzkum. Pmax závisí na předpokládané velikosti a nejistotě. Hodnota 1 neznamená jistou srážku. Výběrem průletu přejdete na jeho čas v aktuálním katalogu.",
+        "assembly": "sestava",
+        "dimensions": "rozměry",
+        "partial": "částečné rozměry",
+        "body": "jen těleso",
+        "fleet": "odhad pro flotilu",
+        "fallback": "výchozí",
+        "extent": "Scénář s rozpětím"
+      },
       "bottomIconLabel": "Kolize",
       "title": "Kolize",
       "toolbar": {

@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Close approaches",
+        "open": "Open screening file",
+        "error": "Could not load this screening file. Check its version, size and values.",
+        "prev": "Previous page",
+        "next": "Next page",
+        "close": "Close file",
+        "other": "Review",
+        "all": "All fast",
+        "internal": "Within fleet",
+        "slow": "Slow pairs",
+        "mixed": "Mixed archive",
+        "spacetrack": "Space-Track subset",
+        "cutoff": "Data as of",
+        "fastNote": "Top 500 by model Pmax. Review sets aside confirmed operational pairs within Starlink or OneWeb.",
+        "slowNote": "Below 100 m/s. Expand a pair for all passes, nearest first. No score.",
+        "warning": "Predictions for research only. Pmax varies with assumed size and uncertainty. A value of 1 does not mean certain impact. Select a pass to jump to its time using the current catalog.",
+        "assembly": "assembly",
+        "dimensions": "dimensions",
+        "partial": "partial size",
+        "body": "body only",
+        "fleet": "fleet assumption",
+        "fallback": "default",
+        "extent": "Extent scenario"
+      },
       "bottomIconLabel": "Collisions",
       "title": "Collisions",
       "toolbar": {

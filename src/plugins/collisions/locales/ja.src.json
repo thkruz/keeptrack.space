@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "近接通過",
+        "open": "解析ファイルを開く",
+        "error": "読み込めません。ファイルのバージョン、サイズ、値を確認してください。",
+        "prev": "前のページ",
+        "next": "次のページ",
+        "close": "ファイルを閉じる",
+        "other": "要確認",
+        "all": "高速の全件",
+        "internal": "同一衛星群",
+        "slow": "低速ペア",
+        "mixed": "混合アーカイブ",
+        "spacetrack": "Space-Track の一部",
+        "cutoff": "データ時点",
+        "fastNote": "モデルの Pmax 上位500件。要確認では、Starlink または OneWeb 内で運用中と確認された同一群のペアを分けます。",
+        "slowNote": "100 m/s 未満。ペアを展開すると距離が近い順に全件を表示します。スコアはありません。",
+        "warning": "研究用の予測です。Pmax は想定サイズと不確実性に依存し、1でも衝突が確実とは限りません。選択すると現在のカタログで通過時刻に移動します。",
+        "assembly": "全体",
+        "dimensions": "寸法",
+        "partial": "一部の寸法",
+        "body": "本体のみ",
+        "fleet": "衛星群の仮定",
+        "fallback": "既定値",
+        "extent": "全幅を含む場合"
+      },
       "bottomIconLabel": "衝突",
       "title": "衝突",
       "toolbar": {

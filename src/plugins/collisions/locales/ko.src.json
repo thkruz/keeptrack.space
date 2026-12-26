@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "근접 통과",
+        "open": "분석 파일 열기",
+        "error": "파일을 불러올 수 없습니다. 버전, 크기와 값을 확인하세요.",
+        "prev": "이전 페이지",
+        "next": "다음 페이지",
+        "close": "파일 닫기",
+        "other": "검토",
+        "all": "고속 전체",
+        "internal": "같은 위성군",
+        "slow": "저속 쌍",
+        "mixed": "혼합 보관 자료",
+        "spacetrack": "Space-Track 일부",
+        "cutoff": "데이터 기준",
+        "fastNote": "모델 Pmax 상위 500건입니다. 검토 목록은 Starlink 또는 OneWeb 내 운용이 확인된 같은 위성군 쌍을 분리합니다.",
+        "slowNote": "100 m/s 미만입니다. 쌍을 펼치면 가까운 순으로 모든 통과를 볼 수 있습니다. 점수는 없습니다.",
+        "warning": "연구용 예측입니다. Pmax는 가정한 크기와 불확실성에 따라 달라지며 1도 충돌을 확정하지 않습니다. 통과를 선택하면 현재 카탈로그로 해당 시각에 이동합니다.",
+        "assembly": "전체 구조",
+        "dimensions": "치수",
+        "partial": "일부 치수",
+        "body": "본체만",
+        "fleet": "위성군 가정",
+        "fallback": "기본값",
+        "extent": "전폭 적용"
+      },
       "bottomIconLabel": "충돌",
       "title": "충돌",
       "toolbar": {

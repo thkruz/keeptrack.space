@@ -14,6 +14,7 @@ import {
   keepTrackApi,
   MenuMode,
   SatSelection,
+  settingsManager,
   showEl,
   showLoading,
   stopCameraAutoPan,
@@ -23,6 +24,7 @@ import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
 import { getCatalog } from '@keeptrack/plugin-api';
+import { bindScreen, screenSection } from './near-miss-panel';
 
 //  Updated to match KeepTrack API v2
 export interface CollisionEvent {
@@ -46,7 +48,8 @@ export class Collisions extends KeepTrackPlugin {
   readonly id = 'Collisions';
   dependencies_ = [];
   optionalDependencies_ = [];
-  requiresInternet = true;
+  requiresInternet = false;
+  private screen_?: ReturnType<typeof bindScreen>;
   private readonly collisionDataSrc_ = 'https://api.keeptrack.space/v4/socrates/latest';
   private selectSatIdOnCruncher_: number | null = null;
   protected collisionList_: CollisionEvent[] = [];
@@ -74,6 +77,10 @@ export class Collisions extends KeepTrackPlugin {
       return;
     }
 
+    this.screen_?.onOpen();
+    if (this.screen_?.active()) {
+      return;
+    }
     this.updateToolbarForLoginState_();
 
     if (this.isLoggedIn_ && this.collisionList_.length === 0) {
@@ -134,6 +141,7 @@ export class Collisions extends KeepTrackPlugin {
    */
   protected buildToolbarSection_(tb: (key: string) => string, lbl: (key: string) => string): string {
     return html`
+      ${screenSection()}
       <section class="kt-section">
         <div class="kt-section-label">${lbl('dataActions')}</div>
         <button id="Collisions-fetch-btn" class="kt-action waves-effect" type="button">
@@ -193,7 +201,22 @@ export class Collisions extends KeepTrackPlugin {
     });
   }
 
+  private usesHostedScreen_(): boolean {
+    return (settingsManager.plugins?.[this.id] as { keepTrackScreen?: boolean } | undefined)?.keepTrackScreen === true;
+  }
+
   protected uiManagerFinal_() {
+    const root = getEl('kt-near', true);
+
+    if (root && !this.screen_) {
+      this.screen_ = bindScreen(root, this.usesHostedScreen_(), (pass) => {
+        this.openPass_(pass.utc, pass.a, pass.b, `kt-${pass.a}-${pass.b}-${pass.utc}`);
+      });
+      if (this.isMenuButtonActive) {
+        this.screen_.onOpen();
+      }
+    }
+
     getEl('Collisions-fetch-btn', true)?.addEventListener('click', () => {
       hideEl('Collisions-fetch-btn');
       showEl('Collisions-refresh-btn', 'flex');
@@ -226,7 +249,7 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private fetchCollisionData_(): void {
-    if (this.isFetching_) {
+    if (this.isFetching_ || this.usesHostedScreen_() || this.screen_?.active()) {
       return;
     }
     this.isFetching_ = true;
@@ -322,11 +345,17 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private eventClicked_(row: number) {
-    jumpToTime(new Date(this.collisionList_[row].TOCA).getTime() - 1000 * 30);
+    const event = this.collisionList_[row];
+
+    this.openPass_(event.TOCA, event.SAT1, event.SAT2, String(event.ID));
+  }
+
+  private openPass_(utc: string, first: number, second: number, eventId: string) {
+    jumpToTime(new Date(utc).getTime() - 1000 * 30);
     stopCameraAutoPan();
 
-    const sat1 = this.collisionList_[row].SAT1.toString().padStart(5, '0');
-    const sat2 = this.collisionList_[row].SAT2.toString().padStart(5, '0');
+    const sat1 = first.toString().padStart(5, '0');
+    const sat2 = second.toString().padStart(5, '0');
 
     keepTrackApi.getUiManager().doSearch(`${sat1},${sat2}`);
     const catalogManagerInstance = getCatalog();
@@ -340,7 +369,7 @@ export class Collisions extends KeepTrackPlugin {
     this.scope_.reportAction({
       ...(typeof satId === 'number' ? { satId } : {}),
       ...(typeof secondaryId === 'number' ? { secondaryId } : {}),
-      eventId: `${this.collisionList_[row].ID}`,
+      eventId,
     });
   }
 

@@ -530,7 +530,7 @@ export class Scene {
     const { jitter } = this.sceneryTarget;
 
     this.isModelInScenery_ = jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
-    this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer));
+    this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer, camera));
     if (jitter) {
       this.steadyMatrices_ = { camera, projection: camera.projectionMatrix, view: renderer.projectionCameraMatrix };
       camera.projectionMatrix = jitterMatrix(camera.projectionMatrix, ...jitter) as mat4;
@@ -539,16 +539,28 @@ export class Scene {
     }
   }
 
-  private describeSceneryFrame_(renderer: WebGLRenderer): SceneryFrame {
+  private describeSceneryFrame_(renderer: WebGLRenderer, camera: Camera): SceneryFrame {
     const { meshManager } = renderer;
     const { id, model } = meshManager.currentMeshObject;
 
     return {
       viewProjection: renderer.projectionCameraMatrix,
       model: this.isModelInScenery_ ? { matrix: meshManager.mvMatrix_, radiusKm: model?.bounds?.radius ?? 0.1, key: `${id}:${model?.name}` } : null,
-      body: settingsManager.centerBody === SolarBody.Earth ? { matrix: this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH } : null,
+      body:
+        settingsManager.centerBody === SolarBody.Earth
+          ? { matrix: camera.worldShiftOverride ? this.exactEarthMatrix_() : this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH }
+          : null,
+      riderRadiusKm: camera.riderRadiusKm,
       worldShift: [...this.worldShift],
     };
+  }
+
+  /** The Earth's place in 64 bits. In the 32 bits of its own matrix, ground next to a moving origin is up to half a meter off, differently each frame. */
+  private exactEarthMatrix_(): number[] {
+    const { gmst } = ServiceLocator.getTimeManager();
+    const [c, s] = [Math.cos(gmst), Math.sin(gmst)];
+
+    return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, ...this.worldShift, 1];
   }
 
   private restoreSteadyMatrices_(renderer: WebGLRenderer): void {
@@ -1062,6 +1074,9 @@ export class Scene {
     renderer.threeHost?.scenery.begin(this.sceneryView_(camera, GpuStage.planets));
     this.drawEarthOpaque_(renderer, camera);
     renderer.threeHost?.scenery.finish();
+    profiler.beginGpu(GpuStage.scenery);
+    EventBus.getInstance().emit(EventBusEvent.drawSceneryModels);
+    profiler.endGpu(GpuStage.scenery);
 
     const isModelInScenery = this.isModelInScenery_;
 

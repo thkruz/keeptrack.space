@@ -114,6 +114,14 @@ describe('Earth.update', () => {
     expect(Array.from(earth['modelViewMatrix_'])).toEqual(Array.from(expected));
   });
 
+  it('applies the world shift in a plain Earth view when the camera brings its own origin', () => {
+    Object.assign(camera, { worldShiftOverride: [10, 20, 30] });
+    earth.update();
+    expect(earth['modelViewMatrix_'][12]).toBeCloseTo(11, 9);
+    expect(earth['modelViewMatrix_'][13]).toBeCloseTo(22, 9);
+    expect(earth['modelViewMatrix_'][14]).toBeCloseTo(33, 9);
+  });
+
   it('does not shift when the selected satellite id is the none marker', () => {
     FocusTarget.getInstance().setPrimaryId(-1);
     earth.update();

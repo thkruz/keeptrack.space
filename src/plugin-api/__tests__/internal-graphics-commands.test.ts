@@ -2,6 +2,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSwath,
+  followMoon,
   getEarthSurface,
   getMainGlContext,
   getSwathTargetId,
@@ -100,6 +101,16 @@ describe('first-party graphics commands', () => {
       setSwathTarget(-1, null);
       setCloudAltitudeFade(false);
     }).not.toThrow();
+  });
+
+  it('followMoon turns off the ten-minute steps and gives the place at a time', () => {
+    const moon = { minimumUpdateIntervalSeconds: 600, getTeme: vi.fn((time: Date) => ({ position: { x: time.getTime(), y: 2, z: 3 } })) };
+
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ moons: { Moon: moon } } as never);
+    expect(followMoon()?.(5)).toEqual([5, 2, 3]);
+    expect(moon.minimumUpdateIntervalSeconds).toBe(0);
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(null as never);
+    expect(followMoon()).toBeNull();
   });
 
   it('cloud layer and scenery hooks go to the earth and the scene', () => {

@@ -750,6 +750,19 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 233 },
   },
   {
+    configKey: 'KruczekSpacePlugin',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/kruczek-space/kruczek-space') : undefined,
+    proClassName: 'KruczekSpacePlugin',
+    // Takes over the camera, keyboard and clock, so only its own build profile turns it on.
+    defaultConfig: { enabled: false },
+  },
+  {
+    configKey: 'CuriosityScene',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
+    proClassName: 'CuriosityScene',
+    defaultConfig: { enabled: true, order: 235 },
+  },
+  {
     configKey: 'DeepSpaceMissionsPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/deep-space-missions-menu/deep-space-missions-menu') : undefined,
     proClassName: 'DeepSpaceMissionsPlugin',

@@ -74,6 +74,11 @@ export enum EventBusEvent {
   drawManagerLoadScene = 'drawManagerLoadScene',
   drawOptionalScenery = 'drawOptionalScenery',
   /**
+   * Emitted after the atmosphere and clouds, while drawing still goes to the scenery target. Use for solid models near
+   * the camera that the haze of the Earth must not cover.
+   */
+  drawSceneryModels = 'drawSceneryModels',
+  /**
    * Emitted after renderOpaque() completes. Use for transparent overlays that must draw on top of the Earth surface.
    */
   drawOverlay = 'drawOverlay',

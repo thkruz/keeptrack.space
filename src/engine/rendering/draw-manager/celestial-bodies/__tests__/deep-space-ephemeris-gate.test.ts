@@ -22,6 +22,7 @@ describe('deep-space ephemeris loading in embeds', () => {
   afterEach(() => {
     settingsManager.isEmbedMode = false;
     settingsManager.noCatalogOnLoad = false;
+    settingsManager.isDisableDeepSpaceProbes = false;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -58,6 +59,17 @@ describe('deep-space ephemeris loading in embeds', () => {
 
     expect(fetchSpy).toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalled();
+  });
+
+  it('a build can turn the probes off', async () => {
+    settingsManager.isDisableDeepSpaceProbes = true;
+    const satellites = sats();
+
+    await loadDeepSpaceSatelliteData(satellites);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(Object.keys(satellites)).toHaveLength(0);
   });
 
   it('noCatalogOnLoad alone (URL param on the normal site) does not disable the fetch', () => {

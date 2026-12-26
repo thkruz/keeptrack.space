@@ -783,6 +783,7 @@ AzRangeTleEntry type
 AzRangeWorkerInMsg type
 AzRangeWorkerOutMsg type
 BodyProviderBuild type
+BorrowedCamera type
 BpMsgCancel type
 BpMsgStart type
 BpOutChunk type
@@ -844,6 +845,7 @@ EarthSurfaceOverlay type
 EarthTextureKind type
 EffectMaker type
 EffectTools type
+ExclusiveView type
 FinishView type
 FovPredCancelMsg type
 FovPredInMsg type
@@ -854,7 +856,9 @@ FovPredOutMsgType type
 FovPredOutProgressMsg type
 FovPredOutSweepMsg type
 FovPredTimeMsg type
+GLB_VERTEX_FLOATS value
 GalileanMoon value
+GlbWorkerClient value
 HostEventBus value
 IDotsShaderProvider type
 KeepTrackApi value
@@ -893,6 +897,9 @@ WatchlistStore value
 WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
+bodySunDirection value
+borrowMainCamera value
+centeredBodyMatrix value
 checkDeclaredPluginApi value
 clearSwath value
 cloudEvolutionValues value
@@ -900,6 +907,7 @@ constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
+followMoon value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
@@ -972,6 +980,7 @@ snapshotOptionalScenery value
 stripLateOptionalScenery value
 suspendOptionalScenery value
 toAccountUserInfo value
+uploadPbrTextures value
 
 # @keeptrack/plugin-api/rendering
 AtmosphereSettings value

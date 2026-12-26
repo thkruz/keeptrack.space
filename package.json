@@ -65,6 +65,7 @@
     "plugin:export-template": "tsx ./scripts/plugin/export-template.ts",
     "start": "tsx ./build/dev-server.ts --profile=oss",
     "start:pro": "tsx ./build/dev-server.ts --profile=pro",
+    "start:kruczek-space": "tsx ./build/dev-server.ts --profile=kruczek-space",
     "start:solar-system": "tsx ./build/dev-server.ts --profile=solar-system",
     "start:ci": "tsx ./build/dev-server.ts --static",
     "test": "node scripts/test/local-runner.mjs",

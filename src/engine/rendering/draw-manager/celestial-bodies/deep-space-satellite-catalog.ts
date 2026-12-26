@@ -102,10 +102,10 @@ export function createDeepSpaceSatellites(): Record<string, DeepSpaceSatellite> 
 
 /**
  * Embedded scenario mode (no catalog) runs on third-party hosts, where the r2.keeptrack.space
- * ephemeris files are blocked by CORS. Skip the fetch entirely there.
+ * ephemeris files are blocked by CORS. Skip the fetch entirely there, and in a build that turns the probes off.
  */
 export function isRemoteEphemerisDisabled(): boolean {
-  return settingsManager.isEmbedMode === true && settingsManager.noCatalogOnLoad === true;
+  return settingsManager.isDisableDeepSpaceProbes === true || (settingsManager.isEmbedMode === true && settingsManager.noCatalogOnLoad === true);
 }
 
 /**

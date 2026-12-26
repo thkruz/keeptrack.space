@@ -31,6 +31,7 @@ export interface EngineEventMap {
   [EventBusEvent.orbitPathUpdated]: [number, Float32Array, [number, number, number], number | undefined, number | undefined, boolean];
   [EventBusEvent.drawManagerLoadScene]: [];
   [EventBusEvent.drawOptionalScenery]: [];
+  [EventBusEvent.drawSceneryModels]: [];
   [EventBusEvent.drawOverlay]: [];
   [EventBusEvent.updateLoop]: [];
   [EventBusEvent.rmbMenuActions]: [string, number];

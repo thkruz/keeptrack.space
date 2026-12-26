@@ -1354,6 +1354,114 @@
           "ThreeEffect"
         ],
         "reason": "First-party graphics hook: this file connects the three.js clouds."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BorrowedCamera",
+          "borrowMainCamera",
+          "getMainCanvas",
+          "getMainPostProcessingBuffer",
+          "requireMainGl"
+        ],
+        "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/moon-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "followMoon"
+        ],
+        "reason": "The flight physics near the Moon must use the Moon the scene draws, without its ten-minute steps."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the reentry glow, parachutes and legs with the scene's logarithmic depth."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/recovery-feature.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "requireMainGl"
+        ],
+        "reason": "Needs the scene's WebGL context to draw the recovery effects."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager",
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/star-field.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "WebGlProgramHelper"
+        ],
+        "reason": "First-party graphics: draws the stars behind the scene."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "account-host",
+        "symbols": [
+          "isProContentAllowed"
+        ],
+        "reason": "Reads whether gated content is unlocked before showing the Mars surface entry (a read of the login gate)."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "centeredBodyMatrix",
+          "getHostRenderer"
+        ],
+        "reason": "First-party graphics hook: places the surface site on the drawn Mars globe with its draw transform and hands the host renderer to the visit."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/visit.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "bodySunDirection",
+          "getHostRenderer"
+        ],
+        "reason": "First-party render pass: a surface visit owns the canvas through the exclusive view slot of the host renderer, which RendererService leaves out, and lights the site with the direction of the sun the host draws."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/approach.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "HostEventBus",
+          "centeredBodyMatrix",
+          "getHostRenderer",
+          "presentMainCanvas"
+        ],
+        "reason": "First-party graphics hook: follows the host frame loop to sink the camera over the landing site and copies the last globe frame for the crossfade."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/assets.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GlbWorkerClient",
+          "uploadPbrTextures"
+        ],
+        "reason": "First-party graphics hook: decodes and uploads the surface model with the host GLB worker and texture path instead of shipping a second loader."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/landscape.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GLB_VERTEX_FLOATS"
+        ],
+        "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output for its own vertex array."
       }
     ]
   },

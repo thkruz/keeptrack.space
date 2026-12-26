@@ -909,7 +909,10 @@ export class Earth {
 
     this.modelViewMatrix_ = mat4.copy(mat4.create(), this.surfaceMesh.geometry.localMvMatrix);
 
-    if (!Scene.getInstance().isCenteredOn(SolarBody.Earth) || FocusTarget.getInstance().primaryId !== -1) {
+    // A camera that brings its own origin moves Earth too, even in a plain Earth view.
+    const hasCameraOrigin = !!ServiceLocator.getMainCamera()?.worldShiftOverride;
+
+    if (hasCameraOrigin || !Scene.getInstance().isCenteredOn(SolarBody.Earth) || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
       mat4.translate(this.modelViewMatrix_, this.modelViewMatrix_, vec3.fromValues(worldShift[0], worldShift[1], worldShift[2]));

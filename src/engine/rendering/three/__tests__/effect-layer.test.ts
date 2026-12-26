@@ -69,6 +69,9 @@ describe('EffectLayer', () => {
     expect(layer.run('broken', owner, 1, 'test')).toBe(false);
     expect(host.use).toHaveBeenCalledTimes(1);
     expect(layer.get(owner)).toBeNull();
+    expect(effect.dispose).toHaveBeenCalledTimes(1);
+    layer.remove(owner);
+    expect(effect.dispose).toHaveBeenCalledTimes(1);
   });
 
   it('frees an effect that is removed while its shaders are prepared only afterward', async () => {
@@ -87,6 +90,28 @@ describe('EffectLayer', () => {
     await settle();
     expect(calls).toEqual(['update 1', 'prepared', 'dispose']);
     expect(layer.get(owner)).toBeNull();
+  });
+
+  it('prepares a waiting effect with the pictures of the frame in which its turn comes', async () => {
+    const { calls, effect, layer, waiting, finish } = setup();
+    const [first, second] = [{}, {}];
+
+    waiting.isHeld = true;
+    registerThreeEffect('queued', () => Promise.resolve(() => effect as ThreeEffect<number>));
+    layer.run('queued', first, 1, 'test');
+    await settle();
+    layer.run('queued', first, 1, 'test');
+    layer.run('queued', second, 10, 'test');
+    await settle();
+    expect(calls).toEqual(['update 1']);
+    waiting.isHeld = false;
+    finish();
+    await settle();
+    expect(calls).toEqual(['update 1', 'prepared']);
+    layer.run('queued', second, 20, 'test');
+    await settle();
+    expect(calls).toEqual(['update 1', 'prepared', 'update 20', 'prepared']);
+    expect(layer.run('queued', second, 30, 'test')).toBe(true);
   });
 
   it('frees a ready effect at once, and prepares it again for the same owner', async () => {

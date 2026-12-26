@@ -30,6 +30,8 @@ import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
 import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
+import type { SunOccluder } from '../sun';
+import { occluderMatrix } from '../sun-three';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
 import {
@@ -575,6 +577,21 @@ export abstract class CelestialBody {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tiles.images);
     gl.activeTexture(gl.TEXTURE0 + unit + 1);
     gl.bindTexture(gl.TEXTURE_2D, tiles.table);
+  }
+
+  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  addOccluder(occluders: SunOccluder[]): boolean {
+    if (!this.isLoaded_) {
+      return true;
+    }
+    const shape = this.mesh.geometry.sceneryShape;
+
+    if (!shape) {
+      return false;
+    }
+    occluders.push({ shape: { ...shape, stride: 8 }, matrix: occluderMatrix(this.modelViewMatrix_, this.worldOffset) });
+
+    return true;
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {

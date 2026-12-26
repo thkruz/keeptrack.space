@@ -146,6 +146,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/earth-atmosphere/hdr-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the last step of the HDR picture. It is loaded only while three.js draws the scenery.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/earth-atmosphere/atmosphere-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the atmosphere. It is loaded only while three.js draws the Earth.",
@@ -200,6 +206,36 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/graphics/scenery-flat/looks.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that draws one-pixel lines and atlas letters. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/santa-tracker/santa-looks.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that draws Santa's marker. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/polar-view/polar-grid-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that draws the grid of the polar view. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/flat-map-view/flat-earth-map-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that draws the flat map. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/ground-view/sky-table-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the light tables of the sky from the ground. It is loaded only while three.js draws the sky.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/ground-view/sky-nodes.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the air that both use. It is loaded only while three.js draws the sky.",
@@ -209,6 +245,48 @@
       "file": "src/plugins-pro/symbology/symbology-dots.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that the symbology plugin adds to the dots. It is loaded only while three.js draws them.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-density.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-effect.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-march.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-nodes.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-resolve.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/three-fx/clouds/cloud-types.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is part of a cloud effect that knows only three.js, so that other projects can use it. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-three.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file connects the three.js clouds. It is loaded only while three.js draws the Earth.",
       "category": "graphics-hook"
     }
   ],
@@ -266,21 +344,6 @@
           "HostEventBus"
         ],
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh and fills the cloud layer and scenery target (HDR) hooks."
-      },
-      {
-        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "getMainGlContext",
-          "getSceneryLayer",
-          "isSceneryTargetUsable",
-          "registerSceneryLook",
-          "setEarthAuroraHook",
-          "setSceneryTargetHook",
-          "setSkyBackgroundHook",
-          "setStreamedMapHook"
-        ],
-        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR), sky background and planet map tile hooks, and installs them only while gated content is unlocked."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
@@ -772,6 +835,16 @@
         "reason": "First-party graphics hook: this file draws the high-quality Earth with three.js."
       },
       {
+        "file": "src/plugins-pro/earth-atmosphere/hdr-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "FinishView",
+          "SceneryFinish",
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the last step of the HDR picture with three.js."
+      },
+      {
         "file": "src/plugins-pro/earth-atmosphere/atmosphere-looks.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -802,6 +875,14 @@
           "SceneryLookMaker"
         ],
         "reason": "First-party graphics hook: this file draws the sky from the ground with three.js."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/sky-table-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file paints the light tables of the sky with three.js."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/sky-nodes.ts",
@@ -932,9 +1013,10 @@
         "kind": "graphics-hook",
         "symbols": [
           "BufferAttribute",
-          "WebGlProgramHelper"
+          "WebGlProgramHelper",
+          "registerSceneryLook"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries. It also registers the flat map with three.js."
       },
       {
         "file": "src/plugins-pro/flat-map-view/graticule-labels.ts",
@@ -950,9 +1032,10 @@
         "kind": "graphics-hook",
         "symbols": [
           "BufferAttribute",
-          "WebGlProgramHelper"
+          "WebGlProgramHelper",
+          "registerSceneryLook"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries. It also registers the polar grid with three.js."
       },
       {
         "file": "src/plugins-pro/polar-view/polar-line-renderer.ts",
@@ -977,9 +1060,10 @@
         "file": "src/plugins-pro/santa-tracker/santa-renderer.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager"
+          "DepthManager",
+          "registerSceneryLook"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries. It also registers Santa's marker with three.js."
       },
       {
         "file": "src/plugins-pro/shared/graphics/cloud-layer-2d/cloud-layer-2d-hook.ts",
@@ -1010,15 +1094,6 @@
           "getNativeGpu"
         ],
         "reason": "First-party cloud layer: marches the simulated clouds with native WebGPU passes and composites them through the earth cloud hook, so it needs the GPU device and the hook types that are not public."
-      },
-      {
-        "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "EarthCloudLayerContext",
-          "EarthCloudLayerHook"
-        ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
         "file": "src/plugins-pro/solar-system-pack/asteroids/asteroid-belt-points.ts",
@@ -1194,6 +1269,84 @@
           "registerSceneryLook"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/scenery-flat/looks.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws one-pixel lines and atlas letters with three.js."
+      },
+      {
+        "file": "src/plugins-pro/santa-tracker/santa-looks.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws Santa's marker with three.js."
+      },
+      {
+        "file": "src/plugins-pro/polar-view/polar-grid-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the grid of the polar view with three.js."
+      },
+      {
+        "file": "src/plugins-pro/flat-map-view/flat-earth-map-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the flat map with three.js."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/scenery-flat/parts.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getSceneryLayer",
+          "registerSceneryLook"
+        ],
+        "reason": "First-party graphics hook: hands lines and letters to three.js."
+      },
+      {
+        "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getMainGlContext",
+          "getSceneryLayer",
+          "isSceneryTargetUsable",
+          "registerSceneryLook",
+          "registerThreeEffect",
+          "setEarthAuroraHook",
+          "setSceneryTargetHook",
+          "setSkyBackgroundHook",
+          "setStreamedMapHook"
+        ],
+        "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR), sky background and planet map tile hooks, and installs them only while gated content is unlocked."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthCloudLayerContext",
+          "EarthCloudLayerHook",
+          "getEffectLayer",
+          "getSceneryLayer"
+        ],
+        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-three.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EffectMaker",
+          "SceneryLookMaker",
+          "ThreeEffect"
+        ],
+        "reason": "First-party graphics hook: this file connects the three.js clouds."
       }
     ]
   },

@@ -1,8 +1,9 @@
-import { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
+import { GLB_VERTEX_FLOATS, GLB_VERTEX_LAYOUT } from '@app/engine/rendering/mesh/mesh-layout';
 import type { MeshModel } from '@app/engine/rendering/mesh-manager';
 import type { DepthNodes } from '@app/engine/rendering/three/depth-nodes';
 import { ModelLayer } from '@app/engine/rendering/three/model-layer';
-import type { ModelFrame } from '@app/engine/rendering/three/model-types';
+import type { ModelMaterials } from '@app/engine/rendering/three/model-materials';
+import type { ModelFrame, ModelPass } from '@app/engine/rendering/three/model-types';
 import type { ThreeView } from '@app/engine/rendering/three/three-host';
 import { mat3, mat4 } from 'gl-matrix';
 import { float } from 'three/tsl';
@@ -12,13 +13,27 @@ const material = (doubleSided: boolean) => ({ maps: [0, -1, -1, -1], metallic: 0
 const model = (materials: (object | null)[]): MeshModel =>
   ({
     name: 'test',
-    bounds: { radius: 5 },
+    bounds: { radius: 5, center: [0, 0, 0] },
+    layout: GLB_VERTEX_LAYOUT,
     geometry: { vertices: new Float32Array(3 * GLB_VERTEX_FLOATS), indices: new Uint32Array([0, 1, 2, 0, 1, 2]) },
     pbr: { groups: materials.map((m, i) => ({ start: i * 3, count: 3, material: m })), textures: [engineTexture()] },
   }) as unknown as MeshModel;
 const view = { view: mat4.create() } as unknown as ThreeView;
 const engineTexture = () => ({ gpu: {} });
-const [sunPicture, ambientPicture, detail] = [engineTexture(), engineTexture(), engineTexture()];
+const detail = engineTexture();
+const atlas = engineTexture();
+const lit = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const flag = { atlas, cell: [0, 0.5, 0.25, 0.5], center: [0, 0, 1], direction: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1], halfSize: 2, alpha: 0.9 };
+/** The shadow effect of the host, which the tests move along by hand */
+const shadows = () => ({
+  update: vi.fn(),
+  isDue: false,
+  lightPicture: new THREE.DepthTexture(4, 4),
+  ambientPicture: new THREE.DepthTexture(4, 4),
+  hasLight: true,
+  hasAmbient: false,
+  lightAxes: lit,
+});
 const frame = (of: MeshModel, change: Partial<ModelFrame> = {}): ModelFrame =>
   ({
     model: of,
@@ -28,17 +43,9 @@ const frame = (of: MeshModel, change: Partial<ModelFrame> = {}): ModelFrame =>
     inSun: 1.5,
     earthshine: { direction: [0, 0, 0], color: [1, 1, 1], strength: 0 },
     earthModel: [0, 0, -1],
-    shadow: {
-      sun: sunPicture,
-      ambient: ambientPicture,
-      hasSun: true,
-      hasAmbient: false,
-      center: [0, 0, 0],
-      scale: 0.2,
-      axes: { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] },
-      sunSize: 2048,
-      tileSize: 256,
-    },
+    shadowQuality: 'high',
+    sunModel: [0, 0, 1],
+    flag: null,
     detail,
     hasDetail: true,
     ...change,
@@ -47,14 +54,17 @@ const frame = (of: MeshModel, change: Partial<ModelFrame> = {}): ModelFrame =>
 describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
   let compiles: { object: THREE.Object3D; done: () => void; fail: (e: Error) => void }[];
   const render = vi.fn();
+  const remove = vi.fn();
   let layer: ModelLayer;
+  let effect: ReturnType<typeof shadows> | null;
+  const run = vi.fn();
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
       await Promise.resolve();
     }
   };
-  const warmUp = async (f: ModelFrame) => {
-    for (let i = 0; i < 5 && !layer.draw(f, view); i++) {
+  const warmUp = async (f: ModelFrame, pass: ModelPass = 'canvas') => {
+    for (let i = 0; i < 9 && !layer.draw(f, view, pass); i++) {
       compiles.at(-1)?.done();
       await settle();
     }
@@ -63,10 +73,14 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
   beforeEach(() => {
     compiles = [];
     render.mockClear();
+    effect = shadows();
+    remove.mockClear();
+    run.mockReset().mockReturnValue(true);
     layer = new ModelLayer({
       isWebGpu,
       depth: { logDepth: () => float(0.5) } as unknown as DepthNodes,
       render,
+      effects: { run, get: () => effect as never, remove },
       compile: (object) =>
         new Promise<void>((done, fail) => {
           compiles.push({ object, done, fail });
@@ -94,18 +108,83 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     compiles[0].fail(new Error('no'));
     await settle();
 
+    run.mockClear();
+    effect.update.mockClear();
     expect(layer.draw(f, view)).toBe(false);
     expect(compiles).toHaveLength(1);
+    // The shadows that nobody shows any more
+    expect(remove).toHaveBeenCalledWith(layer);
+    expect(run).not.toHaveBeenCalled();
+    expect(effect.update).not.toHaveBeenCalled();
   });
 
-  it('refuses models without GLB vertices or materials', () => {
+  it('refuses models without vertices', () => {
     const obj = model([material(false)]);
 
     obj.geometry!.vertices = undefined;
 
     expect(layer.draw(frame(obj), view)).toBe(false);
-    expect(layer.draw(frame(model([material(false), null])), view)).toBe(false);
     expect(compiles).toHaveLength(0);
+  });
+
+  it.each([
+    ['without PBR materials', { ...model([]), pbr: undefined }],
+    ['with a part without PBR values', model([null])],
+  ])('draws a model %s with both sides', async (_name, of) => {
+    await warmUp(frame(of as MeshModel));
+    const mesh = (render.mock.lastCall![0] as THREE.Scene).children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>;
+
+    expect(mesh.material.map(({ side }) => side)).toEqual([THREE.DoubleSide]);
+    expect(mesh.geometry.groups[0].count).toBeGreaterThan(0);
+  });
+
+  it('leaves the drawing to the engine until the shadow effect can run', () => {
+    effect = null;
+    run.mockReturnValue(false);
+
+    expect(layer.draw(frame(model([material(false)])), view)).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(compiles).toHaveLength(0);
+  });
+
+  it('runs the shadow effect only when it has something to draw', () => {
+    const f = frame(model([material(false)]));
+
+    layer.draw(f, view);
+    expect(run).not.toHaveBeenCalled();
+    effect!.isDue = true;
+    layer.draw(f, view);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepares each pass by itself, and repeats only a drawn model for its depth', async () => {
+    const f = frame(model([material(false)]));
+
+    expect(layer.draw(f, view, 'depth')).toBe(false);
+    expect(compiles).toHaveLength(0);
+
+    await warmUp(f);
+    await warmUp(f, 'scenery');
+    await warmUp(f, 'depth');
+    expect(compiles).toHaveLength(3);
+    const drawn = (render.mock.lastCall![0] as THREE.Scene).children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>;
+
+    expect(drawn.material.map(({ colorWrite }) => colorWrite)).toEqual([false]);
+    expect(drawn.matrixWorld.elements[12]).toBe(7000);
+  });
+
+  it('hands the flag to the shader only while there is one', async () => {
+    const f = frame(model([material(false)]), { flag } as unknown as Partial<ModelFrame>);
+
+    await warmUp(f);
+    const { uniforms } = (layer as unknown as { materials_: ModelMaterials }).materials_;
+
+    expect(uniforms.isFlagOn.value).toBe(1);
+    expect(uniforms.flagHalfSize.value).toBe(2);
+    expect(uniforms.flagCell.value.toArray()).toEqual(flag.cell);
+    layer.draw(frame(f.model), view);
+    expect(uniforms.isFlagOn.value).toBe(0);
+    expect(compiles).toHaveLength(1);
   });
 
   it('draws each part with its own material, and hands over the values of the frame', async () => {

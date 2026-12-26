@@ -15,7 +15,7 @@ interface EffectHost {
 
 interface Entry {
   effect: ThreeEffect<unknown>;
-  state: 'preparing' | 'ready' | 'failed';
+  state: 'waiting' | 'preparing' | 'ready' | 'failed';
   isRemoved: boolean;
 }
 
@@ -26,7 +26,7 @@ export class EffectLayer {
   private readonly entries_ = new WeakMap<object, Entry>();
   private readonly tools_: EffectTools;
   /** Effects are prepared one after another, for the same reason as the shaders of the scenery. */
-  private queue_: Promise<void> = Promise.resolve();
+  private isPreparing_ = false;
 
   constructor(private readonly host_: EffectHost) {
     const textures = new EngineTextures(host_.isWebGpu);
@@ -41,9 +41,14 @@ export class EffectLayer {
    * @returns false when the caller must use its own shaders: the effect is not ready, or it failed
    */
   run(kind: string, owner: object, input: unknown, stage: string): boolean {
-    const entry = this.entries_.get(owner) ?? this.create_(kind, owner, input);
+    const entry = this.entries_.get(owner) ?? this.create_(kind, owner);
 
     if (entry?.state !== 'ready') {
+      // With the input of this frame: the pictures of an older one may be deleted, for example after a resize.
+      if (entry?.state === 'waiting' && !this.isPreparing_) {
+        void this.prepare_(entry, kind, input);
+      }
+
       return false;
     }
     try {
@@ -75,12 +80,12 @@ export class EffectLayer {
     this.entries_.delete(owner);
     entry.isRemoved = true;
     // On WebGL2, three.js would wait forever for a shader that is deleted before it is ready.
-    if (entry.state !== 'preparing') {
+    if (entry.state !== 'preparing' && entry.state !== 'failed') {
       entry.effect.dispose();
     }
   }
 
-  private create_(kind: string, owner: object, input: unknown): Entry | null {
+  private create_(kind: string, owner: object): Entry | null {
     const maker = this.makers_.get(kind);
 
     if (!maker) {
@@ -88,15 +93,18 @@ export class EffectLayer {
 
       return null;
     }
-    const entry: Entry = { effect: maker(this.tools_), state: 'preparing', isRemoved: false };
+    const entry: Entry = { effect: maker(this.tools_), state: 'waiting', isRemoved: false };
 
     this.entries_.set(owner, entry);
-    this.queue_ = this.queue_.then(() => this.prepare_(entry, kind, input));
 
     return entry;
   }
 
   private async prepare_(entry: Entry, kind: string, input: unknown): Promise<void> {
+    this.isPreparing_ = true;
+    entry.state = 'preparing';
+    // After the frame, because it changes the state of the context.
+    await Promise.resolve();
     try {
       if (!entry.isRemoved) {
         entry.effect.update(input);
@@ -106,13 +114,15 @@ export class EffectLayer {
     } catch (error) {
       this.fail_(entry, kind, error);
     }
-    if (entry.isRemoved) {
+    this.isPreparing_ = false;
+    if (entry.isRemoved && (entry.state as Entry['state']) !== 'failed') {
       entry.effect.dispose();
     }
   }
 
   private fail_(entry: Entry, kind: string, error: unknown): void {
     entry.state = 'failed';
+    entry.effect.dispose();
     errorManagerInstance.debug(`The three.js effect "${kind}" failed: ${error}`);
   }
 

@@ -1,6 +1,9 @@
 import type { EngineTarget } from './engine-targets';
 import type { PaneRect } from './three-host';
 
+/** Pictures that one shader can always read in WebGL2 */
+const SHADER_PICTURES = 16;
+
 /**
  * Sets the WebGL state that the engine's draw code expects to find, after three.js has used the context. Covers what
  * three.js changes: `WebGLState.js` in three.js lists it.
@@ -11,7 +14,12 @@ export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect 
   gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
   gl.useProgram(null);
-  gl.activeTexture(gl.TEXTURE0);
+  // Engine shaders may draw before one of their pictures has loaded. They must then find nothing, not a picture of three.js
+  // that can be the one they draw into. Backwards, so that unit 0 is the active one afterwards.
+  for (let unit = SHADER_PICTURES - 1; unit >= 0; unit--) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
 
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);

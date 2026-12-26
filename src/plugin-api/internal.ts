@@ -110,6 +110,7 @@ export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effec
 export { getEffectLayer, registerThreeEffect } from '@app/engine/rendering/three/effects';
 export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/effect';
 export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
+export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scenery-finish';
 export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';

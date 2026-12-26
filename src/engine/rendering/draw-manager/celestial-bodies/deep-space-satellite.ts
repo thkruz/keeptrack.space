@@ -194,6 +194,10 @@ export class DeepSpaceSatellite extends ChebyshevBody {
     // 3D mesh rendering is handled by MeshManager when centered.
   }
 
+  addOccluder(): boolean {
+    return true;
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   drawOcclusion(_pMatrix?: unknown, _camMatrix?: unknown, _occlusionPrgm?: unknown, _tgtBuffer?: unknown): void {
     // No-op: spacecraft is too small to occlude the sun for godrays.

@@ -1,16 +1,25 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, vec3 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
-import { GLB_VERTEX_FLOATS, GLB_VERTEX_LAYOUT } from '../mesh/mesh-layout';
+import { DIRECTIONS_PER_FRAME, SHADOW_SIZES, SUN_MOVED_COS } from '../mesh/mesh-shadow';
+import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround } from '../mesh/mesh-shadow-shader';
 import { cellsPerUv, featureSize, mapFlags } from '../mesh/pbr-bindings';
 import { SurfaceClass } from '../mesh/surface-class';
 import type { MeshModel } from '../mesh-manager';
 import type { DepthNodes } from './depth-nodes';
+import type { EffectLayer } from './effect-layer';
+import { registerThreeEffect } from './effects';
+import type { ModelShadowInput, ModelShadows } from './fx/model-shadows/model-shadows';
 import { prepare } from './line-batches';
-import { EARTH_LIGHT_SCALE, type ModelMaterial, type ModelMaterialData, ModelMaterials } from './model-materials';
+import { EARTH_LIGHT_SCALE, type ModelMaterialData, ModelMaterials } from './model-materials';
 import { EngineTextures } from './model-textures';
-import type { ModelFrame } from './model-types';
+import type { ModelFrame, ModelPass } from './model-types';
 import type { ThreeView } from './three-host';
+
+const SHADOW_EFFECT = 'model-shadows';
+const SHADOW_STAGE = 'mesh';
+
+registerThreeEffect<ModelShadowInput>(SHADOW_EFFECT, async () => (await import('./fx/model-shadows/model-shadows')).createModelShadows);
 
 /** The parts of the host that this layer needs. */
 export interface ModelHost {
@@ -21,10 +30,15 @@ export interface ModelHost {
   compile(object: THREE.Object3D, view: ThreeView): Promise<void>;
 }
 
-/** Read by the shader, out of all that a vertex holds */
-const ATTRIBUTES = ['position', 'normal', 'diffuse', 'uv'];
+interface ShadowedModelHost extends ModelHost {
+  /** Draws the shadow pictures */
+  readonly effects: Pick<EffectLayer, 'run' | 'get' | 'remove'>;
+}
 
-/** Stands in for a map that a material does not have. It is never read. */
+/** Read by the shaders, out of what a vertex may hold */
+const ATTRIBUTES = ['position', 'normal', 'diffuse', 'uv', 'ambient', 'specular'];
+
+/** Stands in for a map that a material does not have, and for the flags. It is never seen. */
 const NO_TEXTURE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 
 // With "nearest", three.js builds a shader that never smooths the real picture that comes later.
@@ -32,12 +46,21 @@ NO_TEXTURE.minFilter = THREE.LinearFilter;
 NO_TEXTURE.magFilter = THREE.LinearFilter;
 NO_TEXTURE.needsUpdate = true;
 
-/** OBJ models have no materials of this kind. */
-const isSupported = ({ pbr, geometry }: MeshModel): boolean => Boolean(geometry?.vertices && pbr?.groups.every(({ material }) => material !== null));
+const AMBIENT_VIEWS = Array.from({ length: AMBIENT_DIRECTIONS }, (_, i) => axesAround(ambientDirection(i)));
+const NO_CENTER = [0, 0, 0];
 
-/** Draws the selected satellite model. The engine's textures and shadow pictures are shared, not copied. */
+const isSupported = ({ geometry, layout }: MeshModel): boolean => Boolean(geometry?.vertices && layout);
+
+/** The parts of a model. A model without PBR materials is one part. */
+const groupsOf = ({ pbr, geometry }: MeshModel) => pbr?.groups ?? [{ start: 0, count: geometry!.indices.length, material: null }];
+
+type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial[]>;
+
+/** Draws the selected satellite model. The engine's textures are shared, not copied. */
 export class ModelLayer {
   readonly scene = new THREE.Scene();
+  /** The same parts, writing only their depth */
+  private readonly depthScene_ = new THREE.Scene();
 
   private readonly textures_: EngineTextures;
   private readonly rotation_ = mat3.create();
@@ -45,111 +68,182 @@ export class ModelLayer {
   private readonly scratch_ = vec3.create();
   private materials_: ModelMaterials | null = null;
   private model_: MeshModel | null = null;
-  private mesh_: THREE.Mesh<THREE.BufferGeometry, ModelMaterial[]> | null = null;
-  private state_: 'cold' | 'compiling' | 'ready' | 'failed' = 'cold';
-  /** Settles when three.js is done with the shader it is preparing */
-  private compiling_: Promise<void> = Promise.resolve();
-  /** WebGL2: sides whose shader is ready. All models share these. */
-  private readonly warmSides_ = new Set<THREE.Side>();
+  private mesh_: Mesh | null = null;
+  private depthMesh_: Mesh | null = null;
+  private readonly depthMaterials_ = new Map<THREE.Side, THREE.NodeMaterial>();
+  /** Passes whose shaders are ready, or cannot be, for this model */
+  private readonly passes_ = new Map<ModelPass, 'ready' | 'failed'>();
+  /** Settles when three.js is done with the shader it is preparing. Null while it prepares none. */
+  private compiling_: Promise<void> | null = null;
+  /** WebGL2: kinds of parts whose shader is ready for a pass. All models share these. */
+  private readonly warm_ = new Set<string>();
 
-  constructor(private readonly host_: ModelHost) {
+  constructor(private readonly host_: ShadowedModelHost) {
     this.textures_ = new EngineTextures(host_.isWebGpu);
-    this.scene.matrixAutoUpdate = false;
-    this.scene.matrixWorldAutoUpdate = false;
+    for (const scene of [this.scene, this.depthScene_]) {
+      scene.matrixAutoUpdate = false;
+      scene.matrixWorldAutoUpdate = false;
+    }
   }
 
-  /** False when the caller must draw the model itself: OBJ models, and until the shaders are ready. */
-  draw(frame: ModelFrame, view: ThreeView): boolean {
+  /**
+   * False when the caller must draw the model itself: until the shaders are ready, and after they failed.
+   * A 'depth' pass only repeats a model that was drawn before.
+   */
+  draw(frame: ModelFrame, view: ThreeView, pass: ModelPass = 'canvas'): boolean {
     const { model } = frame;
 
-    if (this.state_ === 'failed' || this.state_ === 'compiling' || !isSupported(model)) {
+    if (!isSupported(model) || (model === this.model_ && this.passes_.get(pass) === 'failed')) {
       return false;
     }
-    this.materials_ ??= new ModelMaterials(this.host_.depth, this.host_.isWebGpu, this.pictures_(frame));
+    const shadows = pass === 'depth' ? (this.host_.effects.get(this) as ModelShadows | null) : this.drawShadows_(frame);
+
+    if (!shadows || (pass === 'depth' && model !== this.model_)) {
+      return false;
+    }
+    this.materials_ ??= new ModelMaterials(this.host_.depth, this.host_.isWebGpu, { ...this.pictures_(frame, shadows), flag: NO_TEXTURE });
     if (model !== this.model_) {
       this.setModel_(model);
     }
-    this.update_(frame, view, this.materials_);
-    if (this.state_ === 'cold') {
-      this.warmUp_(view);
+    this.update_(frame, view, pass, shadows, this.materials_);
+    const state = this.passes_.get(pass);
+
+    if (state !== 'ready') {
+      if (!state && !this.compiling_) {
+        this.warmUp_(view, pass);
+      }
 
       return false;
     }
-    this.host_.render(this.scene, view);
+    this.host_.render(pass === 'depth' ? this.depthScene_ : this.scene, view);
 
     return true;
+  }
+
+  /** The depth pictures for the shadows, up to date. Null until the effect can draw them. */
+  private drawShadows_({ model, shadowQuality, sunModel }: ModelFrame): ModelShadows | null {
+    const radius = model.bounds?.radius ?? 0;
+    const sizes = shadowQuality === 'off' || radius <= 0 ? { sun: 1, tile: 1 } : SHADOW_SIZES[shadowQuality];
+    const { stride, attributeMap } = model.layout!;
+    const input: ModelShadowInput = {
+      vertices: model.geometry!.vertices!,
+      stride: stride / Float32Array.BYTES_PER_ELEMENT,
+      offset: attributeMap.position.offset / Float32Array.BYTES_PER_ELEMENT,
+      indices: model.geometry!.indices,
+      center: model.bounds?.center ?? NO_CENTER,
+      radius,
+      light: sunModel ? axesAround(sunModel) : null,
+      directions: AMBIENT_VIEWS,
+      columns: AMBIENT_GRID[0],
+      directionsPerFrame: DIRECTIONS_PER_FRAME,
+      lightSize: sizes.sun,
+      tileSize: sizes.tile,
+      movedCos: SUN_MOVED_COS,
+    };
+    const { effects } = this.host_;
+    const effect = effects.get(this) as ModelShadows | null;
+
+    effect?.update(input);
+    if ((!effect || effect.isDue) && !effects.run(SHADOW_EFFECT, this, input, SHADOW_STAGE)) {
+      return null;
+    }
+
+    return effects.get(this) as ModelShadows | null;
   }
 
   /**
    * On WebGPU three.js may prepare a whole model over several frames. On WebGL2 it would then change the state of the
    * context between our draws, so there it gets one part per call, which it finishes within the frame.
    */
-  private warmUp_(view: ThreeView): void {
-    const mesh = this.mesh_!;
-    const next = this.host_.isWebGpu ? undefined : mesh.material.find(({ side }) => !this.warmSides_.has(side));
+  private warmUp_(view: ThreeView, pass: ModelPass): void {
+    const mesh = pass === 'depth' ? this.depthMesh_! : this.mesh_!;
+    const kind = (material: THREE.NodeMaterial) => `${pass}|${material.side}|${material.fragmentNode!.id}`;
+    const next = this.host_.isWebGpu ? undefined : mesh.material.find((material) => !this.warm_.has(kind(material)));
 
     if (!this.host_.isWebGpu && !next) {
-      this.state_ = 'ready';
+      this.passes_.set(pass, 'ready');
 
       return;
     }
     const target = next ? prepare(new THREE.Mesh(mesh.geometry, next)) : mesh;
+    const model = this.model_;
 
     target.matrixWorld.copy(mesh.matrixWorld);
-    this.state_ = 'compiling';
     this.compiling_ = this.host_.compile(target, view).then(
       () => {
-        if (this.mesh_ !== mesh) {
+        this.compiling_ = null;
+        if (this.model_ !== model) {
           return;
         }
         if (next) {
-          this.warmSides_.add(next.side);
+          this.warm_.add(kind(next));
+        } else {
+          this.passes_.set(pass, 'ready');
         }
-        this.state_ = next ? 'cold' : 'ready';
       },
       (error: unknown) => {
-        if (this.mesh_ === mesh) {
-          this.state_ = 'failed';
+        this.compiling_ = null;
+        if (this.model_ === model) {
+          this.passes_.set(pass, 'failed');
+          if (![...this.passes_.values()].includes('ready')) {
+            // The engine's own shader makes its own shadows.
+            this.host_.effects.remove(this);
+          }
         }
         errorManagerInstance.debug(`three.js could not prepare the satellite model shader: ${error}`);
       }
     );
   }
 
-  private pictures_({ shadow, detail }: ModelFrame) {
-    return {
-      sun: this.textures_.get(shadow.sun, 'depth'),
-      ambient: this.textures_.get(shadow.ambient, 'depth'),
-      detail: this.textures_.get(detail, 'layers'),
-    };
+  private pictures_({ detail }: ModelFrame, shadows: ModelShadows) {
+    return { sun: shadows.lightPicture, ambient: shadows.ambientPicture, detail: this.textures_.get(detail, 'layers') };
   }
 
   private setModel_(model: MeshModel): void {
     this.dispose_();
     this.model_ = model;
-    this.state_ = 'cold';
-    const vertices = new THREE.InterleavedBuffer(model.geometry!.vertices!, GLB_VERTEX_FLOATS);
+    const vertices = new THREE.InterleavedBuffer(model.geometry!.vertices!, model.layout!.stride / Float32Array.BYTES_PER_ELEMENT);
     const geometry = new THREE.BufferGeometry();
 
     for (const name of ATTRIBUTES) {
-      const { size, offset } = GLB_VERTEX_LAYOUT.attributeMap[name];
+      const { size, offset } = model.layout!.attributeMap[name];
 
       geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(vertices, size, offset / Float32Array.BYTES_PER_ELEMENT));
     }
-    geometry.setIndex(new THREE.BufferAttribute(model.geometry!.indices!, 1));
-    const materials = model.pbr!.groups.map(({ start, count }, i) => {
+    geometry.setIndex(new THREE.BufferAttribute(model.geometry!.indices, 1));
+    const materials = groupsOf(model).map(({ start, count }, i) => {
       geometry.addGroup(start, count, i);
 
       return this.createMaterial_(model, i);
     });
 
-    this.mesh_ = prepare(new THREE.Mesh(geometry, materials));
+    this.mesh_ = prepare(new THREE.Mesh(geometry, materials as THREE.NodeMaterial[]));
+    this.depthMesh_ = prepare(
+      new THREE.Mesh(
+        geometry,
+        materials.map(({ side }) => this.depthMaterial_(side))
+      )
+    );
     this.scene.add(this.mesh_);
+    this.depthScene_.add(this.depthMesh_);
   }
 
-  private createMaterial_(model: MeshModel, index: number): ModelMaterial {
-    const { groups, textures } = model.pbr!;
-    const material = groups[index].material!;
+  private depthMaterial_(side: THREE.Side): THREE.NodeMaterial {
+    const material = this.depthMaterials_.get(side) ?? this.materials_!.createDepth(side);
+
+    this.depthMaterials_.set(side, material);
+
+    return material;
+  }
+
+  private createMaterial_(model: MeshModel, index: number): THREE.NodeMaterial {
+    const material = groupsOf(model)[index].material;
+
+    if (!material) {
+      // The engine's shader draws both sides of these.
+      return this.materials_!.create(null, [], true);
+    }
+    const { textures } = model.pbr!;
     const feature = featureSize(model.bounds?.radius ?? 0);
     const data: ModelMaterialData = {
       factors: new THREE.Vector4(material.metallic, material.roughness, material.normalScale, material.occlusionStrength),
@@ -164,19 +258,25 @@ export class ModelLayer {
     );
   }
 
-  private update_(frame: ModelFrame, view: ThreeView, materials: ModelMaterials): void {
-    const { shadow, earthshine } = frame;
+  private update_(frame: ModelFrame, view: ThreeView, pass: ModelPass, shadows: ModelShadows, materials: ModelMaterials): void {
+    const { earthshine, flag, model, shadowQuality } = frame;
     const u = materials.uniforms;
-    const pictures = this.pictures_(frame);
+    const pictures = this.pictures_(frame, shadows);
     const toView = mat3.fromMat4(this.rotation_, view.view);
     const direction = (v: ArrayLike<number>) => vec3.transformMat3(this.scratch_, v as vec3, toView) as unknown as [number, number, number];
 
-    this.mesh_!.matrixWorld.fromArray(frame.matrix as unknown as number[]);
+    for (const mesh of [this.mesh_!, this.depthMesh_!]) {
+      mesh.matrixWorld.fromArray(frame.matrix as unknown as number[]);
+    }
     materials.sunPicture.value = pictures.sun;
     materials.ambientPicture.value = pictures.ambient;
     materials.detail.value = pictures.detail;
     for (const material of this.mesh_!.material) {
-      (material.userData as ModelMaterialData).surface.w = frame.hasDetail ? 1 : 0;
+      const { surface } = material.userData as Partial<ModelMaterialData>;
+
+      if (surface) {
+        surface.w = frame.hasDetail ? 1 : 0;
+      }
     }
 
     u.normalToView.value.fromArray(mat3.multiply(this.toView_, toView, frame.normalMatrix) as unknown as number[]);
@@ -189,18 +289,34 @@ export class ModelLayer {
     u.earthLight.value.fromArray(earthshine.color as unknown as number[]).multiplyScalar(earthshine.strength * EARTH_LIGHT_SCALE);
     u.earthDisk.value = earthshine.disk ?? 0;
     u.earthGain.value = earthshine.gain ?? 1;
+    u.isSceneReferred.value = pass === 'scenery' ? 1 : 0;
+
+    u.isFlagOn.value = flag ? 1 : 0;
+    materials.flag.value = flag ? this.textures_.get(flag.atlas) : NO_TEXTURE;
+    if (flag) {
+      u.flagCell.value.fromArray(flag.cell as number[]);
+      u.flagCenter.value.fromArray(flag.center as number[]);
+      u.flagDirection.value.fromArray(flag.direction as number[]);
+      u.flagRight.value.fromArray(flag.right as number[]);
+      u.flagUp.value.fromArray(flag.up as number[]);
+      u.flagHalfSize.value = flag.halfSize;
+      u.flagAlpha.value = flag.alpha;
+    }
 
     const s = materials.shadows.uniforms;
+    const radius = model.bounds?.radius ?? 0;
+    const axes = shadows.lightAxes;
+    const sizes = shadowQuality === 'off' || radius <= 0 ? { sun: 1, tile: 1 } : SHADOW_SIZES[shadowQuality];
 
-    s.isSunOn.value = shadow.hasSun ? 1 : 0;
-    s.isAmbientOn.value = shadow.hasAmbient ? 1 : 0;
-    s.center.value.fromArray(shadow.center as unknown as number[]);
-    s.scale.value = shadow.scale;
-    s.x.value.fromArray(shadow.axes.x);
-    s.y.value.fromArray(shadow.axes.y);
-    s.z.value.fromArray(shadow.axes.z);
+    s.isSunOn.value = shadows.hasLight ? 1 : 0;
+    s.isAmbientOn.value = shadows.hasAmbient ? 1 : 0;
+    s.center.value.fromArray((model.bounds?.center ?? NO_CENTER) as number[]);
+    s.scale.value = radius > 0 ? 1 / radius : 1;
+    s.x.value.fromArray(axes.x as number[]);
+    s.y.value.fromArray(axes.y as number[]);
+    s.z.value.fromArray(axes.z as number[]);
     s.earth.value.fromArray(frame.earthModel as unknown as number[]);
-    s.size.value.set(shadow.sunSize, shadow.tileSize);
+    s.size.value.set(sizes.sun, sizes.tile);
   }
 
   private dispose_(): void {
@@ -208,21 +324,25 @@ export class ModelLayer {
 
     if (mesh) {
       this.scene.remove(mesh);
+      this.depthScene_.remove(this.depthMesh_!);
       const free = () => {
         mesh.geometry.dispose();
+        // The depth materials stay: all models share them.
         mesh.material.forEach((material) => {
           material.dispose();
         });
       };
 
       // On WebGL2 three.js would wait forever for a shader that is deleted before it is ready.
-      if (this.state_ === 'compiling') {
+      if (this.compiling_) {
         this.compiling_.then(free);
       } else {
         free();
       }
     }
     this.mesh_ = null;
+    this.depthMesh_ = null;
     this.model_ = null;
+    this.passes_.clear();
   }
 }

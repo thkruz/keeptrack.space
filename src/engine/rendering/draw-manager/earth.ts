@@ -33,6 +33,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
+import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { GLSL3 } from '@app/engine/rendering/material';
@@ -72,6 +73,7 @@ import { PoliticalMap } from './political-map';
 import { politicalMapFade } from './political-map-fade';
 import { OcclusionProgram } from './post-processing';
 import { RELIEF_NORMAL_GLSL } from './relief-shading';
+import { occluderMatrix } from './sun-three';
 /**
  * WGS84 ellipsoid for the Earth surface mesh, or a shell at a constant geodetic height above it.
  * The surface, the GPU picking pass and the godray occlusion pass all draw the surface mesh, so
@@ -607,6 +609,21 @@ export class Earth {
     if (typeof opacity === 'number') {
       this.coverageOverlayOpacity = opacity;
     }
+  }
+
+  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  addOccluder(occluders: SunOccluder[]): boolean {
+    if (!this.surfaceMesh) {
+      return true;
+    }
+    const shape = this.surfaceMesh.geometry.sceneryShape;
+
+    if (!shape) {
+      return false;
+    }
+    occluders.push({ shape: { ...shape, stride: 8 }, matrix: occluderMatrix(this.modelViewMatrix_) });
+
+    return true;
   }
 
   /**

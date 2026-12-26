@@ -79,6 +79,8 @@ const perMaterial = (pick: (data: ModelMaterialData) => THREE.Vector4) =>
 const perFrame = <N, V>(value: V) => uniform(value as never).setGroup(renderGroup) as unknown as N & { value: V };
 const materialTexture = (name: (typeof MAP_NAMES)[number]) => materialReference(name, 'texture') as unknown as SampledTexture;
 
+const srgbToLinear = (c: Vec3): Vec3 => mix(c.div(12.92), pow(max(c.add(0.055).div(1.055), vec3(0)), vec3(2.4)), step(vec3(0.04045), c));
+
 const linearToSrgb = (c: Vec3): Vec3 =>
   mix(
     c.mul(12.92),
@@ -118,6 +120,18 @@ export class ModelMaterials {
     earth: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3()),
     /** Mean radiance of the Earth */
     earthLight: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3()),
+    /** 1 when the picture goes into an HDR scene, which keeps what the highlight curve cuts off */
+    isSceneReferred: perFrame<Float, number>(0),
+    isFlagOn: perFrame<Float, number>(0),
+    /** Rect of the flag in the atlas: u0, v0, width, height */
+    flagCell: perFrame<Vec4, THREE.Vector4>(new THREE.Vector4()),
+    /** The flag's place and the directions that span it, in model space */
+    flagCenter: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3()),
+    flagDirection: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3(0, 0, 1)),
+    flagRight: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3(1, 0, 0)),
+    flagUp: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3(0, 1, 0)),
+    flagHalfSize: perFrame<Float, number>(1),
+    flagAlpha: perFrame<Float, number>(0),
     /** Sine of the Earth's angular radius seen from the satellite; 0 when there is no Earth to reflect */
     earthDisk: perFrame<Float, number>(0),
     earthGain: perFrame<Float, number>(1),
@@ -126,6 +140,7 @@ export class ModelMaterials {
   readonly sunPicture;
   readonly ambientPicture;
   readonly detail: SampledTexture;
+  readonly flag: SampledTexture;
 
   private readonly factors_ = perMaterial((d) => d.factors);
   private readonly maps_ = perMaterial((d) => d.maps);
@@ -135,34 +150,106 @@ export class ModelMaterials {
   private readonly normal_ = materialTexture('modelNormal');
   private readonly occlusion_ = materialTexture('modelOcclusion');
   private readonly fragment_: Vec4;
+  private readonly plainFragment_: Vec4;
   private readonly depth_: Float;
 
   /** @param first textures of the first frame: they tell the shader what kind each one is */
   constructor(
     depth: DepthNodes,
     private readonly isWebGpu_: boolean,
-    first: { sun: THREE.Texture; ambient: THREE.Texture; detail: THREE.Texture }
+    first: { sun: THREE.Texture; ambient: THREE.Texture; detail: THREE.Texture; flag: THREE.Texture }
   ) {
     this.sunPicture = depthTexture(first.sun);
     this.ambientPicture = depthTexture(first.ambient);
     this.detail = uniformTexture(first.detail) as unknown as SampledTexture;
     this.shadows = new ShadowNodes(this.sunPicture, this.ambientPicture);
     this.depth_ = depth.logDepth({ isClose: true });
+    this.flag = uniformTexture(first.flag) as unknown as SampledTexture;
     this.fragment_ = Fn(() => vec4(this.shade_(), 1))() as unknown as Vec4;
+    this.plainFragment_ = Fn(() => vec4(this.shadePlain_(), 1))() as unknown as Vec4;
   }
 
-  create(data: ModelMaterialData, textures: THREE.Texture[], isDoubleSided: boolean): ModelMaterial {
+  /** @param data null for a part without PBR values: it keeps the colors of its vertices */
+  create(data: ModelMaterialData | null, textures: THREE.Texture[], isDoubleSided: boolean): ModelMaterial {
     const material = new THREE.NodeMaterial() as ModelMaterial;
 
     material.side = isDoubleSided ? THREE.DoubleSide : THREE.FrontSide;
-    material.fragmentNode = this.fragment_;
+    material.fragmentNode = data ? this.fragment_ : this.plainFragment_;
     material.depthNode = this.depth_;
-    material.userData = data;
-    MAP_NAMES.forEach((name, i) => {
-      material[name] = textures[i];
-    });
+    if (data) {
+      material.userData = data;
+      MAP_NAMES.forEach((name, i) => {
+        material[name] = textures[i];
+      });
+    }
 
     return material;
+  }
+
+  /** Writes only the depth of a part, the same as its material from `create`. */
+  createDepth(side: THREE.Side): THREE.NodeMaterial {
+    const material = new THREE.NodeMaterial();
+
+    material.side = side;
+    material.colorWrite = false;
+    material.fragmentNode = vec4(0, 0, 0, 1);
+    material.depthNode = this.depth_;
+
+    return material;
+  }
+
+  /**
+   * Mixes the flag into the base color before the lighting, so that it shades with the model.
+   * @returns how much of the flag is there
+   */
+  private applyFlag_(base: Vec3, position: Vec3, normal: Vec3, isLinear: boolean): Float {
+    const u = this.uniforms;
+    const p = position.sub(u.flagCenter).toVar();
+    const du = dot(p, u.flagRight).div(u.flagHalfSize).toVar();
+    // Flags are 3:2, so the decal is 2/3 as tall as it is wide.
+    const dv = dot(p, u.flagUp).mul(1.5).div(u.flagHalfSize).toVar();
+    const uv = u.flagCell.xy.add(clamp(vec2(du, dv.negate()).mul(0.5).add(0.5), 0, 1).mul(u.flagCell.zw));
+    // Read for every pixel: WebGPU allows it only where all pixels go the same way.
+    const sampled = this.flag.sample(uv as unknown as Vec2).rgb.toVar() as unknown as Vec3;
+    const color = isLinear ? srgbToLinear(sampled) : sampled;
+    const inside = step(abs(du), 1)
+      .mul(step(abs(dv), 1))
+      .mul(step(0.25, dot(normalize(normal), u.flagDirection)));
+    const amount = u.flagAlpha.mul(u.isFlagOn).mul(inside).toVar();
+
+    base.assign(mix(base, color, amount));
+
+    return amount;
+  }
+
+  /** The look of parts without PBR values, the same as the shader of `mesh/mesh-renderer.ts`. */
+  private shadePlain_(): Vec3 {
+    const { uniforms: u } = this;
+    const position = varying(positionGeometry) as unknown as Vec3;
+    const normal = varying(attribute('normal', 'vec3')) as unknown as Vec3;
+    const view = positionView as unknown as Vec3;
+    const shadow = this.shadows.build(position, normal, view);
+    const base = vec3(varying(attribute('diffuse', 'vec3')) as unknown as Vec3).toVar();
+    const flag = this.applyFlag_(base, position, normal, false);
+    const tint = mix(vec3(varying(attribute('ambient', 'vec3')) as unknown as Vec3), vec3(1), flag);
+    const specular = vec3(varying(attribute('specular', 'vec3')) as unknown as Vec3);
+    // Not normalized, as the light falls on the normals of the file.
+    const n = u.normalToView.mul(normal).toVar();
+    const light = max(dot(n, u.sun), 0).toVar();
+    const sunAmount = min(u.inSun, 1);
+    const direct = sunAmount.mul(0.65);
+    // In eclipse the floor rises, with a faint fill toward the light, so the model stays readable.
+    const color = base.mul(mix(light.mul(0.1).add(0.32), 0.1, sunAmount).mul(shadow.sky)).toVar();
+
+    color.addAssign(base.mul(tint).mul(light.mul(direct).mul(shadow.sun)));
+    color.addAssign(base.mul(shadow.bounce.mul(direct)));
+    color.addAssign(specular.mul(light.mul(direct).mul(shadow.sun)));
+    // Light from the Earth, wrapped so that faces sideways to it still get some.
+    const wrap = dot(n, u.earth).mul(0.5).add(0.5).toVar();
+
+    color.addAssign(base.mul(u.earthLight.div(EARTH_LIGHT_SCALE)).mul(wrap.mul(wrap).mul(shadow.earth)));
+
+    return color;
   }
 
   /** Our WebGPU canvas is stored bottom row first, which three.js does not know: it turns the sign for its own canvas. */
@@ -205,6 +292,8 @@ export class ModelMaterials {
     If(maps.w.greaterThan(0.5), () => {
       ao.assign(mix(1, this.occlusion_.sample(uv).r, factors.w));
     });
+
+    this.applyFlag_(base, position, normal, true);
 
     const s: Surface = {
       base,
@@ -282,7 +371,11 @@ export class ModelMaterials {
     // Filmic highlight compression, then output encoding. All lighting above is linear.
     const filmic = clamp(color.mul(color.mul(2.51).add(0.03)).div(color.mul(color.mul(2.43).add(0.59)).add(0.14)), 0, 1).toVar();
 
-    return linearToSrgb(filmic);
+    // The HDR scenery keeps what the curve cut off, so a glint can bloom.
+    const peak = max(color.x, max(color.y, color.z));
+    const glint = min(max(peak.sub(2.5), 0).mul(0.3), 5);
+
+    return linearToSrgb(filmic.mul(u.isSceneReferred.mul(glint).add(1)));
   }
 
   private normalOf_(normal: Vec3, uv: Vec2, view: Vec3, slope: Vec3): Vec3 {

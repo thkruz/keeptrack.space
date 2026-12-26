@@ -59,7 +59,16 @@ const openShare = (t: Vec2, depth: Float, depthAt: (texel: Texel) => Float): Flo
   return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y);
 };
 
-const inTile = (texel: Texel, size: Float): Texel => clamp(texel as never, ivec2(0, 0) as never, ivec2(int(size).sub(1), int(size).sub(1)) as never) as unknown as Texel;
+/** The texel of a picture or tile that holds (x, y), counted from the bottom left. The pictures have their top row first. */
+const inTile = (texel: Texel, size: Float): Texel => {
+  const last = int(size).sub(1);
+  const { x, y } = clamp(texel as never, ivec2(0, 0) as never, ivec2(last, last) as never) as unknown as { x: THREE.Node<'int'>; y: THREE.Node<'int'> };
+
+  return ivec2(x, last.sub(y)) as unknown as Texel;
+};
+
+/** Where tile `i` of the atlas starts: the effect places the rows from the top. */
+const tileOf = (i: number) => vec2(i % AMBIENT_GRID[0], Math.floor(i / AMBIENT_GRID[0]));
 
 /** The shadows a satellite model casts on itself, the same as `mesh/mesh-shadow-shader.ts`. */
 export class ShadowNodes {
@@ -190,7 +199,7 @@ export class ShadowNodes {
     for (let i = 0; i < AMBIENT_DIRECTIONS; i++) {
       const { x, y, z } = axesAround(ambientDirection(i));
       const axis = (v: readonly number[]) => vec3(v[0], v[1], v[2]);
-      const tap = this.ambientTap_(p, n, axis(x), axis(y), axis(z), vec2(i % AMBIENT_GRID[0], Math.floor(i / AMBIENT_GRID[0]))).toVar();
+      const tap = this.ambientTap_(p, n, axis(x), axis(y), axis(z), tileOf(i)).toVar();
 
       sum.addAssign(tap);
       earthOpen.addAssign(tap.x.div(max(tap.y, 1e-6)).mul(tap.w));

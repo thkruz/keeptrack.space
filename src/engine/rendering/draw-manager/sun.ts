@@ -36,11 +36,58 @@ import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { Body, RotationAxis as rotationAxis } from 'astronomy-engine';
 import { mat3, mat4, vec2, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
+import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
+import type { ThreeView } from '../three/three-host';
+import { keepingGlTarget } from './sun-three';
+
+registerSceneryLook('sunDisc', async () => (await import('../three/god-rays-look')).sunDiscLook);
 export enum SunTextureQuality {
   POTATO = '512',
   LOW = '1k',
   MEDIUM = '2k',
   HIGH = '4k',
+}
+
+// Plain types for the Sun on three.js (fx/god-rays has the matching ones). No three.js types: these classes are public.
+/** `vertices` holds `stride` numbers per vertex and starts each with the position */
+export interface SunShape {
+  vertices: Float32Array;
+  stride: number;
+  indices: Uint16Array | Uint32Array;
+}
+
+/** Something that hides the Sun */
+export interface SunOccluder {
+  shape: SunShape;
+  matrix: ArrayLike<number>;
+}
+
+/** The Sun in this frame, with its picture still in the hands of the engine */
+export interface SunSurface {
+  shape: SunShape;
+  matrix: ArrayLike<number>;
+  size: number;
+  picture: WebGLTexture;
+  lightDirection: ArrayLike<number>;
+  textureBlend: number;
+  time: number;
+  isTexture: boolean;
+}
+
+export interface SunEffectInput {
+  width: number;
+  height: number;
+  projection: ArrayLike<number>;
+  view: ArrayLike<number>;
+  sun: SunSurface;
+  occluders: readonly SunOccluder[];
+}
+
+/** The parts of a ThreeView that the Sun reads. The whole view goes on to three.js. */
+export interface SunView {
+  projection: ArrayLike<number>;
+  view: ArrayLike<number>;
+  stage: string;
 }
 
 export class Sun {
@@ -100,6 +147,45 @@ export class Sun {
     gl.bindVertexArray(this.mesh.geometry.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);
+  }
+
+  /** Draws the Sun without rays with three.js. False when `draw` has to. */
+  drawWithThree(view: SunView, earthLightDirection: vec3): boolean {
+    const layer = getSceneryLayer();
+    const surface = layer && this.surface(earthLightDirection);
+
+    if (!surface) {
+      return false;
+    }
+    const { shape, matrix, picture, size, lightDirection, textureBlend, time, isTexture } = surface;
+
+    return keepingGlTarget(this.gl_, () => {
+      layer.begin(view as ThreeView);
+      const isDrawn = layer.add({
+        owner: this,
+        kind: 'sunDisc',
+        shape: shape as { vertices: Float32Array; indices: Uint16Array | Uint32Array },
+        matrix,
+        values: { size, lightDirection, textureBlend, time, isTexture: isTexture ? 1 : 0 },
+        pictures: { sun: { source: picture } },
+      });
+
+      layer.finish();
+
+      return isDrawn;
+    });
+  }
+
+  /** What three.js needs to show the Sun in this frame. Null while something of it is missing. */
+  surface(earthLightDirection: vec3): SunSurface | null {
+    const shape = this.isLoaded_ ? this.mesh.geometry.sceneryShape : null;
+    const picture = this.isLoaded_ ? this.mesh.material.map : null;
+
+    if (!shape || !picture) {
+      return null;
+    }
+
+    return { ...this.frameNumbers_(earthLightDirection), shape: { ...shape, stride: 8 }, matrix: this.modelViewMatrix_, picture };
   }
 
   /**
@@ -229,20 +315,10 @@ export class Sun {
     this.lastUpdateTime = simulationTimeObj.getTime();
   }
 
-  /**
-   * This is run once per frame to set the uniforms for the sun.
-   */
-  private setUniforms_(earthLightDirection: vec3) {
-    const gl = this.gl_;
-
-    gl.uniformMatrix3fv(this.mesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-
+  /** Size, light and animation of this frame. Each call moves the random flicker of the size by one step. */
+  private frameNumbers_(earthLightDirection: vec3) {
     // Animate the fireball effect by passing time to the shader
     const time = performance.now() * 0.0001;
-
-    gl.uniform1f(this.mesh.material.uniforms.u_time, time);
 
     let adjustedSize = settingsManager.sizeOfSun;
 
@@ -263,14 +339,34 @@ export class Sun {
       adjustedSize *= 1.0 + (distanceFromSun - 1e9) / 1e9;
     }
 
-    gl.uniform3fv(this.mesh.material.uniforms.u_sizeOfSun, [adjustedSize, adjustedSize, adjustedSize]);
-    gl.uniform3fv(this.mesh.material.uniforms.u_lightDirection, earthLightDirection);
-    gl.uniform1i(this.mesh.material.uniforms.u_sampler, 0);
-    gl.uniform1f(this.mesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    gl.uniform1i(this.mesh.material.uniforms.u_isTexture, settingsManager.isUseSunTexture ? 1 : 0);
     const isSunCenterBody = settingsManager.centerBody === SolarBody.Sun;
 
-    gl.uniform1f(this.mesh.material.uniforms.u_textureBlend, isSunCenterBody ? 0.001 : 0.0);
+    return {
+      size: adjustedSize,
+      lightDirection: earthLightDirection as Float32Array,
+      time,
+      isTexture: Boolean(settingsManager.isUseSunTexture),
+      textureBlend: isSunCenterBody ? 0.001 : 0.0,
+    };
+  }
+
+  /**
+   * This is run once per frame to set the uniforms for the sun.
+   */
+  private setUniforms_(earthLightDirection: vec3) {
+    const gl = this.gl_;
+    const { size, lightDirection, time, isTexture, textureBlend } = this.frameNumbers_(earthLightDirection);
+
+    gl.uniformMatrix3fv(this.mesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
+    gl.uniformMatrix4fv(this.mesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
+    gl.uniformMatrix4fv(this.mesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
+    gl.uniform1f(this.mesh.material.uniforms.u_time, time);
+    gl.uniform3fv(this.mesh.material.uniforms.u_sizeOfSun, [size, size, size]);
+    gl.uniform3fv(this.mesh.material.uniforms.u_lightDirection, lightDirection);
+    gl.uniform1i(this.mesh.material.uniforms.u_sampler, 0);
+    gl.uniform1f(this.mesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
+    gl.uniform1i(this.mesh.material.uniforms.u_isTexture, isTexture ? 1 : 0);
+    gl.uniform1f(this.mesh.material.uniforms.u_textureBlend, textureBlend);
   }
 
   /**

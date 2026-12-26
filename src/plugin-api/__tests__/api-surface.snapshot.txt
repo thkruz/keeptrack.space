@@ -844,6 +844,7 @@ EarthSurfaceOverlay type
 EarthTextureKind type
 EffectMaker type
 EffectTools type
+FinishView type
 FovPredCancelMsg type
 FovPredInMsg type
 FovPredInitMsg type
@@ -871,6 +872,7 @@ ProvidedBody type
 SatSelection value
 ScenarioWindow value
 SceneryExposureSettings type
+SceneryFinish type
 SceneryLookMaker type
 SceneryTargetHook type
 SceneryTargetSettings type

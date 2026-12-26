@@ -15,6 +15,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
 import { OcclusionProgram } from './draw-manager/post-processing';
+import type { SunOccluder } from './draw-manager/sun';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
@@ -31,7 +32,7 @@ import type { PbrGpu } from './mesh/pbr-material';
 import type { ThreeView } from './three/three-host';
 
 export interface Geometry {
-  /** All values of all vertices in one array, in the order of `GLB_VERTEX_LAYOUT`. GLB models only. */
+  /** All values of all vertices in one array, as the model's `layout` describes. */
   vertices?: Float32Array;
   positions: Float32Array;
   normals: Float32Array;
@@ -148,8 +149,13 @@ export class MeshManager {
   }
 
   /** Draws the model with three.js. False when it could not, and `draw` has to. */
-  drawWithThree(view: ThreeView): boolean {
-    return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view));
+  drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
+    return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view, pass));
+  }
+
+  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  addOccluder(occluders: SunOccluder[]): boolean {
+    return !this.isReady || !this.meshRenderer_ || this.meshRenderer_.addOccluder(occluders);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {

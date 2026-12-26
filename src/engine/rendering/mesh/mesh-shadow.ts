@@ -8,14 +8,21 @@ import { AMBIENT_DIRECTIONS, AMBIENT_GRID, type Axes, ambientDirection, axesArou
 export type SatelliteShadowQuality = 'off' | 'low' | 'high';
 
 /** Texels across the Sun picture, and across one tile of the ambient atlas. */
-const SIZES: Record<Exclude<SatelliteShadowQuality, 'off'>, { sun: number; tile: number }> = {
+export const SHADOW_SIZES: Record<Exclude<SatelliteShadowQuality, 'off'>, { sun: number; tile: number }> = {
   low: { sun: 1024, tile: 128 },
   high: { sun: 2048, tile: 256 },
 };
 /** Redraw the Sun picture when the Sun has moved this far in the model's frame (cosine of 0.02 degrees). */
-const SUN_MOVED_COS = Math.cos((0.02 * Math.PI) / 180);
+export const SUN_MOVED_COS = Math.cos((0.02 * Math.PI) / 180);
 /** Atlas directions drawn per frame while a new model is being prepared. */
-const DIRECTIONS_PER_FRAME = 8;
+export const DIRECTIONS_PER_FRAME = 8;
+
+/** The setting, lowered on phones. */
+export const shadowQuality = (): SatelliteShadowQuality => {
+  const setting = settingsManager.satelliteShadowQuality;
+
+  return settingsManager.isMobileModeEnabled && setting === 'high' ? 'low' : setting;
+};
 
 const UNIFORMS = [
   'uShadowOn',
@@ -100,9 +107,7 @@ export class MeshShadow {
    * @param sunModel unit vector toward the Sun in model space, or null when the model is not in sunlight.
    */
   update(model: MeshModel, sunModel: ReadonlyVec3 | null): void {
-    const setting = settingsManager.satelliteShadowQuality;
-
-    this.setQuality_(settingsManager.isMobileModeEnabled && setting === 'high' ? 'low' : setting);
+    this.setQuality_(shadowQuality());
     const radius = model.bounds?.radius ?? 0;
 
     if (this.quality_ === 'off' || radius <= 0 || !model.layout) {
@@ -137,6 +142,11 @@ export class MeshShadow {
         this.drawAmbient_(model, this.ambient_, radius);
       }
     });
+  }
+
+  /** Frees the pictures while another renderer draws its own. `update` makes them again. */
+  release(): void {
+    this.setQuality_('off');
   }
 
   /** The state after `update`. Null when the GPU cannot make depth pictures. */
@@ -265,7 +275,7 @@ export class MeshShadow {
   }
 
   private setQuality_(quality: SatelliteShadowQuality): void {
-    const wanted = this.isFailed_ || !this.program_ || !(quality in SIZES) ? 'off' : quality;
+    const wanted = this.isFailed_ || !this.program_ || !(quality in SHADOW_SIZES) ? 'off' : quality;
 
     if (wanted === this.quality_) {
       return;
@@ -283,7 +293,7 @@ export class MeshShadow {
     if (wanted === 'off') {
       return;
     }
-    const { sun, tile } = SIZES[wanted];
+    const { sun, tile } = SHADOW_SIZES[wanted];
 
     this.sun_ = this.createTarget_(sun, sun);
     this.ambient_ = this.createTarget_(tile * AMBIENT_GRID[0], tile * AMBIENT_GRID[1]);

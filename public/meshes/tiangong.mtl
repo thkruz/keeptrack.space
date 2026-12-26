@@ -1,32 +1,120 @@
-# Blender 3.6.4 MTL File: 'tiangong2.blend'
-# www.blender.org
-
-newmtl Dark_Metal
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Kd 0.242281 0.242281 0.242281
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.450000
-d 1.000000
+# Tiangong, low detail. Made by Kruczek Labs. Meters, -Z forward, +Y away from Earth.
+newmtl White_fabric_covers
+Ns 40
+Ka 1 1 1
+Kd 0.86 0.86 0.84
+Ks 0.12 0.12 0.12
+d 1
 illum 2
-
-newmtl Light_Metal
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Kd 0.552011 0.552011 0.552011
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.450000
-d 1.000000
+newmtl White_paint
+Ns 40
+Ka 1 1 1
+Kd 0.88 0.88 0.86
+Ks 0.12 0.12 0.12
+d 1
 illum 2
-
-newmtl Solar_Panels
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Kd 0.036066 0.008538 0.800000
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.450000
-d 1.000000
+newmtl Gray_fabric_covers
+Ns 40
+Ka 1 1 1
+Kd 0.55 0.55 0.54
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Dark_heat_shield
+Ns 40
+Ka 1 1 1
+Kd 0.2 0.2 0.21
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Bare_metal
+Ns 40
+Ka 1 1 1
+Kd 0.55 0.55 0.56
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Gray_frames
+Ns 40
+Ka 1 1 1
+Kd 0.5 0.5 0.5
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Black_openings
+Ns 40
+Ka 1 1 1
+Kd 0.05 0.05 0.055
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Dark_sockets
+Ns 40
+Ka 1 1 1
+Kd 0.22 0.22 0.23
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Pale_green_stripe
+Ns 40
+Ka 1 1 1
+Kd 0.5 0.72 0.54
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Yellow_handrails
+Ns 40
+Ka 1 1 1
+Kd 0.62 0.46 0.2
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Flexible_wing_cells
+Ns 40
+Ka 1 1 1
+Kd 0.19 0.11 0.09
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Flexible_wing_backs
+Ns 40
+Ka 1 1 1
+Kd 0.47 0.26 0.12
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Orange_end_covers
+Ns 40
+Ka 1 1 1
+Kd 0.84 0.36 0.09
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Gray_wing_bands
+Ns 40
+Ka 1 1 1
+Kd 0.6 0.6 0.61
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Shenzhou_solar_cells
+Ns 40
+Ka 1 1 1
+Kd 0.13 0.2 0.42
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Tianzhou_solar_cells
+Ns 40
+Ka 1 1 1
+Kd 0.11 0.14 0.22
+Ks 0.12 0.12 0.12
+d 1
+illum 2
+newmtl Flag_red
+Ns 40
+Ka 1 1 1
+Kd 0.87 0.16 0.06
+Ks 0.12 0.12 0.12
+d 1
 illum 2

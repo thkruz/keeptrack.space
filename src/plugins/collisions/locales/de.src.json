@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Nahe Begegnungen",
+        "open": "Analysedatei öffnen",
+        "error": "Datei konnte nicht geladen werden. Version, Größe und Werte prüfen.",
+        "prev": "Vorherige Seite",
+        "next": "Nächste Seite",
+        "close": "Datei schließen",
+        "other": "Prüfliste",
+        "all": "Alle schnellen",
+        "internal": "Flottenintern",
+        "slow": "Langsame Paare",
+        "mixed": "Gemischtes Archiv",
+        "spacetrack": "Space-Track-Auswahl",
+        "cutoff": "Datenstand",
+        "fastNote": "Die ersten 500 nach Modell-Pmax. Die Prüfliste trennt bestätigte aktive Paare innerhalb von Starlink oder OneWeb ab.",
+        "slowNote": "Unter 100 m/s. Paar aufklappen für alle Begegnungen, engste zuerst. Keine Bewertung.",
+        "warning": "Prognosen nur für Forschungszwecke. Pmax hängt von Größe und Unsicherheit ab. Eine 1 bedeutet keine sichere Kollision. Auswahl springt mit dem aktuellen Katalog zur Begegnungszeit.",
+        "assembly": "Gesamtsystem",
+        "dimensions": "Abmessungen",
+        "partial": "Teilmaße",
+        "body": "nur Rumpf",
+        "fleet": "Flottenannahme",
+        "fallback": "Standard",
+        "extent": "Szenario mit Spannweite"
+      },
       "bottomIconLabel": "Kollisionen",
       "title": "Kollisionen",
       "toolbar": {

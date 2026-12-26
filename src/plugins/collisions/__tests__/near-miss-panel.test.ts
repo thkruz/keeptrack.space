@@ -1,0 +1,92 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindScreen, screenSection } from '../near-miss-panel';
+
+const pass = { a: 1, b: 100001, utc: '2026-11-04T00:02:00.000Z', missM: 20, speedMps: 100, radiusM: 2, pMax: 0.002 };
+const file = {
+  schema: 'keeptrack.close-approaches/1',
+  source: 'mixed',
+  cutoff: '2026-11-03T23:55:50.000Z',
+  start: '2026-11-04T00:00:00.000Z',
+  end: '2026-11-11T00:00:00.000Z',
+  objects: [
+    { id: 1, name: '<img src="bad">', status: '+' },
+    { id: 100001, name: 'secondary', status: '+' },
+  ],
+  events: [pass],
+};
+
+function setup(hosted: boolean) {
+  const parent = document.createElement('div');
+
+  parent.innerHTML = screenSection();
+  const query = <T extends HTMLElement = HTMLElement>(name: string) => parent.querySelector(name) as T;
+  const jump = vi.fn();
+  const panel = bindScreen(query('#kt-near'), hosted, jump);
+
+  return { parent, jump, query, panel };
+}
+
+const blob = (content: unknown) => ({ size: 1024, text: () => Promise.resolve(JSON.stringify(content)) });
+
+describe('Close approaches panel', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('uses the configured feed once and navigates to the exact selected pass without interpreting names as HTML', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) });
+
+    vi.stubGlobal('fetch', fetchMock);
+    const { panel, jump, query } = setup(true);
+
+    panel.onOpen();
+    panel.onOpen();
+    await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('./data/close-approaches.json', expect.objectContaining({ credentials: 'omit', redirect: 'error' }));
+    expect(query('.kt-near-pass img')).toBeNull();
+    query('.kt-near-pass').click();
+    expect(jump).toHaveBeenCalledWith(pass);
+    fetchMock.mockResolvedValueOnce({ ok: false });
+    query('#kt-near-refresh').click();
+    await vi.waitFor(() => expect(query('#kt-near-error').hidden).toBe(false));
+    expect(query('.kt-near-pass')).toBeNull();
+    expect(panel.active()).toBe(true);
+  });
+
+  it('discards late files and oversized input without replacing the selected list or contacting a server', async () => {
+    const network = vi.fn();
+
+    vi.stubGlobal('fetch', network);
+    const { query, parent, panel } = setup(false);
+    const input = query('#kt-near-file');
+    const change = (value: unknown) => {
+      Object.defineProperty(input, 'files', { value: [value], configurable: true });
+      input.dispatchEvent(new Event('change'));
+    };
+    const oversizedRead = vi.fn();
+
+    change({ size: 13000000, text: oversizedRead });
+    await vi.waitFor(() => expect(query('#kt-near-error').hidden).toBe(false));
+    expect(oversizedRead).not.toHaveBeenCalled();
+    let release = (_text: string) => {
+      /* assigned by the pending read */
+    };
+    const delayed = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+
+    change({ size: 20, text: () => delayed });
+    await Promise.resolve();
+    change(blob(file));
+    await vi.waitFor(() => expect(query('#kt-near-view').hidden).toBe(false));
+    release('malformed');
+    await delayed;
+    expect(query('#kt-near-error').hidden).toBe(true);
+    expect(panel.active()).toBe(true);
+    expect(parent.classList.contains('kt-near-active')).toBe(true);
+    query('#kt-near-close').click();
+    expect(panel.active()).toBe(false);
+    expect(parent.classList.contains('kt-near-active')).toBe(false);
+    expect(network).not.toHaveBeenCalled();
+  });
+});

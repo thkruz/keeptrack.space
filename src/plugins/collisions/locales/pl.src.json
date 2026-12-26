@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Bliskie przeloty",
+        "open": "Otwórz plik analizy",
+        "error": "Nie można wczytać pliku. Sprawdź wersję, rozmiar i wartości.",
+        "prev": "Poprzednia strona",
+        "next": "Następna strona",
+        "close": "Zamknij plik",
+        "other": "Do oceny",
+        "all": "Wszystkie szybkie",
+        "internal": "W obrębie floty",
+        "slow": "Wolne pary",
+        "mixed": "Archiwum mieszane",
+        "spacetrack": "Podzbiór Space-Track",
+        "cutoff": "Stan danych",
+        "fastNote": "Pierwsze 500 według Pmax modelu. Lista do oceny oddziela potwierdzone aktywne pary w ramach Starlink lub OneWeb.",
+        "slowNote": "Poniżej 100 m/s. Rozwiń parę, by zobaczyć wszystkie przeloty od najbliższego. Bez oceny.",
+        "warning": "Prognozy do badań. Pmax zależy od założonego rozmiaru i niepewności. Wartość 1 nie oznacza pewnego zderzenia. Wybór przelotu przenosi do jego czasu w bieżącym katalogu.",
+        "assembly": "całość",
+        "dimensions": "wymiary",
+        "partial": "część wymiarów",
+        "body": "tylko korpus",
+        "fleet": "założenie floty",
+        "fallback": "domyślne",
+        "extent": "Wariant z rozpiętością"
+      },
       "bottomIconLabel": "Kolizje",
       "title": "Kolizje",
       "toolbar": {

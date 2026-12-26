@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Rapprochements",
+        "open": "Ouvrir un fichier d’analyse",
+        "error": "Chargement impossible. Vérifiez la version, la taille et les valeurs du fichier.",
+        "prev": "Page précédente",
+        "next": "Page suivante",
+        "close": "Fermer le fichier",
+        "other": "À examiner",
+        "all": "Tous les rapides",
+        "internal": "Même flotte",
+        "slow": "Paires lentes",
+        "mixed": "Archive mixte",
+        "spacetrack": "Sélection Space-Track",
+        "cutoff": "Données au",
+        "fastNote": "Les 500 premiers selon la Pmax du modèle. La liste à examiner écarte les paires opérationnelles confirmées au sein de Starlink ou de OneWeb.",
+        "slowNote": "Sous 100 m/s. Dépliez une paire pour voir tous les passages, du plus proche au plus éloigné. Sans score.",
+        "warning": "Prévisions pour la recherche uniquement. Pmax dépend des dimensions supposées et de l’incertitude. Un 1 ne garantit pas un impact. Sélectionnez un passage pour accéder à son heure avec le catalogue actuel.",
+        "assembly": "ensemble",
+        "dimensions": "dimensions",
+        "partial": "mesures partielles",
+        "body": "corps seul",
+        "fleet": "hypothèse de flotte",
+        "fallback": "par défaut",
+        "extent": "Scénario avec envergure"
+      },
       "bottomIconLabel": "Collisions",
       "title": "Collisions",
       "toolbar": {

@@ -118,7 +118,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
 A click on a star, planet, moon or far spacecraft emits `skyObjectClicked` with a `SkyObject` (`SkyStar`, `SkyBody` or
 `SkySpacecraft`) and leaves the camera where it is; a click on nothing emits `emptySkyClicked` with an `EmptySkyClick`.
-Both since 2.3.0.
+Both since 2.3.0. `drawSceneryModels` (2.4.0) is the place to draw solid models that the haze of the Earth must not cover.
 
 **Boot state:** `isAppInitialized()`, `isAppReady()`.
 

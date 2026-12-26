@@ -1,8 +1,28 @@
+import type { WebGPURenderer } from 'three/webgpu';
 import type { EngineTarget } from './engine-targets';
 import type { PaneRect } from './three-host';
 
 /** Pictures that one shader can always read in WebGL2 */
 const SHADER_PICTURES = 16;
+
+interface DrawBufferState {
+  currentDrawbuffers?: WeakMap<WebGLFramebuffer, number[]>;
+}
+
+/**
+ * Tells three.js that the engine has used the context. three.js also forgets which of its own targets have their draw
+ * buffers set, and then sets them before it binds the target: a WebGL error in every frame for a target with two pictures.
+ * Only three.js draws into its targets, so what it knew about them is still true.
+ */
+export const resetThreeState = (renderer: Pick<WebGPURenderer, 'resetState' | 'backend'>): void => {
+  const state = (renderer.backend as unknown as { state?: DrawBufferState } | undefined)?.state;
+  const known = state?.currentDrawbuffers;
+
+  renderer.resetState();
+  if (state && known) {
+    state.currentDrawbuffers = known;
+  }
+};
 
 /**
  * Sets the WebGL state that the engine's draw code expects to find, after three.js has used the context. Covers what

@@ -11,7 +11,7 @@ import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
 import { SceneryLayer } from './scenery-layer';
 import { checkShaders } from './shader-errors';
-import { restoreEngineGlState } from './share-webgl';
+import { resetThreeState, restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
 import { SurfaceLayer } from './surface-layer';
@@ -172,7 +172,7 @@ export class ThreeHost {
 
     profiler.beginGpu(view.stage);
     try {
-      renderer.resetState();
+      resetThreeState(renderer);
       draw();
     } finally {
       restoreEngineGlState(this.gl_, view.pane, view.target);
@@ -213,7 +213,7 @@ export class ThreeHost {
 
     profiler.beginGpu(stage);
     try {
-      renderer.resetState();
+      resetThreeState(renderer);
       run();
     } finally {
       restoreEngineGlState(this.gl_, null);
@@ -229,7 +229,7 @@ export class ThreeHost {
 
     try {
       if (!this.isWebGpu) {
-        renderer.resetState();
+        resetThreeState(renderer);
       }
       renderer.setRenderTarget(target);
 
@@ -274,7 +274,7 @@ export class ThreeHost {
     let pixels: Promise<Uint8Array>;
 
     try {
-      renderer.resetState();
+      resetThreeState(renderer);
       pixels = draw();
     } finally {
       // Now, not after the wait: the engine draws in the meantime.
@@ -295,7 +295,7 @@ export class ThreeHost {
     this.setCamera_(view);
     try {
       if (!layer) {
-        renderer.resetState();
+        resetThreeState(renderer);
       }
       renderer.setRenderTarget(target);
 

@@ -6,10 +6,14 @@
 import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { mat4 } from 'gl-matrix';
-import { ivec2, vec4 } from 'three/tsl';
+import { Fn, float, ivec2, mix, mrt, step, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { registerThreeEffect } from './effects';
 import type { EngineTarget } from './engine-targets';
+import type { PreparePass, ThreeEffect } from './fx/effect';
 import { depthTexture, EngineTextures } from './model-textures';
+import { registerSceneryLook } from './scenery';
+import type { Vec4 } from './scenery-params';
 import type { ThreeHost } from './three-host';
 
 export interface CheckRow {
@@ -448,10 +452,124 @@ const checkEngineDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Pr
   }
 };
 
+const EFFECT_KIND = 'three-check';
+
+/** Two pictures of different formats and a depth picture, from one pass. The upper half differs from the lower half. */
+class CheckEffect implements ThreeEffect<number> {
+  readonly target = new THREE.RenderTarget(8, 8, { count: 2, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) });
+  private readonly material_ = new THREE.NodeMaterial();
+  private readonly quad_ = new THREE.QuadMesh(this.material_);
+  private readonly light_ = uniform(0);
+
+  constructor() {
+    const isLow = step(0.5, uv().y);
+
+    this.target.textures[1].type = THREE.FloatType;
+    for (const picture of [...this.target.textures, this.target.depthTexture!]) {
+      picture.minFilter = THREE.NearestFilter;
+      picture.magFilter = THREE.NearestFilter;
+    }
+    this.target.textures[0].name = 'first';
+    this.target.textures[1].name = 'second';
+    this.material_.fragmentNode = mrt({ first: vec4(mix(this.light_, 0, isLow), 0, 0, 1), second: vec4(0, mix(0, this.light_, isLow), 0, 1) });
+    this.material_.depthNode = float(0.25);
+    this.material_.depthFunc = THREE.AlwaysDepth;
+  }
+
+  update(light: number): void {
+    this.light_.value = light;
+  }
+
+  prepare(pass: PreparePass): Promise<void> {
+    return pass(this.quad_, this.quad_.camera, this.target);
+  }
+
+  render(renderer: THREE.WebGPURenderer): void {
+    renderer.setRenderTarget(this.target);
+    this.quad_.render(renderer);
+  }
+
+  dispose(): void {
+    this.target.dispose();
+    this.material_.dispose();
+  }
+}
+
+/** An effect draws two pictures and depth, and a part of the scenery shows them the right way up. */
+const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => {
+  const owner = {};
+  const kinds = [
+    registerThreeEffect(EFFECT_KIND, () => Promise.resolve(() => new CheckEffect())),
+    registerSceneryLook(EFFECT_KIND, () =>
+      Promise.resolve((p) => {
+        const { geometry, clip, ndc } = p.fullView();
+        const { textures, depthTexture: depth } = p.effect<CheckEffect>().target;
+        const at = vec2(ndc.x.mul(0.5).add(0.5), float(0.5).sub(ndc.y.mul(0.5)));
+
+        return {
+          blend: 'solid',
+          isDepthTested: false,
+          geometry,
+          clip,
+          color: Fn(() => vec4(texture(textures[0], at).r, texture(textures[1], at).g, texture(depth!, at).r, 1))() as unknown as Vec4,
+        };
+      })
+    ),
+  ];
+  const view = { projection: mat4.create(), view: mat4.create(), pane: PANE, stage: 'three-check' };
+  const part = { owner, kind: EFFECT_KIND, shape: null, values: {} };
+  const draw = (): boolean => {
+    // Nothing but the engine draws on the canvas between the clear and the effect.
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(...GRAY, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (!host.effects.run(EFFECT_KIND, owner, 0.75, 'three-check')) {
+      return false;
+    }
+    host.scenery.begin(view);
+    const isDrawn = host.scenery.add(part);
+
+    host.scenery.finish();
+
+    return isDrawn;
+  };
+
+  try {
+    let isDrawn = draw();
+
+    for (let i = 0; i < 100 && !isDrawn; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      isDrawn = draw();
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    const read = (up: number) => readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE * up, 1, 1);
+    const high = read(0.75);
+    const low = read(0.25);
+    const outside = readPixels(gl, 10, 60, 1, 1);
+    const rows = [
+      compare('effect: upper half of its pictures', [0.75, 0, 0.25], await high, 0),
+      compare('effect: lower half of its pictures', [0, 0.75, 0.25], await low, 0),
+      compare('effect: what the engine drew before it stays', GRAY, await outside, 0),
+    ];
+
+    gl.clearColor(...GRAY, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    host.effects.run(EFFECT_KIND, owner, 0.5, 'three-check');
+    rows.push(compare('effect: the canvas is shown when an effect comes last', GRAY, await readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1), 0));
+
+    return rows;
+  } finally {
+    host.scenery.remove(owner);
+    host.effects.remove(owner);
+    kinds.forEach((kind) => kind.dispose());
+  }
+};
+
 export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
   ...(await checkView(host, gl, 'perspective')),
   ...(await checkView(host, gl, 'flat')),
   ...(await checkView(host, gl, 'engine target')),
   await checkRenderTarget(host),
   await checkEngineDepth(host, gl),
+  ...(await checkEffect(host, gl)),
 ];

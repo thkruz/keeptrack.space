@@ -32,6 +32,20 @@ const largestOnly = (texture: GPUTexture): GPUTexture =>
     createView: (descriptor: GPUTextureViewDescriptor) => texture.createView(descriptor),
   }) as unknown as GPUTexture;
 
+/** What WebGL reads from a texture without a picture. WebGPU cannot read such a texture. */
+const black = (isLayers: boolean): THREE.Texture => {
+  const pixel = new Uint8Array([0, 0, 0, 255]);
+  const picture = isLayers ? new THREE.DataArrayTexture(pixel, 1, 1, 1) : new THREE.DataTexture(pixel, 1, 1);
+
+  // With "nearest", three.js builds a shader that never smooths the real picture that comes later.
+  picture.minFilter = THREE.LinearFilter;
+  picture.magFilter = THREE.LinearFilter;
+  picture.needsUpdate = true;
+
+  return picture;
+};
+const EMPTY = { image: black(false), layers: black(true) };
+
 /** The part of a texture node that reads one texel of a depth picture. */
 export interface DepthTextureNode {
   value: THREE.Texture;
@@ -44,12 +58,16 @@ export class EngineTextures {
 
   constructor(private readonly isWebGpu_: boolean) {}
 
-  get(source: WebGLTexture, kind: 'image' | 'layers' | 'depth' = 'image'): THREE.ExternalTexture {
+  /** Black while the texture has no picture: it is still loading, or it did not load. */
+  get(source: WebGLTexture, kind: 'image' | 'layers' | 'depth' = 'image'): THREE.Texture {
     // The engine can give a texture new storage. three.js needs a new wrapper then.
     const held = this.isWebGpu_ ? (source as unknown as GlTexture).gpu : source;
 
+    if (!held && kind !== 'depth') {
+      return EMPTY[kind];
+    }
     if (!held) {
-      throw new Error('The engine texture has no picture yet');
+      throw new Error('The depth picture of the engine is empty');
     }
     let known = this.wrappers_.get(held);
     // The engine can add the smaller versions later. Always undefined on WebGL.

@@ -1,6 +1,7 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
 import { EngineTextures } from './model-textures';
@@ -27,6 +28,7 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
 
 interface SceneryHost extends ModelHost {
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
+  readonly effects?: Pick<EffectLayer, 'get'>;
 }
 
 /** The canvas and the engine's scenery picture need shaders of their own: another format and sample count. */
@@ -304,7 +306,12 @@ export class SceneryLayer {
       return shared;
     }
     const isShared = part.family !== undefined;
-    const params = new SceneryParams(part, this.textures_, { isWebGpu: this.host_.isWebGpu, isShared, pictureSize: this.pictureSize_ as unknown as Vec2 });
+    const params = new SceneryParams(part, this.textures_, {
+      isWebGpu: this.host_.isWebGpu,
+      isShared,
+      pictureSize: this.pictureSize_ as unknown as Vec2,
+      effect: this.host_.effects?.get(part.owner),
+    });
     const look = this.looks_.get(part.kind)!(params, part.options ?? {}, EARTH_TOOLS);
     const program: Program = { material: this.materialOf_(look), look, params, ready: new Set(), hasFailed: false, isShared };
 

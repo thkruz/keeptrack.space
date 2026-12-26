@@ -106,6 +106,9 @@ export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
 export { registerDotExtension } from '@app/engine/rendering/three/dots';
+export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
+export { getEffectLayer, registerThreeEffect } from '@app/engine/rendering/three/effects';
+export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/effect';
 export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
 export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';

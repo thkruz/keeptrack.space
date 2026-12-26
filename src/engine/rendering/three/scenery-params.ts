@@ -1,5 +1,6 @@
 import { attribute, cameraProjectionMatrix, floor, positionGeometry, positionView, uniform, uniformTexture, varying, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import type { ThreeEffect } from './fx/effect';
 import type { EngineTextures } from './model-textures';
 import type { SceneryPart, SceneryPicture, SceneryValue } from './scenery-types';
 
@@ -27,6 +28,8 @@ export interface SceneryFrame {
   isShared?: boolean;
   /** Width and height, in pixels, of the pane or picture being drawn */
   pictureSize: Vec2;
+  /** The effect that has the same owner as the part */
+  effect?: ThreeEffect<unknown> | null;
 }
 
 const PART = 'sceneryPart';
@@ -150,6 +153,15 @@ export class SceneryParams {
       numbers.addUpdateRange(0, changed * copies.floats);
       numbers.needsUpdate = true;
     }
+  }
+
+  /** The effect with the same owner, whose pictures this look shows. Run it before the part is added. */
+  effect<Effect extends ThreeEffect<never>>(): Effect {
+    if (!this.frame_.effect) {
+      throw new Error(`No effect is ready for the scenery "${this.part_.kind}"`);
+    }
+
+    return this.frame_.effect as unknown as Effect;
   }
 
   get pictureSize(): Vec2 {

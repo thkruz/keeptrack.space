@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { DotLayer } from './dot-layer';
 import { DrawOrder } from './draw-order';
+import { EffectLayer } from './effect-layer';
 import { type EngineTarget, EngineTargets } from './engine-targets';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
@@ -67,6 +68,8 @@ export class ThreeHost {
   readonly models: ModelLayer;
   /** Sky, planets, moons, rings and air */
   readonly scenery: SceneryLayer;
+  /** Effects that draw pictures of their own: clouds, light shafts, bloom */
+  readonly effects: EffectLayer;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
   private readonly targets_: EngineTargets;
@@ -90,6 +93,7 @@ export class ThreeHost {
     this.sprites = new SpriteLayer(this.depth, this.overlay_, this.overlayOrder_, this.isWebGpu);
     this.dots = new DotLayer(this);
     this.models = new ModelLayer(this);
+    this.effects = new EffectLayer(this);
     this.scenery = new SceneryLayer(this);
     // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
     renderer.onDeviceLost = () => undefined;
@@ -172,6 +176,66 @@ export class ThreeHost {
     } finally {
       restoreEngineGlState(this.gl_, view.pane, view.target);
       profiler.endGpu(view.stage);
+    }
+  }
+
+  /**
+   * Runs three.js code that draws into render targets of its own, with the defaults that three.js code expects.
+   * @returns false after the device or context was lost
+   */
+  use(stage: string, draw: () => void): boolean {
+    if (this.gl_.isContextLost()) {
+      return false;
+    }
+    const { layer_: layer, renderer } = this;
+    const run = () => {
+      renderer.setRenderTarget(null);
+      renderer.autoClear = true;
+      try {
+        draw();
+      } finally {
+        renderer.autoClear = false;
+        renderer.setClearColor(0x000000, 0);
+        renderer.setRenderTarget(null);
+      }
+    };
+
+    this.syncSize_();
+    if (layer) {
+      // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so not shareCanvas().
+      layer.flush();
+      this.timed_(stage, run);
+
+      return true;
+    }
+    const profiler = FrameProfiler.getInstance();
+
+    profiler.beginGpu(stage);
+    try {
+      renderer.resetState();
+      run();
+    } finally {
+      restoreEngineGlState(this.gl_, null);
+      profiler.endGpu(stage);
+    }
+
+    return true;
+  }
+
+  /** Like {@link compile}, for a pass of an effect that has its own camera and render target. */
+  compileWith(object: THREE.Object3D, camera: THREE.Camera, target: THREE.RenderTarget | null): Promise<void> {
+    const { renderer } = this;
+
+    try {
+      if (!this.isWebGpu) {
+        renderer.resetState();
+      }
+      renderer.setRenderTarget(target);
+
+      return renderer.compileAsync(object, camera);
+    } finally {
+      renderer.setRenderTarget(null);
+      this.restoreEngineState(null);
     }
   }
 

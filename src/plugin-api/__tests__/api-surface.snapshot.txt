@@ -842,6 +842,8 @@ EarthLayerContext type
 EarthSurfaceDrawContext type
 EarthSurfaceOverlay type
 EarthTextureKind type
+EffectMaker type
+EffectTools type
 FovPredCancelMsg type
 FovPredInMsg type
 FovPredInitMsg type
@@ -864,6 +866,7 @@ PlanetMoon value
 PluginApiMap type
 PluginRegistry value
 PoliticalMap value
+PreparePass type
 ProvidedBody type
 SatSelection value
 ScenarioWindow value
@@ -881,6 +884,7 @@ StreamedMap type
 StreamedMapHook type
 StreamedMapView type
 SurfaceShape type
+ThreeEffect type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
@@ -897,6 +901,7 @@ enforceLoginGatesAfterNextUpdate value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
+getEffectLayer value
 getGraphicsApiName value
 getHostColorData value
 getHostRenderer value
@@ -932,6 +937,7 @@ registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value
 registerSceneryLook value
+registerThreeEffect value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value

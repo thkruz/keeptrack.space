@@ -2,9 +2,12 @@ import { float, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { DepthNodes } from '../depth-nodes';
+import type { ThreeEffect } from '../fx/effect';
+import { EngineTextures } from '../model-textures';
 import { registerSceneryLook } from '../scenery';
 import { SceneryLayer } from '../scenery-layer';
 import type { SceneryLookMaker } from '../scenery-looks';
+import { SceneryParams } from '../scenery-params';
 import type { SceneryCanvas, SceneryPart } from '../scenery-types';
 import type { ThreeView } from '../three-host';
 
@@ -397,5 +400,16 @@ describe('SceneryLayer', () => {
       draw();
       expect(seen.at(-1)).toEqual({ count: 4, ranges: [] });
     });
+  });
+
+  it('gives a look the effect of the same owner, and names the look when there is none', () => {
+    const { host } = setup();
+    const shown = { ...part(0), owner: {} };
+    const effect = { dispose: vi.fn() } as unknown as ThreeEffect<unknown>;
+    const make = (known: ThreeEffect<unknown> | null) =>
+      new SceneryParams(shown, new EngineTextures(false), { depth: host.depth, isWebGpu: false, effect: known } as unknown as ConstructorParameters<typeof SceneryParams>[2]);
+
+    expect(make(effect).effect()).toBe(effect);
+    expect(() => make(null).effect()).toThrow('No effect is ready for the scenery "test-look"');
   });
 });

@@ -13,4 +13,4 @@ import { downloadVimpel, OFFLINE_VIMPEL_PATH, serialize } from '../build/lib/off
 const entries = await downloadVimpel();
 
 writeFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', OFFLINE_VIMPEL_PATH), serialize(entries), 'utf8');
-console.log(`Saved ${entries.length} objects to ${OFFLINE_VIMPEL_PATH}`);
+console.log(`Saved ${OFFLINE_VIMPEL_PATH}`);

@@ -156,7 +156,9 @@ export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separat
   // Sideways: the offset of the first view fades into the offset of the last one in the empty part of the trip.
   const startOwn = vec3.length(vec3.scaleAndAdd(vec(), start, direction, -startAlong));
   const endOwn = vec3.length(vec3.scaleAndAdd(vec(), end, direction, -endAlong));
-  const change = smooth((u - middle) / 0.4 + 0.5);
+  // The fade stays inside the trip: the middle is close to one end when one view is much wider than the other.
+  const fadeStart = Math.max(middle - 0.2, 0);
+  const change = smooth((u - fadeStart) / (Math.min(middle + 0.2, 1) - fadeStart));
   const startSide = perpendicular(direction, start);
   const endSide = perpendicular(direction, end);
   const side = vec3.scale(vec(), startSide, sideways(alongStart, startAlong, startRadius, startOwn) * (1 - change));

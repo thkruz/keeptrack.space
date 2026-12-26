@@ -99,6 +99,19 @@ describe('camera flight between bodies', () => {
     }
   });
 
+  it.each([
+    ['the Sun to a spacecraft', 3e8, 0.05],
+    ['a spacecraft to the Sun', 0.05, 3e8],
+  ])('starts and ends exactly on views of very different size (%s)', (_name, fromKm, toKm) => {
+    const separation = [2e10, 0, 0];
+    const from = lookingAtBody([0, fromKm, 0]);
+    const to = lookingAtBody([0, 0, toKm]);
+    const missed = (t: number, pose: FlightPose) => Math.hypot(...Array.from(flightFrame(t, from, to, separation).eye).map((x, i) => x - pose.eye[i]));
+
+    expect(missed(0, from) / fromKm).toBeLessThan(1e-4);
+    expect(missed(1, to) / toKm).toBeLessThan(1e-4);
+  });
+
   it('is only for trips much longer than the two views', () => {
     expect(flightScale(45000, 20000, separationOf(MARS))).toBeGreaterThan(10);
     expect(flightScale(45000, 10000, 384400)).not.toBeNull();

@@ -1,4 +1,4 @@
-/** Number, or two to four numbers, that a shader of the scenery reads. */
+/** Number, two to four numbers, or a matrix (9 or 16 numbers, column-major), that a shader of the scenery reads. */
 export type SceneryValue = number | ArrayLike<number>;
 
 export interface SceneryPicture {
@@ -24,10 +24,22 @@ export interface SceneryOptions {
   finish?: SurfaceFinish;
   relief?: 'none' | 'heights' | 'slopes';
   tiles?: 'none' | 'color' | 'gray';
-  /** Numbers of each copy, for looks that draw many of the same thing */
-  instances?: Float32Array;
   /** Radius (km), drawn width (km) and optical depth of each thin ring */
   rings?: readonly (readonly [number, number, number])[];
+}
+
+/** Numbers of each copy, for looks that draw many small squares */
+export interface SceneryCopies {
+  /** Stays the same array for one owner */
+  data: Float32Array;
+  /** Numbers of one copy */
+  floats: number;
+  /** Copies to draw, from the first */
+  count: number;
+  /** Change it after new numbers were written. */
+  version?: number;
+  /** This many copies, from the first, have new numbers every time. */
+  moving?: number;
 }
 
 /** Something that is drawn behind the dots and lines: the sky, a planet, its rings or its air. */
@@ -39,6 +51,7 @@ export interface SceneryPart {
   options?: SceneryOptions;
   /** Null for looks that make their own vertices */
   shape: SceneryShape | null;
+  copies?: SceneryCopies;
   /** Place and attitude, column-major. Leave out for none. */
   matrix?: ArrayLike<number>;
   /** Added after the matrix (km) */

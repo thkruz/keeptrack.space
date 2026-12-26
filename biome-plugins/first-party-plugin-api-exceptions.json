@@ -146,6 +146,24 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/ground-view/landscape-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the ground in the views from the ground. It is loaded only while three.js draws the sky.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/ground-view/sky-looks.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the sky in the views from the ground. It is loaded only while three.js draws the sky.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/ground-view/sky-nodes.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the air that both use. It is loaded only while three.js draws the sky.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/symbology/symbology-dots.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that the symbology plugin adds to the dots. It is loaded only while three.js draws them.",
@@ -699,6 +717,39 @@
           "SceneryLookMaker"
         ],
         "reason": "First-party graphics hook: this file draws the Milky Way tiles with three.js."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/landscape-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the ground with three.js."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/sky-looks.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file draws the sky from the ground with three.js."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/sky-nodes.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file holds the shader functions that both share."
+      },
+      {
+        "file": "src/plugins-pro/shared/ground-view/sky-scenery.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getSceneryLayer",
+          "registerSceneryLook"
+        ],
+        "reason": "First-party graphics hook: hands the parts of the sky from the ground to three.js."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",

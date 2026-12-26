@@ -1,5 +1,5 @@
 import { float, vec4 } from 'three/tsl';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { DepthNodes } from '../depth-nodes';
 import { registerSceneryLook } from '../scenery';
@@ -47,6 +47,16 @@ const prepareParts = async (layer: SceneryLayer, parts: SceneryPart[], view = VI
 };
 
 registerSceneryLook('test-look', () => Promise.resolve(LOOK));
+const OWN_DEPTH = float(0.5) as unknown as THREE.Node<'float'>;
+
+registerSceneryLook('ground-look', () => Promise.resolve((p) => ({ ...LOOK(p), blend: 'veil', isAlphaKept: true, depth: OWN_DEPTH })));
+registerSceneryLook('copies-look', () =>
+  Promise.resolve((p) => {
+    const { geometry, corner } = p.squares({ direction: 3 });
+
+    return { ...LOOK(p), geometry, clip: p.onScreen(vec4(corner, 0, 1) as unknown as THREE.Node<'vec4'>) };
+  })
+);
 
 describe('SceneryLayer', () => {
   it('leaves everything to the engine outside a pass', () => {
@@ -160,5 +170,79 @@ describe('SceneryLayer', () => {
 
     expect(drawn).toEqual([]);
     expect(layer.add(planet)).toBe(false);
+  });
+
+  it('keeps the canvas opaque and uses its own depth when a look asks for that', async () => {
+    const { layer, host } = setup();
+    const ground = part(1, 'ground-look');
+    let mesh: THREE.Mesh | null = null;
+
+    host.render.mockImplementation((scene) => {
+      mesh = (scene.children[0] as THREE.Mesh) ?? mesh;
+    });
+    await prepareParts(layer, [ground]);
+
+    const material = mesh!.material as THREE.NodeMaterial;
+
+    expect([material.blendSrcAlpha, material.blendDstAlpha]).toEqual([THREE.ZeroFactor, THREE.OneFactor]);
+    expect([material.blendSrc, material.blendDst]).toEqual([THREE.OneFactor, THREE.SrcAlphaFactor]);
+    expect(material.depthNode).toBe(OWN_DEPTH);
+  });
+
+  describe('copies', () => {
+    const data = new Float32Array(12);
+    const stars = (): SceneryPart => ({ ...part(1, 'copies-look'), shape: null, copies: { data, floats: 3, count: 4, version: 1, moving: 1 } });
+    const watch = async () => {
+      const { layer, host } = setup();
+      const seen: { count: number; ranges: number[] }[] = [];
+      let version = 0;
+
+      host.render.mockImplementation((scene) => {
+        const geometry = (scene.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+        const numbers = (geometry.getAttribute('direction') as THREE.InterleavedBufferAttribute).data;
+
+        seen.push({ count: geometry.instanceCount, ranges: numbers.version === version ? [] : numbers.updateRanges.map((r) => r.count) });
+        ({ version } = numbers);
+      });
+      const planet = stars();
+      const draw = () => {
+        layer.begin(VIEW);
+        layer.add(planet);
+        layer.finish();
+      };
+
+      for (let i = 0; i < 5 && seen.length === 0; i++) {
+        draw();
+        await settle();
+      }
+
+      return { planet, draw, seen };
+    };
+
+    it('sends all of them at first, then only those that move', async () => {
+      const { draw, seen } = await watch();
+
+      draw();
+      expect(seen).toEqual([
+        { count: 4, ranges: [12] },
+        { count: 4, ranges: [3] },
+      ]);
+    });
+
+    it('sends all of them again after a change, also when there are fewer', async () => {
+      const { planet, draw, seen } = await watch();
+
+      planet.copies = { ...planet.copies!, version: 2, count: 2 };
+      draw();
+      expect(seen.at(-1)).toEqual({ count: 2, ranges: [6] });
+    });
+
+    it('sends nothing when nothing moves', async () => {
+      const { planet, draw, seen } = await watch();
+
+      planet.copies = { ...planet.copies!, moving: 0 };
+      draw();
+      expect(seen.at(-1)).toEqual({ count: 4, ranges: [] });
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { positionGeometry, uniform, uniformTexture, vec4 } from 'three/tsl';
+import { attribute, positionGeometry, uniform, uniformTexture, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { EngineTextures } from './model-textures';
 import type { SceneryPart, SceneryValue } from './scenery-types';
@@ -27,7 +27,7 @@ export interface SceneryFrame {
   pictureSize: Vec2;
 }
 
-type Settable = { value: number | THREE.Vector2 | THREE.Vector3 | THREE.Vector4 | THREE.Matrix3 };
+type Settable = { value: number | THREE.Vector2 | THREE.Vector3 | THREE.Vector4 | THREE.Matrix3 | THREE.Matrix4 };
 
 const white = (isLayers: boolean): THREE.Texture => {
   const pixel = new Uint8Array([255, 255, 255, 255]);
@@ -53,6 +53,8 @@ const holderFor = (value: SceneryValue): Settable['value'] => {
       return new THREE.Vector4();
     case 9:
       return new THREE.Matrix3();
+    case 16:
+      return new THREE.Matrix4();
     default:
       throw new Error(`A scenery value of ${value.length} numbers has no shader type`);
   }
@@ -62,19 +64,20 @@ const holderFor = (value: SceneryValue): Settable['value'] => {
 export class SceneryParams {
   private readonly values_ = new Map<string, Settable>();
   private readonly pictures_ = new Map<string, PictureNode>();
+  private copies_: { geometry: THREE.InstancedBufferGeometry; numbers: THREE.InstancedInterleavedBuffer; version: number | null } | null = null;
 
   constructor(
-    part: SceneryPart,
+    private readonly part_: SceneryPart,
     private readonly textures_: EngineTextures,
     private readonly frame_: SceneryFrame
   ) {
-    for (const [name, value] of Object.entries(part.values)) {
+    for (const [name, value] of Object.entries(part_.values)) {
       this.values_.set(name, uniform(holderFor(value) as never) as unknown as Settable);
     }
-    for (const [name, { isLayers }] of Object.entries(part.pictures ?? {})) {
+    for (const [name, { isLayers }] of Object.entries(part_.pictures ?? {})) {
       this.pictures_.set(name, uniformTexture(isLayers ? WHITE_LAYERS : WHITE) as unknown as PictureNode);
     }
-    this.update(part);
+    this.update(part_);
   }
 
   update({ values, pictures }: SceneryPart): void {
@@ -94,6 +97,27 @@ export class SceneryParams {
     }
   }
 
+  /**
+   * Hands over the numbers of the copies. Only for a part that is drawn next: numbers that wait for a later draw would
+   * be lost when the next ones replace them.
+   */
+  sendCopies({ copies }: SceneryPart): void {
+    if (!copies || !this.copies_) {
+      return;
+    }
+    const { geometry, numbers } = this.copies_;
+    const version = copies.version ?? 0;
+    const changed = version === this.copies_.version ? Math.min(copies.moving ?? 0, copies.count) : copies.count;
+
+    geometry.instanceCount = copies.count;
+    this.copies_.version = version;
+    if (changed > 0) {
+      numbers.clearUpdateRanges();
+      numbers.addUpdateRange(0, changed * copies.floats);
+      numbers.needsUpdate = true;
+    }
+  }
+
   get pictureSize(): Vec2 {
     return this.frame_.pictureSize;
   }
@@ -101,12 +125,58 @@ export class SceneryParams {
   /** One triangle over the whole view, for looks that paint every pixel. `ndc` runs from -1 to 1, up and to the right. */
   fullView(): { geometry: THREE.BufferGeometry; clip: Vec4; ndc: Vec2 } {
     const geometry = new THREE.BufferGeometry();
-    const ndc = positionGeometry.xy;
+    const ndc = positionGeometry.xy as unknown as Vec2;
 
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 
+    return { geometry, clip: this.onScreen(vec4(ndc, 0, 1) as unknown as Vec4), ndc };
+  }
+
+  /** A square for each copy of the part. `fields`: how many numbers each attribute takes. `corner` runs from -1 to 1. */
+  squares(fields: Record<string, number>): { geometry: THREE.BufferGeometry; corner: Vec2 } {
+    const { copies } = this.part_;
+
+    if (!copies) {
+      throw new Error('The scenery part has no copies');
+    }
+    const geometry = new THREE.InstancedBufferGeometry();
+    const numbers = new THREE.InstancedInterleavedBuffer(copies.data, copies.floats);
+    let offset = 0;
+
+    this.setSquare_(geometry);
+    for (const [name, size] of Object.entries(fields)) {
+      geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(numbers, size, offset));
+      offset += size;
+    }
+    geometry.instanceCount = copies.count;
+    this.copies_ = { geometry, numbers, version: null };
+
+    return { geometry, corner: positionGeometry.xy as unknown as Vec2 };
+  }
+
+  /** One square. `corner` runs from -1 to 1. */
+  square(): { geometry: THREE.BufferGeometry; corner: Vec2 } {
+    const geometry = new THREE.BufferGeometry();
+
+    this.setSquare_(geometry);
+
+    return { geometry, corner: positionGeometry.xy as unknown as Vec2 };
+  }
+
+  private setSquare_(geometry: THREE.BufferGeometry): void {
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3));
+    geometry.setIndex([0, 1, 2, 2, 1, 3]);
+  }
+
+  /** A number of the copy that is being drawn. Only in the code of the vertices. */
+  copy<T extends 'float' | 'vec2' | 'vec3' | 'vec4'>(name: string, type: T): THREE.Node<T> {
+    return attribute(name, type) as unknown as THREE.Node<T>;
+  }
+
+  /** Clip position as on WebGL, for looks that do not use the camera of three.js. Nothing is cut off near or far. */
+  onScreen(clip: Vec4): Vec4 {
     // Our WebGPU pictures have their bottom row first.
-    return { geometry, clip: vec4(ndc.x, this.frame_.isWebGpu ? ndc.y.negate() : ndc.y, 0.5, 1) as unknown as Vec4, ndc };
+    return vec4(clip.x, this.frame_.isWebGpu ? clip.y.negate() : clip.y, clip.w.mul(0.5), clip.w) as unknown as Vec4;
   }
 
   float(name: string): Float {
@@ -119,6 +189,14 @@ export class SceneryParams {
 
   vec3(name: string): Vec3 {
     return this.node_<Vec3>(name);
+  }
+
+  vec4(name: string): Vec4 {
+    return this.node_<Vec4>(name);
+  }
+
+  mat4(name: string): THREE.Node<'mat4'> {
+    return this.node_<THREE.Node<'mat4'>>(name);
   }
 
   mat3(name: string): THREE.Node<'mat3'> {

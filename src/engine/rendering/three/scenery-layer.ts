@@ -18,6 +18,9 @@ const BLEND_FACTORS: Record<Exclude<SceneryBlend, 'solid'>, [THREE.BlendingSrcFa
   covered: [THREE.OneFactor, THREE.OneMinusSrcAlphaFactor],
   sky: [THREE.OneMinusSrcColorFactor, THREE.OneMinusSrcColorFactor],
   added: [THREE.SrcAlphaFactor, THREE.OneFactor],
+  veil: [THREE.OneFactor, THREE.SrcAlphaFactor],
+  glow: [THREE.OneFactor, THREE.OneMinusSrcColorFactor],
+  tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
 interface SceneryHost extends ModelHost {
@@ -98,6 +101,7 @@ export class SceneryLayer {
 
       return false;
     }
+    entry.params.sendCopies(part);
     entry.mesh.renderOrder = this.scene.children.length;
     this.scene.add(entry.mesh);
 
@@ -183,7 +187,7 @@ export class SceneryLayer {
     return { mesh, params, ready: new Set(), hasFailed: false };
   }
 
-  private materialOf_({ blend, color, clip, isDepthTested = true, isDepthWritten = false }: SceneryLook): THREE.NodeMaterial {
+  private materialOf_({ blend, color, clip, depth, isAlphaKept = false, isDepthTested = true, isDepthWritten = false }: SceneryLook): THREE.NodeMaterial {
     const material = new THREE.NodeMaterial();
 
     // Also for solid parts: three.js then keeps the order in which the parts were added.
@@ -198,12 +202,16 @@ export class SceneryLayer {
     } else {
       material.blending = THREE.CustomBlending;
       [material.blendSrc, material.blendDst] = BLEND_FACTORS[blend];
+      if (isAlphaKept) {
+        material.blendSrcAlpha = THREE.ZeroFactor;
+        material.blendDstAlpha = THREE.OneFactor;
+      }
     }
     if (clip) {
       material.vertexNode = clip;
     }
     material.fragmentNode = color;
-    material.depthNode = this.host_.depth.logDepth({ clip });
+    material.depthNode = depth ?? this.host_.depth.logDepth({ clip });
 
     return material;
   }

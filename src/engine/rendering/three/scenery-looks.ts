@@ -27,18 +27,28 @@ import type { Float, SceneryParams, Vec3, Vec4 } from './scenery-params';
 import { bodySurface, cloudDeck, fromCenter, ringOpticalDepth, surfaceUv } from './scenery-surface';
 import type { SceneryOptions } from './scenery-types';
 
-/** How a part mixes with what is behind it. `covered`: the color is already weighted by its opacity. */
-export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added';
+/**
+ * How a part mixes with what is behind it.
+ * - `covered`: the color is already weighted by its opacity.
+ * - `veil`: the color is added, and alpha says how much of what is behind still shows.
+ * - `glow`: light that adds up but cannot pass white.
+ * - `tint`: multiplies what is behind by twice the color, so 0.5 changes nothing.
+ */
+export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'tint';
 
 export interface SceneryLook {
   color: Vec4;
   blend: SceneryBlend;
+  /** Leaves the alpha of the canvas as it is, for looks whose alpha is not their opacity */
+  isAlphaKept?: boolean;
   isDepthTested?: boolean;
   isDepthWritten?: boolean;
   /** Clip position, for looks that place their own vertices */
   clip?: Vec4;
   /** Vertices of a look without a shape from the engine */
   geometry?: THREE.BufferGeometry;
+  /** Depth from 0 to 1, for looks that are not where their vertices are */
+  depth?: Float;
 }
 
 export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions) => SceneryLook;

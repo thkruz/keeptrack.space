@@ -571,7 +571,9 @@ export class Scene {
     this.endSceneryTarget_(renderer);
 
     profiler.beginGpu(GpuStage.overlay);
+    renderer.threeHost?.scenery.begin(Scene.threeView_(camera, GpuStage.planets));
     EventBus.getInstance().emit(EventBusEvent.drawOverlay);
+    renderer.threeHost?.scenery.finish();
     profiler.endGpu(GpuStage.overlay);
 
     profiler.beginGpu(GpuStage.transparent);
@@ -719,7 +721,10 @@ export class Scene {
     this.isAsteroidBeltDue_ = true;
 
     profiler.beginGpu(GpuStage.scenery);
+    // Whoever adds a part must call flush() before the next one draws with its own shaders.
+    scenery?.begin(this.sceneryView_(camera, GpuStage.planets));
     EventBus.getInstance().emit(EventBusEvent.drawOptionalScenery);
+    scenery?.finish();
     profiler.endGpu(GpuStage.scenery);
   }
 

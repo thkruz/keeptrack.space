@@ -1,6 +1,31 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "近距离交会",
+        "open": "打开筛查文件",
+        "error": "无法加载文件。请检查文件版本、大小和值。",
+        "prev": "上一页",
+        "next": "下一页",
+        "close": "关闭文件",
+        "other": "待复核",
+        "all": "所有高速交会",
+        "internal": "同一星座",
+        "slow": "低速组合",
+        "mixed": "混合存档",
+        "spacetrack": "Space-Track 子集",
+        "cutoff": "数据截至",
+        "fastNote": "按模型 Pmax 排名前 500。复核列表单独列出已确认运行的 Starlink 或 OneWeb 同星座组合。",
+        "slowNote": "低于 100 m/s。展开组合可查看所有交会，距离最近的优先。无评分。",
+        "warning": "预测仅供研究。Pmax 取决于假设的尺寸和不确定性。1 不表示一定发生碰撞。选择交会可通过当前目录跳转至交会时间。",
+        "assembly": "整体",
+        "dimensions": "尺寸",
+        "partial": "部分尺寸",
+        "body": "仅主体",
+        "fleet": "星座假设",
+        "fallback": "默认值",
+        "extent": "含翼展情景"
+      },
       "bottomIconLabel": "碰撞",
       "title": "碰撞",
       "toolbar": {

@@ -46,3 +46,107 @@
   text-align: center;
   color: var(--color-dark-text-muted);
 }
+
+/* Each provider owns its controls, exports and attribution. */
+#Collisions-content.kt-near-active > :not(.kt-screen),
+#kt-near [hidden] {
+  display: none !important;
+}
+
+#kt-near {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#kt-near-source {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+
+#kt-near-warning {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid currentColor;
+}
+
+#kt-near p {
+  margin: 8px 0;
+}
+
+#kt-near-tabs,
+#kt-near-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#kt-near-pages {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+#kt-near button:not(.kt-action),
+#kt-near summary {
+  box-sizing: border-box;
+  max-width: 100%;
+  cursor: pointer;
+  color: inherit;
+  padding: 8px;
+  background: transparent;
+  border: 1px solid var(--color-dark-border);
+  border-radius: 5px;
+  height: auto;
+  font: inherit;
+  white-space: normal;
+  text-align: left;
+}
+
+#kt-near button:focus-visible,
+#kt-near summary:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+#kt-near button[aria-pressed="true"],
+#kt-near button:hover,
+#kt-near summary:hover {
+  background: color-mix(in srgb, var(--kt-text-strong) 14%, transparent);
+}
+
+#kt-near button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+
+#kt-near button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#kt-near-search {
+  display: block;
+  width: 100%;
+  margin: 4px 0 10px;
+  box-sizing: border-box;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--color-dark-border);
+  padding: 6px;
+  height: 34px;
+}
+
+#kt-near-results > *,
+#kt-near .kt-near-pass {
+  width: 100%;
+  margin-top: 4px;
+}
+
+#kt-near .kt-near-pass {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+#kt-near .kt-near-pass small {
+  font-size: 12px;
+}

@@ -2,6 +2,8 @@ import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { cameraProjectionMatrix, float, log2, max, positionView, select, uniform, varying } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 
+const FLATTENED_DEPTH = 1e-4;
+
 /**
  * The polar view is orthographic but keeps the logarithmic depth: every point has w = 1, so the engine shaders give them
  * all one depth and nothing is cut off near or far. three.js still cuts at the real clip z, so that is made tiny here.
@@ -13,7 +15,7 @@ export const keepInDepthRange = (projection: number[]): void => {
     return;
   }
   for (const zRow of [2, 6, 10, 14]) {
-    projection[zRow] *= 1e-4;
+    projection[zRow] *= FLATTENED_DEPTH;
   }
 };
 
@@ -24,6 +26,8 @@ export interface LogDepthOptions {
   isClose?: boolean;
   /** Clip position from the vertex shader. Only for materials that set their own `vertexNode`. */
   clip?: Node<'vec4'>;
+  /** Always plain depth, for passes that never used the logarithmic one: lines in the polar view */
+  isPlain?: boolean;
 }
 
 /**
@@ -39,7 +43,11 @@ export class DepthNodes {
   /** @param isWebGpu clip z runs from 0 to 1 on WebGPU and from -1 to 1 on WebGL2 */
   constructor(private readonly isWebGpu: boolean) {}
 
-  update(isFlatMap: boolean): void {
+  /** Undoes {@link keepInDepthRange}. */
+  private readonly plainScale_ = uniform(1);
+
+  update(isFlatMap: boolean, isOrthographic = false): void {
+    this.plainScale_.value = isOrthographic && !isFlatMap ? 1 / FLATTENED_DEPTH : 1;
     this.factor_.value = isFlatMap ? 0 : DepthManager.getConfig().logDepthBufFC;
   }
 
@@ -48,7 +56,12 @@ export class DepthNodes {
   }
 
   /** Same encoding as `DepthManager.getLogDepthFragCode()`. */
-  logDepth({ wScale = 1, isClose = false, clip }: LogDepthOptions = {}): Node<'float'> {
+  logDepth({ wScale = 1, isClose = false, clip, isPlain = false }: LogDepthOptions = {}): Node<'float'> {
+    if (isPlain) {
+      const clipZ = varying(this.plainClipZ_(clip ?? cameraProjectionMatrix.mul(positionView)));
+
+      return clipZ.mul(0.5).add(0.5);
+    }
     const position = varying(clip ?? cameraProjectionMatrix.mul(positionView));
     const w = max(position.w.mul(wScale), 1e-9);
     const half = this.factor_.mul(0.5);
@@ -61,5 +74,10 @@ export class DepthNodes {
     const flat = position.z.div(position.w);
 
     return select(this.factor_.greaterThan(0), perspective, this.isWebGpu ? flat : flat.mul(0.5).add(0.5));
+  }
+
+  /** Clip z from -1 to 1 of an orthographic view, before it was flattened */
+  private plainClipZ_(clip: Node<'vec4'>): Node<'float'> {
+    return (this.isWebGpu ? clip.z.mul(2).sub(1) : clip.z).mul(this.plainScale_);
   }
 }

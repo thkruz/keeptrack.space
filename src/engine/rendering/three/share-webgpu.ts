@@ -38,6 +38,13 @@ export const shareWebGpuCanvas = (renderer: WebGPURenderer, layer: WebGpuGlConte
   replace(backend.utils, 'getPreferredCanvasFormat', () => () => 'rgba8unorm');
   replace(backend.utils, 'getCurrentDepthStencilFormat', (original) => (context) => (isCanvasPass(context as RenderContext) ? 'depth32float' : original(context)));
 
+  // Before it first uses a depth picture that the engine made, three.js assumes that it has as many samples as the canvas.
+  replace(
+    backend.utils,
+    'getTextureSampleData',
+    (original) => (texture) => ((texture as { isExternalTexture?: boolean }).isExternalTexture ? { samples: 1, primarySamples: 1, isMSAA: false } : original(texture))
+  );
+
   // Our canvas is stored bottom row first, so the camera flips y. That also turns front faces into back faces.
   let isFlipped = false;
 

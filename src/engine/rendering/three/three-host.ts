@@ -3,8 +3,12 @@ import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
+import { DrawOrder } from './draw-order';
+import { LineLayer } from './line-layer';
+import { ModelLayer } from './model-layer';
 import { restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
+import { SpriteLayer } from './sprite-layer';
 import { SurfaceLayer } from './surface-layer';
 import type { CheckRow } from './three-check';
 
@@ -45,6 +49,15 @@ export class ThreeHost {
   /** See-through shapes at the end of the frame */
   readonly surfaces: SurfaceLayer;
   private areSurfacesWarm_ = false;
+  /** Orbits and all other lines */
+  readonly lines: LineLayer;
+  private areLinesWarm_ = false;
+  /** Everything between the dots and the satellite model */
+  private readonly overlay_ = new THREE.Scene();
+  private readonly overlayOrder_ = new DrawOrder();
+  readonly sprites: SpriteLayer;
+  /** The selected satellite */
+  readonly models: ModelLayer;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
   private readonly camera_ = new THREE.Camera();
@@ -60,6 +73,11 @@ export class ThreeHost {
     this.isWebGpu = this.layer_ !== null;
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
+    this.overlay_.matrixAutoUpdate = false;
+    this.overlay_.matrixWorldAutoUpdate = false;
+    this.lines = new LineLayer(this.depth, this.overlay_, this.overlayOrder_);
+    this.sprites = new SpriteLayer(this.depth, this.overlay_, this.overlayOrder_, this.isWebGpu);
+    this.models = new ModelLayer(this);
     // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
     renderer.onDeviceLost = () => undefined;
     this.camera_.matrixAutoUpdate = false;
@@ -114,7 +132,7 @@ export class ThreeHost {
     this.syncSize_();
     this.setCamera_(view);
     this.setPane_(view.pane);
-    this.depth.update(view.isFlatMap ?? false);
+    this.depth.update(view.isFlatMap ?? false, (view.projection as number[])[15] === 1);
 
     if (layer) {
       this.timed_(view.stage, () => renderer.render(scene, this.camera_));
@@ -130,6 +148,25 @@ export class ThreeHost {
     } finally {
       restoreEngineGlState(this.gl_, view.pane);
       profiler.endGpu(view.stage);
+    }
+  }
+
+  /** Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background. */
+  compile(object: THREE.Object3D, view: ThreeView): Promise<void> {
+    const { layer_: layer, renderer } = this;
+
+    layer?.shareCanvas();
+    this.syncSize_();
+    this.setCamera_(view);
+    if (layer) {
+      return renderer.compileAsync(object, this.camera_);
+    }
+    try {
+      renderer.resetState();
+
+      return renderer.compileAsync(object, this.camera_);
+    } finally {
+      restoreEngineGlState(this.gl_, view.pane);
     }
   }
 
@@ -149,6 +186,26 @@ export class ThreeHost {
       this.render(surfaces.scene, view);
     } finally {
       surfaces.reset();
+    }
+  }
+
+  /** Draws the lines, labels and markers that were requested since the last call. */
+  renderOverlay(view: ThreeView): void {
+    if (!this.areLinesWarm_) {
+      this.areLinesWarm_ = true;
+      this.lines.requestOneOfEach();
+    }
+    if (this.overlayOrder_.isEmpty) {
+      return;
+    }
+    try {
+      this.lines.finish();
+      this.sprites.finish();
+      this.render(this.overlay_, view);
+    } finally {
+      this.lines.reset();
+      this.sprites.reset();
+      this.overlayOrder_.reset();
     }
   }
 

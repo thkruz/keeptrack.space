@@ -11,7 +11,11 @@ import { CounterStage, FrameProfiler } from '../utils/frame-profiler';
 import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
+import { writeFlatMapVertices } from './draw-manager/flat-map-vertices';
 import { WGS84_GLSL } from './shaders/wgs84-glsl';
+import type { SpriteLayer } from './three/sprite-layer';
+import type { SpriteImage, SpriteWriter } from './three/sprite-types';
+import { getSpriteLayer } from './three/sprites';
 import { WebGlProgramHelper } from './webgl-program';
 /* eslint-disable camelcase */
 /**
@@ -29,6 +33,14 @@ export const MAX_EXTRA_LABELS = 128;
 export const MAX_EXTRA_LABEL_CHARS = 32;
 /** Extra labels sit this far (km) in front of their anchor in depth so a ground-level anchor is not hidden by the Earth itself. */
 const EXTRA_DEPTH_BIAS_KM = 150;
+/** Glyph height as a part of the canvas width */
+const GLYPH_SIZE = 0.013;
+/** Objects closer to the middle of the Earth than this stand on the ground and turn with it. */
+const GROUND_LIMIT_KM = 6421;
+/** Objects farther away are not on the flat map. */
+const FLAT_LIMIT_KM = 1e7;
+/** Coordinate of a label whose object has no position yet */
+const UNRESOLVED_KM = 1e9;
 
 /** Glyph index for a character; space and unknown characters return -1 (unknown ones become '?' for extra labels). */
 export const glyphIndexOf = (ch: string): number => GLYPH_CHARS.indexOf(ch);
@@ -124,6 +136,8 @@ export class SatLabelManager {
   private program_: WebGLProgram;
   private vao_: WebGLVertexArrayObject;
   private glyphTexture_: WebGLTexture;
+  /** The atlas for three.js, drawn when it is first needed */
+  private glyphImage_: SpriteImage | null = null;
   private isReady_ = false;
 
   // Quad geometry buffer (shared across all instances)
@@ -460,9 +474,9 @@ export class SatLabelManager {
         const base = idx * 3;
 
         // Far outside the shader's flat-map range, so an unresolved anchor draws nothing
-        this.satPositionData_[base] = valid ? px : 1e9;
-        this.satPositionData_[base + 1] = valid ? py : 1e9;
-        this.satPositionData_[base + 2] = valid ? pz : 1e9;
+        this.satPositionData_[base] = valid ? px : UNRESOLVED_KM;
+        this.satPositionData_[base + 1] = valid ? py : UNRESOLVED_KM;
+        this.satPositionData_[base + 2] = valid ? pz : UNRESOLVED_KM;
         idx++;
       }
     }
@@ -494,6 +508,14 @@ export class SatLabelManager {
 
     FrameProfiler.getInstance().addCounter(CounterStage.labelGlyphs, this.instanceCount_ + this.extraCount_);
 
+    const layer = getSpriteLayer();
+
+    if (layer) {
+      this.requestSprites_(layer);
+
+      return;
+    }
+
     const gl = this.gl_;
 
     gl.useProgram(this.program_);
@@ -516,7 +538,7 @@ export class SatLabelManager {
     }
 
     gl.uniform2f(this.uniforms_.u_screenSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.uniform1f(this.uniforms_.u_glyphSize, gl.drawingBufferWidth * 0.013);
+    gl.uniform1f(this.uniforms_.u_glyphSize, gl.drawingBufferWidth * GLYPH_SIZE);
     gl.uniform1f(this.uniforms_.u_logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
 
     // Bind glyph atlas texture
@@ -566,6 +588,94 @@ export class SatLabelManager {
     gl.disable(gl.BLEND);
   }
 
+  /** Asks three.js for the labels. The counterpart of the shader below. */
+  private requestSprites_(layer: SpriteLayer): void {
+    const { cameraType } = ServiceLocator.getMainCamera();
+    const isFlatMap = cameraType === CameraType.FLAT_MAP;
+    const isHiddenByEarth = cameraType === CameraType.PLANETARIUM || cameraType === CameraType.FIXED_TO_EARTH;
+
+    this.glyphImage_ ??= { canvas: SatLabelManager.drawGlyphAtlas_(), minAlpha: 0.1 };
+    if (this.instanceCount_ > 0) {
+      this.writeGlyphs_(layer.begin({ look: this.glyphImage_, depth: isHiddenByEarth ? 'write' : 'none' }), 0, this.instanceCount_, isFlatMap, 0);
+    }
+    if (this.extraCount_ > 0) {
+      const sprites = layer.begin({ look: this.glyphImage_, depth: isFlatMap ? 'none' : 'write' });
+
+      this.writeGlyphs_(sprites, this.extraStart_, this.extraCount_, isFlatMap, isFlatMap ? 0 : EXTRA_DEPTH_BIAS_KM);
+    }
+  }
+
+  private writeGlyphs_(sprites: SpriteWriter, first: number, count: number, isFlatMap: boolean, pullKm: number): void {
+    const { satPositionData_: positions, tintData_: tints } = this;
+    const height = GLYPH_SIZE * (this.gl_.drawingBufferWidth / this.gl_.drawingBufferHeight);
+    const cell = 1 / ATLAS_COLS;
+    const place = this.placement_(isFlatMap);
+    let isVisible = false;
+
+    for (let i = first; i < first + count; i++) {
+      const o = i * 3;
+      const isSameAnchor = i > first && positions[o] === positions[o - 3] && positions[o + 1] === positions[o - 2] && positions[o + 2] === positions[o - 1];
+
+      if (!isSameAnchor) {
+        const point = place(positions[o], positions[o + 1], positions[o + 2]);
+
+        isVisible = point !== null;
+        if (point) {
+          sprites.anchor(point[0], point[1], point[2], pullKm);
+        }
+      }
+      if (!isVisible) {
+        continue;
+      }
+      const u = (this.glyphIndexData_[i] % ATLAS_COLS) * cell;
+      const v = Math.floor(this.glyphIndexData_[i] / ATLAS_COLS) * cell;
+
+      sprites.tint(tints[o], tints[o + 1], tints[o + 2], 1);
+      sprites.quad(GLYPH_SIZE * (0.8 + this.charOffsetData_[i] * 0.55), height * -0.5, GLYPH_SIZE, height, u, v, u + cell, v + cell);
+    }
+  }
+
+  /** Returns where an object is drawn in the current view, or null when it is not drawn. The result is reused. */
+  private placement_(isFlatMap: boolean): (x: number, y: number, z: number) => ArrayLike<number> | null {
+    const out = new Float32Array(3);
+    const { cruncherGmst } = ServiceLocator.getDotsManager();
+
+    if (isFlatMap) {
+      const { flatMapPanX } = ServiceLocator.getMainCamera();
+      const point = new Float32Array(3);
+
+      return (x, y, z) => {
+        if (!(Math.hypot(x, y, z) <= FLAT_LIMIT_KM)) {
+          return null;
+        }
+        point[0] = x;
+        point[1] = y;
+        point[2] = z;
+
+        return writeFlatMapVertices(point, cruncherGmst, flatMapPanX, out);
+      };
+    }
+    const shift = Scene.getInstance().worldShift ?? [0, 0, 0];
+    const turn = ServiceLocator.getTimeManager().gmst - cruncherGmst;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+
+    return (x, y, z) => {
+      const distance = Math.hypot(x, y, z);
+
+      if (!(distance < UNRESOLVED_KM)) {
+        return null;
+      }
+      const isOnGround = distance < GROUND_LIMIT_KM;
+
+      out[0] = (isOnGround ? x * cos - y * sin : x) + shift[0];
+      out[1] = (isOnGround ? x * sin + y * cos : y) + shift[1];
+      out[2] = z + shift[2];
+
+      return out;
+    };
+  }
+
   private uploadRange_(first: number, count: number): void {
     if (count === 0) {
       return;
@@ -583,11 +693,10 @@ export class SatLabelManager {
   }
 
   /**
-   * Generates the glyph atlas texture at runtime using an OffscreenCanvas.
-   * Renders digits 0-9 plus J, S, C with black outline and white fill.
+   * Draws the glyph atlas at runtime using an OffscreenCanvas.
+   * Renders every character of GLYPH_CHARS with black outline and white fill.
    */
-  private generateGlyphAtlas_(): WebGLTexture {
-    const gl = this.gl_;
+  private static drawGlyphAtlas_(): OffscreenCanvas {
     const canvas = new OffscreenCanvas(ATLAS_SIZE, ATLAS_SIZE);
     const ctx = canvas.getContext('2d')!;
 
@@ -616,6 +725,12 @@ export class SatLabelManager {
       ctx.fillText(GLYPH_CHARS[i], cx, cy);
     }
 
+    return canvas;
+  }
+
+  private generateGlyphAtlas_(): WebGLTexture {
+    const gl = this.gl_;
+    const canvas = SatLabelManager.drawGlyphAtlas_();
     const texture = gl.createTexture()!;
 
     gl.bindTexture(gl.TEXTURE_2D, texture);

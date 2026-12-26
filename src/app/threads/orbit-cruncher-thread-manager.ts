@@ -153,10 +153,7 @@ export class OrbitCruncherThreadManager extends WebWorkerThreadManager {
     // re-adds this anchor per frame via a float64-computed uniform.
     orbitManager.setOrbitAnchor(satId, data.anchor ?? [0, 0, 0]);
 
-    const gl = ServiceLocator.getRenderer().gl;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, orbitManager.getGlBuffer(satId) ?? null);
-    gl.bufferData(gl.ARRAY_BUFFER, pointsOut, gl.DYNAMIC_DRAW);
+    orbitManager.setOrbitPoints(satId, pointsOut);
 
     orbitManager.inProgress_[satId] = false;
 

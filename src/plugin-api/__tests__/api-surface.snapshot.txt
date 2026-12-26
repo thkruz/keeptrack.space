@@ -875,6 +875,7 @@ SkyBackgroundHook type
 StreamedMap type
 StreamedMapHook type
 StreamedMapView type
+SurfaceShape type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
@@ -898,6 +899,7 @@ getMainCanvas value
 getMainGlContext value
 getMainPostProcessingBuffer value
 getNativeGpu value
+getSurfaceLayer value
 getSwathTargetId value
 getTopMenuNavItems value
 hasLoginGateToken value

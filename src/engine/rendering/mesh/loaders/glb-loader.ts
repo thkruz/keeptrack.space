@@ -88,7 +88,7 @@ export class GLBLoader extends MeshLoader {
         useUint32Indices: mesh.indices instanceof Uint32Array,
       },
       bounds: mesh.bounds,
-      geometry: { positions: mesh.positions, normals: mesh.normals, indices: mesh.indices, attributes: {} },
+      geometry: { vertices: mesh.vertices, positions: mesh.positions, normals: mesh.normals, indices: mesh.indices, attributes: {} },
     };
   }
 }

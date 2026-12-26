@@ -28,8 +28,11 @@ import type { MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
 import type { PbrGpu } from './mesh/pbr-material';
+import type { ThreeView } from './three/three-host';
 
 export interface Geometry {
+  /** All values of all vertices in one array, in the order of `GLB_VERTEX_LAYOUT`. GLB models only. */
+  vertices?: Float32Array;
   positions: Float32Array;
   normals: Float32Array;
   uvs?: Float32Array;
@@ -142,6 +145,11 @@ export class MeshManager {
       return;
     }
     this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer, pass);
+  }
+
+  /** Draws the model with three.js. False when it could not, and `draw` has to. */
+  drawWithThree(view: ThreeView): boolean {
+    return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view));
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {

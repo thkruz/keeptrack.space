@@ -52,6 +52,7 @@ import { SwathMeshFactory } from '../rendering/draw-manager/swath-mesh-factory';
 import { WorldMarkers } from '../rendering/draw-manager/world-markers';
 import { jitterMatrix, type SceneryFrame } from '../rendering/scenery-reprojection';
 import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
+import type { ThreeView } from '../rendering/three/three-host';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
 import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
@@ -583,13 +584,17 @@ export class Scene {
     this.swathFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
     profiler.endGpu(GpuStage.fov);
 
-    renderer.threeHost?.renderSurfaces({
+    renderer.threeHost?.renderSurfaces(Scene.threeView_(camera, GpuStage.surfaces));
+  }
+
+  private static threeView_(camera: Camera, stage: string): ThreeView {
+    return {
       projection: camera.projectionMatrix,
       view: camera.matrixWorldInverse,
       pane: ServiceLocator.getViewportManager()?.activePane ?? null,
       isFlatMap: camera.cameraType === CameraType.FLAT_MAP,
-      stage: GpuStage.surfaces,
-    });
+      stage,
+    };
   }
 
   averageDrawTime = 0;
@@ -1050,6 +1055,7 @@ export class Scene {
     profiler.endGpu(GpuStage.worldMarkers);
 
     this.drawCountryLabels_(renderer, camera);
+    renderer.threeHost?.renderOverlay(Scene.threeView_(camera, GpuStage.lines));
 
     if (!isModelInScenery) {
       this.drawSelectedSatModel_(renderer, camera);
@@ -1108,6 +1114,9 @@ export class Scene {
 
     // Draw Satellite Model if a satellite is selected (or deep-space satellite is centered) and meshManager is loaded
     if (this.isSatelliteModelWanted_(camera)) {
+      if (!renderer.postProcessingManager.curBuffer && renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh))) {
+        return;
+      }
       profiler.beginGpu(GpuStage.mesh);
       renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
       profiler.endGpu(GpuStage.mesh);

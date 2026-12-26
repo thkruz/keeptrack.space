@@ -7,6 +7,8 @@ import { mat3, mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { OcclusionProgram } from '../draw-manager/post-processing';
 import type { MeshManager, MeshModel } from '../mesh-manager';
+import { getModelLayer } from '../three/models';
+import type { ThreeView } from '../three/three-host';
 import { MESH_ATTRIBUTES } from './mesh-layout';
 import { MeshShadow } from './mesh-shadow';
 import { MESH_SHADOW_SHADER } from './mesh-shadow-shader';
@@ -153,6 +155,32 @@ export class MeshRenderer {
     }
     this.changeVertexAttribArrays(false);
     gl.disable(gl.BLEND);
+  }
+
+  /** Draws to the canvas with three.js. False when three.js is off, not ready, or cannot draw this model. */
+  drawWithThree(view: ThreeView): boolean {
+    const layer = getModelLayer();
+    const { detail, hasDetail } = this.pbrBindings_;
+
+    // The flag decal exists only in the shader of `draw`.
+    if (!layer || !detail || !this.isDrawable || this.meshManager_.prepareFlagDecal(view.view)) {
+      return false;
+    }
+    const manager = this.meshManager_;
+    const { model, inSun } = manager.currentMeshObject;
+    const sun = manager.lightDirection ?? ServiceLocator.getScene().earth.lightDirection;
+
+    this.updateShadow_(sun);
+    const shadow = this.shadow_.pictures;
+
+    if (!shadow) {
+      return false;
+    }
+
+    return layer.draw(
+      { model, matrix: manager.mvMatrix_, normalMatrix: manager.nMatrix_, sun, inSun, earthshine: manager.earthshine, earthModel: this.earthModel_, shadow, detail, hasDetail },
+      view
+    );
   }
 
   /** Sun and Earth directions in model space, then the shadow pictures drawn from them. */

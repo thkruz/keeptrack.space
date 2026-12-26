@@ -6,7 +6,9 @@
 import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { mat4 } from 'gl-matrix';
+import { ivec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { depthTexture, EngineTextures } from './model-textures';
 import type { ThreeHost } from './three-host';
 
 export interface CheckRow {
@@ -298,8 +300,61 @@ const checkRenderTarget = async (host: ThreeHost): Promise<CheckRow> => {
   }
 };
 
+/** three.js must read a depth picture that the engine made, also the first time it meets it. */
+const checkEngineDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow> => {
+  const texture = gl.createTexture()!;
+  const framebuffer = gl.createFramebuffer();
+  const geometry = new THREE.BufferGeometry();
+  const material = new THREE.NodeMaterial();
+  const scene = new THREE.Scene();
+
+  try {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2, 2, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, 2, 2);
+    gl.clearDepth(0.25);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.clearDepth(1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+
+    const depth = depthTexture(new EngineTextures(host.isWebGpu).get(texture, 'depth')).load(ivec2(1, 1));
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(corners(4, 1000, 1000), 3));
+    material.fragmentNode = vec4(depth, depth.add(0.5), 0, 1);
+    material.depthNode = host.depth.logDepth();
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const { near, far } = DepthManager.getConfig();
+
+    host.render(scene, { projection: mat4.perspective(mat4.create(), Math.PI / 2, 1, near, far), view: mat4.create(), pane: PANE, stage: 'three-check' });
+    gl.disable(gl.SCISSOR_TEST);
+    const pixels = await readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1);
+
+    return compare('depth picture of the engine is read by three.js', [0.25, 0.75, 0], pixels, 0);
+  } finally {
+    gl.deleteFramebuffer(framebuffer);
+    gl.deleteTexture(texture);
+    geometry.dispose();
+    material.dispose();
+  }
+};
+
 export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
   ...(await checkView(host, gl, false)),
   ...(await checkView(host, gl, true)),
   await checkRenderTarget(host),
+  await checkEngineDepth(host, gl),
 ];

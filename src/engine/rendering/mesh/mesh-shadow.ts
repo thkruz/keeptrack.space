@@ -38,6 +38,24 @@ interface DepthTarget {
   height: number;
 }
 
+/** What another renderer needs to use the shadow pictures. The same values as the uniforms in `bind`. */
+export interface ShadowPictures {
+  /** A picture without shadows while there is none */
+  sun: WebGLTexture;
+  ambient: WebGLTexture;
+  hasSun: boolean;
+  hasAmbient: boolean;
+  center: ReadonlyVec3;
+  /** 1 / radius of the model */
+  scale: number;
+  axes: Axes;
+  /** Texels across the Sun picture, and across one tile of the ambient atlas */
+  sunSize: number;
+  tileSize: number;
+}
+
+const NO_CENTER: ReadonlyVec3 = [0, 0, 0];
+
 /**
  * Lets a satellite model cast shadows on itself: sharp shadows from the Sun, and soft darkening where parts block the
  * light that comes from all around. The Sun picture is redrawn when the model turns in the sunlight. The ambient atlas
@@ -52,6 +70,7 @@ export class MeshShadow {
   private ambient_: DepthTarget | null = null;
   private model_: MeshModel | null = null;
   private vertexBuffer_: WebGLBuffer | null = null;
+  private empty_: DepthTarget | null = null;
   private ambientDrawn_ = 0;
   private isSunDrawn_ = false;
   private isFailed_ = false;
@@ -120,12 +139,32 @@ export class MeshShadow {
     });
   }
 
+  /** The state after `update`. Null when the GPU cannot make depth pictures. */
+  get pictures(): ShadowPictures | null {
+    this.empty_ ??= this.createTarget_(1, 1);
+    if (!this.empty_) {
+      return null;
+    }
+    const { hasSun, hasAmbient } = this.ready_();
+    const bounds = this.model_?.bounds;
+
+    return {
+      sun: hasSun ? this.sun_!.texture : this.empty_.texture,
+      ambient: hasAmbient ? this.ambient_!.texture : this.empty_.texture,
+      hasSun,
+      hasAmbient,
+      center: bounds?.center ?? NO_CENTER,
+      scale: bounds ? 1 / bounds.radius : 1,
+      axes: this.axes_,
+      ...this.sizes_(),
+    };
+  }
+
   /** Set the uniforms and textures of the model's program, which must be in use. `earthModel`: toward the Earth, in model space. */
   bind(earthModel: ReadonlyVec3): void {
     const gl = this.gl_;
     const bounds = this.model_?.bounds;
-    const hasSun = Boolean(bounds && this.isSunDrawn_ && this.sun_);
-    const hasAmbient = Boolean(bounds && this.ambient_ && this.ambientDrawn_ >= AMBIENT_DIRECTIONS);
+    const { hasSun, hasAmbient } = this.ready_();
 
     gl.activeTexture(gl.TEXTURE0 + this.units_.sun);
     gl.bindTexture(gl.TEXTURE_2D, hasSun ? this.sun_!.texture : this.placeholder_);
@@ -137,13 +176,28 @@ export class MeshShadow {
     if (!bounds || (!hasSun && !hasAmbient)) {
       return;
     }
+    const { sunSize, tileSize } = this.sizes_();
+
     gl.uniform3fv(this.uniforms_.uShadowCenter, bounds.center);
     gl.uniform1f(this.uniforms_.uShadowScale, 1 / bounds.radius);
     gl.uniform3fv(this.uniforms_.uShadowX, this.axes_.x);
     gl.uniform3fv(this.uniforms_.uShadowY, this.axes_.y);
     gl.uniform3fv(this.uniforms_.uShadowZ, this.axes_.z);
     gl.uniform3fv(this.uniforms_.uShadowEarth, earthModel);
-    gl.uniform2f(this.uniforms_.uShadowSize, this.sun_?.width ?? 1, (this.ambient_?.width ?? 1) / AMBIENT_GRID[0]);
+    gl.uniform2f(this.uniforms_.uShadowSize, sunSize, tileSize);
+  }
+
+  private ready_(): { hasSun: boolean; hasAmbient: boolean } {
+    const hasBounds = Boolean(this.model_?.bounds);
+
+    return {
+      hasSun: hasBounds && this.isSunDrawn_ && this.sun_ !== null,
+      hasAmbient: hasBounds && this.ambient_ !== null && this.ambientDrawn_ >= AMBIENT_DIRECTIONS,
+    };
+  }
+
+  private sizes_(): { sunSize: number; tileSize: number } {
+    return { sunSize: this.sun_?.width ?? 1, tileSize: (this.ambient_?.width ?? 1) / AMBIENT_GRID[0] };
   }
 
   private drawAmbient_(model: MeshModel, target: DepthTarget, radius: number): void {

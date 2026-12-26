@@ -813,6 +813,9 @@ CoWorkerOutMsgType type
 ControllerPanel value
 CustomMesh value
 DepthManager value
+DotExtension type
+DotPixelNodes type
+DotVertexNodes type
 DotsShaderProviderConfig type
 DotsShaderSettings type
 DsMsgCancel type
@@ -919,6 +922,7 @@ presentMainCanvas value
 readMainViewPixels value
 refreshSwath value
 registerBodyProvider value
+registerDotExtension value
 registerDotsShaderProvider value
 registerDustField value
 registerEarthSurfaceOverlay value

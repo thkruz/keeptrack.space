@@ -51,7 +51,7 @@ const POLAR_Z = 0.1;
 const NOWHERE = vec4(2, 2, 2, 1);
 
 /** `geodeticLatitude` of the engine shaders */
-const geodeticLatitude = (p: Vec3Node): FloatNode => {
+export const geodeticLatitude = (p: Vec3Node): FloatNode => {
   const { A, B, E2, EP2 } = WGS84_GLSL_CONSTANTS;
   const r = length(p.xy);
   const theta = atan(p.z.mul(A), r.mul(B)).toVar();

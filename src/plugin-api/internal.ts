@@ -102,6 +102,8 @@ export { Mesh } from '@app/engine/rendering/mesh';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
+export { registerDotExtension } from '@app/engine/rendering/three/dots';
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';

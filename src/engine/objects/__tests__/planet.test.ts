@@ -1,5 +1,6 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Planet } from '@app/engine/objects/planet';
+import { DotEditLog } from '@app/engine/rendering/dot-edits';
 import { vi } from 'vitest';
 
 const makeGl = () => {
@@ -27,20 +28,21 @@ describe('Planet.setHoverDotSize', () => {
 
   it('writes the CPU array and the GPU byte', () => {
     const sizeBuffer = {};
-    const dots = { sizeData: new Int8Array(5), buffers: { size: sizeBuffer } };
+    const dots = { edits: new DotEditLog(), sizeData: new Int8Array(5), buffers: { size: sizeBuffer } };
     const gl = makeGl();
 
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dots as never);
     makePlanet(3).setHoverDotSize(gl, 4);
 
     expect(dots.sizeData[3]).toBe(4);
+    expect(dots.edits.statusVersion).toBe(1);
     expect(gl.bindBuffer).toHaveBeenCalledWith(gl.ARRAY_BUFFER, sizeBuffer);
     expect(gl.bufferSubData).toHaveBeenCalledWith(gl.ARRAY_BUFFER, 3, new Int8Array([4]));
   });
 
   it('skips the CPU array when it is too short but still uploads', () => {
     const gl = makeGl();
-    const dots = { sizeData: new Int8Array(2), buffers: { size: {} } };
+    const dots = { edits: new DotEditLog(), sizeData: new Int8Array(2), buffers: { size: {} } };
 
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dots as never);
     makePlanet(3).setHoverDotSize(gl, 4);

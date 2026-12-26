@@ -3,6 +3,7 @@ import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
+import { DotLayer } from './dot-layer';
 import { DrawOrder } from './draw-order';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
@@ -56,6 +57,8 @@ export class ThreeHost {
   private readonly overlay_ = new THREE.Scene();
   private readonly overlayOrder_ = new DrawOrder();
   readonly sprites: SpriteLayer;
+  /** Satellites, stars and planets as points */
+  readonly dots: DotLayer;
   /** The selected satellite */
   readonly models: ModelLayer;
   readonly isWebGpu: boolean;
@@ -77,6 +80,7 @@ export class ThreeHost {
     this.overlay_.matrixWorldAutoUpdate = false;
     this.lines = new LineLayer(this.depth, this.overlay_, this.overlayOrder_);
     this.sprites = new SpriteLayer(this.depth, this.overlay_, this.overlayOrder_, this.isWebGpu);
+    this.dots = new DotLayer(this);
     this.models = new ModelLayer(this);
     // The engine reports a lost device itself and asks for a reload; see the isContextLost() check in render().
     renderer.onDeviceLost = () => undefined;
@@ -104,6 +108,7 @@ export class ThreeHost {
     );
 
     renderer.autoClear = false;
+    renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     await renderer.init();
@@ -151,22 +156,72 @@ export class ThreeHost {
     }
   }
 
-  /** Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background. */
-  compile(object: THREE.Object3D, view: ThreeView): Promise<void> {
+  /** The whole canvas */
+  get canvasRect(): PaneRect {
+    return { x: 0, y: 0, width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
+  }
+
+  /**
+   * Draws a scene into an empty picture of its own and reads it. The materials must place their vertices themselves.
+   * @returns four bytes per pixel, or null after the device or context was lost. The first row is the top on WebGPU and the bottom on WebGL2.
+   */
+  async renderAndRead(scene: THREE.Scene, target: THREE.RenderTarget, stage: string): Promise<Uint8Array | null> {
+    if (this.gl_.isContextLost()) {
+      return null;
+    }
+    const { renderer } = this;
+    const draw = () => {
+      renderer.setRenderTarget(target);
+      renderer.autoClear = true;
+      try {
+        renderer.render(scene, this.camera_);
+      } finally {
+        renderer.autoClear = false;
+        renderer.setRenderTarget(null);
+      }
+
+      return renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height) as Promise<Uint8Array>;
+    };
+
+    this.depth.update(false);
+    if (this.isWebGpu) {
+      return this.timed_(stage, draw);
+    }
+    let pixels: Promise<Uint8Array>;
+
+    try {
+      renderer.resetState();
+      pixels = draw();
+    } finally {
+      // Now, not after the wait: the engine draws in the meantime.
+      this.restoreEngineState(null);
+    }
+
+    return pixels;
+  }
+
+  /**
+   * Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background.
+   * @param target for {@link renderAndRead}
+   */
+  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = null): Promise<void> {
     const { layer_: layer, renderer } = this;
 
     layer?.shareCanvas();
     this.syncSize_();
     this.setCamera_(view);
-    if (layer) {
-      return renderer.compileAsync(object, this.camera_);
-    }
     try {
-      renderer.resetState();
+      if (!layer) {
+        renderer.resetState();
+      }
+      renderer.setRenderTarget(target);
 
       return renderer.compileAsync(object, this.camera_);
     } finally {
-      restoreEngineGlState(this.gl_, view.pane);
+      renderer.setRenderTarget(null);
+      if (!layer) {
+        restoreEngineGlState(this.gl_, view.pane);
+      }
     }
   }
 
@@ -267,20 +322,18 @@ export class ThreeHost {
   }
 
   /** Our WebGPU layer has no GPU timer, so three.js times its own passes while the profiler is on. */
-  private timed_(stage: string, draw: () => void): void {
+  private timed_<T>(stage: string, draw: () => T): T {
     const profiler = FrameProfiler.getInstance();
 
     if (!profiler.enabled) {
-      draw();
-
-      return;
+      return draw();
     }
     const timer = (this.timer_ ??= new THREE.GPUTimer(this.renderer));
     const frame = profiler.frame;
 
     timer.begin();
     try {
-      draw();
+      return draw();
     } finally {
       void timer.end().then((result) => {
         if (result) {

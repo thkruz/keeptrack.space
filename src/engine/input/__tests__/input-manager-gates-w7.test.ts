@@ -408,6 +408,15 @@ describe('InputManager gates W7', () => {
 
       expect(imAny.getPickCentre_(1)).toEqual({ x: 1000, y: 750 });
     });
+
+    it('uses the camera and the place of the pane in a split view', () => {
+      stub({ obj: {}, screen: { x: window.innerWidth / 2, y: window.innerHeight / 4, error: false } });
+      const setCamera = vi.spyOn(ServiceLocator, 'setActiveRenderCamera');
+      const camera = { cameraType: CameraType.DEFAULT };
+
+      expect(imAny.getPickCentre_(1, { camera, rect: { x: 1000, y: 100, width: 800, height: 400 } })).toEqual({ x: 1400, y: 400 });
+      expect(setCamera.mock.calls).toEqual([[camera], [null]]);
+    });
   });
 
   describe('disablePicking_', () => {

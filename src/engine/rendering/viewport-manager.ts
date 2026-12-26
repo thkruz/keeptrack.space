@@ -38,6 +38,7 @@ export class ViewportManager {
   private splitFraction_ = 0.5;
   private viewports_: Viewport[] = [];
   private activePass_: Viewport | null = null;
+  private frame_ = 0;
   private hoveredViewport_: Viewport | null = null;
   private capturedViewport_: Viewport | null = null;
   private focusedViewportId_ = 'main';
@@ -248,11 +249,17 @@ export class ViewportManager {
     }
   }
 
+  /** Goes up with every {@link renderAll}. All panes of a frame have the same number. */
+  get frame(): number {
+    return this.frame_;
+  }
+
   /**
    * Renders all visible viewports. SINGLE layout takes the legacy path with no
    * GL scissor/viewport changes at all.
    */
   renderAll(renderer: WebGLRenderer, scene: Scene, mainCamera: Camera): void {
+    this.frame_++;
     const mainViewport = this.ensureMainViewport(mainCamera);
     const profiler = FrameProfiler.getInstance();
 

@@ -132,6 +132,12 @@
       "pattern": "^@app/plugins/plugin-manifest(?:[.]external[.]generated)?$",
       "reason": "Composition root (permanent, not debt): plugin-manifest is the host registry that lists every plugin; the Plugin Manager UI reads that list to show and toggle plugins. Same rule as the Host registry exemptPaths.",
       "category": "composition-root"
+    },
+    {
+      "file": "src/plugins-pro/symbology/symbology-dots.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that the symbology plugin adds to the dots. It is loaded only while three.js draws them.",
+      "category": "graphics-hook"
     }
   ],
   "ossShared": {
@@ -699,10 +705,21 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
+        "file": "src/plugins-pro/symbology/symbology-dots.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DotExtension",
+          "DotPixelNodes",
+          "DotVertexNodes"
+        ],
+        "reason": "First-party graphics hook: this plugin adds to the three.js shader of the dots."
+      },
+      {
         "file": "src/plugins-pro/symbology/symbology-plugin.ts",
         "kind": "graphics-hook",
         "symbols": [
           "getMainGlContext",
+          "registerDotExtension",
           "registerDotsShaderProvider"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."

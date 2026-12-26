@@ -1,5 +1,6 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { DotEditLog } from '@app/engine/rendering/dot-edits';
 import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -12,6 +13,7 @@ describe('SatSelection dot colour helpers', () => {
   let gl: { ARRAY_BUFFER: number; bindBuffer: ReturnType<typeof vi.fn>; bufferSubData: ReturnType<typeof vi.fn> };
   let colorData: Float32Array;
   let sizeData: Int8Array;
+  let edits: DotEditLog;
   const sizeBuffer = { name: 'size' };
   const colorBuffer = { name: 'color' };
   const m = () => manager as any;
@@ -22,8 +24,9 @@ describe('SatSelection dot colour helpers', () => {
     manager = SatSelection.getInstance();
     gl = { ARRAY_BUFFER, bindBuffer: vi.fn(), bufferSubData: vi.fn() };
     colorData = new Float32Array(4 * 5); // five dots
+    edits = new DotEditLog();
     sizeData = new Int8Array(5).fill(DotStatus.Selected);
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ sizeData, buffers: { size: sizeBuffer, color: colorBuffer } } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ edits, sizeData, buffers: { size: sizeBuffer, color: colorBuffer } } as never);
     settingsManager.lastSearchResults = [];
   });
 
@@ -35,6 +38,8 @@ describe('SatSelection dot colour helpers', () => {
   describe('writeDotColor_', () => {
     it('writes the RGBA of one dot into the colour data and uploads exactly those 16 bytes', () => {
       statics().writeDotColor_(gl, colorData, 2, [0.1, 0.2, 0.3, 0.4]);
+
+      expect([...edits.colors]).toEqual([[2, [0.1, 0.2, 0.3, 0.4]]]);
 
       expect(Array.from(colorData.slice(8, 12)).map((n) => Number(n.toFixed(2)))).toEqual([0.1, 0.2, 0.3, 0.4]);
       expect(Array.from(colorData.slice(0, 8)).every((n) => n === 0)).toBe(true);

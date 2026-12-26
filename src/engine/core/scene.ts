@@ -52,6 +52,7 @@ import { SwathMeshFactory } from '../rendering/draw-manager/swath-mesh-factory';
 import { WorldMarkers } from '../rendering/draw-manager/world-markers';
 import { jitterMatrix, type SceneryFrame } from '../rendering/scenery-reprojection';
 import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
+import { getDotLayer } from '../rendering/three/dots';
 import type { ThreeView } from '../rendering/three/three-host';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
@@ -1172,7 +1173,7 @@ export class Scene {
      * "no object" (id -1). WP4 also skips the clear on idle frames (no picking
      * draws this frame), leaving the last-rendered buffer intact for readback.
      */
-    if (!settingsManager.isDisableGpuPicking && ServiceLocator.getRenderer().shouldRenderPicking) {
+    if (!settingsManager.isDisableGpuPicking && ServiceLocator.getRenderer().shouldRenderPicking && !getDotLayer()?.canPick) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.gpuPicking);
       gl.clearColor(0.0, 0.0, 0.0, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

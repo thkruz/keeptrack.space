@@ -101,18 +101,18 @@ describe('Pluto and Charon', () => {
     expect(angleDeg(longitude0(new Charon()), vec3.negate(vec3.create(), toCharon))).toBeLessThan(2);
   });
 
-  // Charon (901) from Pluto (999), km, J2000 equator, from JPL Horizons.
+  // Charon (901) from Pluto (999), km, J2000 equator, from JPL Horizons at these times in UT.
   it.each([
-    [Date.UTC(2000, 0, 1, 12), [-6837.7, -8791.4, -16126.3]],
-    [Date.UTC(2026, 11, 25, 12), [-272.6, -3147.9, -19341.0]],
-    [Date.UTC(2026, 11, 28, 17), [473.2, 3329.4, 19303.3]],
-    [Date.UTC(2028, 2, 3), [10317.5, 7390.7, -14929.5]],
+    [Date.UTC(2000, 0, 1, 12), [-6847.0, -8798.8, -16118.3]],
+    [Date.UTC(2026, 11, 25, 12), [-283.9, -3158.2, -19339.2]],
+    [Date.UTC(2026, 11, 28, 17), [484.5, 3339.6, 19301.3]],
+    [Date.UTC(2028, 2, 3), [10309.6, 7381.8, -14939.3]],
   ])('are as far apart as JPL has them at %d', (when, expected) => {
     const at = (body: Pluto | Charon) => parts(body).interpolator_.interpolate(new EpochUTC((when / 1000) as Seconds))!;
     const [pluto, charon] = [at(new Pluto()), at(new Charon())];
     const { position: p } = charon;
 
-    expect(Math.hypot(p.x - pluto.position.x - expected[0], p.y - pluto.position.y - expected[1], p.z - pluto.position.z - expected[2])).toBeLessThan(40);
+    expect(Math.hypot(p.x - pluto.position.x - expected[0], p.y - pluto.position.y - expected[1], p.z - pluto.position.z - expected[2])).toBeLessThan(8);
     // The speed belongs to the path: 0.223 km/s around Pluto.
     expect(Math.hypot(charon.velocity.x - pluto.velocity.x, charon.velocity.y - pluto.velocity.y, charon.velocity.z - pluto.velocity.z)).toBeCloseTo(0.223, 3);
   });

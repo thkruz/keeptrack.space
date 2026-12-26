@@ -35,8 +35,9 @@ export enum CharonTextureQuality {
 }
 
 /**
- * Charon's circle around Pluto, fitted to JPL Horizons (901 seen from 999, 573 dates from 1990 to 2047): never more than
- * 0.03 degrees or 4 km off. Angles in degrees, J2000 frame; the angle in the orbit starts at right ascension `poleRa` + 90.
+ * Charon's circle around Pluto, fitted to JPL Horizons (901 seen from 999, 572 dates in UT from 1990 to 2047): never more
+ * than 8 km off, and 5 km on average. A circle cannot do much better. Angles in degrees, J2000 frame; the angle in the
+ * orbit starts at right ascension `poleRa` + 90.
  */
 const ORBIT = { radiusKm: 19595.8, poleRa: 133.0084, poleDec: -6.2445, angleAtJ2000: 304.1226, perDay: 56.36253057 };
 const J2000_POSIX = Date.UTC(2000, 0, 1, 11, 58, 55, 816) / 1000;

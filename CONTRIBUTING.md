@@ -162,8 +162,9 @@ The version is therefore set before the merge:
 1. On `develop`, run `npx tsx ./build/release-prep.ts`. It computes the next
    version from the Conventional Commits since the last `v*` tag (the same rules
    as `.releaserc.json`), then updates `package.json`, `docs/CHANGELOG.md`,
-   `README.md` and `CITATION.cff`. Commit the result. `--print` shows the
-   version without writing.
+   `README.md` and `CITATION.cff`, and refreshes the bundled Vimpel catalog
+   (`public/tle/vimpel.json`). Commit the result. `--print` shows the version
+   without writing.
 2. Open the pull request from `develop` to `main`. Use a merge commit, not a
    squash: a squash replaces the commits the version was computed from with the PR title.
 3. The required check **Release version is new** runs
@@ -171,7 +172,8 @@ The version is therefore set before the merge:
    It fails unless `package.json` holds the computed version, that version is newer
    than the latest release tag, and it differs from the version the live site
    reports (`version.json`; a missing file only skips that comparison).
-   It also fails when nothing release-worthy is on the branch. Any commit added
+   It also fails when nothing release-worthy is on the branch, or when the newest
+   epoch in the bundled Vimpel catalog is more than 60 days old. Any commit added
    after release-prep can change the computed version: run release-prep again.
 4. Merge. Cloudflare Pages deploys the merge commit with the new version.
 5. The Release workflow runs semantic-release. It computes the same version, tags

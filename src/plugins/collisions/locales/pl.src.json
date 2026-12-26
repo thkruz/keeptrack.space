@@ -15,7 +15,7 @@
         "mixed": "Archiwum mieszane",
         "spacetrack": "Podzbiór Space-Track",
         "cutoff": "Stan danych",
-        "fastNote": "Pierwsze 500 według Pmax modelu. Lista do oceny oddziela potwierdzone aktywne pary w ramach Starlink lub OneWeb.",
+        "fastNote": "Pierwsze 500 według modelu Pmax. Przegląd oddziela potwierdzone pary w obrębie Starlink lub OneWeb.",
         "slowNote": "Poniżej 100 m/s. Rozwiń parę, by zobaczyć wszystkie przeloty od najbliższego. Bez oceny.",
         "warning": "Prognozy do badań. Pmax zależy od założonego rozmiaru i niepewności. Wartość 1 nie oznacza pewnego zderzenia. Wybór przelotu przenosi do jego czasu w bieżącym katalogu.",
         "assembly": "całość",
@@ -24,7 +24,9 @@
         "body": "tylko korpus",
         "fleet": "założenie floty",
         "fallback": "domyślne",
-        "extent": "Wariant z rozpiętością"
+        "extent": "Wariant z rozpiętością",
+        "compact": "Pierwsze 20",
+        "networkError": "Brak danych dziennych. Sprawdź połączenie i klucz API, a następnie odśwież dane."
       },
       "bottomIconLabel": "Kolizje",
       "title": "Kolizje",
@@ -40,21 +42,21 @@
         "minRange": "Min. odległość (km)",
         "relSpeed": "Prędkość wzgl. (km/s)"
       },
-      "dataSource": "Dane o kolizjach dostarczane przez CelesTrak za pośrednictwem {link}.",
+      "dataSource": "KeepTrack · {link} · GP · SGP4",
       "help": {
-        "overview": "Menu kolizji wyświetla nadchodzące bliskie zbliżenia (koniunkcje) między skatalogowanymi obiektami, korzystając z danych oceny koniunkcji SOCRATES od CelesTrak. Każdy wiersz to przewidywane zdarzenie z jego prawdopodobieństwem i geometrią, a kliknięcie wiersza przenosi Cię prosto do niego w symulacji.",
+        "overview": "Bliskie przeloty · KeepTrack · USSPACECOM / Space-Track.org · GP · SGP4. Pierwsze 500 według modelu Pmax. Przegląd oddziela potwierdzone pary w obrębie Starlink lub OneWeb.",
         "imgAlt": "Menu kolizji pokazujące tabelę nadchodzących koniunkcji",
-        "imgCaption": "Nadchodzące koniunkcje z SOCRATES, posortowane tak, aby najbardziej ryzykowne zdarzenia były widoczne na pierwszy rzut oka.",
+        "imgCaption": "Bliskie przeloty · KeepTrack · Pmax",
         "columnsHeading": "Czytanie tabeli",
-        "columns": "<ul><li><strong>TOCA</strong>: czas największego zbliżenia (UTC).</li><li><strong>#1 / #2</strong>: identyfikatory NORAD dwóch zaangażowanych obiektów.</li><li><strong>Maks. prawd.</strong>: maksymalne szacowane prawdopodobieństwo kolizji.</li><li><strong>Min. odległość (km)</strong>: przewidywana odległość minięcia w momencie największego zbliżenia.</li><li><strong>Prędkość wzgl. (km/s)</strong>: jak szybko obiekty mijają się nawzajem.</li></ul>",
-        "howToUse": "<ol><li>Otwórz menu i kliknij ikonę pobierania, aby pobrać najnowsze dane SOCRATES (wymaga połączenia z internetem).</li><li>Kliknij dowolny wiersz: czas symulacji przeskoczy do 30 sekund przed największym zbliżeniem, pierwszy obiekt zostanie wybrany, a oba identyfikatory zostaną załadowane do paska wyszukiwania.</li><li>Obserwuj przebieg koniunkcji na globie albo zatrzymaj symulację i przechodź przez nią krok po kroku za pomocą kontrolek czasu.</li><li>Użyj ikony odświeżania, aby później pobrać zaktualizowane dane.</li></ol>",
-        "tip1": "Dane SOCRATES są okresowo aktualizowane przez CelesTrak. To produkt przesiewowy, a nie system ostrzegania w czasie rzeczywistym.",
+        "columns": "Pierwsze 500 według modelu Pmax. Przegląd oddziela potwierdzone pary w obrębie Starlink lub OneWeb. Poniżej 100 m/s. Rozwiń parę, by zobaczyć wszystkie przeloty od najbliższego. Bez oceny.",
+        "howToUse": "Odśwież · Otwórz plik analizy · Do oceny · Wszystkie szybkie · W obrębie floty · Wolne pary. Symulacja przeskakuje do 30 sekund przed zdarzeniem, dzięki czemu możesz obserwować zbliżenie, a nie jego następstwa.",
+        "tip1": "Prognozy do badań. Pmax zależy od założonego rozmiaru i niepewności. Wartość 1 nie oznacza pewnego zderzenia. Wybór przelotu przenosi do jego czasu w bieżącym katalogu.",
         "tip2": "Po kliknięciu wiersza oba obiekty znajdują się w pasku wyszukiwania; kliknij drugi z wyników, aby go obejrzeć lub ustawić jako obiekt dodatkowy.",
         "tip3": "Symulacja przeskakuje do 30 sekund przed zdarzeniem, dzięki czemu możesz obserwować zbliżenie, a nie jego następstwa."
       },
       "errorMsgs": {
         "noCollisionsData": "Nie znaleziono danych o kolizjach!",
-        "errorProcessingCollisions": "Błąd przetwarzania danych SOCRATES!"
+        "errorProcessingCollisions": "Brak danych dziennych. Sprawdź połączenie i klucz API, a następnie odśwież dane."
       },
       "labels": {
         "dataActions": "Dane o koniunkcjach",

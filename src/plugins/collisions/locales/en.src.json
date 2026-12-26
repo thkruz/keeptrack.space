@@ -15,7 +15,7 @@
         "mixed": "Mixed archive",
         "spacetrack": "Space-Track subset",
         "cutoff": "Data as of",
-        "fastNote": "Top 500 by model Pmax. Review sets aside confirmed operational pairs within Starlink or OneWeb.",
+        "fastNote": "Top 500 by model Pmax. Review sets aside verified pairs within Starlink or OneWeb.",
         "slowNote": "Below 100 m/s. Expand a pair for all passes, nearest first. No score.",
         "warning": "Predictions for research only. Pmax varies with assumed size and uncertainty. A value of 1 does not mean certain impact. Select a pass to jump to its time using the current catalog.",
         "assembly": "assembly",
@@ -24,7 +24,9 @@
         "body": "body only",
         "fleet": "fleet assumption",
         "fallback": "default",
-        "extent": "Extent scenario"
+        "extent": "Extent scenario",
+        "compact": "Top 20",
+        "networkError": "Daily screening is unavailable. Check your connection and API key, then refresh."
       },
       "bottomIconLabel": "Collisions",
       "title": "Collisions",
@@ -40,21 +42,21 @@
         "minRange": "Min Range (km)",
         "relSpeed": "Rel Speed (km/s)"
       },
-      "dataSource": "Collision data provided by CelesTrak via {link}.",
+      "dataSource": "KeepTrack · {link} · GP · SGP4",
       "help": {
-        "overview": "The Collisions menu lists upcoming close approaches (conjunctions) between cataloged objects, using CelesTrak's SOCRATES conjunction assessment data. Each row is a predicted event with its probability and geometry, and clicking a row takes you straight to it in the simulation.",
+        "overview": "KeepTrack screens the full Space-Track GP catalog daily for predicted passes within 5 km over seven days. It uses SGP4 and independent size estimates. The simulation uses your current elements, so the displayed geometry may differ.",
         "imgAlt": "The Collisions menu showing a table of upcoming conjunctions",
-        "imgCaption": "Upcoming conjunctions from SOCRATES, sorted with the riskiest events visible at a glance.",
+        "imgCaption": "Close approaches · KeepTrack · Pmax",
         "columnsHeading": "Reading the Table",
-        "columns": "<ul><li><strong>TOCA</strong>: Time of Closest Approach (UTC).</li><li><strong>#1 / #2</strong>: the NORAD IDs of the two objects involved.</li><li><strong>Max Prob</strong>: the maximum estimated collision probability.</li><li><strong>Min Range (km)</strong>: predicted miss distance at closest approach.</li><li><strong>Rel Speed (km/s)</strong>: how fast the objects pass each other.</li></ul>",
-        "howToUse": "<ol><li>Open the menu and click the download icon to fetch the latest SOCRATES data (requires an internet connection).</li><li>Click any row: the simulation time jumps to 30 seconds before closest approach and the first object is selected, with both IDs loaded into the search bar.</li><li>Watch the conjunction unfold on the globe, or pause and step through it with the time controls.</li><li>Use the refresh icon to pull updated data later.</li></ol>",
-        "tip1": "SOCRATES data is updated periodically by CelesTrak. It is a screening product, not a real-time warning system.",
+        "columns": "Each result gives both NORAD IDs, closest approach in UTC, distance in metres and relative speed. Pmax is the model maximum for the displayed sizes. Top 500 by model Pmax. Review sets aside verified pairs within Starlink or OneWeb. Below 100 m/s. Expand a pair for all passes, nearest first. No score.",
+        "howToUse": "Open Collisions to load the daily feed. Search by NORAD ID or select a group. Select a pass to jump to its time. Top 20 opens the compact list. Close approaches returns to the daily screen. Open screening file reads a saved snapshot locally.",
+        "tip1": "Predictions for research only. Pmax varies with assumed size and uncertainty. A value of 1 does not mean certain impact. Select a pass to jump to its time using the current catalog.",
         "tip2": "After clicking a row, both objects are in the search bar; click the second one in the results to inspect it or set it as a secondary object.",
         "tip3": "The simulation jumps to 30 seconds before the event so you can watch the approach rather than the aftermath."
       },
       "errorMsgs": {
         "noCollisionsData": "No collision data found!",
-        "errorProcessingCollisions": "Error processing SOCRATES data!"
+        "errorProcessingCollisions": "Daily screening is unavailable. Check your connection and API key, then refresh."
       },
       "labels": {
         "dataActions": "Conjunction Data",

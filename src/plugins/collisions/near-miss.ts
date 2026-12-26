@@ -1,4 +1,4 @@
-/** Versioned presentation and selection policy shared with the offline screen.
+/** Versioned presentation and selection policy shared with the daily GP screen.
  * All distances in metres, speed in m/s, UTC timestamps at millisecond precision.
  * Pmax is computed by the screening provider. Slow passes never receive a score.
  */
@@ -7,6 +7,7 @@ export interface Body {
   name: string;
   status: string;
   gcatOwner?: string;
+  gpPayload?: boolean;
   lengthM?: number;
   diameterM?: number;
   spanM?: number;
@@ -26,7 +27,7 @@ export interface Pass {
 
 export interface Screen {
   schema: 'keeptrack.close-approaches/1';
-  source: 'mixed' | 'spacetrack';
+  source: 'mixed' | 'spacetrack' | 'spacetrack-gp';
   start: string;
   end: string;
   cutoff: string;
@@ -45,7 +46,8 @@ export function operatingFleet(body: Body) {
   // Without corroborating ownership, retain even a named spacecraft in the review list.
   const name = family(body);
 
-  if (body.status !== '+' || !body.gcatOwner) {
+  // Space-Track GP reports payload type but no operational status. Preserve unknown status.
+  if ((body.status !== '+' && !body.gpPayload) || !body.gcatOwner) {
     return undefined;
   }
   if (name === 'STARLINK' && body.gcatOwner === 'SPXS') {
@@ -115,6 +117,7 @@ function checkBody(body: Body) {
   valid(Number.isSafeInteger(body.id) && body.id > 0 && body.id <= 999999999);
   valid(typeof body.name === 'string' && body.name.length <= 160 && typeof body.status === 'string' && body.status.length <= 1);
   valid(typeof body.gcatOwner === 'undefined' || (typeof body.gcatOwner === 'string' && body.gcatOwner.length <= 80));
+  valid(typeof body.gpPayload === 'undefined' || typeof body.gpPayload === 'boolean');
   valid(typeof body.slender === 'undefined' || typeof body.slender === 'boolean');
   for (const axis of [body.lengthM, body.diameterM, body.spanM]) {
     valid(typeof axis === 'undefined' || (bounded(axis, 2000) && axis > 0));
@@ -125,7 +128,7 @@ function checkBody(body: Body) {
 export function parseScreen(input: unknown): Screen {
   const data = input as Screen;
 
-  valid(data?.schema === 'keeptrack.close-approaches/1' && (data.source === 'mixed' || data.source === 'spacetrack'));
+  valid(data?.schema === 'keeptrack.close-approaches/1' && (data.source === 'mixed' || data.source === 'spacetrack' || data.source === 'spacetrack-gp'));
   const start = timestamp(data.start);
   const end = timestamp(data.end);
 
@@ -136,6 +139,7 @@ export function parseScreen(input: unknown): Screen {
 
   for (const body of data.objects) {
     checkBody(body);
+    valid(data.source === 'spacetrack-gp' ? body.status === '' && typeof body.gpPayload === 'boolean' : typeof body.gpPayload === 'undefined');
     valid(!sizes.has(body.id));
     sizes.set(body.id, bodySize(body).radiusM);
   }

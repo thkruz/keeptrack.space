@@ -1,7 +1,8 @@
 /**
  * Release prep: computes the version the release workflow would pick for "this branch merged into main",
  * then writes it (package.json, docs/CHANGELOG.md, README and CITATION references) so the merge commit already
- * carries the new version and the deployed build is labelled with it.
+ * carries the new version and the deployed build is labelled with it. It also refreshes the bundled JSC Vimpel
+ * catalog, and --check fails when that catalog is out of date.
  *
  *   npx tsx ./build/release-prep.ts                 write the bump
  *   npx tsx ./build/release-prep.ts --print         print the computed version, write nothing
@@ -17,6 +18,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 import { gitExecutable } from '../scripts/gates/lib/process-tools';
+import { downloadVimpel, findProblems, OFFLINE_VIMPEL_PATH, serialize } from './lib/offline-vimpel';
 import {
   checkVersion,
   computeNextVersion,
@@ -101,7 +103,12 @@ async function main(): Promise<void> {
 
   if (mode === 'check') {
     const liveVersion = liveUrl ? await readLiveVersion(liveUrl) : undefined;
-    const problems = checkVersion({ packageVersion, lastTagVersion, nextVersion, liveVersion });
+    const problems = [
+      ...checkVersion({ packageVersion, lastTagVersion, nextVersion, liveVersion }),
+      ...findProblems(JSON.parse(readFileSync(resolve(root, OFFLINE_VIMPEL_PATH), 'utf8'))).map(
+        (problem) => `${OFFLINE_VIMPEL_PATH}: ${problem}. Run npx tsx scripts/fetch-vimpel.ts`
+      ),
+    ];
 
     if (problems.length) {
       console.error(`RELEASE VERSION CHECK FAILED:\n- ${problems.join('\n- ')}`);
@@ -121,11 +128,15 @@ async function main(): Promise<void> {
     return;
   }
 
+  // Downloaded before anything is written, so a failure leaves the branch untouched.
+  const vimpel = await downloadVimpel();
+
+  writeFileSync(resolve(root, OFFLINE_VIMPEL_PATH), serialize(vimpel), 'utf8');
   writeFileSync(packagePath, setPackageVersion(readFileSync(packagePath, 'utf8'), nextVersion));
   // The same two commands .releaserc.json runs in prepareCmd.
   execFileSync(process.execPath, [resolve(root, 'node_modules/auto-changelog-thkruz/src/index.js'), '--latest-version', `v${nextVersion}`], { cwd: root, stdio: 'inherit' });
   execFileSync(process.execPath, [resolve(root, 'node_modules/tsx/dist/cli.mjs'), './build/update-version-references.ts'], { cwd: root, stdio: 'inherit' });
-  console.log(`Prepared ${nextVersion}. Commit package.json, docs/CHANGELOG.md, README.md and CITATION.cff.`);
+  console.log(`Prepared ${nextVersion}. Commit package.json, docs/CHANGELOG.md, README.md, CITATION.cff and ${OFFLINE_VIMPEL_PATH}.`);
 }
 
 main().catch((error) => {

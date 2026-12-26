@@ -7,7 +7,6 @@ import { getEl } from '@app/engine/utils/get-el';
 import { CollisionEvent, Collisions } from '@app/plugins/collisions/collisions';
 import { setupDefaultHtml, setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
-import { readFileSync } from 'fs';
 import { Mock, vi } from 'vitest';
 
 const flush = async () => {
@@ -57,9 +56,16 @@ const mockCollisionData: CollisionEvent[] = [
   },
 ];
 
+it('selects the daily GP screen by default', () => {
+  setupStandardEnvironment();
+  expect(new Collisions()['usesHostedScreen_']()).toBe(true);
+});
+
 describe('Collisions_class', () => {
   beforeEach(() => {
     setupStandardEnvironment();
+    // These cases exercise the opt-in compact table and login bridge.
+    vi.spyOn(Collisions.prototype as any, 'usesHostedScreen_').mockReturnValue(false);
     // Mock fetch for collision data
     global.fetch = vi.fn(() =>
       Promise.resolve({
@@ -121,7 +127,7 @@ describe('Collisions_class', () => {
       expect(html).toContain('Collisions-menu');
       expect(html).toContain('Collisions-content');
       expect(html).toContain('Collisions-table');
-      expect(html).toContain('SOCRATES');
+      expect(html).toContain('USSPACECOM / Space-Track.org');
     });
   });
 
@@ -138,7 +144,7 @@ describe('Collisions_class', () => {
       // Wait for fetch to complete
       await Promise.resolve();
 
-      expect(global.fetch).toHaveBeenCalledWith('https://api.keeptrack.space/v4/socrates/latest', expect.objectContaining({}));
+      expect(global.fetch).toHaveBeenCalledWith('https://api.keeptrack.space/v4/close-approaches/compact', expect.objectContaining({}));
     });
 
     it('should not parse collision data when menu is inactive', () => {
@@ -266,8 +272,6 @@ describe('Collisions_class', () => {
 
 /* eslint-disable dot-notation */
 
-const socratesFileData = JSON.parse(readFileSync('./public/tle/SOCRATES.json', 'utf8'));
-
 describe('CollisionsPlugin_class', () => {
   let satConstellationsPlugin: Collisions;
 
@@ -276,7 +280,7 @@ describe('CollisionsPlugin_class', () => {
     satConstellationsPlugin = new Collisions();
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve(socratesFileData),
+      json: () => Promise.resolve(mockCollisionData),
     } as Response);
   });
 
@@ -315,6 +319,8 @@ describe('Collisions behavior', () => {
 
   beforeEach(() => {
     setupStandardEnvironment();
+    // These cases exercise the opt-in compact table and login bridge.
+    vi.spyOn(Collisions.prototype as any, 'usesHostedScreen_').mockReturnValue(false);
     global.fetch = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(mockCollisionData) })) as Mock;
     plugin = new Collisions();
     websiteInit(plugin);

@@ -301,21 +301,20 @@ out vec4 fragColor;
 
 void main() {
   vec2 corner = floor(gl_FragCoord.xy) * ${METER_STEP}.0;
-  float sum = 0.0;
+  vec2 sum = vec2(0.0);
   for (int y = 0; y < 4; y++) {
     for (int x = 0; x < 4; x++) {
       vec4 c = textureLod(uSource, (corner + 1.0 + 2.0 * vec2(float(x), float(y))) / uSourceSize, 0.0);
       if (uIsFirst > 0.5) {
         float l = dot(pow(max(c.rgb, vec3(0.0)), vec3(uGamma)), vec3(0.2126, 0.7152, 0.0722));
-        // Squares favor what is lit: a thin crescent in black space must not read as darkness.
         l = min(l, ${METER_CEILING}.0);
-        sum += l * l;
+        sum += vec2(l * l, l);
       } else {
-        sum += c.r;
+        sum += c.rg;
       }
     }
   }
-  fragColor = vec4(sum / 16.0, 0.0, 0.0, 1.0);
+  fragColor = vec4(sum / 16.0, 0.0, 1.0);
 }
 `;
 
@@ -331,16 +330,18 @@ uniform vec2 uStep;
 out vec4 fragColor;
 
 void main() {
-  float sum = 0.0, n = 0.0;
+  vec2 sum = vec2(0.0);
+  float n = 0.0;
   for (int y = 0; y < ${METER_STEP}; y++) {
     for (int x = 0; x < ${METER_STEP}; x++) {
       if (float(x) < uSourceSize.x && float(y) < uSourceSize.y) {
-        sum += texelFetch(uSource, ivec2(x, y), 0).r;
+        sum += texelFetch(uSource, ivec2(x, y), 0).rg;
         n += 1.0;
       }
     }
   }
-  float light = max(sqrt(sum / max(n, 1.0)), 1e-3);
+  // Each part of the picture counts by its own light, so black space around a small lit Earth does not count.
+  float light = max(sum.x / max(sum.y, 1e-6 * n), 1e-3);
   float target = clamp(log2(uCurve.x / light) * uCurve.y, uCurve.z, uCurve.w);
   float before = texelFetch(uPrevious, ivec2(0), 0).r;
   float share = target > before ? uStep.x : uStep.y;

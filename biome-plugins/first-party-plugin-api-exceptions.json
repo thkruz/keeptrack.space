@@ -1380,9 +1380,18 @@
           "borrowMainCamera",
           "getMainCanvas",
           "getMainPostProcessingBuffer",
+          "getSceneryLayer",
           "requireMainGl"
         ],
         "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
+        "kind": "earth-shader",
+        "symbols": [
+          "registerEarthSurfaceOverlay"
+        ],
+        "reason": "First-party game: draws the ground of its launch site as part of the Earth surface, so KeepTrack's clouds and air go over it."
       },
       {
         "file": "src/plugins-pro/kruczek-space/moon-feature.ts",

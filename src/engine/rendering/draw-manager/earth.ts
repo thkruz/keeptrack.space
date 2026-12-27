@@ -22,7 +22,7 @@
 
 import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
-import { getPluginConfig, settingsManager } from '@app/engine/core/engine-settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
@@ -696,11 +696,11 @@ export class Earth {
     }
   }
 
-  /** Fill in texture qualities that are still unset, unless the graphics plugin owns them. */
+  /**
+   * Fill in texture qualities that are still unset. Saved choices and plugins set theirs before this runs, so they win.
+   * Do not skip this on a plugin's config: a plugin can be enabled there and absent from the build.
+   */
   private applyDefaultTextureQualities_(): void {
-    if (getPluginConfig('GraphicsSettingsPlugin')?.enabled) {
-      return;
-    }
     settingsManager.earthBumpTextureQuality ??= EarthBumpTextureQuality.OFF;
     settingsManager.earthSpecTextureQuality ??= EarthSpecTextureQuality.OFF;
     settingsManager.earthDayTextureQuality ??= EarthDayTextureQuality.MEDIUM;

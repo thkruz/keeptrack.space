@@ -7,7 +7,13 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Earth, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
-import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
+import {
+  EarthBumpTextureQuality,
+  EarthCloudTextureQuality,
+  EarthDayTextureQuality,
+  EarthNightTextureQuality,
+  EarthSpecTextureQuality,
+} from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
@@ -1092,10 +1098,26 @@ describe('Earth.init', () => {
     expect(settingsManager.earthSpecTextureQuality).toBeDefined();
   });
 
-  it('leaves the qualities alone when the graphics plugin is enabled', () => {
+  // The open source build has this config on but no such plugin, so nothing else sets the qualities.
+  it('fills in the defaults when the graphics plugin is enabled in the config but not in the build', () => {
     settingsManager.plugins.GraphicsSettingsPlugin = { enabled: true } as never;
     earth.init(global.mocks.glMock);
-    expect(settingsManager.earthDayTextureQuality).toBeUndefined();
+    expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.MEDIUM);
+    expect(settingsManager.earthNightTextureQuality).toBe(EarthNightTextureQuality.MEDIUM);
+    expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.MEDIUM);
+    expect(settingsManager.earthBumpTextureQuality).toBe(EarthBumpTextureQuality.OFF);
+    expect(settingsManager.earthSpecTextureQuality).toBe(EarthSpecTextureQuality.OFF);
+  });
+
+  it('keeps qualities that were set before init, including off', () => {
+    settingsManager.plugins.GraphicsSettingsPlugin = { enabled: true } as never;
+    settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.OFF;
+    settingsManager.earthBumpTextureQuality = EarthBumpTextureQuality.HIGH;
+    settingsManager.earthDayTextureQuality = EarthDayTextureQuality.LOW;
+    earth.init(global.mocks.glMock);
+    expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.OFF);
+    expect(settingsManager.earthBumpTextureQuality).toBe(EarthBumpTextureQuality.HIGH);
+    expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.LOW);
   });
 
   it('builds the surface mesh once, wires its VAOs, and builds the atmosphere and aurora on every call', () => {

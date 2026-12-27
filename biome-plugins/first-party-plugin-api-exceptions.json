@@ -140,6 +140,18 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/curiosity-scene/three-looks.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of a Pro scene. It is loaded only while three.js draws the scene.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/curiosity-scene/three-painter.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file holds the three.js objects of a Pro scene. It is loaded only while three.js draws the scene.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/earth-atmosphere/earth-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the high-quality Earth. It is loaded only while three.js draws the Earth.",
@@ -1590,9 +1602,26 @@
         "file": "src/plugins-pro/curiosity-scene/landscape.ts",
         "kind": "graphics-hook",
         "symbols": [
+          "getHostRenderer"
+        ],
+        "reason": "First-party graphics hook: takes the type of the host renderer that the visit hands over."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/gl-painter.ts",
+        "kind": "graphics-hook",
+        "symbols": [
           "GLB_VERTEX_FLOATS"
         ],
         "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output for its own vertex array."
+      },
+      {
+        "file": "src/plugins-pro/curiosity-scene/three-painter.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "GLB_VERTEX_FLOATS",
+          "getHostRenderer"
+        ],
+        "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output, and draws with the three.js of the host renderer."
       }
     ]
   },

@@ -433,6 +433,14 @@
         "reason": "Composition root, not a plugin: main.ts installs window.__ktQaState() (Pro builds, never in an embed) for automated playtesters. No plugin class, no scope, nothing registered; a read-only import of the app object it snapshots."
       },
       {
+        "file": "src/plugins-pro/shared/craftworks-window.ts",
+        "kind": "pro-shared",
+        "symbols": [
+          "getActiveEngine"
+        ],
+        "reason": "The Craftworks editor covers the whole page, so the scene behind it stops drawing until the editor closes."
+      },
+      {
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",
         "kind": "pro-shared",
         "symbols": [

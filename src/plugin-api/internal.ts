@@ -39,6 +39,8 @@ export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
  * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
  */
+/** Lets a first-party view that covers the whole page stop and restart the drawing. */
+export { getActiveEngine } from '@app/engine/core/host';
 export { PluginRegistry } from '@app/engine/core/plugin-registry';
 /** Whether Pro-only content (HQ graphics, mesh packs) may load: first-party graphics gate, not a plugin decision. */
 export { isProContentAllowed } from '@app/engine/core/pro-content-gate';

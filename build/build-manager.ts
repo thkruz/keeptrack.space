@@ -243,7 +243,6 @@ class BuildManager {
 
         try {
           assertNoApiKeyInDist(resolve(buildDirectory), config.mode, config.isWatch, `./${config.envFilePath}`);
-          assertNoGameInDist(resolve(buildDirectory), config.edition);
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);
           process.exit(1);
@@ -258,6 +257,8 @@ class BuildManager {
               logWithStyle(`Moved ${moved} source map(s) to ${SOURCEMAP_DIR}/ (outside the deployed directory)`, ConsoleStyles.INFO);
             }
             assertNoSourceMaps(resolve(buildDirectory));
+            // After the maps moved out: they quote the source, with the lines this build leaves out.
+            assertNoGameInDist(resolve(buildDirectory), config.edition);
           }
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);

@@ -11,6 +11,9 @@ import { websiteInit } from '@test/generic-tests';
 import * as echarts from 'echarts';
 import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
+import { loadCharts } from '../../shared/chart-loader';
+
+beforeAll(() => loadCharts());
 
 const NOW = Date.UTC(2026, 4, 31);
 
@@ -131,12 +134,12 @@ describe('Time2LonPlots compute, chart and statistics', () => {
   });
 
   describe('computePlot_ dispatch', () => {
-    it('uses the worker when the thread manager is ready', () => {
+    it.each([true, false])('queues the computation on an available worker (ready = %s)', (isReady) => {
       const worker = vi.spyOn(p(), 'runWorkerCompute_').mockImplementation(() => undefined);
       const sync = vi.spyOn(p(), 'runSyncCompute_').mockImplementation(() => undefined);
 
       vi.spyOn(p(), 'ensureThreadManager_').mockImplementation(() => undefined);
-      p().threadManager_ = { isReady: true };
+      p().threadManager_ = { canPost: true, isReady };
       p().computePlot_();
 
       expect(worker).toHaveBeenCalledWith(p().currentFilters_);
@@ -148,7 +151,7 @@ describe('Time2LonPlots compute, chart and statistics', () => {
       const sync = vi.spyOn(p(), 'runSyncCompute_').mockImplementation(() => undefined);
 
       vi.spyOn(p(), 'ensureThreadManager_').mockImplementation(() => undefined);
-      p().threadManager_ = { isReady: false };
+      p().threadManager_ = { canPost: false, isReady: false };
       p().computePlot_();
 
       expect(sync).toHaveBeenCalledWith(p().currentFilters_);

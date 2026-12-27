@@ -251,6 +251,7 @@ describe('KeepTrack boot steps', () => {
       expect(fail).not.toHaveBeenCalled();
       vi.advanceTimersByTime(100);
       expect(again).toHaveBeenCalledTimes(2);
+      expect(UiManager.postStart).toHaveBeenCalledTimes(1);
     });
 
     it('records when essentials became ready, then drops stalled optionals after the grace period and polls again', () => {

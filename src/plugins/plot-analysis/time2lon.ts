@@ -8,6 +8,7 @@ import {
   type IDragOptions,
   type IHelpConfig,
   type ISideMenuConfig,
+  isPluginWorkerAvailable,
   KeepTrackPlugin,
   keepTrackApi,
   MenuMode,
@@ -17,8 +18,9 @@ import {
 import { SatMathApi } from '@keeptrack/plugin-api/analysis';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import waterfallPng from '@public/img/icons/waterfall.png';
-import * as echarts from 'echarts';
+import type * as echarts from 'echarts';
 import { Satellite, SpaceObjectType } from 'ootk';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import { PlotWatermark } from './plot-download';
 import { buildChartOption, Time2LonChartLabels } from './time2lon-chart';
 import { buildAllowedTypes, buildSatLine, buildTopCountries, computeOrbits, isSatelliteAllowed, Time2LonFilters, Time2LonSatLine, widenFiltersForSelection } from './time2lon-core';
@@ -168,14 +170,9 @@ export class Time2LonPlots extends KeepTrackPlugin {
   // Lifecycle
   // =========================================================================
 
-  addJs(): void {
-    super.addJs();
-    this.ensureThreadManager_();
-  }
-
   /** Lazily creates the propagation worker once (kept alive across opens). */
   private ensureThreadManager_(): void {
-    if (this.threadManager_) {
+    if (this.threadManager_ || !isPluginWorkerAvailable()) {
       return;
     }
     // Single-purpose worker; the registry array is unused (lifecycle is local).
@@ -199,6 +196,10 @@ export class Time2LonPlots extends KeepTrackPlugin {
       return;
     }
 
+    this.ensureThreadManager_();
+    if (deferChart(chartDom, this.scope_, () => this.onBottomIconClick())) {
+      return;
+    }
     this.initChart_(chartDom);
     this.includeSelectedSatInFilters_();
     this.refreshPlot_();
@@ -253,7 +254,7 @@ export class Time2LonPlots extends KeepTrackPlugin {
       this.resizeHandler_ = null;
     }
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
       this.chart = null;
     }
   }
@@ -277,11 +278,11 @@ export class Time2LonPlots extends KeepTrackPlugin {
     this.computePlot_();
   }
 
-  /** Dispatches the computation to the worker when ready, otherwise the sync fallback. */
+  /** Queue even the first draw off-thread while the worker starts. */
   private computePlot_(): void {
     this.ensureThreadManager_();
 
-    if (this.threadManager_?.isReady) {
+    if (this.threadManager_?.canPost) {
       this.runWorkerCompute_(this.currentFilters_);
 
       return;
@@ -336,6 +337,11 @@ export class Time2LonPlots extends KeepTrackPlugin {
           this.streamBuffer_ = [];
         },
         onError: (message) => {
+          if (this.threadManager_?.canPost === false && this.chart && this.isMenuButtonActive) {
+            this.runSyncCompute_(filters);
+
+            return;
+          }
           this.chart?.hideLoading();
           errorManagerInstance.warn(`${t7e('plugins.Time2LonPlots.title' as T7eKey)}: ${message}`);
         },
@@ -361,9 +367,9 @@ export class Time2LonPlots extends KeepTrackPlugin {
 
   private initChart_(chartDom: HTMLElement): void {
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
     }
-    this.chart = echarts.init(chartDom);
+    this.chart = getCharts().init(chartDom);
     this.chart.on('click', (event) => {
       const eventData = event.data as { satId?: number };
 

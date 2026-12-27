@@ -23,6 +23,8 @@ export interface ProximityOpsCallbacks {
   onProgress: (done: number, total: number) => void;
   onComplete: (events: ProximityOpsEvent[]) => void;
   onError: (message: string) => void;
+  /** The worker script never started (blocked or failed download), so nothing was searched. */
+  onLoadFailed: () => void;
 }
 
 export interface ProximityOpsThreadParams {
@@ -44,17 +46,34 @@ export class ProximityOpsThreadManager {
     return this.worker_?.isReady ?? false;
   }
 
+  /** The browser queues posts while downloading the worker script, so a search may start before {@link isReady}. */
+  get canPost(): boolean {
+    return !!this.worker_ && !this.worker_.isTerminated;
+  }
+
   /** Start the worker unless it is running. Throws PluginApiUnavailableError when the runtime has no Web Worker. */
   init(): void {
-    if (this.worker_ && !this.worker_.isTerminated) {
+    if (this.canPost) {
       return;
     }
     this.worker_ = startPluginWorker(this.scope_, this.WEB_WORKER_CODE);
     this.worker_.onMessage((data) => this.onMessage({ data }));
+    this.worker_.onError(({ message }) => {
+      const pending = this.callbacks_;
+      const hadStarted = this.isReady;
+
+      this.terminate();
+      if (hadStarted) {
+        pending?.onError(message);
+      } else {
+        pending?.onLoadFailed();
+      }
+    });
   }
 
   /** Terminate the worker; init() starts a new one. */
   terminate(): void {
+    this.callbacks_ = null;
     this.worker_?.terminate();
     this.worker_ = null;
   }

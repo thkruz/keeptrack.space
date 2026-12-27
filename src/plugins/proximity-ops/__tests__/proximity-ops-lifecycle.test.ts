@@ -83,9 +83,50 @@ describe('ProximityOps lifecycle / search orchestration', () => {
 
   describe('canUseWorker_', () => {
     it('returns false under Node (isThisNode) even with a ready thread manager', () => {
-      p().threadManager_ = { isReady: true };
+      p().threadManager_ = { canPost: true };
 
       expect(p().canUseWorker_()).toBe(false);
+    });
+  });
+
+  describe('search while the worker is still loading', () => {
+    const request = { mode: 'ava-geo', sats: [], params: {} };
+
+    const submit = () => {
+      const startSurvey = vi.fn();
+      const runSearch = vi.spyOn(p(), 'runSearch_').mockReturnValue([]);
+      const node = process.release.name;
+
+      p().threadManager_ = { init: vi.fn(), isReady: false, canPost: true, startSurvey };
+      vi.spyOn(p(), 'validateThresholds_').mockReturnValue(true);
+      vi.spyOn(p(), 'gatherSearch_').mockReturnValue(request);
+      Object.defineProperty(process.release, 'name', { value: undefined, configurable: true });
+      try {
+        plugin.onFormSubmit();
+      } finally {
+        Object.defineProperty(process.release, 'name', { value: node, configurable: true });
+      }
+
+      return { startSurvey, runSearch };
+    };
+
+    it('waits for the worker instead of searching on the main thread', () => {
+      const { startSurvey, runSearch } = submit();
+
+      expect(startSurvey).toHaveBeenCalledOnce();
+      expect(runSearch).not.toHaveBeenCalled();
+      expect(p().isSearching_).toBe(true);
+    });
+
+    it('searches on the main thread when the worker script cannot load', () => {
+      const { startSurvey, runSearch } = submit();
+      const finalize = vi.spyOn(p(), 'finalizeResults_').mockImplementation(() => undefined);
+
+      startSurvey.mock.calls[0][1].onLoadFailed();
+
+      expect(runSearch).toHaveBeenCalledWith(request);
+      expect(finalize).toHaveBeenCalledOnce();
+      expect(p().isSearching_).toBe(false);
     });
   });
 

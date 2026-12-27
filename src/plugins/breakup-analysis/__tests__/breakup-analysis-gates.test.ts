@@ -8,10 +8,13 @@ import { sortFragments } from '@app/plugins/breakup-analysis/breakup-analysis-co
 import { BREAKUP_EVENTS } from '@app/plugins/breakup-analysis/breakup-events';
 import { buildGabbardOption } from '@app/plugins/breakup-analysis/breakup-gabbard-chart';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { loadCharts } from '@app/plugins/shared/chart-loader';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
 import i18next from 'i18next';
 import { vi } from 'vitest';
+
+beforeAll(() => loadCharts());
 
 const sat = (over: Record<string, unknown> = {}) => ({
   name: 'DEB A',

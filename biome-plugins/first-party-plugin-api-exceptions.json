@@ -1373,6 +1373,14 @@
         "reason": "First-party graphics hook: this file connects the three.js clouds."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/forest-view.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws the trees around the launch site with the scene's logarithmic depth."
+      },
+      {
         "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
         "kind": "graphics-hook",
         "symbols": [

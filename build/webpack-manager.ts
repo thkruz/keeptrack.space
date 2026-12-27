@@ -112,6 +112,14 @@ export class WebpackManager {
     ];
   }
 
+  /** The Craftworks editor is a page of its own, built in its own repo and kept in the Pro pack. */
+  private static createCraftworksPlugins_(dirName: string): CopyRspackPlugin[] {
+    const page = `${dirName}/../src/plugins-pro/public/craftworks`;
+
+    // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
+    return this.config.isPro && existsSync(page) ? [new CopyRspackPlugin({ patterns: [{ from: page, to: '../craftworks' }] })] : [];
+  }
+
   static createConfig(config: BuildConfig, isWatch: boolean = false): Configuration[] {
     this.config = config;
     const fileName = fileURLToPath(import.meta.url);
@@ -435,6 +443,7 @@ export class WebpackManager {
           this.createVersionFilePlugin_(`${dirName}/../${subFolder}`),
           ...this.createSolarSystemPackAssetPlugins_(dirName),
           ...this.createProMeshAssetPlugins_(dirName),
+          ...this.createCraftworksPlugins_(dirName),
           new HtmlRspackPlugin({
             filename: '../index.html',
             template: './public/index.html',

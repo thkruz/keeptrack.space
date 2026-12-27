@@ -55,6 +55,7 @@
       },
       "clock": {
         "live": "LIVE",
+        "oldData": "DATI VECCHI",
         "paused": "IN PAUSA",
         "simulated": "SIMULATO"
       }

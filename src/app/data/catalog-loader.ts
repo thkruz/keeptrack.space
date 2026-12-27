@@ -35,6 +35,7 @@ import { MissileObject } from '../../engine/objects/MissileObject';
 import { Planet } from '../../engine/objects/planet';
 import { SettingsManager } from '../../settings/settings';
 import { apiFetch } from './api-fetch';
+import { medianEpochMs, setCatalogFreshness } from './catalog-freshness';
 import { CatalogManager } from './catalog-manager';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
 import { orgDataService } from './catalogs/org-data-service';
@@ -321,6 +322,7 @@ export class CatalogLoader {
 
     // Loading the live catalog measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     // Fire-and-forget: fetch org data from R2 in parallel with catalog loading
     orgDataService.init();
@@ -397,7 +399,7 @@ export class CatalogLoader {
   private static async loadOffline_(settingsManager: SettingsManager, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>): Promise<void> {
     const response = await fetch(`${settingsManager.installDirectory}tle/tle.json`);
 
-    await CatalogLoader.parseResponse_(response, catalogs, sceneReady);
+    await CatalogLoader.parseResponse_(response, catalogs, sceneReady, !settingsManager.offlineMode);
   }
 
   /** Loads the primary catalog, falling back to the offline catalog on failure. */
@@ -422,8 +424,12 @@ export class CatalogLoader {
     await CatalogLoader.loadOffline_(settingsManager, catalogs, sceneReady);
   }
 
-  private static async parseResponse_(response: Response, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>): Promise<void> {
+  private static async parseResponse_(response: Response, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>, isFallback = false): Promise<void> {
     const [data] = await Promise.all([response.json(), sceneReady]);
+    const epochMs = medianEpochMs(data);
+
+    // Judged by the data itself, so a copy from the service worker's cache or an API that stopped updating counts too.
+    setCatalogFreshness(epochMs === null ? null : { epochMs, isFallback, isChosenOffline: window.settingsManager.offlineMode });
 
     await CatalogLoader.parse({
       keepTrackTle: data,
@@ -628,6 +634,7 @@ export class CatalogLoader {
 
     // Reloading from raw TLEs measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       // Deselect current satellite
@@ -803,6 +810,7 @@ export class CatalogLoader {
 
     // Reloading from raw TLEs measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       // Deselect current satellite
@@ -897,6 +905,7 @@ export class CatalogLoader {
     // Default to wall-clock GP age; callers loading a historic snapshot (e.g. the
     // HistoricCatalogPlugin) re-establish settingsManager.catalogReferenceTime afterward.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       SatSelection.getInstance().select(-1);

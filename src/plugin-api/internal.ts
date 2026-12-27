@@ -20,6 +20,8 @@
  * @packageDocumentation
  */
 
+/** Whether the loaded catalog is too old for the clock to say LIVE. */
+export { isCatalogOld } from '@app/app/data/catalog-freshness';
 /**
  * The catalog loader: replaces the catalog for every plugin, so only the first-party plugins that own a catalog source
  * (import, browse, historic, scenario restore) reach it. Kind `store-owner`.

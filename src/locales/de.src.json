@@ -721,7 +721,8 @@
   "offlineBanner": {
     "message": "Sie sind offline. Weiterhin verfügbar: der geladene Katalog und die Bahnpropagation. Erst nach dem Wiederverbinden verfügbar: Katalogaktualisierung, Kontosynchronisierung und Anmeldung.",
     "catalogAge": "Katalogdaten gespeichert {{age}}.",
-    "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet."
+    "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet.",
+    "oldCatalog": "Die neuesten Satellitendaten konnten nicht geladen werden. Die Positionen stammen aus einer Kopie ({{age}}) und können falsch sein. Laden Sie die Seite neu, um es erneut zu versuchen."
   },
   "staleVersion": {
     "message": "KeepTrack wurde aktualisiert und ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die neue Version zu erhalten.",

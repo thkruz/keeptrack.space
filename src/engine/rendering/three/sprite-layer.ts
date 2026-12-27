@@ -99,6 +99,19 @@ export class SpriteLayer {
     this.materials_ = new SpriteMaterials(depth, isFlipped);
   }
 
+  /** One invisible sprite of each kind, so that their shaders are prepared. */
+  requestOneOfEach(): void {
+    const canvas = new OffscreenCanvas(1, 1);
+
+    canvas.getContext('2d');
+    for (const look of ['glow', 'pin', { canvas, minAlpha: 0 }] as const) {
+      const sprite = this.begin({ look, depth: 'test' });
+
+      sprite.tint(0, 0, 0, 0);
+      sprite.quad(0, 0, 0, 0);
+    }
+  }
+
   /** Starts a group of sprites that are drawn together. Fill it before asking for anything else. */
   begin(style: SpriteStyle): SpriteWriter {
     const index = this.used_++;

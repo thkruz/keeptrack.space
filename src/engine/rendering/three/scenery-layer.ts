@@ -92,6 +92,29 @@ export class SceneryLayer {
     this.pictureSize_.value.set(width, height);
   }
 
+  /**
+   * Gets a part ready without drawing it. True when {@link add} will take it in this frame. For parts that only make
+   * sense together.
+   */
+  prepare(part: SceneryPart): boolean {
+    const view = this.view_;
+    const entry = view && this.entryOf_(part);
+
+    if (!entry || entry.program.hasFailed) {
+      return false;
+    }
+    const place: Place = view.target ? 'target' : 'canvas';
+
+    this.update_(entry, part);
+    if (!entry.program.ready.has(place)) {
+      this.warmUp_(entry, place, view);
+
+      return false;
+    }
+
+    return true;
+  }
+
   /** False when the caller must draw the part itself. */
   add(part: SceneryPart): boolean {
     const view = this.view_;

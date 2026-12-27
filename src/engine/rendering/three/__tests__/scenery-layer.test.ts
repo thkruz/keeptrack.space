@@ -413,3 +413,33 @@ describe('SceneryLayer', () => {
     expect(() => make(null).effect()).toThrow('No effect is ready for the scenery "test-look"');
   });
 });
+
+describe('prepare', () => {
+  it('gets a part ready without drawing it, and agrees with add', async () => {
+    const { layer, drawn, host } = setup();
+    const p = part(3);
+
+    expect(layer.prepare(p)).toBe(false);
+    for (let i = 0; i < 3; i++) {
+      layer.begin(VIEW);
+      expect(layer.prepare(p)).toBe(i === 2);
+      layer.finish();
+      await settle();
+    }
+    expect(host.compile).toHaveBeenCalledOnce();
+    expect(drawn).toEqual([]);
+    layer.begin(VIEW);
+    expect(layer.add(p)).toBe(true);
+    layer.finish();
+    expect(drawn).toEqual([[3]]);
+  });
+
+  it('stays false when the shader does not build', async () => {
+    const { layer } = setup(() => Promise.reject(new Error('no')));
+    const p = part(3);
+
+    await prepareParts(layer, [p]);
+    layer.begin(VIEW);
+    expect(layer.prepare(p)).toBe(false);
+  });
+});

@@ -227,6 +227,14 @@ describe('Earth cloud layer', () => {
     expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(true);
   });
 
+  it('keeps the painted clouds while the hook is active but not ready, however often it is asked', () => {
+    earth.cloudLayerHook = { ...hook, isReady: () => false };
+    for (let i = 0; i < 3; i++) {
+      expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
+    }
+    expect(earth['activeCloudLayerTexture_']()).toBe(texture);
+  });
+
   it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds off, with no texture, or with an idle hook', () => {
     earth.cloudLayerHook = null;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();

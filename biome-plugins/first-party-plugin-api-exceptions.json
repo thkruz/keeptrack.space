@@ -1319,11 +1319,19 @@
         "reason": "First-party graphics hook: hands lines and letters to three.js."
       },
       {
+        "file": "src/plugins-pro/earth-atmosphere/cloud-layers.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EarthCloudLayerHook",
+          "getSceneryLayer"
+        ],
+        "reason": "First-party graphics hook: puts the cloud layers into the one place that the earth has for them."
+      },
+      {
         "file": "src/plugins-pro/earth-atmosphere/install-hq-graphics.ts",
         "kind": "graphics-hook",
         "symbols": [
           "getMainGlContext",
-          "getSceneryLayer",
           "isSceneryTargetUsable",
           "registerSceneryLook",
           "registerThreeEffect",

@@ -225,6 +225,8 @@ export interface EarthAuroraHook {
 export interface EarthCloudLayerHook {
   /** True when the hook draws the clouds this frame (it replaces the painted ones). */
   isActive(): boolean;
+  /** False while an active hook still loads what it draws with. It is called to draw, but the painted clouds stay. */
+  isReady?(): boolean;
   draw(ctx: EarthCloudLayerContext): void;
 }
 
@@ -1254,7 +1256,7 @@ export class Earth {
 
   /** True while the cloud layer hook draws the clouds, so the surface shader and overlays skip the painted ones. */
   isCloudLayerReplacingPaintedClouds(): boolean {
-    return this.activeCloudLayerTexture_() !== null;
+    return this.activeCloudLayerTexture_() !== null && (this.cloudLayerHook?.isReady?.() ?? true);
   }
 
   private drawCloudLayer_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): void {

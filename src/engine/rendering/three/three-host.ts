@@ -17,6 +17,9 @@ import { SpriteLayer } from './sprite-layer';
 import { SurfaceLayer } from './surface-layer';
 import type { CheckRow } from './three-check';
 
+/** The longest that the start waits for the check of the shaders. After that they count as good. */
+const CHECK_WAIT_MS = 3000;
+
 /** Part of the canvas in drawing-buffer pixels, with y counted from the bottom as in `gl.viewport`. */
 export interface PaneRect {
   x: number;
@@ -137,7 +140,37 @@ export class ThreeHost {
       restoreEngineGlState(gl, null);
     }
 
-    return new ThreeHost(gl, renderer);
+    const host = new ThreeHost(gl, renderer);
+
+    await host.checkShapes_();
+
+    return host;
+  }
+
+  /**
+   * Fails when a shader of the lines, labels or surfaces does not build. Their callers draw with three.js whenever it
+   * runs and have nothing to fall back on, so without these it must not run. The other layers check their own.
+   */
+  private async checkShapes_(): Promise<void> {
+    const { surfaces, lines, sprites } = this;
+    const identity = new THREE.Matrix4().toArray() as unknown as mat4;
+    const view: ThreeView = { projection: identity, view: identity, pane: null, stage: 'check' };
+
+    for (const layer of [surfaces, lines, sprites]) {
+      layer.requestOneOfEach();
+      layer.finish();
+    }
+    // three.js waits with requestAnimationFrame, which does not run in a hidden tab. The start must not hang there.
+    const isTooSlow = new Promise<void>((resolve) => setTimeout(resolve, CHECK_WAIT_MS));
+
+    try {
+      await Promise.race([Promise.all([this.compile(surfaces.scene, view), this.compile(this.overlay_, view)]), isTooSlow]);
+    } finally {
+      surfaces.reset();
+      lines.reset();
+      sprites.reset();
+      this.overlayOrder_.reset();
+    }
   }
 
   /** Draws the scene on top of what the engine has drawn so far. Does nothing after the device or context was lost. */

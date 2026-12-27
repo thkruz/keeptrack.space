@@ -101,7 +101,7 @@ describe('PlanetMoon.update', () => {
     io['isLoaded_'] = true;
     io.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ getBodyById: () => parent } as never);
-    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1e8, -2e8, -3e7] } as never);
+    vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1e8, -2e8, -3e7], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
     vi.spyOn(io as never, 'calculateRelativeSatPos').mockImplementation(() => undefined);
     const dot = vi.spyOn(io as never, 'updateDotVisibility_').mockImplementation(() => undefined);

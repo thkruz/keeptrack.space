@@ -19,6 +19,7 @@ export class Planet extends BaseObject {
 
     gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
     gl.bufferSubData(gl.ARRAY_BUFFER, Number(this.id), new Int8Array([size]));
+    dotsManagerInstance.edits.onStatusChanged();
   }
 
   /**
@@ -69,6 +70,7 @@ export class Planet extends BaseObject {
 
     gl.bindBuffer(gl.ARRAY_BUFFER, pickabilityBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, Number(this.id), new Int8Array([isPickable ? 1 : 0]));
+    ServiceLocator.getDotsManager()?.edits.onStatusChanged();
   }
 
   protected serializeSpecific(): Record<string, unknown> {

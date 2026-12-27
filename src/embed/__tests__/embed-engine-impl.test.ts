@@ -275,19 +275,21 @@ describe('KeepTrackEmbedEngine adapter', () => {
       const removeSensor = vi.fn();
       const addSecondarySensor = vi.fn();
       const active = [{ objName: 'old' }];
-      const state = { zoomTarget: 0.4, camPitchTarget: 1, camYawTarget: 2, earthCenteredPitch: 3, earthCenteredYaw: 4, isAutoPitchYawToTarget: false };
+      const state = { zoomTarget: 0.4, camPitchTarget: 1, camYawTarget: 2, earthCenteredPitch: 3, earthCenteredYaw: 4, isAutoPitchYawToTarget: false, isAutoRotate: true };
       const changeZoom = vi.fn();
 
       sl('getSensorManager', { getAllActiveSensors: () => active, removeSensor, addSecondarySensor });
       sl('getMainCamera', { state, changeZoom });
       addSecondarySensor.mockImplementation(() => {
         state.camPitchTarget = 99;
+        state.isAutoRotate = false;
       });
       engine.setActiveSensorSet([{ objName: 'a' }, { objName: 'b' }] as never);
       expect(removeSensor).toHaveBeenCalledWith(active[0]);
       expect(addSecondarySensor).toHaveBeenNthCalledWith(1, { objName: 'a' }, true);
       expect(addSecondarySensor).toHaveBeenNthCalledWith(2, { objName: 'b' });
       expect(state.camPitchTarget).toBe(1);
+      expect(state.isAutoRotate).toBe(true);
       expect(changeZoom).toHaveBeenCalledWith(0.4);
     });
 

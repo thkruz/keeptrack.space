@@ -224,7 +224,6 @@ describe('Calendar', () => {
 
   it('onTextInputChange parses HHMMSS and HH:MM:SS and rejects bad lengths', () => {
     cal.setDate(new Date());
-    // onTextInputChange re-renders, recreating the input, so re-query it each time.
     const input = () => document.getElementById('calendar-time-input') as HTMLInputElement;
 
     input().value = '081530';
@@ -238,6 +237,21 @@ describe('Calendar', () => {
     // Too short -> rejected with a warning.
     input().value = '12';
     expect(() => c().onTextInputChange()).not.toThrow();
+  });
+
+  it('accepts a typed time without replacing the Done button between pointerdown and click', () => {
+    cal.setDate(new Date('2026-01-01T00:00:00Z'));
+    cal.showDatePicker();
+    const input = document.getElementById('calendar-time-input') as HTMLInputElement;
+    const done = document.querySelector<HTMLButtonElement>('.ui-datepicker-close')!;
+
+    input.focus();
+    input.value = '11:22:33';
+    done.focus();
+    expect(cal.getSelectedDate()?.getUTCSeconds()).toBe(33);
+    expect(document.querySelector('.ui-datepicker-close')).toBe(done);
+    done.click();
+    expect(cal.isPickerVisible).toBe(false);
   });
 
   it('onTextInputChange accepts fractional seconds (HH:MM:SS.s)', () => {
@@ -354,14 +368,57 @@ describe('Calendar', () => {
     expect(cal.getSelectedDate()?.getUTCFullYear()).toBe(2022);
   });
 
-  it('the time sliders respond to pointer drags', () => {
-    cal.setDate(new Date());
-    const slider = document.getElementById('ui_tpicker_hour_slider');
+  it('keeps actions outside the scroller and restores the adjusted control after a time step', () => {
+    cal.setDate(new Date('2026-01-01T12:00:00Z'));
+    cal.showDatePicker();
+    const scroller = () => document.querySelector<HTMLElement>('.ui-datepicker-scroll')!;
+    const step = document.getElementById('minute_increase')!;
 
-    if (slider) {
-      expect(() => slider.dispatchEvent(new MouseEvent('mousedown', { clientX: 10, bubbles: true }))).not.toThrow();
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, bubbles: true }));
-      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    }
+    expect(scroller().contains(document.querySelector('.ui-datepicker-buttonpane'))).toBe(false);
+    expect(document.body.classList.contains('kt-calendar-open')).toBe(true);
+    scroller().scrollTop = 171;
+    step.focus();
+    step.click();
+    expect(cal.getSelectedDate()?.getUTCMinutes()).toBe(1);
+    expect(scroller().scrollTop).toBe(171);
+    expect(document.activeElement?.id).toBe('minute_increase');
+    document.querySelector<HTMLElement>('.ui-datepicker-close')!.click();
+    expect(document.body.classList.contains('kt-calendar-open')).toBe(false);
+  });
+
+  it('keeps the pause action and label in sync when toggling and reopening a paused clock', () => {
+    cal.setDate(new Date());
+    const pause = document.querySelector<HTMLButtonElement>('.ui-datepicker-pause')!;
+
+    pause.click();
+    expect(pause.textContent).toBe('Resume');
+    pause.click();
+    expect(pause.textContent).toBe('Pause');
+    ServiceLocator.getTimeManager().propRate = 0;
+    cal.setDate(new Date());
+    expect(document.querySelector('.ui-datepicker-pause')?.textContent?.trim()).toBe('Resume');
+  });
+
+  it('lets a vertical swipe cancel without changing time and accepts a horizontal touch drag', () => {
+    cal.setDate(new Date('2026-01-01T01:00:00Z'));
+    const slider = document.getElementById('ui_tpicker_hour_slider')!;
+    const send = (type: string, x: number) => {
+      const event = new MouseEvent(type, { clientX: x, bubbles: true });
+
+      Object.assign(event, { pointerId: 3, isPrimary: true, pointerType: 'touch' });
+      slider.dispatchEvent(event);
+    };
+
+    slider.setPointerCapture = vi.fn();
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({ left: 10, width: 100 } as DOMRect);
+    send('pointerdown', 20);
+    send('pointermove', 22);
+    send('lostpointercapture', 22);
+    expect(cal.getSelectedDate()?.getUTCHours()).toBe(1);
+    send('pointerdown', 20);
+    send('pointermove', 60);
+    expect(cal.getSelectedDate()?.getUTCHours()).toBe(12);
+    send('pointerup', 110);
+    expect(cal.getSelectedDate()?.getUTCHours()).toBe(23);
   });
 });

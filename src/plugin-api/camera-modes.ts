@@ -116,6 +116,20 @@ export interface CameraModeOverrides {
   readonly clearColor?: RgbaColor;
   /** Colour for the selected object's dot. */
   readonly selectedColor?: RgbaColor;
+  /** Dot sizes in this view instead of the user's settings, for a mode that draws its own sky. Not used during a capture. */
+  readonly dotSizes?: CameraModeDotSizes;
+}
+
+/** Dots of a camera mode: sizes in pixels, and how strongly they stand out. */
+export interface CameraModeDotSizes {
+  /** Smallest satellite dot. */
+  readonly minSize: number;
+  /** Largest satellite dot (searched and selected objects keep their own size). */
+  readonly maxSize: number;
+  /** Size of the star and planet dots; 0 leaves them out, for a mode that draws them itself. They stay clickable. */
+  readonly starMinSize: number;
+  /** Strength of the ordinary dots, 0 to 1 (default 1). Searched, selected and hovered dots keep their full strength. */
+  readonly opacity?: number;
 }
 
 export interface CameraModeDefinition {
@@ -391,6 +405,9 @@ class ModeAdapter_ implements ICameraModeDelegate {
     if (o?.clearColor) {
       camera.clearColorOverride = [o.clearColor[0], o.clearColor[1], o.clearColor[2], o.clearColor[3]];
     }
+    if (o?.dotSizes) {
+      camera.dotSizesOverride = { minSize: o.dotSizes.minSize, maxSize: o.dotSizes.maxSize, starMinSize: o.dotSizes.starMinSize, opacity: o.dotSizes.opacity ?? 1 };
+    }
     if (o?.selectedColor) {
       ColorSchemeManager.selectedColorOverride = [o.selectedColor[0], o.selectedColor[1], o.selectedColor[2], o.selectedColor[3]];
     }
@@ -426,6 +443,9 @@ class ModeAdapter_ implements ICameraModeDelegate {
     }
     if (o?.clearColor) {
       camera.clearColorOverride = null;
+    }
+    if (o?.dotSizes) {
+      camera.dotSizesOverride = null;
     }
     if (o?.selectedColor) {
       ColorSchemeManager.selectedColorOverride = null;

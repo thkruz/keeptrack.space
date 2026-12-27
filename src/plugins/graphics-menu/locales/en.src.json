@@ -17,6 +17,7 @@
         "nightAsDay": "Draw Night as Day",
         "graticule": "Draw Graticule",
         "politicalMap": "Draw Political Borders",
+        "satelliteShadows": "Satellite Shadows",
         "dimOrbitInEclipse": "Dim Orbit Line in Eclipse",
         "orbitEclipseAlpha": "Eclipse Dimming Strength",
         "orbitFadeFactor": "Orbit Line Fade"
@@ -28,11 +29,13 @@
         "nightAsDay": "Light the night side of the Earth as if it were day",
         "graticule": "Draw latitude and longitude grid lines on the Earth",
         "politicalMap": "Draw country borders on the Earth",
+        "satelliteShadows": "Let 3D satellites cast shadows on themselves and darken their corners and gaps. Phones always use Low.",
         "dimOrbitInEclipse": "Dim the part of the selected orbit line where the satellite is in Earth's shadow",
         "orbitEclipseAlpha": "Opacity of the orbit line in Earth's shadow: 0.05 nearly hides it, 1 means no dimming",
         "orbitFadeFactor": "How far along the orbit line stays bright before it fades: lower values fade sooner"
       },
       "options": {
+        "off": "Off",
         "low": "Low",
         "medium": "Medium",
         "high": "High",

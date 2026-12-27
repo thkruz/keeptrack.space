@@ -4,7 +4,8 @@ import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
-import { Degrees, Kilometers, Milliseconds, rayEllipsoidIntersection } from '@ootk/src/main';
+import type { Viewport } from '@app/engine/rendering/viewport';
+import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
 import { CameraType } from '../camera/camera-type';
@@ -20,11 +21,15 @@ import {
 import { ContextMenuGroupId, RmbMenuContext } from '../plugins/core/plugin-capabilities';
 import type { PickBox } from '../rendering/dots-manager';
 import { lineManagerInstance } from '../rendering/line-manager';
+import { getDotLayer } from '../rendering/three/dots';
+import { asWebGpu } from '../rendering/webgpu/webgpu-gl-context';
+import { RADIUS_OF_EARTH } from '../utils/constants';
 import { html } from '../utils/development/formatter';
 import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl, hideEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
+import { wrapLon } from '../utils/transforms';
 import { AsyncPickReader } from './input-manager/async-pick-reader';
 import { KeyboardInput } from './input-manager/keyboard-input';
 import { MouseInput } from './input-manager/mouse-input';
@@ -147,7 +152,7 @@ export class InputManager {
       this.selectionRequest_ = null;
       if (!this.rotationSkipped_.has(camera)) {
         this.selectionNeedsRefresh_.delete(camera);
-        select(this.getSatIdFromCoord(x, y, true));
+        this.requestSatIdFromCoord(x, y, select, true);
       }
     });
 
@@ -200,6 +205,8 @@ export class InputManager {
   private pickBufferDrawBox_: PickBox | null = null;
 
   // ─── Asynchronous hover pick (settingsManager.isAsyncHoverPickEnabled) ───
+  /** True while three.js draws and reads the dots under the pointer. */
+  private isThreeHoverPickPending_ = false;
   /** Fenced pixel-pack read-back used only by the hover pick. */
   private readonly asyncHoverPick_ = new AsyncPickReader<AsyncHoverPickMeta>();
   /** Set once a fenced read failed (WAIT_FAILED or a GL error); hover picks fall back to the sync read. */
@@ -395,6 +402,10 @@ export class InputManager {
       throw new Error('x and y must be numbers');
     }
 
+    if (camera.cameraType === CameraType.FLAT_MAP) {
+      return InputManager.getFlatMapEarthPoint_(x, y, camera);
+    }
+
     // Where is the camera
     const rayOrigin = camera.getForwardVector();
     // What did we click on
@@ -409,6 +420,26 @@ export class InputManager {
     const ptEc = [ptThru[0] - shift[0], ptThru[1] - shift[1], ptThru[2] - shift[2]];
 
     return <Kilometers[]>(<unknown>InputManager.intersectEarthEllipsoid(originEc, ptEc));
+  }
+
+  /**
+   * The flat map is a plate carree drawn orthographically (x = lon * R, y = geodetic lat * R), so there
+   * is no ray to intersect: read lat/lon from the map coordinates and return that point on the ellipsoid.
+   * @returns ECI position (km), or [NaN, NaN, NaN] above or below the map
+   */
+  private static getFlatMapEarthPoint_(x: number, y: number, camera: Camera): Kilometers[] {
+    const [mapX, mapY] = InputManager.unProject(x, y, camera);
+    const lat = mapY / RADIUS_OF_EARTH;
+
+    if (!(Math.abs(lat) <= Math.PI / 2)) {
+      return <Kilometers[]>[Number.NaN, Number.NaN, Number.NaN];
+    }
+
+    // The map repeats horizontally, so longitude may run past +/-180 degrees
+    const lon = wrapLon(mapX / RADIUS_OF_EARTH);
+    const eci = llaRad2eci({ lat: lat as Radians, lon: lon as Radians, alt: 0 as Kilometers }, ServiceLocator.getTimeManager().gmst);
+
+    return <Kilometers[]>[eci.x, eci.y, eci.z];
   }
 
   /**
@@ -543,7 +574,8 @@ export class InputManager {
   public getSatIdFromCoord(x: number, y: number, sync = false): number {
     // With GPU picking disabled nothing ever writes the picking buffer (and its
     // per-frame clear is skipped) — skip the sync readPixels pipeline stall too.
-    if (!this.isPickingSupported || settingsManager.isDisableGpuPicking) {
+    // three.js has no read that waits, and the picking buffer is empty while it draws the dots.
+    if (!this.isPickingSupported || settingsManager.isDisableGpuPicking || this.canPickWithThree_()) {
       return -1;
     }
 
@@ -581,6 +613,91 @@ export class InputManager {
     const bufferedBox = this.pickBufferBox_ ?? pickBox;
 
     return this.decodePickBox_({ ...bufferedBox, cx: pickBox.cx, cy: pickBox.cy });
+  }
+
+  /**
+   * Finds the object at (x, y) for a tap or a menu and hands its id to `select`. WebGL2 answers before this returns.
+   * WebGPU has no read that waits, so there the answer comes a frame or two later.
+   */
+  requestSatIdFromCoord(x: number, y: number, select: (id: number) => void, sync = false): void {
+    const { gl } = ServiceLocator.getRenderer();
+    const webGpu = asWebGpu(gl);
+
+    if (this.canPickWithThree_()) {
+      const box = ServiceLocator.getDotsManager().getPickBox(gl, x, y);
+
+      this.pickWithThree_(box).then((isRead) => select(isRead ? this.decodePickBox_(box) : -1), this.disablePicking_.bind(this));
+
+      return;
+    }
+    if (!webGpu || !this.isPickingSupported || settingsManager.isDisableGpuPicking) {
+      select(this.getSatIdFromCoord(x, y, sync));
+
+      return;
+    }
+    this.forcePickRender_ = true;
+    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    const pickBox = dotsManagerInstance.getPickBox(gl, x, y);
+    const drawBox = dotsManagerInstance.lastPickDrawBox;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
+    webGpu
+      .readPixelsAsync(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size, gl.UNSIGNED_BYTE, dotsManagerInstance.pickReadPixelBuffer)
+      .then((isRead) => {
+        this.pickBufferBox_ = isRead ? pickBox : null;
+        this.pickBufferDrawBox_ = isRead ? drawBox : null;
+        select(isRead ? this.decodePickBox_(pickBox) : -1);
+      })
+      .catch((error: unknown) => this.disablePicking_(error));
+  }
+
+  /** True when three.js drew the dots of the last frame. The engine's own picking buffer is empty then. */
+  private canPickWithThree_(): boolean {
+    return this.isPickingSupported && !settingsManager.isDisableGpuPicking && (getDotLayer()?.canPick ?? false);
+  }
+
+  /** Fills the staging buffer for a box. Decode it right after this, before another read replaces it. */
+  private async pickWithThree_(box: PickBox): Promise<boolean> {
+    const bytes = (await getDotLayer()?.pick(box)) ?? null;
+
+    if (bytes) {
+      ServiceLocator.getDotsManager().pickReadPixelBuffer.set(bytes);
+      this.pickBufferBox_ = box;
+      this.pickBufferDrawBox_ = box;
+    }
+
+    return bytes !== null;
+  }
+
+  /** Reads the dots under the pointer and sets mouseSat when the answer arrives, unless it no longer applies. */
+  private startThreeHoverPick_(x: number, y: number): void {
+    const { gl } = ServiceLocator.getRenderer();
+    const box = ServiceLocator.getDotsManager().getPickBox(gl, x, y);
+    const { drawingBufferWidth, drawingBufferHeight } = gl;
+
+    this.isThreeHoverPickPending_ = true;
+    this.pickWithThree_(box)
+      .then((isRead) => {
+        const isSameSize = gl.drawingBufferWidth === drawingBufferWidth && gl.drawingBufferHeight === drawingBufferHeight;
+
+        if (!isRead || !isSameSize || !this.canDeliverHoverPick_()) {
+          return;
+        }
+        const { state } = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
+        const { cx, cy } = ServiceLocator.getDotsManager().getPickBox(gl, state.mouseX, state.mouseY);
+
+        if (InputManager.boxContains_(box, cx, cy)) {
+          this.mouse.mouseSat = this.decodePickBox_({ ...box, cx, cy });
+        } else if (cx !== box.cx || cy !== box.cy) {
+          this.lastUpdateTime = 0; // The pointer left the box: read again soon.
+        } else {
+          this.mouse.mouseSat = -1; // The last row and column of the canvas are in no box.
+        }
+      })
+      .catch((error: unknown) => this.disablePicking_(error))
+      .finally(() => {
+        this.isThreeHoverPickPending_ = false;
+      });
   }
 
   /**
@@ -697,11 +814,30 @@ export class InputManager {
      * Pick squares are much larger than the visible dot, so in a dense belt the id under the
      * cursor pixel is whichever square won the depth test. Resolve overlaps by dot centre.
      */
-    return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id));
+    const viewports = ServiceLocator.getViewportManager();
+    const { gl } = ServiceLocator.getRenderer();
+    // Each pane has its own camera, so dots must be placed as the pane under the cursor shows them.
+    const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, gl.drawingBufferHeight - cy, gl) : null;
+
+    return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id, pane));
   }
 
   /** Dot centre of a catalog id in drawing-buffer pixels (y from the bottom), or null when it cannot be projected. */
-  private getPickCentre_(id: number): { x: number; y: number } | null {
+  private getPickCentre_(id: number, pane: Viewport | null = null): { x: number; y: number } | null {
+    if (pane) {
+      ServiceLocator.setActiveRenderCamera(pane.camera);
+      try {
+        return this.projectPickCentre_(id, pane.rect);
+      } finally {
+        ServiceLocator.setActiveRenderCamera(null);
+      }
+    }
+    const { gl } = ServiceLocator.getRenderer();
+
+    return this.projectPickCentre_(id, { x: 0, y: 0, width: gl?.drawingBufferWidth, height: gl?.drawingBufferHeight });
+  }
+
+  private projectPickCentre_(id: number, rect: Viewport['rect']): { x: number; y: number } | null {
     // Polar and flat-map shaders reproject in the GPU; the CPU projection only matches the 3D view
     const camType = ServiceLocator.getMainCamera().cameraType;
 
@@ -715,7 +851,6 @@ export class InputManager {
       return null;
     }
 
-    const { gl } = ServiceLocator.getRenderer();
     const screen = ServiceLocator.getRenderer().getScreenCoords(obj);
 
     if (screen.error || !window.innerWidth || !window.innerHeight) {
@@ -723,8 +858,8 @@ export class InputManager {
     }
 
     return {
-      x: (screen.x * gl.drawingBufferWidth) / window.innerWidth,
-      y: gl.drawingBufferHeight - (screen.y * gl.drawingBufferHeight) / window.innerHeight,
+      x: rect.x + (screen.x * rect.width) / window.innerWidth,
+      y: rect.y + rect.height - (screen.y * rect.height) / window.innerHeight,
     };
   }
 
@@ -1216,6 +1351,14 @@ export class InputManager {
       if (!this.isPointerOverCanvas) {
         this.mouse.mouseSat = -1;
       } else if (Date.now() - this.lastUpdateTime > 100) {
+        if (this.canPickWithThree_()) {
+          if (!this.isThreeHoverPickPending_) {
+            this.lastUpdateTime = Date.now();
+            this.startThreeHoverPick_(inputCamera.state.mouseX, inputCamera.state.mouseY);
+          }
+
+          return;
+        }
         if (this.isAsyncHoverPickActive_()) {
           // One read in flight at most: wait for it rather than queue another
           if (this.asyncHoverPick_.isPending) {

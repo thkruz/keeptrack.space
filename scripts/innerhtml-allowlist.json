@@ -290,7 +290,7 @@
     "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
   },
   "src/plugins-pro/best-pass/best-pass.ts": {
-    "count": 3,
+    "count": 5,
     "status": "safe-static",
     "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
   },
@@ -363,6 +363,11 @@
     "count": 2,
     "status": "safe-static",
     "source": "locale strings, bundled asset URLs, element ids, numbers, plugin-defined labels; or values already passed through escapeHtml"
+  },
+  "src/plugins-pro/kruczek-space/space-hud.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "instrument labels, key names and a canvas size, all code constants"
   },
   "src/plugins-pro/launchpad/launchpad.ts": {
     "count": 2,
@@ -513,5 +518,10 @@
     "count": 1,
     "status": "safe-static",
     "source": "time machine overlay built from a two-digit year and constants"
+  },
+  "src/plugins-pro/curiosity-scene/visit.ts": {
+    "count": 1,
+    "status": "safe-static",
+    "source": "locale strings and icon paths that are code constants"
   }
 }

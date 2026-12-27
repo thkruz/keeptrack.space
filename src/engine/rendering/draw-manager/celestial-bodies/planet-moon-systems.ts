@@ -109,8 +109,8 @@ export function parentPlanetOf(body: SolarBody): SolarBody | null {
 
 /**
  * Mutual companions that draw together without being roster entries. Pluto-Charon is near
- * enough a binary that Charon rides its own heliocentric Chebyshev ephemeris instead of the
- * planet-moon catalog - but the pair is only ~19,600 km apart, so from either one the other
+ * enough a binary that Charon has a heliocentric position (Pluto's plus its orbit) instead of an
+ * entry in the planet-moon catalog - but the pair is only ~19,600 km apart, so from either one the other
  * fills a real part of the sky. Listed both ways because the lookup is by center body.
  *
  * Deliberately NOT a {@link registerPlanetSystem} entry: the roster feeds `allPlanetMoons()`

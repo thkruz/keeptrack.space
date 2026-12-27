@@ -23,6 +23,9 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { Seconds } from '@ootk/src/main';
+import { vec3 } from 'gl-matrix';
+import type { PlanetAtmosphereSettings } from './celestial-body';
+import { PlanetAtmosphere } from './planet-atmosphere';
 import { PlanetMoon } from './planet-moon';
 import { MoonElements, moonCentricPositionJ2000, orbitalPeriodSec } from './planet-moon-elements';
 
@@ -46,6 +49,12 @@ export interface PlanetMoonSpec {
   texture: string;
   /** Suffix of the largest texture shipped for this moon, e.g. `4k`. */
   highQualityTier: string;
+  /** `jpg` when left out. */
+  textureFormat?: 'jpg' | 'webp';
+  /** True when the map can be streamed in more detail. */
+  hasTiles?: boolean;
+  /** For a picture of slopes `<texture>-slopes.webp`: how strongly it shows. At the default relief setting of 2.5, 0.4 is as high as life. */
+  relief?: number;
   /**
    * RGB multiplier applied to the texture in the fragment shader.
    *
@@ -57,6 +66,8 @@ export interface PlanetMoonSpec {
    * already colour.
    */
   tint?: [number, number, number];
+  /** Air around the moon. Of all moons, only Titan has enough to see. */
+  air?: PlanetAtmosphereSettings;
   /** Procedural irregular shape, for the moons too small to be round. */
   shape?: IrregularBodyShape;
   /**
@@ -85,6 +96,7 @@ export class AnalyticMoon extends PlanetMoon {
   declare orbitalPeriod: Seconds;
   declare color: rgbaArray;
   declare protected readonly shape?: IrregularBodyShape;
+  declare protected readonly reliefHeightKm_: number;
   declare protected readonly primeMeridianOffsetRad: number;
   readonly parentBody: SolarBody;
   readonly semiMajorAxisKm: number;
@@ -92,7 +104,10 @@ export class AnalyticMoon extends PlanetMoon {
 
   private readonly name_: SolarBody;
   private readonly textureBase_: string;
+  private readonly textureFormat_: 'jpg' | 'webp';
   private readonly highQualityTier_: string;
+  private readonly hasTiles_: boolean;
+  private readonly atmosphere_: PlanetAtmosphere | null;
   private textureTier_ = DEFAULT_TEXTURE_TIER;
 
   constructor(spec: PlanetMoonSpec, elements: MoonElements) {
@@ -102,17 +117,44 @@ export class AnalyticMoon extends PlanetMoon {
     this.RADIUS = spec.radiusKm;
     this.color = spec.color;
     this.textureBase_ = spec.texture;
+    this.textureFormat_ = spec.textureFormat ?? 'jpg';
     this.highQualityTier_ = spec.highQualityTier;
     this.shape = spec.shape;
+    this.hasTiles_ = spec.hasTiles ?? false;
+    this.reliefHeightKm_ = spec.relief ?? 0;
     this.primeMeridianOffsetRad = spec.primeMeridianOffsetRad ?? 0;
     this.tintColor = spec.tint ?? [1, 1, 1];
+    this.atmosphere_ = spec.air ? new PlanetAtmosphere(this, spec.air) : null;
     this.elements = elements;
     this.semiMajorAxisKm = elements.semiMajorAxisKm;
     this.orbitalPeriod = orbitalPeriodSec(elements) as Seconds;
   }
 
+  async init(gl: WebGL2RenderingContext): Promise<void> {
+    await super.init(gl);
+    if (this.isLoaded_) {
+      await this.atmosphere_?.init(gl);
+    }
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    this.atmosphere_?.draw(sunPosition, tgtBuffer);
+  }
+
   protected parentCentricPositionJ2000(simTime: Date): [number, number, number] {
     return moonCentricPositionJ2000(this.elements, simTime);
+  }
+
+  protected get canStreamMap_(): boolean {
+    return this.hasTiles_;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return this.reliefHeightKm_ > 0;
+  }
+
+  protected getBumpTexturePath_(): string | null {
+    return this.hasSlopeMap_ ? `${settingsManager.installDirectory}textures/${this.textureBase_}-slopes.webp` : null;
   }
 
   getName(): SolarBody {
@@ -120,7 +162,7 @@ export class AnalyticMoon extends PlanetMoon {
   }
 
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/${this.textureBase_}${this.textureTier_}.jpg`;
+    return `${settingsManager.installDirectory}textures/${this.textureBase_}${this.textureTier_}.${this.textureFormat_}`;
   }
 
   useHighestQualityTexture(): void {

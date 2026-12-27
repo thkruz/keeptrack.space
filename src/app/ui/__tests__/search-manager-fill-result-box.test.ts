@@ -5,6 +5,7 @@ import { SearchManager, SearchResult, SearchResultType } from '@app/app/ui/searc
 import { registerSearchAliasSource } from '@app/app/ui/search-query';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { highlightSearchGroup } from '@app/plugin-api/search';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager } from '@app/settings/settings';
@@ -53,6 +54,27 @@ describe('SearchManager.fillResultBox branches', () => {
   afterEach(() => {
     registerSearchAliasSource(null);
     vi.restoreAllMocks();
+  });
+
+  it('shows the list for a search made while a watchlist holds the highlight group', () => {
+    setCache([new Satellite({ ...defaultSat, id: 0, name: 'HERE', sccNum: '11111' })]);
+    box().style.display = 'none';
+    vi.spyOn(ServiceLocator.getUiManager(), 'searchManager', 'get').mockReturnValue(mgr);
+    vi.spyOn(ServiceLocator.getUiManager(), 'doSearch').mockImplementation(() => undefined);
+    vi.spyOn(ServiceLocator.getColorSchemeManager(), 'calculateColorBuffers').mockImplementation(() => undefined);
+    expect(highlightSearchGroup('11111')).toBe(true);
+
+    fill([row(SearchResultType.OBJECT_NAME)]);
+
+    expect(box().style.display).toBe('block');
+    expect(mgr.isResultsOpen).toBe(true);
+  });
+
+  it('hideResults stops holding the highlight group it clears', () => {
+    mgr.isGroupHighlightHeld = true;
+    mgr.hideResults();
+
+    expect(mgr.isGroupHighlightHeld).toBe(false);
   });
 
   it('marks a satellite at the origin as decayed and adds the decayed badge', () => {

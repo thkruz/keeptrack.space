@@ -4,6 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { MissileSimulatorPlugin } from '@app/plugins/missile/missile-simulator-plugin';
 import { settingsManager } from '@app/settings/settings';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -295,11 +296,11 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     it('misl fills the missile form, clicks launch and toasts', () => {
       document.body.innerHTML =
         '<select id="ms-type"><option value="a">a</option></select><select id="ms-attacker"><option value="b">b</option></select>' +
-        '<select id="ms-target"><option value="c">c</option></select><button id="missile"></button>';
+        '<select id="ms-target"><option value="c">c</option></select><button id="MissileSimulatorPlugin-submit"></button>';
       const click = vi.fn();
       const toast = vi.fn();
 
-      document.getElementById('missile')!.addEventListener('click', click);
+      document.getElementById('MissileSimulatorPlugin-submit')!.addEventListener('click', click);
       ServiceLocator.getUiManager().toast = toast as never;
       parse('?misl=a,b,c');
       ready();
@@ -307,6 +308,32 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
       expect((document.getElementById('ms-target') as HTMLSelectElement).value).toBe('c');
       expect(click).toHaveBeenCalledTimes(1);
       expect(toast).toHaveBeenCalled();
+    });
+
+    it('misl targets ids the missile simulator side menu renders', () => {
+      const { html } = new MissileSimulatorPlugin().getSideMenuConfig();
+
+      for (const id of ['ms-type', 'ms-attacker', 'ms-target', 'MissileSimulatorPlugin-submit']) {
+        expect(html).toContain(`id="${id}"`);
+      }
+    });
+
+    it.each([
+      ['the missile simulator is not loaded', '?misl=1,2,3', ''],
+      [
+        'values are missing',
+        '?misl=1',
+        '<select id="ms-type"></select><select id="ms-attacker"></select><select id="ms-target"></select><button id="MissileSimulatorPlugin-submit"></button>',
+      ],
+    ])('misl does nothing and does not throw when %s', (_name, query, html) => {
+      const toast = vi.fn();
+
+      document.body.innerHTML = html;
+      ServiceLocator.getUiManager().toast = toast as never;
+      parse(query);
+      expect(ready).not.toThrow();
+      expect(toast).not.toHaveBeenCalled();
+      expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('misl'));
     });
 
     it('pitch and yaw snap the camera in radians', () => {
@@ -393,13 +420,19 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     });
 
     it.each(['canvas', 'planets', 'plugins', 'gp', 'limitSats', 'ecf', 'regime', 'sun', 'dots', 'color'])(
-      '%s is applied before load but is not in the consumed set, so the ready pass logs it as unknown (recorded behavior)',
+      '%s is applied before load and does not log an unknown parameter on the ready pass',
       (key) => {
         parse(`?${key}=1`);
         ready();
-        expect(infoSpy).toHaveBeenCalledWith(`Unknown URL parameter: ${key}`);
+        expect(infoSpy).not.toHaveBeenCalledWith(expect.stringContaining('Unknown URL parameter'));
       }
     );
+
+    it('logs only the unknown key, once, beside pre-load keys', () => {
+      parse('?canvas=true&sun=off&notAKey=1');
+      ready();
+      expect(infoSpy.mock.calls.filter(([msg]) => String(msg).startsWith('Unknown URL parameter'))).toEqual([['Unknown URL parameter: notAKey']]);
+    });
   });
 
   describe('unknown keys and the parsed-variables flag', () => {

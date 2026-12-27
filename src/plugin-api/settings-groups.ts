@@ -66,11 +66,14 @@ export const DISPLAY_SETTING_KEYS = [
 ] as const satisfies readonly SettingsKey[];
 /** Rendering quality: textures, god rays, clouds, high-quality pipeline, screenshot size. */
 export const GRAPHICS_SETTING_KEYS = [
+  'auroraVolumeQuality',
+  'autoExposure',
   'cloudEvolutionStrength',
   'cloudLayer2d',
   'cloudLayer2dShadingStrength',
   'cloudLayer2dShadowStrength',
   'cloudMaxOpacity',
+  'cloudSimQuality',
   'earthBumpTextureQuality',
   'earthCloudTextureQuality',
   'earthDayTextureQuality',
@@ -94,6 +97,9 @@ export const GRAPHICS_SETTING_KEYS = [
   'hqSoftTerminator',
   'isDisableGodrays',
   'milkyWayTextureQuality',
+  'oceanQuality',
+  'satelliteShadowQuality',
+  'temporalAntialiasing',
   'terrainReliefExaggeration',
 ] as const satisfies readonly SettingsKey[];
 /** Search box limits and scope. */

@@ -110,6 +110,7 @@ export { applyOverride, overrideFromEvent } from '@app/engine/core/shortcut-over
 /** Gate for actions that need a user gesture. */
 export { userActionGate } from '@app/engine/core/user-action-gate';
 export type { LineOverlayState } from '@app/engine/events/event-bus';
+export type { EmptySkyClick, SkyBody, SkyObject, SkySpacecraft, SkyStar } from '@app/engine/events/sky-object';
 /** Payload tuple for each event: `PluginEventMap[EventBusEvent.x]`. */
 export type { PluginEventMap } from './event-map';
 /** App selection logic (read view and validated commands). */

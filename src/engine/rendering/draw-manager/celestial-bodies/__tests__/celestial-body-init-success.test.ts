@@ -7,6 +7,7 @@ const calls = vi.hoisted(() => ({ material: vi.fn(), meshOpts: vi.fn(), initVao:
 describe('CelestialBody.init success path', () => {
   let Base: typeof import('../celestial-body').CelestialBody;
   let GlUtils: typeof import('@app/engine/rendering/gl-utils').GlUtils;
+  let ServiceLocator: typeof import('@app/engine/core/service-locator').ServiceLocator;
   let EventBus: typeof import('@app/engine/events/event-bus').EventBus;
   let EventBusEvent: typeof import('@app/engine/events/event-bus-events').EventBusEvent;
 
@@ -62,6 +63,7 @@ describe('CelestialBody.init success path', () => {
     await import('@app/engine/core/scene');
     ({ CelestialBody: Base } = await import('../celestial-body'));
     ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));
+    ({ ServiceLocator } = await import('@app/engine/core/service-locator'));
     ({ EventBus } = await import('@app/engine/events/event-bus'));
     ({ EventBusEvent } = await import('@app/engine/events/event-bus-events'));
   });
@@ -94,11 +96,20 @@ describe('CelestialBody.init success path', () => {
     expect(calls.initVao).toHaveBeenCalledWith('PROGRAM');
   });
 
-  it('fetches the relief map in the background when the body has one', async () => {
+  it('defers relief until approach and starts only one request across draws', async () => {
     const body = makeBody('bump.jpg');
     const initTexture = vi.spyOn(GlUtils, 'initTexture').mockImplementation((async (_gl: unknown, path: string) => (path === 'bump.jpg' ? 'BUMP' : 'TEX')) as never);
 
     await body.init({} as WebGL2RenderingContext);
+    let distance = 1e6;
+
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getDistFromEntity: () => distance } as never);
+    body['drawWithThree_'] = () => true;
+    body.draw([1, 0, 0]);
+    expect(initTexture).toHaveBeenCalledTimes(1);
+    distance = 2000;
+    body.draw([1, 0, 0]);
+    body.draw([1, 0, 0]);
     await flush();
 
     expect(initTexture).toHaveBeenCalledTimes(2);
@@ -128,7 +139,12 @@ describe('CelestialBody.init success path', () => {
     }) as never);
 
     await body.init({} as WebGL2RenderingContext);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getDistFromEntity: () => 2000 } as never);
+    body['drawWithThree_'] = () => true;
+    body.draw([1, 0, 0]);
     await flush();
+    body.draw([1, 0, 0]);
+    expect(GlUtils.initTexture).toHaveBeenCalledTimes(2);
 
     expect(body['isLoaded_']).toBe(true);
     expect(body['bumpTexture_']).toBeNull();

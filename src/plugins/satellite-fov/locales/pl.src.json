@@ -40,7 +40,7 @@
         "enterTargetNumber": "Wprowadź numer katalogowy celu.",
         "targetNotFound": "Nie znaleziono satelity docelowego w katalogu.",
         "targetSameAsSource": "Satelita docelowy nie może być taki sam jak źródłowy.",
-        "fovRange": "Pole widzenia musi być liczbą z zakresu od 0 do 180 stopni.",
+        "fovRange": "Pole widzenia musi być liczbą z zakresu od 0 do 90 stopni.",
         "redRange": "Wartość koloru czerwonego musi być liczbą z zakresu od 0 do 1.",
         "greenRange": "Wartość koloru zielonego musi być liczbą z zakresu od 0 do 1.",
         "blueRange": "Wartość koloru niebieskiego musi być liczbą z zakresu od 0 do 1.",

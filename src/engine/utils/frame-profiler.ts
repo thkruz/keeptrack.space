@@ -73,6 +73,8 @@ export const GpuStage = {
   mesh: 'gpu:mesh',
   transparent: 'gpu:transparent',
   fov: 'gpu:fov',
+  /** Overlay, transparent and fov together, when three.js draws them */
+  surfaces: 'gpu:surfaces',
 } as const;
 
 /**
@@ -660,20 +662,31 @@ export class FrameProfiler {
       this.ringFor_(this.counterRings_, stage).push(sum);
     }
     this.counterFrameSum_.clear();
-    this.gpu_.poll((stage, ms, frameId) => {
-      const ring = this.ringFor_(this.gpuRings_, stage);
-
-      // Same stage rendered again in the same frame (second earth draw,
-      // multi-viewport pass): merge into that frame's sample so one sample
-      // always means "ms per frame", not "ms per pass".
-      if (this.gpuLastFrame_.get(stage) === frameId) {
-        ring.addToLast(ms);
-      } else {
-        ring.push(ms);
-        this.gpuLastFrame_.set(stage, frameId);
-      }
-    });
+    this.gpu_.poll((stage, ms, frameId) => this.recordGpu(stage, ms, frameId));
     this.flushFrameTags_();
+  }
+
+  /** Number of the frame in flight, for {@link recordGpu}. */
+  get frame(): number {
+    return this.frames_;
+  }
+
+  /** Stores a GPU time that was measured elsewhere (three.js on WebGPU). `frame` is {@link frame} at the time of the draw. */
+  recordGpu(stage: string, ms: number, frame: number): void {
+    if (!this.enabled_) {
+      return;
+    }
+    const ring = this.ringFor_(this.gpuRings_, stage);
+
+    // Same stage rendered again in the same frame (second earth draw,
+    // multi-viewport pass): merge into that frame's sample so one sample
+    // always means "ms per frame", not "ms per pass".
+    if (this.gpuLastFrame_.get(stage) === frame) {
+      ring.addToLast(ms);
+    } else {
+      ring.push(ms);
+      this.gpuLastFrame_.set(stage, frame);
+    }
   }
 
   /**
@@ -763,7 +776,7 @@ export class FrameProfiler {
 
     return {
       enabled: this.enabled_,
-      gpuSupported: this.gpu_.supported,
+      gpuSupported: this.gpu_.supported || gpu.length > 0,
       frames: this.frames_,
       fps: {
         avg: frameAvg > 0 ? 1000 / frameAvg : 0,

@@ -19,10 +19,10 @@ const DEFAULT_HEADROOM = 0.02;
 
 const arg = (name: string, fallback: string): string => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 
-const main = (): number => {
+const main = async (): Promise<number> => {
   const profile = arg('profile', 'oss');
   const dist = path.resolve(arg('dist', path.join(HERE, '..', '..', 'dist')));
-  const actual = measureDist(dist);
+  const actual = await measureDist(dist);
   const file: BudgetFile = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf-8')) : { headroom: DEFAULT_HEADROOM, profiles: {} };
 
   if (process.argv.includes('--update')) {
@@ -59,4 +59,9 @@ const main = (): number => {
   return 0;
 };
 
-process.exit(main());
+main().then((code) => {
+  process.exitCode = code;
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

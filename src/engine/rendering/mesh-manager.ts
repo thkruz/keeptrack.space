@@ -15,6 +15,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
 import { OcclusionProgram } from './draw-manager/post-processing';
+import type { SunOccluder } from './draw-manager/sun';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
@@ -26,10 +27,13 @@ import { meshAssetUrls } from './mesh/mesh-assets';
 import type { MeshBounds } from './mesh/mesh-bounds';
 import type { MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
-import { MeshRenderer } from './mesh/mesh-renderer';
+import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
 import type { PbrGpu } from './mesh/pbr-material';
+import type { ThreeView } from './three/three-host';
 
 export interface Geometry {
+  /** All values of all vertices in one array, as the model's `layout` describes. */
+  vertices?: Float32Array;
   positions: Float32Array;
   normals: Float32Array;
   uvs?: Float32Array;
@@ -132,11 +136,26 @@ export class MeshManager {
   private gl_: WebGL2RenderingContext;
   isReady: boolean;
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
+  /** True when the selected model's buffers are there and the camera is close enough to draw it. */
+  get isDrawable(): boolean {
+    return this.isReady && !!this.meshRenderer_?.isDrawable;
+  }
+
+  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null, pass: MeshPass = 'canvas') {
     if (!this.isReady || !this.meshRenderer_) {
       return;
     }
-    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer);
+    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer, pass);
+  }
+
+  /** Draws the model with three.js. False when it could not, and `draw` has to. */
+  drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
+    return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view, pass));
+  }
+
+  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  addOccluder(occluders: SunOccluder[]): boolean {
+    return !this.isReady || !this.meshRenderer_ || this.meshRenderer_.addOccluder(occluders);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {
@@ -155,7 +174,9 @@ export class MeshManager {
       this.meshRegistry_ = new MeshRegistry();
       this.meshRenderer_ = new MeshRenderer(this, gl);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
-      this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`), ['.glb']);
+      this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`, (layers) => this.meshRenderer_.setSurfaceDetail(layers)), [
+        '.glb',
+      ]);
 
       settingsManager.selectedColor = [0.0, 0.0, 0.0, 0.0];
 

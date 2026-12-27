@@ -9,9 +9,9 @@ import { ShaderMaterial } from '@app/engine/rendering/shader-material';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { DEG2RAD } from '@ootk/src/main';
 import { mat3, mat4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
+import { getSceneryLayer } from '../three/scenery';
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -23,7 +23,28 @@ export enum MilkyWayTextureQuality {
   ULTRA = '16k',
 }
 
+export interface SkyBackgroundContext {
+  gl: WebGL2RenderingContext;
+  /** Projection times camera, column-major. */
+  projectionCameraMatrix: ArrayLike<number>;
+  /** Where the background is drawn; null is the canvas. */
+  framebuffer: WebGLFramebuffer | null;
+  /** True for a pane other than the main view. */
+  isSecondaryPass: boolean;
+}
+
+/** Draws the Milky Way in place of the skybox pictures. */
+export interface SkyBackgroundHook {
+  /** True when the hook gives the detail of the chosen quality, so the largest pictures are not downloaded. */
+  hasDetailFor: () => boolean;
+  /** Draws the background; false leaves it to the picture. */
+  draw: (context: SkyBackgroundContext) => boolean;
+}
+
 export class SkyBoxSphere {
+  /** Set before the scene is loaded, or at any time after. */
+  static backgroundHook: SkyBackgroundHook | null = null;
+
   private readonly DRAW_RADIUS = 3.5e10; // 10 billion km
   private readonly NUM_HEIGHT_SEGS = 16;
   private readonly NUM_WIDTH_SEGS = 16;
@@ -65,11 +86,18 @@ export class SkyBoxSphere {
     return `${settingsManager.installDirectory}textures/${base}${resolution ?? this.DEFAULT_RESOLUTION}.${extension}`;
   }
 
+  /** The picture used for the chosen quality: at most the default one while a hook draws the detail. */
+  static pictureQuality(chosen: MilkyWayTextureQuality): MilkyWayTextureQuality {
+    const isLarge = chosen === MilkyWayTextureQuality.HIGH || chosen === MilkyWayTextureQuality.ULTRA;
+
+    return isLarge && SkyBoxSphere.backgroundHook?.hasDetailFor() ? MilkyWayTextureQuality.MEDIUM : chosen;
+  }
+
   render(tgtBuffer = null as WebGLFramebuffer | null): void {
     if (!this.isLoaded_) {
       return;
     }
-    if (!this.isTexturesReady_ || settingsManager.isDisableSkybox) {
+    if (settingsManager.isDisableSkybox) {
       return;
     }
 
@@ -79,6 +107,22 @@ export class SkyBoxSphere {
     }
 
     const gl = this.gl_;
+
+    if (
+      SkyBoxSphere.backgroundHook?.draw({
+        gl,
+        projectionCameraMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
+        framebuffer: tgtBuffer,
+        isSecondaryPass: ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false,
+      })
+    ) {
+      return;
+    }
+
+    // Only the picture needs its texture.
+    if (!this.isTexturesReady_ || this.drawWithThree_()) {
+      return;
+    }
 
     this.mesh.program.use();
     if (tgtBuffer) {
@@ -100,6 +144,17 @@ export class SkyBoxSphere {
     gl.bindVertexArray(null);
   }
 
+  private drawWithThree_(): boolean {
+    const { sceneryShape: shape } = this.mesh.geometry;
+    const source = this.textureMilkyWay[this.loadedPicture_()];
+
+    if (!shape || !source) {
+      return false;
+    }
+
+    return getSceneryLayer()?.add({ owner: this, kind: 'sky', shape, offset: ServiceLocator.getMainCamera().getCamPos(), values: {}, pictures: { map: { source } } }) ?? false;
+  }
+
   private setUniforms_(gl: WebGL2RenderingContext) {
     gl.uniformMatrix3fv(this.mesh.material.uniforms.normalMatrix, false, this.nMatrix_);
     gl.uniformMatrix4fv(this.mesh.material.uniforms.modelViewMatrix, false, this.mvMatrix_);
@@ -118,11 +173,23 @@ export class SkyBoxSphere {
       // shader never reads.
       gl.uniform1i(this.mesh.material.uniforms.u_texMilkyWay, 0);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.textureMilkyWay[settingsManager.milkyWayTextureQuality]);
+      gl.bindTexture(gl.TEXTURE_2D, this.textureMilkyWay[this.loadedPicture_()]);
 
       // Brightness compensates for the additive ONE_MINUS_SRC_COLOR blend.
       gl.uniform1f(this.mesh.material.uniforms.u_fMilkyWay, 2);
     }
+  }
+
+  /** The wanted picture, or any other one that is here: the hook may have come or gone since the pictures were loaded. */
+  private loadedPicture_(): MilkyWayTextureQuality {
+    const chosen = settingsManager.milkyWayTextureQuality;
+    const wanted = SkyBoxSphere.pictureQuality(chosen);
+
+    if (chosen === MilkyWayTextureQuality.OFF) {
+      return chosen;
+    }
+
+    return [wanted, chosen, ...Object.values(MilkyWayTextureQuality)].find((quality) => this.textureMilkyWay[quality]) ?? wanted;
   }
 
   init(gl: WebGL2RenderingContext): void {
@@ -162,10 +229,8 @@ export class SkyBoxSphere {
   }
 
   update(): void {
+    // The sphere's texture coordinates already put right ascension 0h, the middle of the picture, on the x axis.
     this.mvMatrix_ = mat4.create();
-    mat4.identity(this.mvMatrix_);
-
-    mat4.rotateZ(this.mvMatrix_, this.mvMatrix_, -90 * DEG2RAD);
     mat3.normalFromMat4(this.nMatrix_, this.mvMatrix_);
   }
 
@@ -174,12 +239,14 @@ export class SkyBoxSphere {
 
     sm.milkyWayTextureQuality ??= this.DEFAULT_RESOLUTION;
 
-    if (sm.isDrawMilkyWay && !this.textureMilkyWay[sm.milkyWayTextureQuality] && sm.milkyWayTextureQuality !== MilkyWayTextureQuality.OFF) {
-      const milkyWayUrl = `${this.getSrc_(this.MILKYWAY_SRC_BASE, sm.milkyWayTextureQuality, 'jpg')}`;
+    const picture = SkyBoxSphere.pictureQuality(sm.milkyWayTextureQuality);
+
+    if (sm.isDrawMilkyWay && !this.textureMilkyWay[picture] && picture !== MilkyWayTextureQuality.OFF) {
+      const milkyWayUrl = `${this.getSrc_(this.MILKYWAY_SRC_BASE, picture, 'jpg')}`;
 
       GlUtils.initTexture(this.gl_, milkyWayUrl)
         .then((texture) => {
-          this.textureMilkyWay[sm.milkyWayTextureQuality] = texture;
+          this.textureMilkyWay[picture] = texture;
           this.isTexturesReady_ = true;
         })
         .catch((err) => {

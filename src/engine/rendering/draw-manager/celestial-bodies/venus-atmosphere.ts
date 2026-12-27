@@ -128,10 +128,10 @@ export class VenusAtmosphere extends CelestialBody {
    * the cloud texture is 1.5 MB and only ever visible with Venus as the center body, so
    * {@link draw} fetches it on first use instead of racing the catalog at boot.
    */
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(gl: WebGL2RenderingContext): Promise<void> {
     try {
       this.gl_ = gl;
-      const geometry = this.createGeometry_(gl);
+      const geometry = await this.createGeometry_(gl);
       const material = new ShaderMaterial(gl, {
         uniforms: {
           sampler: null as unknown as WebGLUniformLocation,
@@ -159,9 +159,6 @@ export class VenusAtmosphere extends CelestialBody {
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.getName()), e);
     }
-
-    // Nothing here awaits - the only async work, the cloud texture, is deferred to draw.
-    return Promise.resolve();
   }
 
   /**
@@ -214,7 +211,7 @@ export class VenusAtmosphere extends CelestialBody {
 
     // Nothing to blend until the fetch above lands (and modelViewMatrix_ is only non-null
     // once update has run, which can lag the load by a frame).
-    if (!this.mesh.material.map || !this.modelViewMatrix_) {
+    if (!this.mesh.material.map || !this.modelViewMatrix_ || this.drawWithThree_(sunPosition)) {
       return;
     }
 
@@ -243,13 +240,18 @@ export class VenusAtmosphere extends CelestialBody {
     gl.depthMask(true);
   }
 
+  protected sceneryExtras_() {
+    return { kind: 'clouds', values: { opacity: this.opacity } };
+  }
+
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
     super.setUniforms_(gl, sunPosition);
     gl.uniform1f(this.mesh.material.uniforms.opacity, this.opacity);
   }
 
-  protected readonly shaders = {
-    frag: glsl`
+  protected get shaders() {
+    return {
+      frag: glsl`
       uniform sampler2D sampler;
       uniform vec3 sunPos;
       uniform vec3 tintColor;
@@ -281,7 +283,7 @@ export class VenusAtmosphere extends CelestialBody {
         ${DepthManager.getLogDepthFragCode()}
       }
     `,
-    vert: glsl`
+      vert: glsl`
       out vec2 v_texcoord;
       out vec3 v_normal;
       out vec3 vVertToCamera;
@@ -295,5 +297,6 @@ export class VenusAtmosphere extends CelestialBody {
         ${DepthManager.getLogDepthVertCode()}
       }
     `,
-  };
+    };
+  }
 }

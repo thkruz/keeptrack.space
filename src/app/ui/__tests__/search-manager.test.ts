@@ -1,6 +1,7 @@
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
 import { GroupsManager } from '@app/app/data/groups-manager';
+import { SatSelection } from '@app/app/ui/sat-selection';
 import { SearchManager, SearchResultType, searchTypeBadgeLabel } from '@app/app/ui/search-manager';
 import { attachTopMenuNavHost, getTopMenuNavItems } from '@app/app/ui/top-menu-nav';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
@@ -39,6 +40,18 @@ describe('SearchManager', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('goes to a planet picked from the results, unlike a click on its dot', () => {
+    const fly = vi.spyOn(SatSelection, 'flyToBody').mockImplementation(() => undefined);
+    const select = vi.spyOn(SatSelection.getInstance(), 'select').mockImplementation(() => undefined as never);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (SearchManager as any).lookAtSearchResult_(new BaseObject({ name: 'Mars', type: SpaceObjectType.TERRESTRIAL_PLANET } as never), 7);
+    expect(fly).toHaveBeenCalledWith('Mars');
+    expect(select).not.toHaveBeenCalled();
+    fly.mockRestore();
+    select.mockRestore();
   });
 
   it('should toggle search open and close', () => {
@@ -514,6 +527,37 @@ describe('SearchManager', () => {
         vi.useRealTimers();
       });
 
+      it('shows a persistent phone miss above the keyboard and clears it on a hit or a short query', () => {
+        const wasMobile = settingsManager.isMobileModeEnabled;
+        const minimum = settingsManager.minimumSearchCharacters;
+        const input = document.getElementById('search') as HTMLInputElement;
+        const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast');
+
+        try {
+          settingsManager.isMobileModeEnabled = true;
+          settingsManager.minimumSearchCharacters = 2;
+          document.getElementById('search-results')?.remove();
+          searchManager.init();
+          input.focus();
+          searchManager.doSearch('QZNOHIT555');
+          const status = document.querySelector('#search-status[role="status"]')!;
+
+          flushMissToast();
+          expect(toast).not.toHaveBeenCalled();
+          expect(status.textContent).toContain('No Results Found');
+          searchManager.doSearch('25544');
+          expect(status.textContent).toBe('');
+          expect(document.querySelector('.search-result')?.textContent).toContain('25544');
+          searchManager.doSearch('QZNOHIT555');
+          searchManager.doSearch('Q');
+          expect(status.textContent).toBe('');
+          expect(document.querySelector('.search-result')).toBeNull();
+        } finally {
+          settingsManager.isMobileModeEnabled = wasMobile;
+          settingsManager.minimumSearchCharacters = minimum;
+        }
+      });
+
       it('typing a miss raises one toast after the pause, not one per keystroke', () => {
         const toast = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
 
@@ -979,6 +1023,32 @@ describe('SearchManager interactions', () => {
     expect(countEl.textContent).not.toContain('Showing');
     // The count line is not a selectable result row.
     expect(document.querySelectorAll('.search-result').length).toBe(3);
+  });
+
+  it('brings selectable phone rows to the top of a previously scrolled list', () => {
+    const catalog = ServiceLocator.getCatalogManager();
+    const dots = ServiceLocator.getDotsManager();
+    const wasMobile = settingsManager.isMobileModeEnabled;
+    const box = document.getElementById('search-results')!;
+
+    catalog.objectCache = [0, 1, 2].map((id) => new Satellite({ ...defaultSat, id, sccNum: String(25544 + id) })) as never;
+    dots.positionData = new Float32Array(9);
+    vi.spyOn(dots, 'getCurrentPosition').mockImplementation((id) => ({ x: id, y: 0, z: 0 }) as never);
+    const rows = [0, 2, 1].map((id) => ({ id, searchType: SearchResultType.NORAD_ID, strIndex: 0, patlen: 3 }));
+    const ids = () => Array.from(box.querySelectorAll<HTMLElement>('.search-result'), (row) => row.dataset.objId);
+
+    try {
+      settingsManager.isMobileModeEnabled = true;
+      box.scrollTop = 165;
+      mgr.fillResultBox(rows, catalog);
+      expect(ids()).toEqual(['2', '1', '0']);
+      expect(box.scrollTop).toBe(0);
+      settingsManager.isMobileModeEnabled = false;
+      mgr.fillResultBox(rows, catalog);
+      expect(ids()).toEqual(['0', '2', '1']);
+    } finally {
+      settingsManager.isMobileModeEnabled = wasMobile;
+    }
   });
 
   it('fillResultBox closes the plugin drawer on phones only (#216)', () => {

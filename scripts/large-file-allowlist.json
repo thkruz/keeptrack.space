@@ -1,0 +1,6 @@
+[
+  {
+    "path": "public/wasm/naga-31.1.0/naga_bg.wasm",
+    "reason": "Shader translator for the WebGPU renderer. It has to ship with the app because it runs in the browser."
+  }
+]

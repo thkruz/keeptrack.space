@@ -15,9 +15,9 @@ import {
 } from '@keeptrack/plugin-api';
 import { getCountryMapList } from '@keeptrack/plugin-api/catalog';
 import barChart4BarsPng from '@public/img/icons/bar-chart-4-bars.png';
-import * as echarts from 'echarts';
+import type * as echarts from 'echarts';
 import { BaseObject, CatalogSource, PayloadStatus, Satellite, SpaceObjectType } from 'ootk';
-import 'echarts-gl';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import { PlotWatermark } from './plot-download';
 import './inc2lon.css';
 import { getCatalog } from '@keeptrack/plugin-api';
@@ -176,6 +176,9 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       return;
     }
 
+    if (deferChart(chartDom, this.scope_, () => this.onBottomIconClick())) {
+      return;
+    }
     this.initChart_(chartDom);
     this.refreshPlot_();
   }
@@ -186,7 +189,7 @@ export class Inc2LonPlots extends KeepTrackPlugin {
       this.resizeHandler_ = null;
     }
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
       this.chart = null;
     }
   }
@@ -202,9 +205,9 @@ export class Inc2LonPlots extends KeepTrackPlugin {
 
   private initChart_(chartDom: HTMLElement): void {
     if (this.chart) {
-      echarts.dispose(this.chart);
+      getCharts().dispose(this.chart);
     }
-    this.chart = echarts.init(chartDom);
+    this.chart = getCharts().init(chartDom);
     this.chart.on('click', (event) => {
       const eventData = event.data as { id?: number };
 

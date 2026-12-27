@@ -438,6 +438,11 @@ export class HoverManager {
     return designation && constellation ? `${designation} ${constellation}` : '';
   }
 
+  /** The name people know a star by: its own name, else its letter or number in the constellation, else its catalog number. */
+  static starDisplayName(star: Star): string {
+    return HoverManager.starName_(star);
+  }
+
   private static starName_(star: Star): string {
     return (
       star.pname ||
@@ -815,12 +820,14 @@ export class HoverManager {
         colorSchemeManagerInstance.colorData[this.lasthoveringSat * 4 + 3] = newColor[3]; // A
 
         gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat * 4 * 4, new Float32Array(newColor));
+        ServiceLocator.getDotsManager().edits.onColorChanged(this.lasthoveringSat, newColor);
       }
     }
 
     // If New Hover Sat Picked Color it
     if (isNewHHoverNeedsUpdate) {
       gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat * 4 * 4, new Float32Array(settingsManager.hoverColor));
+      ServiceLocator.getDotsManager().edits.onColorChanged(this.hoveringSat, settingsManager.hoverColor);
     }
   }
 
@@ -831,12 +838,14 @@ export class HoverManager {
       dotsManagerInstance.sizeData[this.lasthoveringSat] = dotsManagerInstance.getSize(this.lasthoveringSat);
       gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
       gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat, new Int8Array([dotsManagerInstance.sizeData[this.lasthoveringSat]]));
+      dotsManagerInstance.edits.onStatusChanged();
     }
 
     if (isNewHHoverNeedsUpdate) {
       dotsManagerInstance.sizeData[this.hoveringSat] = DotStatus.Hover;
       gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
       gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat, new Int8Array([DotStatus.Hover]));
+      dotsManagerInstance.edits.onStatusChanged();
     }
   }
 }

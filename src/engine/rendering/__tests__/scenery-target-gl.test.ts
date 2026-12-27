@@ -1,5 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCENERY_BLOOM_LEVELS, SceneryTarget, type SceneryTargetHook } from '../scenery-target';
+import { SCENERY_FINISH } from '../three/scenery-finish-types';
+
+const three = vi.hoisted(() => ({ effects: null as unknown, scenery: null as unknown }));
+
+vi.mock('../three/effects', async (original) => ({ ...(await original<object>()), getEffectLayer: () => three.effects }));
+vi.mock('../three/scenery', async (original) => ({ ...(await original<object>()), getSceneryLayer: () => three.scenery }));
 
 const CONSTS = {
   FRAMEBUFFER: 1,
@@ -28,6 +34,7 @@ const CONSTS = {
   TEXTURE0: 100,
   TEXTURE1: 101,
   TEXTURE2: 102,
+  TEXTURE3: 103,
   TRIANGLES: 30,
   ALWAYS: 31,
   ONE: 32,
@@ -152,6 +159,8 @@ const makeGl = (opts: FakeOpts = {}) => {
     'uniform1i',
     'uniform1f',
     'uniform2f',
+    'uniform4f',
+    'uniformMatrix4fv',
     'drawArrays',
     'depthFunc',
     'blendFunc',
@@ -176,6 +185,101 @@ const makeHook = (over: Partial<SceneryTargetHook> = {}): SceneryTargetHook => (
 });
 
 const CLEAR = [0, 0, 0, 1];
+
+const PASSES = {
+  temporal: { renderScale: 0.5 },
+  exposure: { key: 0.25, strength: 0.6, minEv: -1, maxEv: 2, dimRate: 3, brightenRate: 1 },
+  focus: { distance: 1, radius: 0.01 },
+};
+
+describe('SceneryTarget optional passes', () => {
+  const withPasses = (over = {}) => makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, ...over }) });
+
+  it('draws the scenery smaller, moves it by less than a pixel each frame and keeps the canvas size for the result', () => {
+    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+
+    expect(t.begin(withPasses(), CLEAR)).toBe(true);
+    expect(t.plan).toMatchObject({ width: 100, height: 50, outputWidth: 200, outputHeight: 100 });
+    const first = t.jitter;
+
+    t.resolve(withPasses());
+    t.begin(withPasses(), CLEAR);
+
+    expect(t.jitter).not.toEqual(first);
+    expect(Math.abs(first![0])).toBeLessThanOrEqual(1 / 100);
+    expect(Math.abs(first![1])).toBeLessThanOrEqual(1 / 50);
+  });
+
+  it('has no offset and full size without temporal antialiasing', () => {
+    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+
+    t.begin(withPasses({ temporal: null }), CLEAR);
+
+    expect(t.jitter).toBeNull();
+    expect(t.plan).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('still draws when a pass cannot be compiled', () => {
+    const { gl, raw, o } = makeGl();
+    const t = new SceneryTarget(gl);
+    const plain = makeHook();
+
+    t.begin(plain, CLEAR);
+    t.resolve(plain);
+    o.compileOk = false;
+
+    expect(t.begin(withPasses(), CLEAR)).toBe(true);
+    expect(t.jitter).toBeNull();
+    raw.drawArrays.mockClear();
+    t.resolve(plain);
+    expect(raw.drawArrays).toHaveBeenCalled();
+  });
+});
+
+describe('SceneryTarget with three.js', () => {
+  const setup = ({ isEffectReady = true, isLookReady = true, hasLook = true } = {}) => {
+    const effects = { run: vi.fn((..._: unknown[]) => isEffectReady), remove: vi.fn() };
+    const scenery = { begin: vi.fn(), add: vi.fn((..._: unknown[]) => isLookReady), finish: vi.fn(), remove: vi.fn() };
+    const { gl, raw } = makeGl({ width: 200, height: 100 });
+    const target = new SceneryTarget(gl);
+    const hook = makeHook({
+      getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, exposureBias: 1 }),
+      ...(hasLook ? { threeLook: { kind: 'look', values: () => ({ film: 1 }) } } : {}),
+    });
+
+    Object.assign(three, { effects, scenery });
+    target.begin(hook, CLEAR);
+    raw.drawArrays.mockClear();
+    target.resolve(hook);
+
+    return { effects, scenery, target, oldDraws: raw.drawArrays.mock.calls.length };
+  };
+
+  afterEach(() => Object.assign(three, { effects: null, scenery: null }));
+
+  it('hands over the whole end of the frame and draws nothing itself', () => {
+    const { effects, scenery, oldDraws } = setup();
+    const [kind, , input] = effects.run.mock.calls[0];
+
+    expect(kind).toBe(SCENERY_FINISH);
+    expect(input).toMatchObject({
+      width: 100,
+      height: 50,
+      outputWidth: 200,
+      outputHeight: 100,
+      gain: 2,
+      focus: PASSES.focus,
+      exposure: PASSES.exposure,
+      bloom: { threshold: 1, radius: 1 },
+    });
+    expect(scenery.add.mock.calls[0][0]).toMatchObject({ kind: 'look', values: { film: 1 } });
+    expect(oldDraws).toBe(0);
+  });
+
+  it.each([{ isEffectReady: false }, { isLookReady: false }, { hasLook: false }])('draws the old way when three.js cannot: %o', (state) => {
+    expect(setup(state).oldDraws).toBeGreaterThan(0);
+  });
+});
 
 describe('SceneryTarget', () => {
   it('starts idle and unallocated', () => {
@@ -586,6 +690,19 @@ describe('SceneryTarget', () => {
 
       expect(add).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function));
       expect(remove).toHaveBeenCalledWith('webglcontextrestored', add.mock.calls[0][1]);
+    });
+
+    it('frees what the optional passes made', () => {
+      const { gl, raw } = makeGl();
+      const t = new SceneryTarget(gl);
+      const hook = makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES }) });
+
+      t.begin(hook, CLEAR);
+      t.resolve(hook);
+      t.dispose();
+
+      expect(raw.deleteTexture.mock.calls.filter(([x]) => x)).toHaveLength(raw.createTexture.mock.calls.length);
+      expect(raw.deleteFramebuffer.mock.calls.filter(([x]) => x)).toHaveLength(raw.createFramebuffer.mock.calls.length);
     });
 
     it('is safe on a target that never allocated', () => {

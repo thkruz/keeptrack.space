@@ -120,19 +120,19 @@ describe('Scene scenery target', () => {
 
     it('begins with a black default clear colour and flags the Earth as HDR', () => {
       expect(scene.beginSceneryTarget_(camera())).toBe(true);
-      expect(target.begin).toHaveBeenCalledWith(hook, [0, 0, 0, 1]);
+      expect(target.begin).toHaveBeenCalledWith(hook, [0, 0, 0, 1], false);
       expect(scene.earth.isHdrSceneTarget).toBe(true);
     });
 
     it('prefers the scene clear colour over the camera one', () => {
       scene.clearColorOverride = [1, 0, 0, 1];
       scene.beginSceneryTarget_(camera(CameraType.CURRENT, [0, 1, 0, 1]));
-      expect(target.begin).toHaveBeenCalledWith(hook, [1, 0, 0, 1]);
+      expect(target.begin).toHaveBeenCalledWith(hook, [1, 0, 0, 1], false);
     });
 
     it('uses the camera clear colour when the scene has none', () => {
       scene.beginSceneryTarget_(camera(CameraType.CURRENT, [0, 1, 0, 1]));
-      expect(target.begin).toHaveBeenCalledWith(hook, [0, 1, 0, 1]);
+      expect(target.begin).toHaveBeenCalledWith(hook, [0, 1, 0, 1], false);
     });
 
     it('creates the target lazily when none exists', () => {

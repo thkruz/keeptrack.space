@@ -16,4 +16,10 @@ describe('phone tooltips and sat info box', () => {
     expect(phone).toMatch(/#sat-mission-data \{\s*max-height: 5000px;/u);
     expect(phone).toMatch(/padding-bottom: calc\(96px/u);
   });
+
+  it('#346 gives the key column room for "Cross Track Sigma" and "Dec (topo, J2000)"', () => {
+    const css = readFileSync(resolve(__dirname, '../../../plugins/sat-info-box/sat-info-box.css'), 'utf8');
+
+    expect(css).toMatch(/\n\.sat-info-key \{[^}]*max-width: 128px;/u);
+  });
 });

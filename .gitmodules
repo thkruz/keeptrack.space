@@ -4,3 +4,6 @@
 [submodule "src/engine/ootk"]
 	path = src/engine/ootk
 	url = https://github.com/thkruz/ootk.git
+[submodule "vendor/klgs"]
+	path = vendor/klgs
+	url = https://github.com/thkruz/klgs.git

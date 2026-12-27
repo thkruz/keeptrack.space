@@ -139,6 +139,8 @@ export class StatusBar extends KeepTrackPlugin {
   private rightEl_: HTMLElement | null = null;
   private menuEl_: HTMLElement | null = null;
   private isVisible_ = true;
+  /** True from the first draw until the user starts the app; the bar stays hidden over the loading screen. */
+  private isSplashUp_ = false;
   private hiddenItemIds_ = new Set<string>();
   private updateTimer_: ReturnType<typeof setInterval> | null = null;
 
@@ -301,7 +303,21 @@ export class StatusBar extends KeepTrackPlugin {
       this.mountItem_(handle, config);
     }
 
+    this.waitForSplash_();
     this.applyVisibility_();
+  }
+
+  /** Keep the bar off the loading screen: it would cover the image and push the copyright notice up. */
+  private waitForSplash_(): void {
+    const loadingScreen = document.getElementById('loading-screen');
+
+    this.isSplashUp_ = loadingScreen !== null && globalThis.getComputedStyle(loadingScreen).display !== 'none';
+    if (this.isSplashUp_) {
+      EventBus.getInstance().once(EventBusEvent.splashScreenHidden, () => {
+        this.isSplashUp_ = false;
+        this.applyVisibility_();
+      });
+    }
   }
 
   /** Show the visibility the applied keys set. Before the bar is built nothing is shown; build_ reads the stored values itself. */
@@ -356,13 +372,15 @@ export class StatusBar extends KeepTrackPlugin {
     if (!this.barEl_) {
       return;
     }
-    this.barEl_.hidden = !this.isVisible_;
-    document.body.classList.toggle(STATUS_BAR_BODY_CLASS, this.isVisible_);
+    const isShown = this.isVisible_ && !this.isSplashUp_;
+
+    this.barEl_.hidden = !isShown;
+    document.body.classList.toggle(STATUS_BAR_BODY_CLASS, isShown);
 
     this.watchPhoneQuery_();
 
     // On phones the bar is display:none by CSS, so its 1 s polling and cursor work would be wasted.
-    if (this.isVisible_ && !this.isPhone_()) {
+    if (isShown && !this.isPhone_()) {
       this.runUpdates_();
       this.updateTimer_ ??= setInterval(() => this.runUpdates_(), 1000);
     } else if (this.updateTimer_ !== null) {
@@ -493,7 +511,7 @@ export class StatusBar extends KeepTrackPlugin {
       canvas,
       'pointermove',
       () => {
-        if (!this.isVisible_ || this.isPhone_()) {
+        if (!this.isVisible_ || this.isSplashUp_ || this.isPhone_()) {
           return;
         }
         const now = performance.now();

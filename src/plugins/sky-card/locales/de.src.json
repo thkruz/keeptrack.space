@@ -1,0 +1,29 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Stern",
+      "spacecraft": "Raumsonde",
+      "brightness": "Helligkeit",
+      "magnitude": "Magnitude {mag}",
+      "temperature": "Oberflächentemperatur",
+      "distanceFrom": "Abstand von {parent}",
+      "distanceFromSun": "Abstand von der Sonne",
+      "orbit": "Umlaufzeit",
+      "days": "{n} Tage",
+      "years": "{n} Jahre",
+      "constellation": "Sternbild",
+      "now": "Jetzt",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Unter dem Horizont",
+      "rises": "Aufgang",
+      "sets": "Untergang",
+      "never": "Nie",
+      "flyTo": "Zu {name} fliegen",
+      "close": "Schließen",
+      "picture": "Bild (bearbeitet):",
+      "needsSensor": "Wählen Sie einen Sensor aus, um Auf- und Untergang zu sehen.",
+      "mapUnseenSouth": "Der äußerste Süden lag beim Vorbeiflug von New Horizons im Dunkeln. Er ist einfarbig dargestellt.",
+      "mapTitan": "Diese Karte zeigt Arten von Gelände, etwa Ebenen, Dünen und Seen. Sie ist kein Foto. Radar hat 32 % von Titan genau erfasst; der Rest ist aus anderen Instrumenten abgeleitet."
+    }
+  }
+}

@@ -150,10 +150,10 @@ describe('UrlManager_class', () => {
     document.body.innerHTML =
       '<select id="ms-type"><option value="" selected></option><option value="2">2</option></select>' +
       '<select id="ms-attacker"><option value="" selected></option><option value="5">5</option></select>' +
-      '<select id="ms-target"><option value="" selected></option><option value="9">9</option></select><button id="missile"></button>';
+      '<select id="ms-target"><option value="" selected></option><option value="9">9</option></select><button id="MissileSimulatorPlugin-submit"></button>';
     const click = vi.fn();
 
-    document.getElementById('missile')!.addEventListener('click', click);
+    document.getElementById('MissileSimulatorPlugin-submit')!.addEventListener('click', click);
     ui.toast = toast as never;
     runParse();
 

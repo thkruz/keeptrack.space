@@ -1,15 +1,23 @@
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
+import { ShortcutOverrides } from '@app/engine/core/shortcut-overrides';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
+import { getCopyrightLines } from '@app/engine/utils/copyright-notice';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import logoPng from '@public/img/logo.png';
 import { wallpapers } from '@wallpapers';
 import { getEl, hideEl, showEl } from '../../engine/utils/get-el';
+import { loadingScreenLogos } from './loading-screen-logos';
+import { LoadingTipsCache } from './loading-tips-cache';
 import { MobileManager } from './mobileManager';
+
+/** Each statement is its own block, so a narrow screen wraps it evenly instead of leaving a word or two on a line. */
+const legalLines = (lines: string[]): string =>
+  lines.map((line) => `<span class="legal-line">${line.replace('All rights reserved', 'All&nbsp;rights&nbsp;reserved')}</span>`).join(' ');
 
 export abstract class SplashScreen {
   /** Wallpaper images provided by the active build profile via @wallpapers alias */
@@ -44,6 +52,9 @@ export abstract class SplashScreen {
    * @param rootDom The root DOM element to which the loading screen will be appended.
    */
   static initLoadingScreen(rootDom: HTMLElement) {
+    const tipsFingerprint = LoadingTipsCache.fingerprint();
+    const firstHint = SplashScreen.pickHint_([...SplashScreen.collectHints(), ...LoadingTipsCache.load(tipsFingerprint)]);
+
     // Lets the e2e baseline store read the profile from the running build (test/e2e/baseline-store.ts).
     if (rootDom.ownerDocument?.documentElement) {
       rootDom.ownerDocument.documentElement.dataset.buildProfile = typeof __IS_PRO__ !== 'undefined' && __IS_PRO__ ? 'pro' : 'oss';
@@ -55,13 +66,11 @@ export abstract class SplashScreen {
           <!-- <span id="logo-text" class="logo-font">KEEP TRACK</span> -->
           <img src="${logoPng}" alt="Keep Track" id="logo-text" class="logo-font">
           <!-- <span id="logo-text-version" class="logo-font">10</span> -->
+          <span id="logo-since">${t7e('loadingScreen.since2016' as TranslationKey)}</span>
           ${html`<span id="logo-edition">${t7e(`loadingScreen.edition.${__EDITION__}` as TranslationKey)}</span>`}
           </div>
-          <div style="height: 50px; min-height: 50px; max-height: 50px; margin-top: 1rem; display: flex; align-items: center;">
+          <div id="loader-text-row">
             <span id="loader-text" style="width: 100%;">${t7e('loadingScreen.downloadingScience' as TranslationKey)}</span>
-          </div>
-          <div id="adsense-placeholder"></div>
-          <div style="height:36px; min-height:36px; max-height:36px; position: relative;">
             <button
             id="start-app-btn"
             disabled style="display: none;"
@@ -69,11 +78,17 @@ export abstract class SplashScreen {
               ${t7e('loadingScreen.startButton')}
             </button>
           </div>
+          <div id="adsense-placeholder"></div>
         </div>
-        <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${SplashScreen.showHint()}</span></div>
+        <div id="loading-hint">${t7e('loadingScreen.hint' as TranslationKey)} <span id="loading-hint-text">${firstHint}</span></div>
         <div id="version-text">v${__VERSION__}-${__COMMIT_HASH__}</div>
         <div id="copyright-notice">
-        ${settingsManager.isMobileModeEnabled ? t7e('copyright.noticeMobile') : t7e('copyright.notice')}
+          ${legalLines(getCopyrightLines())}
+        </div>
+        <div id="loading-engines">
+          <div id="loading-engines-lab" role="img" aria-label="Kruczek Labs">${loadingScreenLogos.kruczekLabs}</div>
+          <div id="loading-engines-row">${loadingScreenLogos.ootk}${loadingScreenLogos.rftk}${loadingScreenLogos.klgs}</div>
+          <div id="loading-engines-legal">${legalLines([...getCopyrightLines(), t7e('loadingScreen.engineLicense' as TranslationKey)])}</div>
         </div>
       </div>`;
 
@@ -95,6 +110,12 @@ export abstract class SplashScreen {
       if (hintText && !hintText.textContent?.trim()) {
         hintText.textContent = SplashScreen.showHint();
       }
+
+      // The next visit can start with one of these. A rebound key changes its tip, so store them again then.
+      const saveTips = () => LoadingTipsCache.save(tipsFingerprint, SplashScreen.collectShortcutTips_());
+
+      saveTips();
+      ShortcutOverrides.onChange(saveTips);
     });
   }
 
@@ -104,14 +125,21 @@ export abstract class SplashScreen {
    * the app does not actually bind.
    */
   static showHint(): string {
-    const hints = SplashScreen.collectHints();
+    return SplashScreen.pickHint_(SplashScreen.collectHints());
+  }
 
+  private static pickHint_(hints: string[]): string {
     return hints[Math.floor(Math.random() * hints.length)] ?? '';
   }
 
   static collectHints(): string[] {
     const staticTips = Object.values(t7e('splashScreens' as TranslationKey, { returnObjects: true }) as unknown as Record<string, string>);
-    const shortcutTips = KeyboardShortcutRegistry.getAllForDisplay()
+
+    return [...new Set([...staticTips, ...SplashScreen.collectShortcutTips_()])];
+  }
+
+  private static collectShortcutTips_(): string[] {
+    const tips = KeyboardShortcutRegistry.getAllForDisplay()
       .filter((entry) => entry.shortcut.description)
       .map((entry) =>
         t7e('loadingScreen.shortcutTip' as TranslationKey, {
@@ -121,7 +149,7 @@ export abstract class SplashScreen {
       );
 
     // The four arrow keys share one description; show that tip once.
-    return [...new Set([...staticTips, ...shortcutTips])];
+    return [...new Set(tips)];
   }
 
   static hideSplashScreen() {
@@ -159,6 +187,8 @@ export abstract class SplashScreen {
 
     hideEl('logo-text');
     hideEl('logo-edition');
+    hideEl('logo-since');
+    hideEl('loading-engines');
     hideEl('loading-hint');
     hideEl('logo-text-version');
     hideEl('copyright-notice');

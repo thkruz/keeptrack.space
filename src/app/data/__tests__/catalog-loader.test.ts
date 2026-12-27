@@ -1,4 +1,5 @@
-import { AsciiTleSat, CatalogLoader } from '@app/app/data/catalog-loader';
+import { AsciiTleSat, CatalogLoader, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
+import { SatCruncherThreadManager } from '@app/app/threads/sat-cruncher-thread-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -31,6 +32,31 @@ describe('Catalog Loader', () => {
     vi.restoreAllMocks();
     EventBus.getInstance().unregisterAllEvents();
     settingsManager.isStarlinkOnly = false;
+  });
+
+  it('yields to other startup tasks without exposing partially built indexes', async () => {
+    const catalog = ServiceLocator.getCatalogManager();
+    const original = catalog.sccIndex;
+    const rows = JSON.parse(readFileSync('./test/environment/TLE2.json', 'utf8'));
+    const batch = Array.from({ length: 1025 }, (_, i) => ({ ...rows[i % rows.length] }));
+    const postTask = vi.fn(async (resume: () => void) => {
+      expect(catalog.sccIndex).toBe(original);
+      expect(catalog.objectCache).toBeUndefined();
+      resume();
+    });
+    let now = 0;
+
+    vi.stubGlobal('scheduler', { postTask });
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 20));
+    catalog.objectCache = undefined as never;
+    try {
+      await CatalogLoader.parse({ keepTrackTle: batch });
+      expect(postTask).toHaveBeenCalledTimes(8);
+      expect(catalog.sccIndex).not.toBe(original);
+      expect(catalog.objectCache.slice(0, 6).map((obj) => obj.name)).toEqual(rows.map((row: { name: string }) => row.name));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('should load the catalog', async () => {
@@ -113,12 +139,69 @@ describe('Catalog Loader', () => {
 
     const filterSpy = vi.spyOn(CatalogLoader, 'filterTLEDatabase').mockImplementation(() => {
       callOrder.push('filterTLEDatabase');
+
+      return Promise.resolve();
     });
 
     await CatalogLoader.parse({ keepTrackTle: [] });
 
     expect(filterSpy).toHaveBeenCalled();
     expect(callOrder).toEqual(['listener', 'filterTLEDatabase']);
+  });
+
+  it.each([true, false])('publishes both catalogs and the final partial batch after yielding (mobile=%s)', async (isMobile) => {
+    const manager = ServiceLocator.getCatalogManager();
+    const originalIndex = manager.sccIndex;
+    const original = manager.satCruncherThread;
+    const mobile = settingsManager.isMobileModeEnabled;
+    const disabled = settingsManager.isDisablePropagationWorkers;
+    const thread = new SatCruncherThreadManager([]);
+    const prepareTles = vi.spyOn(thread, 'prepareTles');
+    const sendCatalogData = vi.spyOn(thread, 'sendCatalogData');
+    const yieldToBrowser = vi.fn(() => {
+      expect(manager.sccIndex).toBe(originalIndex);
+      expect(sendCatalogData).not.toHaveBeenCalled();
+
+      return Promise.resolve();
+    });
+    const rows = Array.from({ length: 1025 }, (_, i) => ({
+      name: `Object ${i}`,
+      tle1: `1 ${70000 + i}U 58002B   23102.57063344  .00000078  00000+0  84911-4 0  9991`,
+      tle2: `2 ${70000 + i}  34.2581 297.5582 1847009 304.1004  39.7575 10.85078443317039`,
+    })) as KeepTrackTLEFile[];
+    const secondary = {
+      TLE1: '1      V 12104    25007.20347222 +.00000000 +00000+0 +00000-0 0 49990',
+      TLE2: '2       064.8350 009.7330 1627170 165.9900 359.1946 12.12185514 00010',
+    };
+    let clock = 0;
+
+    try {
+      settingsManager.isMobileModeEnabled = isMobile;
+      settingsManager.isDisablePropagationWorkers = false;
+      manager.satCruncherThread = thread;
+      vi.stubGlobal('scheduler', { yield: yieldToBrowser });
+      vi.spyOn(performance, 'now').mockImplementation(() => {
+        clock += 60;
+
+        return clock;
+      });
+      await CatalogLoader.parse({ keepTrackTle: rows, vimpelCatalog: Promise.resolve([secondary]) });
+      expect(yieldToBrowser).toHaveBeenCalled();
+      expect(prepareTles).toHaveBeenCalledTimes(2);
+      expect(sendCatalogData).toHaveBeenCalledTimes(1);
+      const sent = JSON.parse(sendCatalogData.mock.calls[0][0]);
+
+      expect(sent[1024].tle2).toBe(rows[1024].tle2);
+      expect(sent[1025].tle1).toMatch(/^1 00000V/u);
+      expect(manager.objectCache[1025].name).toBe('JSC Vimpel 12104');
+      expect(manager.sccIndex['71024']).toBe(1024);
+      expect(sent.length).toBe(manager.numObjects);
+    } finally {
+      manager.satCruncherThread = original;
+      settingsManager.isMobileModeEnabled = mobile;
+      settingsManager.isDisablePropagationWorkers = disabled;
+      vi.unstubAllGlobals();
+    }
   });
 
   // parseTceContent is the public entry for raw-TLE-only file imports (drag &

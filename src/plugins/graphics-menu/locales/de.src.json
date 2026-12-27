@@ -17,6 +17,7 @@
         "nightAsDay": "Nacht als Tag zeichnen",
         "graticule": "Gradnetz zeichnen",
         "politicalMap": "Staatsgrenzen zeichnen",
+        "satelliteShadows": "Satellitenschatten",
         "dimOrbitInEclipse": "Orbitlinie im Erdschatten abdunkeln",
         "orbitEclipseAlpha": "Stärke der Abdunklung im Erdschatten",
         "orbitFadeFactor": "Ausblenden der Orbitlinie"
@@ -28,11 +29,13 @@
         "nightAsDay": "Beleuchtet die Nachtseite der Erde, als wäre es Tag",
         "graticule": "Zeichnet Breiten- und Längengrade auf die Erde",
         "politicalMap": "Zeichnet Ländergrenzen auf die Erde",
+        "satelliteShadows": "3D-Satelliten werfen Schatten auf sich selbst, und ihre Ecken und Spalten werden dunkler. Smartphones verwenden immer Niedrig.",
         "dimOrbitInEclipse": "Dunkelt den Teil der Orbitlinie ab, in dem sich der Satellit im Erdschatten befindet",
         "orbitEclipseAlpha": "Deckkraft der Orbitlinie im Erdschatten: 0,05 blendet sie fast aus, 1 bedeutet keine Abdunklung",
         "orbitFadeFactor": "Wie weit die Orbitlinie hell bleibt, bevor sie ausblendet: niedrigere Werte blenden früher aus"
       },
       "options": {
+        "off": "Aus",
         "low": "Niedrig",
         "medium": "Mittel",
         "high": "Hoch",

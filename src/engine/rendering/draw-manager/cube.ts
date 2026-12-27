@@ -7,6 +7,8 @@ import { BaseObject, Kilometers, KilometersPerSecond, TemeVec3 } from '@ootk/src
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { GlUtils } from '../gl-utils';
+import type { SurfaceShape } from '../three/surface-types';
+import { getSurfaceLayer } from '../three/surfaces';
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -57,6 +59,7 @@ export class Box {
   private isLoaded_ = false;
   private hasValidPose_ = false;
   private mvMatrix_: mat4;
+  private shape_: SurfaceShape | null = null;
   private program_: WebGLProgram;
 
   get hasValidPose(): boolean {
@@ -93,6 +96,18 @@ export class Box {
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null) {
     if (!this.isLoaded_ || !this.hasValidPose_) {
+      return;
+    }
+
+    const surfaces = getSurfaceLayer();
+
+    if (surfaces) {
+      const [r, g, b, a] = this.color_;
+
+      this.shape_ ??= GlUtils.toSurfaceShape(GlUtils.cube());
+      // The shader below multiplies the color by alpha before it is blended.
+      surfaces.surface(this.shape_, { color: [r * a, g * a, b * a, a], matrix: this.mvMatrix_, shift: Scene.getInstance().worldShift ?? [0, 0, 0], isOnTop: true });
+
       return;
     }
 
@@ -133,9 +148,11 @@ export class Box {
     this.gl_ = gl;
     this.textureMap_.src = `${settingsManager.installDirectory}textures/moon-1024.jpg`;
 
-    this.initProgram_();
-    this.initBuffers_();
-    this.initVao_();
+    if (!getSurfaceLayer()) {
+      this.initProgram_();
+      this.initBuffers_();
+      this.initVao_();
+    }
     this.isLoaded_ = true;
   }
 

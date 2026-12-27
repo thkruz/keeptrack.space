@@ -2,6 +2,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSwath,
+  followMoon,
   getEarthSurface,
   getMainGlContext,
   getSwathTargetId,
@@ -9,12 +10,15 @@ import {
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
+  isSecondaryPane,
   refreshSwath,
   reinitEarth,
   reinitSkybox,
   setCloudAltitudeFade,
   setEarthAtmosphere,
+  setEarthAuroraHook,
   setEarthCloudLayerHook,
+  setSceneryOnly,
   setSceneryTargetHook,
   setSwathParams,
   setSwathTarget,
@@ -23,6 +27,7 @@ import {
 const makeEarth = () => ({
   atmosphereHook: null as unknown,
   cloudLayerHook: null as unknown,
+  auroraHook: null as unknown,
   atmosphereMesh: null as unknown,
   shaders: { atmosphereVert: '', atmosphereFrag: '', surfaceVert: 'sv', surfaceFrag: 'sf' },
   surfaceMesh: { id: 'stock' } as unknown,
@@ -84,6 +89,7 @@ describe('first-party graphics commands', () => {
     expect(isEarthReady()).toBe(false);
     expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: null }, { rebuild: false })).toBe(false);
     expect(setEarthCloudLayerHook(null)).toBe(false);
+    expect(setEarthAuroraHook(null)).toBe(false);
     expect(setSceneryTargetHook(null)).toBe(false);
     expect(getEarthSurface()).toBeNull();
     expect(isSceneryTargetUsable()).toBe(true);
@@ -98,16 +104,39 @@ describe('first-party graphics commands', () => {
     }).not.toThrow();
   });
 
+  it('followMoon turns off the ten-minute steps and gives the place at a time', () => {
+    const moon = { minimumUpdateIntervalSeconds: 600, getTeme: vi.fn((time: Date) => ({ position: { x: time.getTime(), y: 2, z: 3 } })) };
+
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ moons: { Moon: moon } } as never);
+    expect(followMoon()?.(5)).toEqual([5, 2, 3]);
+    expect(moon.minimumUpdateIntervalSeconds).toBe(0);
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(null as never);
+    expect(followMoon()).toBeNull();
+  });
+
   it('cloud layer and scenery hooks go to the earth and the scene', () => {
     const cloud = { isActive: () => true, draw: vi.fn() };
 
     expect(setEarthCloudLayerHook(cloud as never)).toBe(true);
     expect(earth.cloudLayerHook).toBe(cloud);
+    const aurora = { isActive: () => true, draw: vi.fn() };
+
+    expect(setEarthAuroraHook(aurora as never)).toBe(true);
+    expect(earth.auroraHook).toBe(aurora);
+    expect(setEarthAuroraHook(null)).toBe(true);
+    expect(earth.auroraHook).toBeNull();
     const hdr = { enabled: true };
 
     expect(setSceneryTargetHook(hdr as never)).toBe(true);
     expect(scene.setSceneryTargetHook).toHaveBeenCalledWith(hdr);
     expect(isSceneryTargetUsable()).toBe(false);
+  });
+
+  it('setSceneryOnly hides and shows what lies over the scenery', () => {
+    expect(setSceneryOnly(true)).toBe(true);
+    expect(scene.isSceneryOnly).toBe(true);
+    setSceneryOnly(false);
+    expect(scene.isSceneryOnly).toBe(false);
   });
 
   it('setCloudAltitudeFade switches the fade of the earth', () => {
@@ -137,6 +166,17 @@ describe('first-party graphics commands', () => {
     expect(isMilkyWayTextureLoaded('high')).toBe(true);
     expect(isMilkyWayTextureLoaded('ultra')).toBe(false);
     expect(getMainGlContext()).toBe(gl);
+  });
+
+  it('isSecondaryPane follows the pane that is being drawn, and is false without split view', () => {
+    const manager = vi.spyOn(ServiceLocator, 'getViewportManager');
+
+    manager.mockReturnValue({ isSecondaryRenderPass: () => true } as never);
+    expect(isSecondaryPane()).toBe(true);
+    manager.mockReturnValue({ isSecondaryRenderPass: () => false } as never);
+    expect(isSecondaryPane()).toBe(false);
+    manager.mockReturnValue(null as never);
+    expect(isSecondaryPane()).toBe(false);
   });
 
   it('swath commands drive the scene swath factory', () => {

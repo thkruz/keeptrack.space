@@ -115,6 +115,49 @@ describe('DotsManager gates x7', () => {
     });
   });
 
+  describe('dot sizes of the view', () => {
+    const drawWith = (camera: object, isCapturing = false) => {
+      const gl = makeGl();
+      const names_ = names();
+
+      dots.isReady = true;
+      settingsManager.cruncherReady = true;
+      dots.programs = { ...dots.programs, dots: { program: 'dotsProg', uniforms: names_, vao: 'vao', attribs: { a_position: { location: 0 } } } };
+      dots.settings_ = { ...dots.settings_, satShader: { minSize: 11, maxSize: 12, starMinSize: 13, minSizePlanetarium: 21, maxSizePlanetarium: 22 } };
+      vi.spyOn(dots, 'setStarRangeUniforms_').mockImplementation(() => undefined);
+      vi.spyOn(dots, 'setPlanetRangeUniforms_').mockImplementation(() => undefined);
+      vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ colorBuffer: {} } as never);
+      vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 1.5 } as never);
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl, isCapturing, shouldRenderPicking: false } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({
+        cameraType: CameraType.PLANETARIUM,
+        satShaderSizes: {},
+        dotSizesOverride: null,
+        getCamPos: () => [1, 2, 3],
+        ...camera,
+      } as never);
+      dots.draw(new Float32Array(16), null);
+
+      return Object.fromEntries(
+        ['u_minSize', 'u_maxSize', 'u_starMinSize', 'u_dotOpacity'].map((name) => [name, gl.uniform1f.mock.calls.find((c: unknown[]) => c[0] === `loc:${name}`)?.[1]])
+      );
+    };
+    const dotSizesOverride = { minSize: 3, maxSize: 9, starMinSize: 0, opacity: 0.4 };
+
+    it('uses the sizes and strength the camera mode asks for', () => {
+      expect(drawWith({ dotSizesOverride })).toEqual({ u_minSize: 3, u_maxSize: 9, u_starMinSize: 0, u_dotOpacity: 0.4 });
+    });
+
+    it('uses the settings at full strength when the mode asks for nothing', () => {
+      expect(drawWith({})).toEqual({ u_minSize: 21, u_maxSize: 22, u_starMinSize: 21, u_dotOpacity: 1 });
+      expect(drawWith({ cameraType: CameraType.DEFAULT })).toEqual({ u_minSize: 11, u_maxSize: 12, u_starMinSize: 13, u_dotOpacity: 1 });
+    });
+
+    it('draws the regular dots while a picture is captured', () => {
+      expect(drawWith({ dotSizesOverride }, true)).toEqual({ u_minSize: 21, u_maxSize: 22, u_starMinSize: 21, u_dotOpacity: 1 });
+    });
+  });
+
   describe('drawPickingToScreen_', () => {
     const matrix = new Float32Array(16);
 

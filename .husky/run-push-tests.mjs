@@ -28,8 +28,9 @@ function modifiedFiles() {
 
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/u;
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
-// Changes that can affect every test: fall back to vitest's full import-graph walk.
-const BROAD = /^(vitest\.config|package\.json|pnpm-lock|tsconfig|test\/|scripts\/test\/)/u;
+// Changes that can affect every test: fall back to vitest's full import-graph walk. test/e2e holds the browser
+// test helpers; only the unit tests next to them use those, so they are picked like any other change.
+const BROAD = /^(vitest\.config|package\.json|pnpm-lock|tsconfig|test\/(?!e2e\/)|scripts\/test\/)/u;
 
 /**
  * Vitest's --changed walks the import graph, but test/vitest-setup.ts imports the settings module, so
@@ -86,6 +87,8 @@ async function runPushTests() {
   const changed = gitPaths('diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--');
   if (process.env.PREPUSH_FULL || changed.some(f => BROAD.test(f))) {
     console.log(`pre-push: running every test reachable from the changes since ${base} (full import-graph walk)`);
+    // The whole suite loads the machine, so allow each test and hook the 30 s that CI does (vitest.config.ts).
+    process.env.KEEPTRACK_FULL_TEST_RUN = '1';
     return runVitest(['--changed', base, '--passWithNoTests']);
   }
   const paths = nearbyTests(changed).map(f => `./${f}`);

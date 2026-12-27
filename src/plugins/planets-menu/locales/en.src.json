@@ -71,7 +71,7 @@
         "centerOn": "Center camera on {body}"
       },
       "help": {
-        "overview": "The Planets menu turns KeepTrack into a solar system viewer: select any planet, dwarf planet, the Moon, or the Sun to center the camera on it. It is the quickest way to study cislunar and deep space geometry alongside the Earth orbiting catalog.",
+        "overview": "The Planets menu turns KeepTrack into a solar system viewer: select any planet, dwarf planet, the Moon, or the Sun to center the camera on it. It is the quickest way to study cislunar and deep space geometry alongside the Earth orbiting catalog. Clicking a planet in the scene opens a card about it and leaves the camera where it is; press <strong>Fly to</strong> on the card to go there.",
         "imgAlt": "The Planets List menu with planets, dwarf planets, and other bodies",
         "imgCaption": "Click any body to center the camera on it.",
         "howToUse": "<ol><li>Open the <strong>Planets</strong> menu from the drawer or press <strong>P</strong>.</li><li>Click a body, for example <strong>Mars</strong> or <strong>Moon</strong>. The camera recenters on it and zoom limits adjust to the new scale.</li><li>Press <strong>Home</strong> to return to Earth, or <strong>Shift</strong>+<strong>Home</strong> to recenter Earth in view.</li></ol>",

@@ -51,4 +51,8 @@ describe('computeEarthshine', () => {
 
     expect(two).toBeCloseTo(one * 2, 8);
   });
+
+  it('passes the gain on, for the reflected Earth', () => {
+    expect(computeEarthshine([EARTH_RADIUS_KM + 500, 0, 0], SUN, 0.01).gain).toBe(0.01);
+  });
 });

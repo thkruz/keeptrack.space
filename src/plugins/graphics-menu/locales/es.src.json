@@ -17,6 +17,7 @@
         "nightAsDay": "Dibujar la noche como día",
         "graticule": "Dibujar retícula",
         "politicalMap": "Dibujar fronteras políticas",
+        "satelliteShadows": "Sombras de los satélites",
         "dimOrbitInEclipse": "Atenuar la órbita en eclipse",
         "orbitEclipseAlpha": "Intensidad de atenuación en eclipse",
         "orbitFadeFactor": "Desvanecimiento de la órbita"
@@ -28,11 +29,13 @@
         "nightAsDay": "Ilumina el lado nocturno de la Tierra como si fuera de día",
         "graticule": "Dibuja las líneas de latitud y longitud sobre la Tierra",
         "politicalMap": "Dibuja las fronteras de los países sobre la Tierra",
+        "satelliteShadows": "Los satélites en 3D proyectan sombras sobre sí mismos y sus esquinas y huecos se oscurecen. Los teléfonos siempre usan la calidad baja.",
         "dimOrbitInEclipse": "Atenúa la parte de la línea de órbita en la que el satélite está a la sombra de la Tierra",
         "orbitEclipseAlpha": "Opacidad de la línea de órbita en la sombra de la Tierra: 0,05 casi la oculta, 1 significa sin atenuación",
         "orbitFadeFactor": "Cuánto tramo de la línea de órbita se mantiene brillante antes de desvanecerse: los valores bajos se desvanecen antes"
       },
       "options": {
+        "off": "Apagado",
         "low": "Baja",
         "medium": "Media",
         "high": "Alta",

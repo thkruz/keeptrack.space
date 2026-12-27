@@ -1,8 +1,6 @@
-import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { t7e } from '@app/engine/locales/keys';
 import {
   AtmosphereSettings,
   EarthCloudTextureQuality,
@@ -139,12 +137,13 @@ export class MobileManager {
     if ((keeptrackRoot?.clientWidth ?? 601) < 600) {
       settingsManager.isShowPrimaryLogo = false;
       settingsManager.isShowSecondaryLogo = false;
-    } else if (!settingsManager.isMobileModeEnabled) {
-      ServiceLocator.getUiManager().toast(t7e('toasts.mobileFullVersionUnavailable'), ToastMsgType.normal);
     }
   }
 
   private static applyMobileOverrides_() {
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const constrained = memory !== undefined && memory <= 2;
+
     Object.assign(settingsManager, {
       isEnableJscCatalog: true,
       noMeshManager: false,
@@ -159,6 +158,10 @@ export class MobileManager {
       isDisableGodrays: true,
       godraysSamples: -1,
       isDisableMoon: false,
+      // Earth, its shells and picking all share these subdivisions. Keep the
+      // canvas at its configured resolution and respect smaller custom meshes.
+      earthNumLatSegs: Math.min(settingsManager.earthNumLatSegs, constrained ? 80 : 96),
+      earthNumLonSegs: Math.min(settingsManager.earthNumLonSegs, constrained ? 48 : 64),
       earthDayTextureQuality: EarthDayTextureQuality.HIGH,
       earthNightTextureQuality: EarthNightTextureQuality.HIGH,
       isDrawNightAsDay: false,
@@ -197,13 +200,30 @@ export class MobileManager {
       hideEl('actions-section');
     });
 
-    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => MobileZoomButtons.init());
+    EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
+      MobileZoomButtons.init();
+      // Chrome can shrink and pan the visual viewport for the keyboard without resizing the layout viewport.
+      MobileManager.syncViewport_();
+      window.visualViewport?.addEventListener('resize', MobileManager.syncViewport_);
+      window.visualViewport?.addEventListener('scroll', MobileManager.syncViewport_);
+    });
 
     settingsManager.maxAnalystSats = 1;
     settingsManager.maxFieldOfViewMarkers = 1;
     settingsManager.maxMissiles = 1;
     settingsManager.minDistanceFromSatellite = <Kilometers>25;
     settingsManager.isLoadLastSensor = false;
+  }
+
+  private static syncViewport_(): void {
+    const viewport = window.visualViewport;
+
+    if (viewport) {
+      // A landscape keyboard can leave just 170px for the header and the active panel.
+      document.body.classList.toggle('kt-short-viewport', viewport.height < 240);
+      document.body.style.setProperty('--mobile-visible-top', `${viewport.offsetTop}px`);
+      document.body.style.setProperty('--mobile-visible-bottom', `${viewport.offsetTop + viewport.height}px`);
+    }
   }
 
   private static applyDesktopSettings_() {

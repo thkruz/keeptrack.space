@@ -200,9 +200,7 @@ const RECIPES: CaptureRecipe[] = [
     steps: async (page) => {
       await openPluginMenu(page, 'conjunction-feed-icon');
       await page.locator('#Collisions-menu').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.evaluate('document.getElementById(\'Collisions-fetch-btn\')?.click()');
-      // Wait for SOCRATES rows to render
-      await page.locator('#Collisions-table .Collisions-object').first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator('#kt-near-results .kt-near-pass').first().waitFor({ state: 'visible', timeout: 30_000 });
       await page.waitForTimeout(500);
     },
     shots: [{ name: 'collisions-menu', selector: '#Collisions-menu' }],

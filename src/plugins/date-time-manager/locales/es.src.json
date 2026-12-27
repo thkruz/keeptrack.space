@@ -43,6 +43,7 @@
         "now": "Ahora",
         "done": "Hecho",
         "pause": "Pausa",
+        "resume": "Reanudar",
         "propagation": "Propagación",
         "month": "Mes",
         "year": "Año",
@@ -54,6 +55,7 @@
       },
       "clock": {
         "live": "EN VIVO",
+        "oldData": "DATOS ANTIGUOS",
         "paused": "PAUSADO",
         "simulated": "SIMULADO"
       }

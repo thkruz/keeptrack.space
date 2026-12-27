@@ -189,6 +189,7 @@ export const STORAGE_KEY_SCOPES: Record<StorageKey, StorageScope> = {
   [StorageKey.SETTINGS_SAT_LABEL_MODE]: StorageScope.Device,
   [StorageKey.ONBOARDING_STATE]: StorageScope.Device,
   [StorageKey.PLUGIN_ENABLE_OVERRIDES]: StorageScope.Device,
+  [StorageKey.LOADING_TIPS]: StorageScope.Device,
   [StorageKey.FPS_VIEW_HINT_SEEN]: StorageScope.Device,
   [StorageKey.PLUGIN_STORAGE]: StorageScope.Device,
 

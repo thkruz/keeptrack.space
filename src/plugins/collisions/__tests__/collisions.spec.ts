@@ -3,7 +3,7 @@ import { openDrawerItem } from '@test/e2e/drawer';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('Collisions Plugin', () => {
-  test('open side menu, verify table and toolbar, then close', async ({ page }) => {
+  test('open side menu, verify daily results and toolbar, then close', async ({ page }) => {
     await waitForAppReady(page, {
       plugins: { Collisions: { enabled: true } },
       settings: { isMobileModeEnabled: true },
@@ -25,18 +25,15 @@ test.describe('Collisions Plugin', () => {
     await expect(sideMenu).toBeVisible({ timeout: 5_000 });
     await expect(bottomIcon).toHaveClass(/bmenu-item-selected/u);
 
-    // Verify the toolbar buttons exist
-    const fetchBtn = page.locator('#Collisions-fetch-btn');
-    const refreshBtn = page.locator('#Collisions-refresh-btn');
-
-    await expect(fetchBtn).toBeAttached();
-    await expect(refreshBtn).toBeAttached();
-
-    // Verify the collision results container exists. The OSS build renders a
-    // #Collisions-table; the Pro build replaces it with a #Collisions-results card list.
-    const results = page.locator('#Collisions-table, #Collisions-results');
-
-    await expect(results).toBeAttached();
+    // The daily results replace the older controls, not the menu's own title bar.
+    await expect(sideMenu.locator('.side-menu-title-bar')).toBeVisible();
+    await expect(page.locator('#Collisions-menu-close-btn')).toBeVisible();
+    await expect(page.locator('#kt-near-refresh')).toBeVisible();
+    await expect(page.locator('#kt-near-open')).toBeVisible();
+    await expect(page.locator('#kt-near-results')).toBeAttached();
+    // The mocked daily screen parsed: its two fast passes list on the default tab.
+    await expect(page.locator('#kt-near-results .kt-near-pass')).toHaveCount(2);
+    await expect(page.locator('#Collisions-fetch-btn')).not.toBeVisible();
 
     // Close via DOM click (toast notifications may intercept Playwright clicks)
     await page.evaluate(() => {

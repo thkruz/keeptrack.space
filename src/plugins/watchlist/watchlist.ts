@@ -1023,7 +1023,7 @@ export class WatchlistPlugin extends KeepTrackPlugin implements ISettingsContrib
       .filter(Boolean)
       .join(',');
 
-    // Highlights the list as a held group (results marked open, colours recomputed) without opening the list.
+    // Highlights the list as a held group (colors recomputed) without opening the results list.
     highlightSearchGroup(searchString);
   }
 

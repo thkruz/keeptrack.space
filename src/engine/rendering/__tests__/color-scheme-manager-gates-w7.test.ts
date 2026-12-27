@@ -1,6 +1,8 @@
 import { Pickable } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { setDockedVehicles } from '@app/engine/data/docked-vehicles';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Planet } from '@app/engine/objects/planet';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import * as waitForCruncherModule from '@app/engine/utils/waitForCruncher';
@@ -140,6 +142,37 @@ describe('ColorSchemeManager gates W7', () => {
     });
   });
 
+  it('skips identical worker results but uploads color and picking changes', () => {
+    const colorData = new Float32Array(8);
+    const pickableData = new Int8Array(2);
+    const upload = vi.spyOn(csmAny, 'sendColorBufferToGpu').mockImplementation(() => undefined);
+
+    vi.spyOn(csmAny, 'setSelectedAndHoverBuffer_').mockImplementation(() => undefined);
+    csmAny.colorBufferOneTime = true;
+    csmAny.pickableBufferOneTime = true;
+    csm.colorData = colorData.slice();
+    csm.pickableData = pickableData.slice();
+    csmAny.isColorBufferDirty_ = false;
+    csmAny.colorCruncher_ = { consumeColorData: () => ({ colorData, pickableData }) };
+    EventBus.getInstance().emit(EventBusEvent.onColorBufferReady);
+    expect(upload).not.toHaveBeenCalled();
+    colorData[7] = 1;
+    EventBus.getInstance().emit(EventBusEvent.onColorBufferReady);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledWith(1, 2);
+    expect(csm.colorData[7]).toBe(1);
+    csmAny.isColorBufferDirty_ = false;
+    pickableData[1] = 1;
+    EventBus.getInstance().emit(EventBusEvent.onColorBufferReady);
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(csm.pickableData[1]).toBe(1);
+    // Even identical worker data must restore direct GPU edits from hover and selection.
+    ServiceLocator.getDotsManager().edits.onColorChanged(0, [1, 0, 0, 1]);
+    EventBus.getInstance().emit(EventBusEvent.onColorBufferReady);
+    expect(upload).toHaveBeenLastCalledWith(0, 2);
+    expect(csmAny.isColorBufferDirty_).toBe(true);
+  });
+
   describe('hideDockedDots_', () => {
     it('blanks docked ids that fit in the buffer and leaves the rest', () => {
       csm.colorData = new Float32Array(8).fill(1);
@@ -151,7 +184,7 @@ describe('ColorSchemeManager gates W7', () => {
         ])
       );
 
-      csmAny.hideDockedDots_();
+      csmAny.hideDockedDots_(csm.colorData, csm.pickableData);
 
       expect(Array.from(csm.colorData)).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
       expect(csm.pickableData[1]).toBe(Pickable.No);
@@ -325,6 +358,38 @@ describe('ColorSchemeManager gates W7', () => {
       expect(csm.pickableBufferOneTime).toBe(true);
       expect(csm.pickableUploadGeneration).toBe(gen + 1);
       expect(csmAny.isColorBufferDirty_).toBe(false);
+    });
+
+    it('uploads only the recolored dots with byte offsets for both buffers', () => {
+      csm.colorData = Float32Array.from({ length: 40 }, (_, i) => i);
+      csm.pickableData = Int8Array.from({ length: 10 }, (_, i) => i);
+      csmAny.sendColorBufferToGpu();
+      const generation = csm.pickableUploadGeneration;
+
+      csmAny.sendColorBufferToGpu(3, 6);
+
+      expect(gl.bufferSubData.mock.calls).toEqual([
+        [gl.ARRAY_BUFFER, 48, csm.colorData.subarray(12, 24)],
+        [gl.ARRAY_BUFFER, 3, csm.pickableData.subarray(3, 6)],
+      ]);
+      expect(csm.pickableUploadGeneration).toBe(generation + 1);
+    });
+
+    it('preserves changes outside the recolor window and refreshes both buffers after context loss', () => {
+      csm.colorData = new Float32Array(40);
+      csm.pickableData = new Int8Array(10);
+      csmAny.sendColorBufferToGpu();
+      const renderer = { isContextLost: true };
+
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
+      csmAny.sendColorBufferToGpu(3, 6);
+      expect(gl.bufferSubData).not.toHaveBeenCalled();
+      renderer.isContextLost = false;
+      csmAny.sendColorBufferToGpu(6, 9);
+      expect(gl.bufferSubData.mock.calls).toEqual([
+        [gl.ARRAY_BUFFER, 0, csm.colorData],
+        [gl.ARRAY_BUFFER, 0, csm.pickableData],
+      ]);
     });
 
     it('uses bufferSubData once the buffers exist and the data is dirty', () => {

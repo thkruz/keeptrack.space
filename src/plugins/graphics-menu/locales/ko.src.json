@@ -17,6 +17,7 @@
         "nightAsDay": "밤을 낮처럼 표시",
         "graticule": "경위선 표시",
         "politicalMap": "국경 표시",
+        "satelliteShadows": "위성 그림자",
         "dimOrbitInEclipse": "식 구간 궤도선 어둡게",
         "orbitEclipseAlpha": "식 구간 흐림 강도",
         "orbitFadeFactor": "궤도선 페이드"
@@ -28,11 +29,13 @@
         "nightAsDay": "지구의 밤 쪽을 낮처럼 밝게 표시합니다",
         "graticule": "지구에 위도선과 경도선을 표시합니다",
         "politicalMap": "지구에 국경선을 표시합니다",
+        "satelliteShadows": "3D 위성이 자기 자신에게 그림자를 드리우고 모서리와 틈이 어두워집니다. 휴대전화에서는 항상 낮음을 사용합니다.",
         "dimOrbitInEclipse": "위성이 지구 그림자 안에 있는 궤도선 구간을 어둡게 표시합니다",
         "orbitEclipseAlpha": "지구 그림자 속 궤도선의 불투명도: 0.05면 거의 보이지 않고, 1이면 흐림 없음",
         "orbitFadeFactor": "궤도선이 흐려지기 전까지 밝게 유지되는 길이: 값이 낮을수록 더 빨리 흐려집니다"
       },
       "options": {
+        "off": "끄기",
         "low": "낮음",
         "medium": "중간",
         "high": "높음",

@@ -22,6 +22,18 @@ const makeGl = () =>
 
 type Params = ConstructorParameters<typeof SphereGeometry>[1];
 
+it.each([80, 256])('uploads the retained topology directly for %i segments and defers the sortable copy', (segments) => {
+  const gl = makeGl();
+  const geometry = new SphereGeometry(gl, { radius: 1, widthSegments: segments, heightSegments: segments });
+  const internal = geometry as unknown as { indices_: Uint16Array | Uint32Array; sortedIndices?: number[] };
+
+  expect(vi.mocked(gl.bufferData).mock.calls.at(-1)?.[1]).toBe(internal.indices_);
+  expect(geometry.indexType).toBe(segments === 256 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT);
+  expect(internal.sortedIndices).toBeUndefined();
+  expect(geometry.getSortedIndices()).toHaveLength(segments * segments * 6);
+  expect(geometry.getSortedIndices()).toBe(internal.sortedIndices);
+});
+
 const capture = (params: Params) => {
   const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
   const geometry = new SphereGeometry(makeGl(), params);
@@ -161,5 +173,23 @@ describe('SphereGeometry ellipsoid mode (WGS84)', () => {
 
     expect(noTex.combined.length).toBe(5 * 3 * 6);
     expect(noTex.combined[2 * 5 * 6 + 2]).toBeCloseTo(WGS84_B_KM, 9);
+  });
+});
+
+describe('SphereGeometry with a planetocentric map', () => {
+  it('takes the map row from the angle at the center of the body', () => {
+    const ceres = { a: 482.1, b: 445.9 } as typeof WGS84;
+    const params = { radius: ceres.a, widthSegments: W, heightSegments: H, ellipsoid: ceres } as Params;
+    const geodetic = capture(params).combined;
+    const { combined } = capture({ ...params, isMapPlanetocentric: true });
+
+    for (let row = 0; row <= H; row++) {
+      const [x, y, z] = vertexOf(combined, row, 1);
+
+      expect(vertexOf(combined, row, 1).slice(0, 3)).toEqual(vertexOf(geodetic, row, 1).slice(0, 3));
+      expect(vertexOf(combined, row, 1)[7]).toBeCloseTo(0.5 - Math.atan2(z, Math.hypot(x, y)) / Math.PI, 6);
+    }
+    // At 30 degrees the two differ by 3.8 degrees of latitude.
+    expect(Math.abs(vertexOf(combined, 4, 1)[7] - vertexOf(geodetic, 4, 1)[7]) * 180).toBeCloseTo(3.7, 0);
   });
 });

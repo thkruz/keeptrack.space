@@ -1,5 +1,5 @@
 // Plugin API boundary count (Pro #671): first-party plugins should import only @keeptrack/plugin-api, ootk and
-// their own folder. Counts every other import in src/plugins and src/plugins-pro, minus the reviewed exceptions in
+// their own folder (Pro also @klgs/passes). Counts every other import in src/plugins and src/plugins-pro, minus the reviewed exceptions in
 // biome-plugins/first-party-plugin-api-exceptions.json. The Biome rule first-party-plugin-api-imports.grit warns
 // on the same imports at lint time (but cannot resolve relative escapes or the exceptions).
 // Exits 1 on any non-exempt violation (release gate, Pro #671 Q8) and on an exception entry without a reason.
@@ -25,6 +25,8 @@ import ts from 'typescript-api';
 const ROOTS = ['src/plugins', 'src/plugins-pro'];
 const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
 const FACADE = /^@keeptrack\/plugin-api(?:\/[\w./-]+)?$/u;
+/** KLGS ground segment logic. Pro only: OSS checkouts do not fetch vendor/klgs. */
+const KLGS = /^@klgs\/passes\/[\w-]+$/u;
 const IMPORT_RE = /(?<![\w$.'"-])(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
 /** Manager implementations plugins reach only through the read-only views and commands of the facade. */
 const MANAGER_MODULES = ['src/settings/settings', 'src/engine/camera/camera', 'src/engine/core/time-manager', 'src/engine/rendering/viewport-manager', 'src/engine/rendering/viewport'];
@@ -384,7 +386,7 @@ export function classify(file, spec, ex) {
   if (spec === '@keeptrack/plugin-api/testing' && !ex.paths.some((p) => p.re.test(file))) {
     return { status: 'violation', reason: 'testing-kit-outside-tests' };
   }
-  if (FACADE.test(spec) || spec === 'ootk') {
+  if (FACADE.test(spec) || spec === 'ootk' || (file.startsWith('src/plugins-pro/') && KLGS.test(spec))) {
     return { status: 'ok', reason: 'facade' };
   }
   const pathExempt = ex.paths.find((p) => p.re.test(file));

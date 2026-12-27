@@ -13,7 +13,8 @@ import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-man
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
 import { SatLabelMode } from '@app/settings/ui-settings';
 import { defaultSat } from '@test/environment/apiMocks';
-import { disableConsoleErrors, enableConsoleErrors, setupDefaultHtml, setupStandardEnvironment } from '@test/environment/standard-env';
+import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
+import { disableConsoleErrors, enableConsoleErrors, setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
@@ -46,7 +47,7 @@ describe('WatchlistPlugin_form', () => {
   let watchlistPlugin: WatchlistPlugin;
 
   beforeEach(() => {
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     watchlistPlugin = new WatchlistPlugin();
     websiteInit(watchlistPlugin);
   });
@@ -128,7 +129,7 @@ describe('WatchlistPlugin_addInputForm_sccNumForms', () => {
 
   beforeEach(() => {
     PluginRegistry.unregisterAllPlugins();
-    setupDefaultHtml();
+    setupFreshPluginHtml();
     watchlistPlugin = new WatchlistPlugin();
     websiteInit(watchlistPlugin);
     // Return -1 so the handler short-circuits to the "not found" toast without

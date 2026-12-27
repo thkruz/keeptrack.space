@@ -55,6 +55,7 @@ import { BaseObject, Degrees } from 'ootk';
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.SatelliteFov.${key}` as Parameters<typeof t7e>[0]);
 
+import { isValidColorComponent, isValidFovHalfAngle } from './fov-limits';
 import './satellite-fov.css';
 import { getCatalog } from '@keeptrack/plugin-api';
 
@@ -554,7 +555,7 @@ export class SatelliteFov extends KeepTrackPlugin {
 
     const fovAngle = parseFloat((getEl('sat-fov-s2s-fov-angle') as HTMLInputElement).value);
 
-    if (isNaN(fovAngle) || fovAngle <= 0 || fovAngle > 180) {
+    if (!isValidFovHalfAngle(fovAngle)) {
       toast(l('errorMsgs.fovRange'), ToastMsgType.critical);
 
       return;
@@ -580,58 +581,59 @@ export class SatelliteFov extends KeepTrackPlugin {
   }
 
   private handleFormChange_() {
-    const coneSettings = {
-      fieldOfView: parseFloat((getEl('sat-fov-fov-angle') as HTMLInputElement).value) as Degrees,
-      color: [
-        parseFloat((getEl('sat-fov-red') as HTMLInputElement).value),
-        parseFloat((getEl('sat-fov-green') as HTMLInputElement).value),
-        parseFloat((getEl('sat-fov-blue') as HTMLInputElement).value),
-        parseFloat((getEl('sat-fov-opacity') as HTMLInputElement).value),
-      ] as [number, number, number, number],
-    };
-
     const currentSat = FocusTarget.getInstance().getPrimaryObject(GetSatType.DEFAULT);
-    if (currentSat && findFovMesh('cone', { sourceId: currentSat.id })) {
-      setFovCone(currentSat.id, coneSettings);
+
+    // Only an existing cone is edited by this form
+    if (!currentSat || !findFovMesh('cone', { sourceId: currentSat.id })) {
+      return;
     }
+
+    const { settings, invalid } = SatelliteFov.readConeForm_('sat-fov-');
+
+    if (invalid) {
+      keepTrackApi.getUiManager().toast(l(invalid.errKey), ToastMsgType.critical);
+
+      return;
+    }
+
+    setFovCone(currentSat.id, settings);
   }
 
-  /** Range checks for the default-cone form, in the order they are reported; a failing input is reset to its fallback. */
-  private static readonly DEFAULT_FORM_RULES_: readonly { inputId: string; errKey: string; fallback: string; min: number; max: number; minExclusive: boolean }[] = [
-    { inputId: 'sat-fov-default-fov-angle', errKey: 'errorMsgs.fovRange', fallback: '3', min: 0, max: 180, minExclusive: true },
-    { inputId: 'sat-fov-default-red', errKey: 'errorMsgs.redRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
-    { inputId: 'sat-fov-default-green', errKey: 'errorMsgs.greenRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
-    { inputId: 'sat-fov-default-blue', errKey: 'errorMsgs.blueRange', fallback: '0.5', min: 0, max: 1, minExclusive: false },
-    { inputId: 'sat-fov-default-opacity', errKey: 'errorMsgs.opacityRange', fallback: '0.15', min: 0, max: 1, minExclusive: false },
+  /** Range checks for the cone settings forms, in the order they are reported. `fallback` resets a default-form input. */
+  private static readonly CONE_FORM_RULES_: readonly { field: string; errKey: string; fallback: string; isValid: (value: number) => boolean }[] = [
+    { field: 'fov-angle', errKey: 'errorMsgs.fovRange', fallback: '3', isValid: isValidFovHalfAngle },
+    { field: 'red', errKey: 'errorMsgs.redRange', fallback: '0.5', isValid: isValidColorComponent },
+    { field: 'green', errKey: 'errorMsgs.greenRange', fallback: '0.5', isValid: isValidColorComponent },
+    { field: 'blue', errKey: 'errorMsgs.blueRange', fallback: '0.5', isValid: isValidColorComponent },
+    { field: 'opacity', errKey: 'errorMsgs.opacityRange', fallback: '0.15', isValid: isValidColorComponent },
   ];
 
-  private handleDefaultFormChange_() {
-    const toast = keepTrackApi.getUiManager().toast.bind(keepTrackApi.getUiManager());
-    const values: number[] = [];
-
-    for (const rule of SatelliteFov.DEFAULT_FORM_RULES_) {
-      values.push(parseFloat((getEl(rule.inputId) as HTMLInputElement).value));
-    }
-
-    for (let i = 0; i < SatelliteFov.DEFAULT_FORM_RULES_.length; i++) {
-      const rule = SatelliteFov.DEFAULT_FORM_RULES_[i];
-      const value = values[i];
-
-      if (isNaN(value) || (rule.minExclusive ? value <= rule.min : value < rule.min) || value > rule.max) {
-        toast(l(rule.errKey), ToastMsgType.critical);
-        (getEl(rule.inputId) as HTMLInputElement).value = rule.fallback;
-
-        return;
-      }
-    }
+  /** Reads the form whose input ids start with `prefix`; `invalid` is the first rule that failed. */
+  private static readConeForm_(prefix: string) {
+    const values = SatelliteFov.CONE_FORM_RULES_.map((rule) => parseFloat((getEl(`${prefix}${rule.field}`) as HTMLInputElement).value));
+    const invalid = SatelliteFov.CONE_FORM_RULES_.find((rule, i) => !rule.isValid(values[i]));
     const [fovAngle, red, green, blue, opacity] = values;
 
-    const coneSettings = {
-      fieldOfView: fovAngle as Degrees,
-      color: [red, green, blue, opacity] as [number, number, number, number],
+    return {
+      invalid,
+      settings: {
+        fieldOfView: fovAngle as Degrees,
+        color: [red, green, blue, opacity] as [number, number, number, number],
+      },
     };
+  }
 
-    setDefaultFovConeOptions(coneSettings);
+  private handleDefaultFormChange_() {
+    const { settings, invalid } = SatelliteFov.readConeForm_('sat-fov-default-');
+
+    if (invalid) {
+      keepTrackApi.getUiManager().toast(l(invalid.errKey), ToastMsgType.critical);
+      (getEl(`sat-fov-default-${invalid.field}`) as HTMLInputElement).value = invalid.fallback;
+
+      return;
+    }
+
+    setDefaultFovConeOptions(settings);
   }
 
   private updateListOfFovMeshes_() {

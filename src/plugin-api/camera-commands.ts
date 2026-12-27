@@ -108,8 +108,8 @@ export function snapCameraView(pitch: Radians, yaw: Radians, zoom: number): void
 }
 
 /**
- * Run `fn` and then put the orientation target back as it was (pitch and yaw targets, Earth-centred angles and
- * whether the camera was easing toward them). For actions such as selecting a sensor that would otherwise swing the
+ * Run `fn` and then put the orientation target back as it was (pitch and yaw targets, Earth-centred angles,
+ * whether the camera was easing toward them, and auto-rotate). For actions such as selecting a sensor that would otherwise swing the
  * view. Returns what `fn` returns; the orientation is restored even when `fn` throws.
  */
 export function holdCameraOrientation<T>(fn: () => T): T {
@@ -123,6 +123,7 @@ export function holdCameraOrientation<T>(fn: () => T): T {
   const earthCenteredPitch = state.earthCenteredPitch;
   const earthCenteredYaw = state.earthCenteredYaw;
   const isAutoPitchYawToTarget = state.isAutoPitchYawToTarget;
+  const isAutoRotate = state.isAutoRotate;
 
   try {
     return fn();
@@ -132,6 +133,7 @@ export function holdCameraOrientation<T>(fn: () => T): T {
     state.earthCenteredPitch = earthCenteredPitch;
     state.earthCenteredYaw = earthCenteredYaw;
     state.isAutoPitchYawToTarget = isAutoPitchYawToTarget;
+    state.isAutoRotate = isAutoRotate;
   }
 }
 

@@ -40,7 +40,7 @@
         "enterTargetNumber": "请输入目标编目号。",
         "targetNotFound": "在目录中未找到目标卫星。",
         "targetSameAsSource": "目标卫星不能与源卫星相同。",
-        "fovRange": "视场必须是0到180度之间的数字。",
+        "fovRange": "视场必须是0到90度之间的数字。",
         "redRange": "红色分量值必须是0到1之间的数字。",
         "greenRange": "绿色分量值必须是0到1之间的数字。",
         "blueRange": "蓝色分量值必须是0到1之间的数字。",

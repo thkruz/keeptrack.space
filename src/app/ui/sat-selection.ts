@@ -1,6 +1,7 @@
 import { satDetailService } from '@app/app/data/catalogs/sat-detail-service';
 import { OemSatellite } from '@app/app/objects/oem-satellite';
 import { focusDeepSpaceSatellite } from '@app/app/ui/deep-space-focus';
+import { describeSkyObject } from '@app/app/ui/sky-object-facts';
 import { SoundNames } from '@app/engine/audio/sounds';
 import type { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
@@ -55,7 +56,6 @@ const IGNORED_OBJECT_TYPES: ReadonlySet<SpaceObjectType> = new Set([
   SpaceObjectType.METEOROLOGICAL_ROCKET_LAUNCH_AGENCY_OR_MANUFACTURER,
   SpaceObjectType.INTERGOVERNMENTAL_ORGANIZATION,
   SpaceObjectType.LAUNCH_SITE,
-  SpaceObjectType.STAR,
 ]);
 
 export interface SelectOptions {
@@ -328,22 +328,31 @@ export class SatSelection {
       return false;
     }
 
-    /*
-     * Planet dots: deep-space satellites (Voyager 1, etc.) are not known to the
-     * planets menu, so route them to the shared focus helper; celestial bodies
-     * go to the planets menu through planetSelected.
-     */
-    if (obj instanceof Planet) {
-      if (ServiceLocator.getScene()?.deepSpaceSatellites?.[obj.name]) {
-        focusDeepSpaceSatellite(obj.name);
-      } else {
-        EventBus.getInstance().emit(EventBusEvent.planetSelected, obj.name as SolarBody);
-      }
+    // A click on a planet, a far spacecraft or a star only says what it is: the camera stays where the user put it.
+    if (SatSelection.isSkyObject(obj)) {
+      EventBus.getInstance().emit(EventBusEvent.skyObjectClicked, describeSkyObject(obj));
 
       return false;
     }
 
     return this.selectByType_(obj);
+  }
+
+  /** Planets, moons, far spacecraft (all drawn as Planet dots) and stars. */
+  static isSkyObject(obj: BaseObject): boolean {
+    return obj instanceof Planet || PLANET_OBJECT_TYPES.has(obj.type) || obj.type === SpaceObjectType.STAR;
+  }
+
+  /**
+   * Moves the camera to a planet, moon or far spacecraft. Only for a deliberate choice (search, a link), never for a
+   * click on the dot. Far spacecraft (Voyager 1, etc.) are not known to the planets menu, so they have their own helper.
+   */
+  static flyToBody(name: string): void {
+    if (ServiceLocator.getScene()?.deepSpaceSatellites?.[name]) {
+      focusDeepSpaceSatellite(name);
+    } else {
+      EventBus.getInstance().emit(EventBusEvent.planetSelected, name as SolarBody);
+    }
   }
 
   /** First thing we need to do is determine what type of SpaceObjectType we have. Returns true to continue selecting. */
@@ -368,12 +377,7 @@ export class SatSelection {
 
       return true;
     }
-    if (PLANET_OBJECT_TYPES.has(obj.type)) {
-      EventBus.getInstance().emit(EventBusEvent.planetSelected, obj.name as SolarBody);
-
-      return false;
-    }
-    // Agencies/operators (no longer drawn or selectable), launch sites (handled elsewhere) and stars do nothing.
+    // Agencies/operators (no longer drawn or selectable) and launch sites (handled elsewhere) do nothing.
     if (!IGNORED_OBJECT_TYPES.has(obj.type)) {
       errorManagerInstance.log(`SelectSatManager.selectSat: Unknown SpaceObjectType: ${obj.type}`);
     }
@@ -805,6 +809,7 @@ export class SatSelection {
       colorData[id * 4 + c] = newColor[c]; // R, G, B, A
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, id * 4 * 4, new Float32Array(newColor as number[]));
+    ServiceLocator.getDotsManager().edits.onColorChanged(id, newColor);
   }
 
   private static restoreDotStatus_(gl: WebGL2RenderingContext, id: number) {
@@ -822,6 +827,7 @@ export class SatSelection {
     dotsManagerInstance.sizeData[id] = restoredStatus;
     gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
     gl.bufferSubData(gl.ARRAY_BUFFER, id, new Int8Array([restoredStatus]));
+    dotsManagerInstance.edits.onStatusChanged();
   }
 
   private highlightSelectedDot_(gl: WebGL2RenderingContext, i: number) {
@@ -835,6 +841,7 @@ export class SatSelection {
     if (i >= 0 && i < colorSchemeManagerInstance.colorData.length / 4) {
       gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.color); // Ensure we are using the correct buffer
       gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * Float32Array.BYTES_PER_ELEMENT, new Float32Array(settingsManager.selectedColor));
+      dotsManagerInstance.edits.onColorChanged(i, settingsManager.selectedColor);
     } else {
       throw new RangeError(`bufferSubData: Index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
     }
@@ -842,6 +849,7 @@ export class SatSelection {
     dotsManagerInstance.sizeData[i] = DotStatus.Selected;
     gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
     gl.bufferSubData(gl.ARRAY_BUFFER, i, new Int8Array([DotStatus.Selected]));
+    dotsManagerInstance.edits.onStatusChanged();
   }
 
   private setSecondary_(id: number, isPreventToast: boolean): void {

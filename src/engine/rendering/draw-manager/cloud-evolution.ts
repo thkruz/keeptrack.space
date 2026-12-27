@@ -178,6 +178,31 @@ export function cloudEvolutionPhase(tDays: number): [number, number, number, num
   return [wrap(k), u - k, wrap(ks), us - ks];
 }
 
+/**
+ * What the three.js shaders need of the date and strength (three/earth-nodes.ts). The same steps as `cloudEvolutionCoverage`
+ * in painted-clouds-glsl.ts, but all that is the same for the whole globe is worked out here once.
+ */
+export function cloudEvolutionValues(
+  tDays: number,
+  strength: number
+): Record<'cloudHoles0' | 'cloudHoles1' | 'cloudStorms0' | 'cloudStorms1' | 'cloudCut', number[]> & { cloudDrift: number } {
+  const [holes, holeFade, storms, stormFade] = cloudEvolutionPhase(tDays);
+  const { fullDepthStrength, thresholdPerStrength } = CLOUD_EVOLUTION;
+  const strengthAboveZero = Math.max(0, strength);
+
+  return {
+    /** Offset of the noise of this period and the next one; the fourth number is how far the second has faded in */
+    cloudHoles0: [...offset(holes, 0), 0],
+    cloudHoles1: [...offset(holes + 1, 0), smoothstep(0, 1, holeFade)],
+    cloudStorms0: [...offset(storms, 3), 0],
+    cloudStorms1: [...offset(storms + 1, 3), smoothstep(0, 1, stormFade)],
+    /** Grows with the date, for other patterns that move with the weather */
+    cloudDrift: holes + holeFade,
+    /** How deep the holes are (0 = no change) and how far the thresholds move */
+    cloudCut: [Math.min(1, strengthAboveZero / fullDepthStrength), Math.max(0, strengthAboveZero - fullDepthStrength) * thresholdPerStrength],
+  };
+}
+
 /** The time-varying hole noise in about 0..1 at unit direction `p` (Earth-fixed) and time `tDays`. */
 export function cloudEvolutionNoise(p: readonly [number, number, number], tDays: number): number {
   const [k, s] = cloudEvolutionPhase(tDays);

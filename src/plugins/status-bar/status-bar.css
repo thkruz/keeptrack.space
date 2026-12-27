@@ -160,10 +160,6 @@ body.kt-status-bar-on {
   body.kt-status-bar-on #sat-infobox {
     bottom: calc(var(--bottom-menu-height, 0px) + var(--kt-status-bar-h));
   }
-
-  body.kt-status-bar-on #copyright-notice {
-    bottom: calc(12px + var(--kt-status-bar-h));
-  }
 }
 
 @media (max-width: 639px) {

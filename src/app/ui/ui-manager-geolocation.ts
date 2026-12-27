@@ -6,7 +6,6 @@ import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, Kilometers, ZoomValue } from '@ootk/src/main';
 import { errorManagerInstance } from '../../engine/utils/errorManager';
 import { getEl, setInnerHtml } from '../../engine/utils/get-el';
-import { lat2pitch, lon2yaw } from '../../engine/utils/transforms';
 import { SensorManager } from '../sensors/sensorManager';
 
 export class UiGeolocation {
@@ -46,7 +45,7 @@ export class UiGeolocation {
     }
 
     if (lat !== null && lon !== null) {
-      mainCameraInstance.camSnap(lat2pitch(lat), lon2yaw(lon, timeManagerInstance.simulationTimeObj));
+      mainCameraInstance.snapToGroundPoint(lat, lon, timeManagerInstance.simulationTimeObj);
     }
   }
 

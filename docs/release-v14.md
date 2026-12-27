@@ -44,10 +44,10 @@ feature requests. Process and infrastructure: release train and a set of smaller
 
 ### Deferred to v15
 
-Thirteen deprecated APIs stay in v14 because they have live callers, saved data that names them, or (for `PersistenceManager.validateStorage()`, which nothing calls) plugin code that must keep compiling, and no replacement with identical behaviour. The list, with what to use instead of each, is in `docs/plugin-api.md` ("Still deprecated and kept") and `docs/plugin-api-migration.md`:
+Fourteen deprecated APIs stay in v14 because they have live callers, saved data that names them, or (for `PersistenceManager.validateStorage()`, which nothing calls) plugin code that must keep compiling, and no replacement with identical behaviour. The list, with what to use instead of each, is in `docs/plugin-api.md` ("Still deprecated and kept") and `docs/plugin-api-migration.md`:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports-core legacy fields)
-- saved-settings fields `isSatLabelModeOn` and `earthPoliticalTextureQuality`
+- saved-settings fields `isSatLabelModeOn`, `earthPoliticalTextureQuality` and `hqOceanGlint`
 - `SensorMath.getTearData` / `getTearr`, `SatMath.getAngleBetweenSatellitesAndSun`, `DetailedSensor` legacy FOV bounds
 - the `sensorGroups` const, breakup legacy element-variation fields, the `PersistenceManager.storage` getter and `PersistenceManager.validateStorage()`
 

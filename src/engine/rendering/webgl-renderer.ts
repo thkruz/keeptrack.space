@@ -20,13 +20,23 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
-import { eciToFlatMapPosition } from '../utils/transforms';
+import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
+import { ExclusiveViewSlot } from './exclusive-view';
 import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
+import { failGraphicsTrial, hasGraphicsTrialFailed } from './graphics-trial';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
+import { createThreeHost, isThreeWanted } from './three/three-backend';
+import type { ThreeHost } from './three/three-host';
 import { ViewportManager } from './viewport-manager';
+import { createWebGpuContext, isWebGpuWanted, rememberWebGpuFailed } from './webgpu/webgpu-backend';
+import { asWebGpu } from './webgpu/webgpu-gl-context';
+
+/** Marks in the tab that three.js broke while it drew. */
+const THREE_TRIAL = 'three';
+
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
@@ -38,6 +48,14 @@ export class WebGLRenderer {
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
   private static readonly CONTEXT_LOST_RECOVERY_TIMEOUT_MS = 5000;
+
+  /** three.js on the same canvas, or null when it is turned off or could not start. */
+  threeHost: ThreeHost | null = null;
+  private isThreeTried_ = false;
+  private isListening_ = false;
+  private watchedCanvas_: HTMLCanvasElement | null = null;
+  private readonly contextLostListener_ = (e: Event): void => this.onContextLost_(e as WebGLContextEvent);
+  private readonly contextRestoredListener_ = (): void => this.onContextRestore_();
 
   /** A canvas where the renderer draws its output. */
   domElement: HTMLCanvasElement;
@@ -62,6 +80,8 @@ export class WebGLRenderer {
   isUpdateTimeThrottle: boolean;
   meshManager = new MeshManager();
   projectionCameraMatrix: mat4;
+  /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
+  steadyProjectionCameraMatrix: mat4 | null = null;
   postProcessingManager: PostProcessingManager;
   /**
    * Whether the GPU picking buffer should be (re)rendered this frame (WP4).
@@ -70,6 +90,7 @@ export class WebGLRenderer {
    * picking-dots draw so they can all be skipped together when idle.
    */
   shouldRenderPicking = true;
+  readonly exclusiveView = new ExclusiveViewSlot();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;
@@ -104,6 +125,14 @@ export class WebGLRenderer {
 
     const mainCamera = ServiceLocator.getMainCamera();
 
+    /*
+     * The flat map owns its orthographic projection. Replacing it with a perspective matrix here would
+     * leave the wrong one in place between frames, when pointer handlers project and unproject.
+     */
+    if (mainCamera.cameraType === CameraType.FLAT_MAP) {
+      return;
+    }
+
     mainCamera.projectionMatrix = Camera.calculatePMatrix(this.gl, mainCamera);
   }
 
@@ -117,9 +146,14 @@ export class WebGLRenderer {
     let isResized = false;
 
     if (EventBus.getInstance().methods.altCanvasResize()) {
-      this.resizeCanvas(true);
-      this.isAltCanvasSize_ = true;
-      isResized = true;
+      // A screenshot can hold the size for several frames; setting it again would only rebuild the same buffers.
+      const isAlreadySized = this.isAltCanvasSize_ && this.domElement.width === settingsManager.hiResWidth && this.domElement.height === settingsManager.hiResHeight;
+
+      if (!isAlreadySized) {
+        this.resizeCanvas(true);
+        this.isAltCanvasSize_ = true;
+        isResized = true;
+      }
     } else if (this.isAltCanvasSize_) {
       this.resizeCanvas(false);
       this.isAltCanvasSize_ = false;
@@ -248,7 +282,6 @@ export class WebGLRenderer {
     }
   }
 
-  // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync GL/context setup throws surfacing as rejections to awaiting callers
   async glInit(): Promise<WebGL2RenderingContext> {
     // Ensure the canvas is available
     this.domElement = <HTMLCanvasElement>getEl('keeptrack-canvas');
@@ -262,61 +295,105 @@ export class WebGLRenderer {
       });
     }
 
-    EventBus.getInstance().on(EventBusEvent.resize, () => {
-      // Clear any existing resize timer
-      clearTimeout(this.lastResizeTime);
+    this.listenOnce_();
 
-      /*
-       * Set a new timer to resize the canvas after 100 ms
-       * This is to prevent multiple resize events from firing in quick succession
-       * and causing performance issues
-       */
-      this.lastResizeTime = window.setTimeout(() => {
-        this.resizeCanvas();
-      }, 100);
+    // Later calls reuse the context and must not wait for anything.
+    const isFirstCall = !this.gl;
+    let webGpu = asWebGpu(this.gl) ? this.gl : null;
+
+    if (isFirstCall && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
+      webGpu = await createWebGpuContext(this.domElement, settingsManager.installDirectory, () => this.replaceCanvas_());
+      if (webGpu?.isContextLost()) {
+        this.replaceCanvas_();
+        webGpu = null;
+      }
+    }
+    if (webGpu && !isFirstCall) {
+      await this.setUpContext_(webGpu);
+
+      return webGpu;
+    }
+    if (webGpu) {
+      try {
+        await this.setUpContext_(webGpu);
+        if (!webGpu.isContextLost()) {
+          return webGpu;
+        }
+        // eslint-disable-next-line no-console
+        console.warn('The WebGPU device was lost during the setup; using WebGL2');
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn('WebGPU could not be set up; using WebGL2', error);
+      }
+      // Nothing else uses the device yet, so the start can go on with WebGL2.
+      rememberWebGpuFailed();
+      asWebGpu(webGpu)?.device.destroy();
+      this.forgetContextLoss_();
+      this.replaceCanvas_();
+      this.threeHost = null;
+      this.isThreeTried_ = false;
+    }
+    const gl = isThisNode() ? (global.mocks.glMock as WebGL2RenderingContext) : this.createWebGl2_();
+
+    if (!gl) {
+      this.failWithoutWebGl2_('canvas.getContext("webgl2") returned null.');
+    }
+    // Low graphics would not help here: the browser gives a lost context when the graphics driver does not work at all.
+    if (gl?.isContextLost?.()) {
+      this.failWithoutWebGl2_('The WebGL 2 context was already lost when the browser returned it.');
+    }
+    try {
+      await this.setUpContext_(gl!);
+    } catch (error) {
+      if (!gl?.isContextLost?.()) {
+        throw error;
+      }
+    }
+    // The setup can also end without an error: three.js reports its own failures as "no host".
+    if (gl?.isContextLost?.()) {
+      this.failWithoutWebGl2_('The WebGL 2 context was lost while KeepTrack set it up.');
+    }
+
+    return gl!;
+  }
+
+  private createWebGl2_(): WebGL2RenderingContext | null {
+    return this.domElement.getContext('webgl2', {
+      alpha: false,
+      premultipliedAlpha: false,
+      desynchronized: false, // Setting to true causes flickering on mobile devices
+      // Avoid a multisampled back buffer and its per-frame resolve on phones.
+      antialias: !settingsManager.isMobileModeEnabled,
+      powerPreference: 'high-performance',
+      // Screenshot/ScreenRecorder need post-frame canvas reads; profiles without
+      // them (e.g. the companion embed) set false to skip the per-frame copy.
+      preserveDrawingBuffer: settingsManager.isPreserveDrawingBuffer ?? true,
+      stencil: false,
     });
+  }
 
-    // Try to prevent crashes
-    if (this.domElement?.addEventListener) {
-      this.domElement.addEventListener('webglcontextlost', this.onContextLost_.bind(this));
-      this.domElement.addEventListener('webglcontextrestored', this.onContextRestore_.bind(this));
-    }
+  /** One clear message instead of a black screen. No reload prompt may follow it. */
+  private failWithoutWebGl2_(technicalDetail: string): void {
+    this.forgetContextLoss_();
+    this.listenToCanvas_(null);
+    showFatalError({
+      title: t7e('errorMsgs.Fatal.webgl2Title'),
+      description: t7e('errorMsgs.Fatal.webgl2Description'),
+      recommendations: [
+        t7e('errorMsgs.Fatal.recUpdateBrowser'),
+        t7e('errorMsgs.Fatal.recHardwareAcceleration'),
+        t7e('errorMsgs.Fatal.recGraphicsDrivers'),
+        t7e('errorMsgs.Fatal.recDifferentBrowser'),
+        t7e('errorMsgs.Fatal.recManagedDevice'),
+      ],
+      technicalDetail,
+    });
+  }
 
-    const gl: WebGL2RenderingContext = isThisNode()
-      ? global.mocks.glMock
-      : this.domElement.getContext('webgl2', {
-          alpha: false,
-          premultipliedAlpha: false,
-          desynchronized: false, // Setting to true causes flickering on mobile devices
-          antialias: true,
-          powerPreference: 'high-performance',
-          // Screenshot/ScreenRecorder need post-frame canvas reads; profiles without
-          // them (e.g. the companion embed) set false to skip the per-frame copy.
-          preserveDrawingBuffer: settingsManager.isPreserveDrawingBuffer ?? true,
-          stencil: false,
-        });
-
-    // Check for WebGL Issues
-    if (gl === null) {
-      showFatalError({
-        title: t7e('errorMsgs.Fatal.webgl2Title'),
-        description: t7e('errorMsgs.Fatal.webgl2Description'),
-        recommendations: [
-          t7e('errorMsgs.Fatal.recUpdateBrowser'),
-          t7e('errorMsgs.Fatal.recHardwareAcceleration'),
-          t7e('errorMsgs.Fatal.recGraphicsDrivers'),
-          t7e('errorMsgs.Fatal.recDifferentBrowser'),
-          t7e('errorMsgs.Fatal.recManagedDevice'),
-        ],
-        technicalDetail: 'canvas.getContext("webgl2") returned null.',
-      });
-    }
-
+  private async setUpContext_(gl: WebGL2RenderingContext): Promise<void> {
+    this.listenToCanvas_(this.domElement);
     this.gl = gl;
     this.booting_ = true;
-    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-      this.booting_ = false;
-    });
     if (!isThisNode()) {
       this.startup_ = new GraphicsStartup(gl, settingsManager);
     }
@@ -331,7 +408,71 @@ export class WebGLRenderer {
     this.postProcessingManager = new PostProcessingManager();
     this.postProcessingManager.init(gl);
 
-    return gl;
+    // Later calls keep the host, and do not try again after a failure.
+    if (!this.isThreeTried_ && !isThisNode() && isThreeWanted(settingsManager.isThreeEnabled) && !hasGraphicsTrialFailed(THREE_TRIAL)) {
+      this.isThreeTried_ = true;
+      this.threeHost = await createThreeHost(gl, () => {
+        this.threeHost = null;
+        // Lines, orbits and labels made for three.js have no buffers of their own, so they are missing from now on. Only a
+        // reload brings them back, and the engine then draws everything from the start.
+        failGraphicsTrial(THREE_TRIAL);
+        this.showReloadPrompt_();
+      });
+    }
+  }
+
+  /** For events that do not belong to one canvas */
+  private listenOnce_(): void {
+    if (this.isListening_) {
+      return;
+    }
+    this.isListening_ = true;
+    EventBus.getInstance().on(EventBusEvent.resize, () => {
+      // Clear any existing resize timer
+      clearTimeout(this.lastResizeTime);
+
+      /*
+       * Set a new timer to resize the canvas after 100 ms
+       * This is to prevent multiple resize events from firing in quick succession
+       * and causing performance issues
+       */
+      this.lastResizeTime = window.setTimeout(() => {
+        this.resizeCanvas();
+      }, 100);
+    });
+    EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
+      this.booting_ = false;
+    });
+  }
+
+  /** Follows the canvas in use, once. The loss of a canvas that was replaced must not stop the new one. */
+  private listenToCanvas_(canvas: HTMLCanvasElement | null): void {
+    if (canvas === this.watchedCanvas_) {
+      return;
+    }
+    this.watchedCanvas_?.removeEventListener?.('webglcontextlost', this.contextLostListener_);
+    this.watchedCanvas_?.removeEventListener?.('webglcontextrestored', this.contextRestoredListener_);
+    this.watchedCanvas_ = canvas;
+    canvas?.addEventListener?.('webglcontextlost', this.contextLostListener_);
+    canvas?.addEventListener?.('webglcontextrestored', this.contextRestoredListener_);
+  }
+
+  private forgetContextLoss_(): void {
+    if (this.contextLostRecoveryTimeoutId_ !== null) {
+      window.clearTimeout(this.contextLostRecoveryTimeoutId_);
+      this.contextLostRecoveryTimeoutId_ = null;
+    }
+    document.querySelector('.kt-context-recovery')?.remove();
+    this.isContextLost = false;
+  }
+
+  /** A canvas that has given out a WebGPU context never gives out a WebGL2 one. */
+  private replaceCanvas_(): void {
+    const canvas = this.domElement.cloneNode(false) as HTMLCanvasElement;
+
+    this.listenToCanvas_(null);
+    this.domElement.replaceWith(canvas);
+    this.domElement = canvas;
   }
 
   // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync setup throws (ServiceLocator, plugin lookups) surfacing as rejections to awaiting callers
@@ -531,6 +672,16 @@ export class WebGLRenderer {
     return isFlatMap ? isInsideViewport : isInsideViewport && pos.z >= 0 && pos.z <= 1;
   }
 
+  private static getGroundPosition_(obj: BaseObject): TemeVec3 | null {
+    const { lat, lon, alt } = obj as unknown as { lat?: number; lon?: number; alt?: number };
+
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      return null;
+    }
+
+    return llaDegToEciWgs84(lat, lon, alt ?? 0, ServiceLocator.getTimeManager().gmst);
+  }
+
   getScreenCoords(obj: BaseObject): {
     x: number;
     y: number;
@@ -545,7 +696,8 @@ export class WebGLRenderer {
 
     try {
       const objWithPos = obj as unknown as { position: TemeVec3 };
-      const pos = objWithPos.position;
+      // Sensors and other ground objects that the cruncher never positioned only know their geodetic location
+      const pos = objWithPos.position ?? WebGLRenderer.getGroundPosition_(obj);
 
       if (!pos) {
         throw new Error(`No Position for Sat ${obj.id}`);
@@ -554,13 +706,15 @@ export class WebGLRenderer {
       // We need to account for Scene.getInstance().worldShift and modify x, y, z accordingly
       // Work on local copies: writing the shift back into obj.position corrupts catalog objects
       // (it accumulates every call whenever worldShift is non-zero).
-      const worldShift = Scene.getInstance().worldShift;
+      // The flat-map shaders do not apply it
+      const isFlatMap = mainCamera.cameraType === CameraType.FLAT_MAP;
+      const worldShift = isFlatMap ? [0, 0, 0] : Scene.getInstance().worldShift;
       let px = (pos.x as number) + worldShift[0];
       let py = (pos.y as number) + worldShift[1];
       let pz = (pos.z as number) + worldShift[2];
 
       // In flat map mode, convert ECI to flat map coordinates (must match the shader)
-      if (mainCamera.cameraType === CameraType.FLAT_MAP) {
+      if (isFlatMap) {
         const eciDist = Math.sqrt(px * px + py * py + pz * pz);
 
         if (eciDist > 1e7) {
@@ -586,7 +740,7 @@ export class WebGLRenderer {
       // In flat map (ortho) mode the z check is meaningless: the ortho projection maps
       // the tiny positive z (altitude above the map plane) to a slightly negative NDC z,
       // which would always fail the z >= 0 test meant for perspective projections.
-      screenPos.error = !WebGLRenderer.isOnScreen_(screenPos, mainCamera.cameraType === CameraType.FLAT_MAP);
+      screenPos.error = !WebGLRenderer.isOnScreen_(screenPos, isFlatMap);
     } catch {
       screenPos.error = true;
     }
@@ -803,7 +957,7 @@ export class WebGLRenderer {
       sceneInstance.searchBox.update(null);
 
       // Update mesh for deep-space satellite when centered (no satellite selected)
-      const deepSpaceSat = sceneInstance.deepSpaceSatellites?.[settingsManager.centerBody];
+      const deepSpaceSat = sceneInstance.centeredProbe;
 
       if (deepSpaceSat) {
         // Re-anchor the frame's world shift to the probe BEFORE baking the mesh
@@ -813,7 +967,10 @@ export class WebGLRenderer {
         // (Earth's orbital motion dominates the relative rate), so baking against
         // the stale shift left the mesh ~40 km off-origin for one frame per step -
         // a 1 Hz blink at close zoom.
-        sceneInstance.setWorldShiftBase([-deepSpaceSat.position[0], -deepSpaceSat.position[1], -deepSpaceSat.position[2]]);
+        // Not while a flight leaves the probe: the base is then the destination, and the held shift is already fresh.
+        if (!sceneInstance.isHeldOnPreviousBody) {
+          sceneInstance.setWorldShiftBase([-deepSpaceSat.position[0], -deepSpaceSat.position[1], -deepSpaceSat.position[2]]);
+        }
         this.meshManager.updateForBody(deepSpaceSat.position, deepSpaceSat.getModelName());
       }
     }

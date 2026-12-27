@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Godrays } from '@app/engine/rendering/draw-manager/godrays';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -48,6 +49,10 @@ describe('Godrays.isSunPotentiallyVisible', () => {
 });
 
 describe('Godrays.resize', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const makeGl = (w: number, h: number) =>
     ({
       TEXTURE_2D: 1,
@@ -66,6 +71,8 @@ describe('Godrays.resize', () => {
   const setup = (w: number, h: number) => {
     const g = new Godrays();
     const gl = makeGl(w, h);
+
+    vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ scenerySize: { width: w, height: h } } as never);
 
     g['gl_'] = gl;
     g['isLoaded_'] = true;

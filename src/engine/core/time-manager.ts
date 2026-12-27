@@ -317,39 +317,30 @@ export class TimeManager {
   }
 
   private slowDownKey_(): void {
-    this.calculateSimulationTime();
-    let newPropRate = this.propRate;
-
-    if (this.propRate < 0.001 && this.propRate > -0.001) {
-      newPropRate = -0.001;
-    }
-    if (this.propRate < -1000) {
-      newPropRate = -1000;
-    }
-    if (newPropRate < 0) {
-      newPropRate = this.propRate * 1.5;
-    } else {
-      newPropRate = (this.propRate * 2) / 3;
-    }
-    this.applyPropRate_(newPropRate);
+    this.stepPropRateKey_(-1);
   }
 
   private speedUpKey_(): void {
-    this.calculateSimulationTime();
-    let newPropRate = this.propRate;
+    this.stepPropRateKey_(1);
+  }
 
-    if (this.propRate < 0.001 && this.propRate > -0.001) {
-      newPropRate = 0.001;
-    }
-    if (this.propRate > 1000) {
-      newPropRate = 1000;
-    }
-    if (newPropRate > 0) {
+  /**
+   * Keyboard rate keys. `direction` is 1 (speed up) or -1 (slow down). Moving away from zero multiplies the
+   * rate by 1.5 and moving toward it by 2/3. A rate inside +/-0.001 steps off to 0.001 on the side of the
+   * key, so repeated presses cross zero. The result is capped at +/-1000.
+   */
+  private stepPropRateKey_(direction: 1 | -1): void {
+    this.calculateSimulationTime();
+    let newPropRate: number;
+
+    if (Math.abs(this.propRate) < 0.001) {
+      newPropRate = direction * 0.001;
+    } else if (Math.sign(this.propRate) === direction) {
       newPropRate = this.propRate * 1.5;
     } else {
       newPropRate = (this.propRate * 2) / 3;
     }
-    this.applyPropRate_(newPropRate);
+    this.applyPropRate_(Math.max(-1000, Math.min(1000, newPropRate)));
   }
 
   /** Keyboard jump/step keys. `direction` is 1 (forward) or -1 (back). */

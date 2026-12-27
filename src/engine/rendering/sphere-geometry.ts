@@ -23,6 +23,8 @@ interface SphereGeometryParams extends GeometryParams {
    * normals are the geodetic surface normal and `v` stays linear in geodetic latitude.
    */
   ellipsoid?: SphereEllipsoidRadii;
+  /** With `ellipsoid`: the map is by planetocentric latitude (the angle at the center), as those of small bodies usually are. */
+  isMapPlanetocentric?: boolean;
   widthSegments: number;
   heightSegments: number;
   isSkipTexture?: boolean;
@@ -70,10 +72,12 @@ export class SphereGeometry extends BufferGeometry {
    */
   ellipsoid: SphereEllipsoidRadii | null;
 
+  private readonly isMapPlanetocentric_: boolean;
+
   // Add these properties for sorting
   private vertices_: Float32Array;
   private indices_: Uint16Array | Uint32Array;
-  private sortedIndices: number[] = [];
+  private sortedIndices?: number[];
   private readonly NUM_BUCKETS = 16; // Adjust for performance vs quality
 
   /**
@@ -106,6 +110,7 @@ export class SphereGeometry extends BufferGeometry {
       thetaStart = 0,
       thetaLength = Math.PI,
       ellipsoid,
+      isMapPlanetocentric = false,
     }: SphereGeometryParams
   ) {
     super({
@@ -144,6 +149,7 @@ export class SphereGeometry extends BufferGeometry {
     this.thetaStart = thetaStart;
     this.thetaLength = thetaLength;
     this.ellipsoid = ellipsoid ?? null;
+    this.isMapPlanetocentric_ = isMapPlanetocentric;
 
     this.calculateCombinedArray(isSkipTexture);
     this.calculateVertIndicies_();
@@ -166,7 +172,7 @@ export class SphereGeometry extends BufferGeometry {
 
         const x = Math.cos(phi) * diskRadius;
         const y = Math.sin(phi) * diskRadius;
-        const v = 1 - heightSegment / this.heightSegments;
+        const v = this.isMapPlanetocentric_ && this.ellipsoid ? this.planetocentricV_(this.ellipsoid, diskRadius, z) : 1 - heightSegment / this.heightSegments;
         const u = 0.5 + widthSegment / this.widthSegments;
 
         this.pushPosition_(combinedArray, x, y, z);
@@ -194,6 +200,10 @@ export class SphereGeometry extends BufferGeometry {
     }
 
     this.setCombinedBuffer(this.gl, combinedArray);
+  }
+
+  private planetocentricV_({ a, b }: SphereEllipsoidRadii, cosLat: number, sinLat: number): number {
+    return 0.5 - Math.atan2(sinLat * (b / a) ** 2, cosLat) / Math.PI;
   }
 
   /**
@@ -224,7 +234,12 @@ export class SphereGeometry extends BufferGeometry {
    * Calculate the vertex draw order for the sphere
    */
   private calculateVertIndicies_() {
-    const index = [] as number[];
+    // The GPU and face sorter use the same immutable topology. Only materialize
+    // a separate JS ordering if a caller actually requests or sorts it.
+    const vertexCount = (this.widthSegments + 1) * (this.heightSegments + 1);
+    const IndexArray = vertexCount > 65536 ? Uint32Array : Uint16Array;
+    const index = new IndexArray(this.widthSegments * this.heightSegments * 6);
+    let offset = 0;
 
     for (let heightSegment = 0; heightSegment < this.heightSegments; heightSegment++) {
       for (let widthSegment = 0; widthSegment < this.widthSegments; widthSegment++) {
@@ -233,22 +248,17 @@ export class SphereGeometry extends BufferGeometry {
         const tlVert = (heightSegment + 1) * (this.widthSegments + 1) + widthSegment;
         const trVert = tlVert + 1;
 
-        index.push(blVert);
-        index.push(brVert);
-        index.push(tlVert);
+        index[offset++] = blVert;
+        index[offset++] = brVert;
+        index[offset++] = tlVert;
 
-        index.push(tlVert);
-        index.push(trVert);
-        index.push(brVert);
+        index[offset++] = tlVert;
+        index[offset++] = trVert;
+        index[offset++] = brVert;
       }
     }
 
-    // Store indices for sorting — use 32-bit when vertex count exceeds Uint16 range
-    const maxIndex = (this.heightSegments + 1) * (this.widthSegments + 1) - 1;
-
-    this.indices_ = maxIndex > 65535 ? new Uint32Array(index) : new Uint16Array(index);
-    this.sortedIndices = [...index]; // Initialize sorted indices
-
+    this.indices_ = index;
     this.setIndex(this.gl, index);
   }
 
@@ -328,13 +338,15 @@ export class SphereGeometry extends BufferGeometry {
      * Assuming you have a method to update the index buffer
      * This depends on your BufferGeometry implementation
      */
-    this.setIndex(this.gl, this.sortedIndices);
+    this.setIndex(this.gl, this.getSortedIndices());
   }
 
   /**
    * Get the sorted indices for external use
    */
   getSortedIndices(): number[] {
+    this.sortedIndices ??= Array.from(this.indices_);
+
     return this.sortedIndices;
   }
 

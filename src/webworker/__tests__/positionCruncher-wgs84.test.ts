@@ -64,6 +64,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('ground site at exactly latitude 0', () => {
+  it('starts active and is positioned by a propagation cycle', () => {
+    loadLandObjects([{ lat: 0, lon: 0, alt: 0 }]);
+    vi.runOnlyPendingTimers();
+    const p = posOf(0);
+
+    expect(Math.hypot(p.x, p.y)).toBeCloseTo(6380.637, 2);
+    expect(p.z).toBeCloseTo(0, 6);
+  });
+});
+
 describe('updateLandObject (WGS84, row PC1)', () => {
   const gmst0 = 0 as GreenwichMeanSiderealTime;
 

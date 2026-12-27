@@ -13,6 +13,9 @@
 *_LOCAL_*.txt
 *_REMOTE_*.txt
 
+# Submodule worktrees have their own Git and Biome roots.
+/src/.worktrees/
+
 ### Node ###
 # Logs
 logs

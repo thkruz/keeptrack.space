@@ -11,6 +11,7 @@ import {
   type IHelpConfig,
   type IKeyboardShortcut,
   initMaterialSelects,
+  isPluginWorkerAvailable,
   isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
@@ -286,10 +287,6 @@ export class ProximityOps extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
-    this.scope_.track(() => this.threadManager_?.terminate());
-    this.threadManager_.init();
-
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
   }
 
@@ -407,10 +404,25 @@ export class ProximityOps extends KeepTrackPlugin {
       return;
     }
 
+    // Start downloading the worker while the user configures the search.
+    this.startWorker_();
+
     if (this.RPOs.length > 0 && !this.isSideMenuSettingsOpen) {
       this.openSecondaryMenu();
     }
   };
+
+  /** Start the worker, or start it again after it failed. Does nothing while one is running. */
+  private startWorker_(): void {
+    if (!isPluginWorkerAvailable()) {
+      return;
+    }
+    if (!this.threadManager_) {
+      this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
+      this.scope_.track(() => this.threadManager_?.terminate());
+    }
+    this.threadManager_.init();
+  }
 
   downloadIconCb = () => {
     if (this.RPOs.length === 0) {
@@ -490,6 +502,7 @@ export class ProximityOps extends KeepTrackPlugin {
     this.lastCandidateCount_ = request.mode === 'single' ? Math.max(0, request.sats.length - 1) : null;
     this.startNewResults_();
 
+    this.startWorker_();
     if (this.canUseWorker_()) {
       if (request.mode === 'single') {
         this.runWorkerSingleSearch_(request);
@@ -552,8 +565,9 @@ export class ProximityOps extends KeepTrackPlugin {
     }
   }
 
+  /** True also while the worker is still loading: the search waits for it instead of blocking the page. */
   private canUseWorker_(): boolean {
-    return !isThisNode() && !!this.threadManager_ && this.threadManager_.isReady;
+    return !isThisNode() && !!this.threadManager_ && this.threadManager_.canPost;
   }
 
   /** Build the (plain-number, clone-safe) search parameters from the current form. */
@@ -735,6 +749,7 @@ export class ProximityOps extends KeepTrackPlugin {
           this.setSearchingState_(false);
           errorManagerInstance.warn(t7e('plugins.ProximityOps.surveyError').replace('{error}', message));
         },
+        onLoadFailed: () => this.runWithoutWorker_(request),
       }
     );
   }
@@ -779,11 +794,18 @@ export class ProximityOps extends KeepTrackPlugin {
             this.setSearchingState_(false);
             errorManagerInstance.warn(t7e('plugins.ProximityOps.surveyError').replace('{error}', message));
           },
+          onLoadFailed: () => this.runWithoutWorker_(request),
         }
       );
     };
 
     runChunk(0);
+  }
+
+  /** The worker script could not load (an embed may block workers), so search on the main thread. */
+  private runWithoutWorker_(request: { mode: RpoSearchMode; sats: Satellite[]; params: RpoSearchParams }): void {
+    this.setSearchingState_(false);
+    this.finalizeResults_(this.runSearch_(request));
   }
 
   /** Cancel an in-progress worker search, reset the submit row and clear the "Searching..." count. */

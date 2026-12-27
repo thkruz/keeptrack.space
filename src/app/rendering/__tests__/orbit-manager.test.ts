@@ -409,6 +409,25 @@ describe('OrbitManager', () => {
 
       expect(upd).toHaveBeenCalled();
     });
+
+    it.each([
+      [true, 3],
+      [false, 0],
+    ])('with the results list closed, a held group (%s) refreshes %i orbits', (isGroupHighlightHeld, calls) => {
+      const upd = vi.spyOn(om, 'updateOrbitBuffer').mockImplementation(() => undefined);
+
+      vi.spyOn(ServiceLocator.getUiManager(), 'searchManager', 'get').mockReturnValue({
+        isResultsOpen: false,
+        isGroupHighlightHeld,
+        getLastResultGroup: () => ({ ids: [10, 11, 12] }),
+      } as never);
+      settingsManager.disableUI = false;
+      settingsManager.lowPerf = false;
+
+      om.updateAllVisibleOrbits();
+
+      expect(upd).toHaveBeenCalledTimes(calls);
+    });
   });
 
   describe('buffer data access', () => {
@@ -551,6 +570,70 @@ describe('OrbitManager', () => {
       expect(o().glBuffers_.length).toBe(3);
       expect(o().currentSelectId_).toBe(-1);
       expect(om.orbitThreadMgr.sendInit).toHaveBeenCalled();
+    });
+  });
+
+  describe('with three.js', () => {
+    const DOT = [100, 200, 300];
+    const SHIFT = [1, 2, 3];
+    let layer: { mode: string; path: ReturnType<typeof vi.fn> };
+
+    beforeEach(() => {
+      initialized();
+      layer = { mode: 'globe', path: vi.fn() };
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl, threeHost: { lines: layer } } as never);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => DOT } as never);
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: SHIFT } as never);
+      o().layer_ = layer;
+      gl.bufferData = vi.fn();
+    });
+
+    it('keeps one path per object and counts its versions, without a GL upload', () => {
+      const first = new Float32Array(16);
+      const second = new Float32Array(16);
+
+      om.setOrbitPoints(2, first);
+      const path = o().paths_.get(2);
+
+      om.setOrbitPoints(2, second);
+
+      expect(o().paths_.get(2)).toBe(path);
+      expect(path).toEqual({ points: second, version: 1 });
+      expect(gl.bufferData).not.toHaveBeenCalled();
+    });
+
+    it('starts the line at the drawn dot and moves the anchor with the world', () => {
+      om.setOrbitPoints(2, new Float32Array(16));
+      om.setOrbitAnchor(2, [10, 20, 30]);
+      o().drawOrbit_(2, [1, 0, 0, 1]);
+
+      expect(layer.path).toHaveBeenCalledTimes(1);
+      expect(layer.path.mock.calls[0][1]).toMatchObject({ offset: [11, 22, 33], head: DOT, headOffset: SHIFT, isEarthFixed: false });
+    });
+
+    it('does not shift the world in the 2D views', () => {
+      layer.mode = 'flat';
+      om.setOrbitPoints(2, new Float32Array(16));
+      om.setOrbitAnchor(2, [10, 20, 30]);
+      o().drawOrbit_(2, [1, 0, 0, 1]);
+
+      expect(layer.path.mock.calls[0][1]).toMatchObject({ offset: [10, 20, 30], headOffset: [0, 0, 0] });
+    });
+
+    it('draws nothing for an object without points', () => {
+      o().drawOrbit_(3, [1, 0, 0, 1]);
+
+      expect(layer.path).not.toHaveBeenCalled();
+    });
+
+    it('gives back a copy of the points it has', () => {
+      const points = new Float32Array([1, 2, 3, 4]);
+
+      om.setOrbitPoints(2, points);
+      const data = om.getBufferData(2);
+
+      expect(data).toEqual(points);
+      expect(data).not.toBe(points);
     });
   });
 });

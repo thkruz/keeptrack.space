@@ -32,8 +32,8 @@ export enum UranusTextureQuality {
 }
 
 export class Uranus extends CelestialBody {
-  radius = 24622;
-  readonly RADIUS = this.radius;
+  /** Volumetric mean radius, NASA Uranus fact sheet. */
+  readonly RADIUS = 25362;
   protected readonly NUM_HEIGHT_SEGS = 64;
   protected readonly NUM_WIDTH_SEGS = 64;
   orbitalPeriod = (84 * 365.25 * 24 * 3600) as Seconds;
@@ -77,6 +77,12 @@ export class Uranus extends CelestialBody {
     }
 
     super.draw(sunPosition, tgtBuffer);
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
     this.rings_.draw(sunPosition, tgtBuffer);
   }
 }

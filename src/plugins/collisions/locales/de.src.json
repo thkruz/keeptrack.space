@@ -1,6 +1,33 @@
 {
   "plugins": {
     "Collisions": {
+      "screen": {
+        "title": "Nahe Begegnungen",
+        "open": "Analysedatei öffnen",
+        "error": "Datei konnte nicht geladen werden. Version, Größe und Werte prüfen.",
+        "prev": "Vorherige Seite",
+        "next": "Nächste Seite",
+        "close": "Datei schließen",
+        "other": "Prüfliste",
+        "all": "Alle schnellen",
+        "internal": "Flottenintern",
+        "slow": "Langsame Paare",
+        "mixed": "Gemischtes Archiv",
+        "spacetrack": "Space-Track-Auswahl",
+        "cutoff": "Datenstand",
+        "fastNote": "Top 500 nach Modell-Pmax. Die Übersicht trennt bestätigte Paare innerhalb von Starlink oder OneWeb.",
+        "slowNote": "Unter 100 m/s. Paar aufklappen für alle Begegnungen, engste zuerst. Keine Bewertung.",
+        "warning": "Prognosen nur für Forschungszwecke. Pmax hängt von Größe und Unsicherheit ab. Eine 1 bedeutet keine sichere Kollision. Auswahl springt mit dem aktuellen Katalog zur Begegnungszeit.",
+        "assembly": "Gesamtsystem",
+        "dimensions": "Abmessungen",
+        "partial": "Teilmaße",
+        "body": "nur Rumpf",
+        "fleet": "Flottenannahme",
+        "fallback": "Standard",
+        "extent": "Szenario mit Spannweite",
+        "compact": "Top 20",
+        "networkError": "Tagesdaten nicht verfügbar. Verbindung und API-Schlüssel prüfen und aktualisieren."
+      },
       "bottomIconLabel": "Kollisionen",
       "title": "Kollisionen",
       "toolbar": {
@@ -15,21 +42,21 @@
         "minRange": "Min. Abstand (km)",
         "relSpeed": "Rel. Geschwindigkeit (km/s)"
       },
-      "dataSource": "Kollisionsdaten bereitgestellt von CelesTrak über {link}.",
+      "dataSource": "KeepTrack · {link} · GP · SGP4",
       "help": {
-        "overview": "Das Kollisionen-Menü listet bevorstehende enge Annäherungen (Konjunktionen) zwischen katalogisierten Objekten auf und nutzt dafür die SOCRATES-Konjunktionsdaten von CelesTrak. Jede Zeile ist ein vorhergesagtes Ereignis mit seiner Wahrscheinlichkeit und Geometrie, und ein Klick auf eine Zeile bringt Sie in der Simulation direkt dorthin.",
+        "overview": "Nahe Begegnungen · KeepTrack · USSPACECOM / Space-Track.org · GP · SGP4. Top 500 nach Modell-Pmax. Die Übersicht trennt bestätigte Paare innerhalb von Starlink oder OneWeb.",
         "imgAlt": "Das Kollisionen-Menü mit einer Tabelle bevorstehender Konjunktionen",
-        "imgCaption": "Bevorstehende Konjunktionen aus SOCRATES, so sortiert, dass die riskantesten Ereignisse auf einen Blick sichtbar sind.",
+        "imgCaption": "Nahe Begegnungen · KeepTrack · Pmax",
         "columnsHeading": "Die Tabelle lesen",
-        "columns": "<ul><li><strong>TOCA</strong>: Zeitpunkt der größten Annäherung (UTC).</li><li><strong>#1 / #2</strong>: die NORAD-IDs der beiden beteiligten Objekte.</li><li><strong>Max. Wahrscheinlichkeit</strong>: die maximale geschätzte Kollisionswahrscheinlichkeit.</li><li><strong>Min. Abstand (km)</strong>: vorhergesagter Vorbeiflugabstand bei der größten Annäherung.</li><li><strong>Rel. Geschwindigkeit (km/s)</strong>: wie schnell die Objekte aneinander vorbeiziehen.</li></ul>",
-        "howToUse": "<ol><li>Öffnen Sie das Menü und klicken Sie auf das Download-Symbol, um die neuesten SOCRATES-Daten abzurufen (Internetverbindung erforderlich).</li><li>Klicken Sie auf eine beliebige Zeile: Die Simulationszeit springt auf 30 Sekunden vor die größte Annäherung, das erste Objekt wird ausgewählt und beide IDs werden in die Suchleiste geladen.</li><li>Verfolgen Sie die Konjunktion auf dem Globus oder pausieren Sie und gehen Sie sie mit der Zeitsteuerung schrittweise durch.</li><li>Verwenden Sie das Aktualisieren-Symbol, um später aktualisierte Daten abzurufen.</li></ol>",
-        "tip1": "SOCRATES-Daten werden von CelesTrak regelmäßig aktualisiert; es handelt sich um ein Screening-Produkt, nicht um ein Echtzeit-Warnsystem.",
+        "columns": "Top 500 nach Modell-Pmax. Die Übersicht trennt bestätigte Paare innerhalb von Starlink oder OneWeb. Unter 100 m/s. Paar aufklappen für alle Begegnungen, engste zuerst. Keine Bewertung.",
+        "howToUse": "Aktualisieren · Analysedatei öffnen · Prüfliste · Alle schnellen · Flottenintern · Langsame Paare. Die Simulation springt auf 30 Sekunden vor das Ereignis, damit Sie die Annäherung beobachten können statt nur die Folgen.",
+        "tip1": "Prognosen nur für Forschungszwecke. Pmax hängt von Größe und Unsicherheit ab. Eine 1 bedeutet keine sichere Kollision. Auswahl springt mit dem aktuellen Katalog zur Begegnungszeit.",
         "tip2": "Nach dem Klick auf eine Zeile befinden sich beide Objekte in der Suchleiste; klicken Sie auf das zweite in den Ergebnissen, um es zu untersuchen oder als Sekundärobjekt festzulegen.",
         "tip3": "Die Simulation springt auf 30 Sekunden vor das Ereignis, damit Sie die Annäherung beobachten können statt nur die Folgen."
       },
       "errorMsgs": {
         "noCollisionsData": "Keine Kollisionsdaten gefunden!",
-        "errorProcessingCollisions": "Fehler bei der Verarbeitung der SOCRATES-Daten!"
+        "errorProcessingCollisions": "Tagesdaten nicht verfügbar. Verbindung und API-Schlüssel prüfen und aktualisieren."
       },
       "labels": {
         "dataActions": "Konjunktionsdaten",

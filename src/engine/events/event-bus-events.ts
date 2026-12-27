@@ -29,9 +29,18 @@ export enum EventBusEvent {
    */
   focusChanged = 'focusChanged',
   /**
-   * Emitted by SatSelection when a planet or moon dot is selected, with parameters (body: SolarBody). The planets menu switches to it.
+   * Emitted when the user chose to go to a planet or moon (search, a link), with parameters (body: SolarBody). The planets menu switches to it.
+   * A click on the dot itself emits skyObjectClicked instead, so it never moves the camera.
    */
   planetSelected = 'planetSelected',
+  /**
+   * Emitted by SatSelection when a star, planet, moon or far spacecraft is clicked, with parameters (object: SkyObject). The camera stays put.
+   */
+  skyObjectClicked = 'skyObjectClicked',
+  /**
+   * Emitted after a click or tap on the canvas that hit no object, with parameters (point: EmptySkyClick).
+   */
+  emptySkyClicked = 'emptySkyClicked',
   /**
    * Emitted by SatSelection when selecting a satellite or missile centres the view on Earth, with parameters (wasOffEarth: boolean).
    * The planets menu drops heliocentric orbits (when wasOffEarth) and planet dot sizes.
@@ -64,6 +73,11 @@ export enum EventBusEvent {
   orbitPathUpdated = 'orbitPathUpdated',
   drawManagerLoadScene = 'drawManagerLoadScene',
   drawOptionalScenery = 'drawOptionalScenery',
+  /**
+   * Emitted after the atmosphere and clouds, while drawing still goes to the scenery target. Use for solid models near
+   * the camera that the haze of the Earth must not cover.
+   */
+  drawSceneryModels = 'drawSceneryModels',
   /**
    * Emitted after renderOpaque() completes. Use for transparent overlays that must draw on top of the Earth surface.
    */

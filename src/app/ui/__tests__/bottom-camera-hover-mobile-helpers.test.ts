@@ -277,6 +277,33 @@ describe('HoverManager static-object helpers (j2)', () => {
   });
 });
 
+describe('MobileManager keyboard bounds', () => {
+  it('uses the panned visual viewport and restores the header when the keyboard closes', () => {
+    const viewport = { offsetTop: 14, height: 106 };
+    const { body } = document;
+
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      (MobileManager as Any).syncViewport_();
+      expect(body.style.getPropertyValue('--mobile-visible-top')).toBe('14px');
+      expect(body.style.getPropertyValue('--mobile-visible-bottom')).toBe('120px');
+      expect(body.classList.contains('kt-short-viewport')).toBe(true);
+
+      viewport.offsetTop = 0;
+      viewport.height = 411;
+      (MobileManager as Any).syncViewport_();
+      expect(body.style.getPropertyValue('--mobile-visible-top')).toBe('0px');
+      expect(body.style.getPropertyValue('--mobile-visible-bottom')).toBe('411px');
+      expect(body.classList.contains('kt-short-viewport')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      body.classList.remove('kt-short-viewport');
+      body.style.removeProperty('--mobile-visible-top');
+      body.style.removeProperty('--mobile-visible-bottom');
+    }
+  });
+});
+
 describe('MobileManager logo settings (j2)', () => {
   let savedSettings: Record<string, unknown>;
 
@@ -290,6 +317,30 @@ describe('MobileManager logo settings (j2)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     Object.assign(settingsManager, savedSettings);
+  });
+
+  it.each([
+    [2, 80, 48],
+    [8, 96, 64],
+    [undefined, 96, 64],
+  ])('chooses a mobile mesh for %s GiB without limiting the catalog', (deviceMemory, width, height) => {
+    const original = { ...settingsManager.satShader };
+
+    try {
+      vi.stubGlobal('navigator', { deviceMemory });
+      settingsManager.earthNumLatSegs = 256;
+      settingsManager.earthNumLonSegs = 256;
+      (MobileManager as Any).applyMobileOverrides_();
+      expect(settingsManager.earthNumLatSegs).toBe(width);
+      expect(settingsManager.earthNumLonSegs).toBe(height);
+      expect(settingsManager.isEnableJscCatalog).toBe(true);
+      settingsManager.earthNumLatSegs = 32;
+      (MobileManager as Any).applyMobileOverrides_();
+      expect(settingsManager.earthNumLatSegs).toBe(32);
+    } finally {
+      vi.unstubAllGlobals();
+      Object.assign(settingsManager.satShader, original);
+    }
   });
 
   const setRootWidth = (width: number) => {
@@ -350,9 +401,7 @@ describe('MobileManager logo settings (j2)', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('checkMobileMode on a phone keeps the logos on a wide root and shows no toast, because mobile mode is already on', () => {
-    // The "full version unavailable" toast needs isMobileModeEnabled to be false, but
-    // applyMobileCoreSettings_ sets it to true first, so that branch is unreachable from here.
+  it('checkMobileMode on a phone keeps the logos on a wide root and shows no toast (#640)', () => {
     const toast = vi.fn();
 
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as Any);

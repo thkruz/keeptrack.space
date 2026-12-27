@@ -3,51 +3,71 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScreenRecorder } from '@app/plugins/screen-recorder/screen-recorder';
-import { setupDefaultHtml } from '@test/environment/standard-env';
+import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
 import { standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
 /* eslint-disable dot-notation */
 
-describe('ScreenRecorder_class', () => {
+beforeEach(() => {
+  setupFreshPluginHtml();
+  Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
+});
+
+describe.each(['menu event', 'icon callback'])('ScreenRecorder via %s', (entry) => {
   let screenRecorderPlugin: ScreenRecorder;
 
   beforeEach(() => {
-    setupDefaultHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     screenRecorderPlugin = new ScreenRecorder();
   });
 
   standardPluginSuite(ScreenRecorder, 'ScreenRecorder');
-  // standardPluginMenuButtonTests(ScreenRecorder, 'ScreenRecorder');
+
+  const toggle = () => {
+    if (entry === 'menu event') {
+      EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName);
+    } else {
+      screenRecorderPlugin.bottomIconCallback();
+    }
+  };
 
   // Tests stopping a video
   test('ScreenRecorder_stop_video', () => {
     websiteInit(screenRecorderPlugin);
 
     screenRecorderPlugin['streamManagerInstance_']['state_'] = 'recording';
-    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = {
-      stop: () => {
-        // Do nothing
-      },
-    } as unknown as MediaRecorder;
+    const stop = vi.fn();
+
+    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = { stop } as unknown as MediaRecorder;
     screenRecorderPlugin['streamManagerInstance_']['stream_'] = {
       getTracks: () => [],
     } as unknown as MediaStream;
     screenRecorderPlugin['streamManagerInstance_'].save = () => false;
 
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
+    expect(toggle).not.toThrow();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   // Tests error handling
   test('ScreenRecorder_error_checking', () => {
     websiteInit(screenRecorderPlugin);
 
-    screenRecorderPlugin['streamManagerInstance_'].start = () => {
+    const start = vi.fn(() => {
       throw new Error('test');
-    };
+    });
 
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
+    screenRecorderPlugin['streamManagerInstance_'].start = start;
+
+    expect(toggle).not.toThrow();
+    expect(start).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ScreenRecorder callbacks', () => {
+  let screenRecorderPlugin: ScreenRecorder;
+
+  beforeEach(() => {
+    screenRecorderPlugin = new ScreenRecorder();
   });
 
   // Tests onStop_ callback
@@ -133,57 +153,11 @@ describe('ScreenRecorder_class', () => {
   });
 });
 
-/* eslint-disable dot-notation */
-
-describe('ScreenRecorder_class', () => {
-  let screenRecorderPlugin: ScreenRecorder;
-
-  beforeEach(() => {
-    setupDefaultHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
-    screenRecorderPlugin = new ScreenRecorder();
-  });
-
-  standardPluginSuite(ScreenRecorder, 'ScreenRecorder');
-  // standardPluginMenuButtonTests(ScreenRecorder, 'ScreenRecorder');
-
-  // Tests stopping a video
-  test('ScreenRecorder_stop_video', () => {
-    websiteInit(screenRecorderPlugin);
-
-    screenRecorderPlugin['streamManagerInstance_']['state_'] = 'recording';
-    screenRecorderPlugin['streamManagerInstance_']['mediaRecorder_'] = {
-      stop: () => {
-        // Do nothing
-      },
-    } as unknown as MediaRecorder;
-    screenRecorderPlugin['streamManagerInstance_']['stream_'] = {
-      getTracks: () => [],
-    } as unknown as MediaStream;
-    screenRecorderPlugin['streamManagerInstance_'].save = () => false;
-
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
-  });
-
-  // Tests error handling
-  test('ScreenRecorder_error_checking', () => {
-    websiteInit(screenRecorderPlugin);
-
-    screenRecorderPlugin['streamManagerInstance_'].start = () => {
-      throw new Error('test');
-    };
-
-    expect(() => EventBus.getInstance().emit(EventBusEvent.bottomMenuClick, screenRecorderPlugin.bottomIconElementName)).not.toThrow();
-  });
-});
-
 describe('ScreenRecorder feedback', () => {
   let plugin: ScreenRecorder;
   let toast: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    setupDefaultHtml();
-    Object.defineProperty(window, 'isSecureContext', { value: true, writable: true, configurable: true });
     plugin = new ScreenRecorder();
     websiteInit(plugin);
     toast = vi.fn();

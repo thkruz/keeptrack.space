@@ -5,6 +5,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';
 import { GraphicsStartup } from './graphics-startup';
 import { getInjectedFailure, updateTextureStatus } from './texture-load-registry';
+import type { SurfaceShape } from './three/surface-types';
 
 /** Retry policy for transient texture-fetch failures. */
 const TEXTURE_RETRY_MAX_ATTEMPTS = 3;
@@ -104,9 +105,9 @@ export abstract class GlUtils {
   /**
    * Init a texture and load an image.
    *
-   * Retries transient failures (5xx, network errors) up to TEXTURE_RETRY_MAX_ATTEMPTS - 1 times
-   * with exponential backoff. 4xx and AbortError fail immediately. Honors Retry-After when
-   * present and within TEXTURE_RETRY_AFTER_CAP_MS.
+   * Retries transient failures (5xx, 408, 429, network errors) up to TEXTURE_RETRY_MAX_ATTEMPTS - 1
+   * times with exponential backoff. Other 4xx and AbortError fail immediately. Honors Retry-After,
+   * capped at TEXTURE_RETRY_AFTER_CAP_MS.
    */
   static async initTexture(gl: WebGL2RenderingContext, url: string, options: InitTextureOptions = {}): Promise<WebGLTexture> {
     const texture = gl.createTexture();
@@ -149,8 +150,8 @@ export abstract class GlUtils {
 
           lastErr = new Error(`Failed to fetch image: ${url} (${resp.status})`);
 
-          // 4xx: don't retry, the asset isn't going to magically appear
-          if (resp.status >= 400 && resp.status < 500) {
+          // 4xx: don't retry, the asset isn't going to magically appear. 408 and 429 ask for a retry.
+          if (resp.status >= 400 && resp.status < 500 && resp.status !== 408 && resp.status !== 429) {
             break;
           }
         } catch (err) {
@@ -666,6 +667,19 @@ export abstract class GlUtils {
   /**
    * Creates a box with the given width, length, and height.
    */
+  /** Drops the normals from interleaved positions and normals, for the three.js layer. */
+  public static toSurfaceShape({ combinedArray, vertIndex }: { combinedArray: ArrayLike<number>; vertIndex: ArrayLike<number> }): SurfaceShape {
+    const vertices = new Float32Array(combinedArray.length / 2);
+
+    for (let i = 0; i < vertices.length / 3; i++) {
+      vertices[i * 3] = combinedArray[i * 6];
+      vertices[i * 3 + 1] = combinedArray[i * 6 + 1];
+      vertices[i * 3 + 2] = combinedArray[i * 6 + 2];
+    }
+
+    return { vertices, indices: new Uint16Array(vertIndex), version: 0 };
+  }
+
   public static cube() {
     // prettier-ignore
     const vertices = [

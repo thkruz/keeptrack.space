@@ -8,6 +8,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { WGS84_GLSL } from '../shaders/wgs84-glsl';
 import { CustomMesh } from './custom-mesh';
+import { flatMapReferenceX, writeFlatMapVertices } from './flat-map-vertices';
 
 export interface FrustumSettings {
   /** Horizontal half-angle in degrees */
@@ -56,6 +57,7 @@ export class FrustumMesh extends CustomMesh {
   pos: vec3 = vec3.create();
   obj: BaseObject;
   targetObj: BaseObject | null = null;
+  private flatVertices_: Float32Array | null = null;
 
   constructor(obj: BaseObject, settings: FrustumSettings) {
     super();
@@ -118,11 +120,7 @@ export class FrustumMesh extends CustomMesh {
       this.updateEarthCenter_();
     }
 
-    // Upload updated positions to GPU
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices_);
+    this.uploadVertices_();
   }
 
   private updateEarthCenter_() {
@@ -383,14 +381,20 @@ export class FrustumMesh extends CustomMesh {
       return;
     }
 
+    const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
+
+    if (this.surfaces_) {
+      this.surfaces_.fill(isFlatMap ? this.toFlatMap_() : this.vertices_, this.indices_, this.color, { isPulled: true });
+
+      return;
+    }
+
     const { gl } = ServiceLocator.getRenderer();
 
     gl.useProgram(this.program_);
     if (tgtBuffer) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     }
-
-    const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
 
     gl.uniformMatrix4fv(this.uniforms_.u_mvMatrix, false, FrustumMesh.IDENTITY_MATRIX_);
     gl.uniformMatrix4fv(this.uniforms_.u_pMatrix, false, pMatrix);
@@ -400,13 +404,8 @@ export class FrustumMesh extends CustomMesh {
     gl.uniform1i(this.uniforms_.u_flatMapMode, isFlatMap ? 1 : 0);
     if (isFlatMap) {
       const gmst = ServiceLocator.getTimeManager().gmst;
-      const meshLon = Math.atan2(this.pos[1], this.pos[0]) - gmst;
-      const mapW = 2 * Math.PI * RADIUS_OF_EARTH;
-      const camCenterX = ServiceLocator.getMainCamera().flatMapPanX;
-      const d = meshLon * RADIUS_OF_EARTH - camCenterX + mapW / 2;
-      const meshRefFlatX = camCenterX + (((d % mapW) + mapW) % mapW) - mapW / 2;
 
-      gl.uniform1f(this.uniforms_.u_meshRefFlatX, meshRefFlatX);
+      gl.uniform1f(this.uniforms_.u_meshRefFlatX, flatMapReferenceX(this.pos[0], this.pos[1], gmst));
       gl.uniform1f(this.uniforms_.u_gmst, gmst);
       gl.uniform1f(this.uniforms_.u_earthRadius, RADIUS_OF_EARTH);
       gl.uniform1f(this.uniforms_.logDepthBufFC, 0.0);
@@ -433,6 +432,14 @@ export class FrustumMesh extends CustomMesh {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+
+  private toFlatMap_(): Float32Array {
+    const gmst = ServiceLocator.getTimeManager().gmst;
+
+    this.flatVertices_ ??= new Float32Array(this.vertices_.length);
+
+    return writeFlatMapVertices(this.vertices_, gmst, flatMapReferenceX(this.pos[0], this.pos[1], gmst), this.flatVertices_);
   }
 
   initGeometry_() {

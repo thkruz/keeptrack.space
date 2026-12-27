@@ -9,6 +9,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { ColorScheme } from '@app/engine/rendering/color-schemes/color-scheme';
 import { ObjectTypeColorScheme } from '@app/engine/rendering/color-schemes/object-type-color-scheme';
+import { DotEditLog } from '@app/engine/rendering/dot-edits';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -496,7 +497,7 @@ describe('ColorSchemeManager Block 2', () => {
   it('should update current color scheme and recalculate color buffers when setColorScheme is called', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
-    const mockDotsManager = { buffers: { color: null, pickability: null } };
+    const mockDotsManager = { edits: new DotEditLog(), buffers: { color: null, pickability: null } };
     const mockUiManager = { colorSchemeChangeAlert: vi.fn(), toast: vi.fn() };
     const mockCatalogManager = { numObjects: 10, satCruncherThread: { worker: { postMessage: vi.fn() } } };
 
@@ -537,7 +538,7 @@ describe('ColorSchemeManager Block 2', () => {
   it('should fall back to default color scheme when an invalid scheme is provided', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
-    const mockDotsManager = { buffers: { color: null, pickability: null } };
+    const mockDotsManager = { edits: new DotEditLog(), buffers: { color: null, pickability: null } };
     const mockUiManager = { colorSchemeChangeAlert: vi.fn(), toast: vi.fn() };
     const mockCatalogManager = { numObjects: 10, satCruncherThread: { worker: { postMessage: vi.fn() } } };
 
@@ -577,7 +578,7 @@ describe('ColorSchemeManager Block 2', () => {
   it('should calculate color buffers partially when not all objects need recoloring', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
-    const mockDotsManager = { buffers: { color: null, pickability: null }, inViewData: {} };
+    const mockDotsManager = { edits: new DotEditLog(), buffers: { color: null, pickability: null }, inViewData: {} };
     const mockCatalogManager = { numObjects: 10, objectCache: new Array(10).fill({}), satCruncherThread: { worker: { postMessage: vi.fn() } } };
 
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(mockDotsManager as unknown as DotsManager);
@@ -639,7 +640,7 @@ describe('ColorSchemeManager Block 2', () => {
         bufferSubData: vi.fn(),
       },
     };
-    const mockDotsManager = { buffers: { color: null, pickability: null } };
+    const mockDotsManager = { edits: new DotEditLog(), buffers: { color: null, pickability: null } };
     const mockCatalogManager = { numObjects: 10, satCruncherThread: { worker: { postMessage: vi.fn() } } };
 
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(mockDotsManager as unknown as DotsManager);
@@ -663,7 +664,7 @@ describe('ColorSchemeManager Block 2', () => {
   it('should calculate buffer data with velocity when current color scheme is VelocityColorScheme', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
-    const mockDotsManager = { getSatVel: vi.fn().mockReturnValue(new Float32Array([1, 2, 3, 4, 5, 6])), buffers: { color: null, pickability: null } };
+    const mockDotsManager = { getSatVel: vi.fn().mockReturnValue(new Float32Array([1, 2, 3, 4, 5, 6])), edits: new DotEditLog(), buffers: { color: null, pickability: null } };
     const mockCatalogManager = { objectCache: [{ id: 1 }, { id: 2 }], numObjects: 2 };
 
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(mockDotsManager as unknown as DotsManager);
@@ -696,7 +697,7 @@ describe('ColorSchemeManager Block 2', () => {
   it('should stop using the group color scheme when search is empty and watchlist is not active', () => {
     // Arrange
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
-    const mockDotsManager = { buffers: { color: null, pickability: null } };
+    const mockDotsManager = { edits: new DotEditLog(), buffers: { color: null, pickability: null } };
     const mockUiManager = { searchManager: { getCurrentSearch: vi.fn().mockReturnValue('') }, toast: vi.fn() };
     const mockCatalogManager = { numObjects: 0, objectCache: [], satCruncherThread: { worker: { postMessage: vi.fn() } } };
     const mockWatchlistMenu = { style: { transform: 'translateX(-100px)' } };
@@ -739,7 +740,7 @@ describe('ColorSchemeManager Block 2', () => {
     const mockRenderer = { gl: { createBuffer: vi.fn().mockReturnValue({}), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn() } };
     const mockCatalogManager = { numObjects: 0, objectCache: [], satCruncherThread: { worker: { postMessage: vi.fn() } } };
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ buffers: { color: null, pickability: null } } as unknown as DotsManager);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ edits: new DotEditLog(), buffers: { color: null, pickability: null } } as unknown as DotsManager);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue(mockCatalogManager as unknown as CatalogManager);
     const debugSpy = vi.spyOn(errorManagerInstance, 'debug').mockImplementation(() => undefined);
     window.settingsManager.dotsOnScreen = 0;

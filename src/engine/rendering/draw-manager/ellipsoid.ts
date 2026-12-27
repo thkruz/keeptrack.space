@@ -7,6 +7,8 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { BaseObject, TemeVec3 } from '@ootk/src/main';
 import { mat4, vec3, vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
+import type { SurfaceShape } from '../three/surface-types';
+import { getSurfaceLayer } from '../three/surfaces';
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -32,6 +34,7 @@ export class Ellipsoid {
   private isLoaded_ = false;
   private hasValidPose_ = false;
   private mvMatrix_: mat4;
+  private shape_: SurfaceShape | null = null;
   private program_: WebGLProgram;
   private vao: WebGLVertexArrayObject;
 
@@ -87,6 +90,18 @@ export class Ellipsoid {
       return;
     }
 
+    const surfaces = getSurfaceLayer();
+
+    if (surfaces) {
+      const [r, g, b, a] = this.color_;
+
+      this.shape_ ??= GlUtils.toSurfaceShape(GlUtils.ellipsoidFromCovariance(this.radii_));
+      // The shader below multiplies the color by alpha before it is blended.
+      surfaces.surface(this.shape_, { color: [r * a, g * a, b * a, a], matrix: this.mvMatrix_, shift: Scene.getInstance().worldShift });
+
+      return;
+    }
+
     const gl = this.gl_;
 
     gl.useProgram(this.program_);
@@ -124,9 +139,15 @@ export class Ellipsoid {
       return;
     }
 
-    this.initProgram_();
-    this.initBuffers_();
-    this.initVao_();
+    if (this.shape_) {
+      getSurfaceLayer()?.release(this.shape_);
+      this.shape_ = null;
+    }
+    if (!getSurfaceLayer()) {
+      this.initProgram_();
+      this.initBuffers_();
+      this.initVao_();
+    }
     this.isLoaded_ = true;
   }
 

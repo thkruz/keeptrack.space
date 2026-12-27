@@ -22,7 +22,7 @@ const TLE2 = '2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563
 // Same orbit with a different mean anomaly: propagates to a clearly different position.
 const TLE2_MOVED = '2 25544  51.6416 247.4627 0006703 130.5360 125.0288 15.72125391563537';
 
-type Posted = { satPos?: Float32Array; satInView?: Int8Array; satInSun?: Int8Array; seqNum?: number; badObjectId?: number };
+type Posted = { satPos?: Float32Array; satInView?: Int8Array; satInSun?: Int8Array; seqNum?: number; badObjectId?: number; badObjectIds?: number[] };
 
 const send = (data: Record<string, unknown>) => onmessageProcessing({ data } as unknown as PositionCruncherIncomingMsg);
 const catalog = (seqNum?: number, tle2 = TLE2) => ({
@@ -284,6 +284,24 @@ describe('positionCruncher protocol (catalog swap races)', () => {
       posted = [];
       send(catalog(301));
       expect(posted.filter((p) => p.badObjectId !== undefined).map((p) => p.seqNum)).toEqual([301]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('reports multiple reentries once before the frame, including index zero', () => {
+    const invalid = { position: { x: 1, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } };
+    const spy = vi.spyOn(Sgp4, 'propagate').mockReturnValue(invalid as never);
+
+    try {
+      const dat = JSON.stringify(new Array(3).fill({ tle1: TLE1, tle2: TLE2, active: true }));
+
+      send({ ...catalog(302), dat });
+      expect(posted).toHaveLength(2);
+      expect(posted[0]).toEqual({ seqNum: 302, badObjectIds: [0, 1, 2] });
+      expect(posted[1].satPos).toEqual(new Float32Array(9));
+      expect(cycleAtFixedTime()).toEqual(new Float32Array(9));
+      expect(posted).toHaveLength(1);
     } finally {
       spy.mockRestore();
     }

@@ -7,10 +7,13 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
+import type { LinePath } from '@app/engine/rendering/line-manager/line';
+import type { LineLayer } from '@app/engine/rendering/three/line-layer';
+import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
 import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
+import { mat4, type vec4 } from 'gl-matrix';
 import { Camera } from '../../engine/camera/camera';
 import { GetSatType } from '../../engine/core/interfaces';
 import { ServiceLocator } from '../../engine/core/service-locator';
@@ -69,6 +72,11 @@ export class OrbitManager {
    */
   private readonly orbitAnchors_ = new Map<number, [number, number, number]>();
 
+  /** The points of each orbit for three.js, relative to {@link orbitAnchors_} */
+  private readonly paths_ = new Map<number, LinePath>();
+  /** Not null while three.js draws the orbits of this frame */
+  private layer_: LineLayer | null = null;
+
   private static readonly zeroAnchor_: [number, number, number] = [0, 0, 0];
 
   /**
@@ -90,6 +98,24 @@ export class OrbitManager {
   /** Removes every per-object in-view orbit color override. */
   clearInViewOrbitColors(): void {
     this.inViewOrbitColorOverrides_.clear();
+  }
+
+  /** Takes new points of an orbit, relative to its anchor. The array may be the same one with new contents. */
+  setOrbitPoints(satId: number, points: Float32Array): void {
+    const path = this.paths_.get(satId);
+
+    if (path) {
+      path.points = points;
+      path.version++;
+    } else {
+      this.paths_.set(satId, { points, version: 0 });
+    }
+    if (!getLineLayer()) {
+      const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(satId) ?? null);
+      gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+    }
   }
 
   /** Stores the float64 anchor for an object's (anchor-relative) orbit buffer. */
@@ -192,6 +218,7 @@ export class OrbitManager {
     this.bufferByteSizes_.clear();
     this.lastUploadedPath_.clear();
     this.orbitAnchors_.clear();
+    this.paths_.clear();
     this.inViewOrbitColorOverrides_.clear();
     this.currentInView_ = [];
     this.currentSelectId_ = -1;
@@ -215,7 +242,7 @@ export class OrbitManager {
 
   clearHoverOrbit(): void {
     this.currentHoverId_ = -1;
-    if (!settingsManager.isDrawOrbits) {
+    if (!settingsManager.isDrawOrbits || getLineLayer()) {
       return;
     }
 
@@ -237,13 +264,13 @@ export class OrbitManager {
 
     if (isSecondary) {
       this.secondarySelectId_ = -1;
-      if (!this.secondaryOrbitBuf_) {
+      if (!this.secondaryOrbitBuf_ || getLineLayer()) {
         return;
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.secondaryOrbitBuf_);
     } else {
       this.currentSelectId_ = -1;
-      if (!this.selectOrbitBuf_) {
+      if (!this.selectOrbitBuf_ || getLineLayer()) {
         return;
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.selectOrbitBuf_);
@@ -262,6 +289,47 @@ export class OrbitManager {
     if (!this.isInitialized_) {
       return;
     }
+    const layer = getLineLayer();
+
+    if (layer) {
+      if (settingsManager.isDrawOrbits) {
+        this.lineManagerInstance_.setThreeView();
+        this.layer_ = layer;
+        this.drawAllOrbits_(hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
+        this.layer_ = null;
+      }
+    } else {
+      this.drawWithGl_(projectionCameraMatrix, tgtBuffer, hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
+    }
+
+    if (settingsManager.enableConstantSelectedSatRedraw) {
+      if (FocusTarget.getInstance().primaryId !== -1) {
+        this.clearSelectOrbit(false);
+        this.setSelectOrbit(FocusTarget.getInstance().primaryId, false);
+      }
+
+      if (FocusTarget.getInstance().secondaryId !== -1) {
+        this.clearSelectOrbit(true);
+        this.setSelectOrbit(FocusTarget.getInstance().secondaryId, true);
+      }
+    }
+  }
+
+  private drawAllOrbits_(hoverManagerInstance: HoverManager, colorSchemeManagerInstance: ColorSchemeManager, mainCameraInstance: Camera): void {
+    this.drawGroupObjectOrbit(hoverManagerInstance, colorSchemeManagerInstance);
+    this.drawInViewObjectOrbit_(mainCameraInstance);
+    this.drawPrimaryObjectOrbit_();
+    this.drawSecondaryObjectOrbit_();
+    this.drawHoverObjectOrbit_(hoverManagerInstance, colorSchemeManagerInstance);
+  }
+
+  private drawWithGl_(
+    projectionCameraMatrix: mat4,
+    tgtBuffer: WebGLFramebuffer | null,
+    hoverManagerInstance: HoverManager,
+    colorSchemeManagerInstance: ColorSchemeManager,
+    mainCameraInstance: Camera
+  ): void {
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     gl.useProgram(this.lineManagerInstance_.program);
@@ -281,27 +349,11 @@ export class OrbitManager {
 
       this.lineManagerInstance_.setWorldUniforms(modelViewMatrix, projectionCameraMatrix);
 
-      this.drawGroupObjectOrbit(hoverManagerInstance, colorSchemeManagerInstance);
-      this.drawInViewObjectOrbit_(mainCameraInstance);
-      this.drawPrimaryObjectOrbit_();
-      this.drawSecondaryObjectOrbit_();
-      this.drawHoverObjectOrbit_(hoverManagerInstance, colorSchemeManagerInstance);
+      this.drawAllOrbits_(hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
     }
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
-
-    if (settingsManager.enableConstantSelectedSatRedraw) {
-      if (FocusTarget.getInstance().primaryId !== -1) {
-        this.clearSelectOrbit(false);
-        this.setSelectOrbit(FocusTarget.getInstance().primaryId, false);
-      }
-
-      if (FocusTarget.getInstance().secondaryId !== -1) {
-        this.clearSelectOrbit(true);
-        this.setSelectOrbit(FocusTarget.getInstance().secondaryId, true);
-      }
-    }
   }
 
   private isShortcutsRegistered_ = false;
@@ -453,6 +505,7 @@ export class OrbitManager {
     this.orbitCache.clear();
     this.lastUploadedPath_.clear();
     this.orbitAnchors_.clear();
+    this.paths_.clear();
     this.inProgress_ = [];
     this.reRequestActiveOrbits_();
   }
@@ -503,8 +556,10 @@ export class OrbitManager {
 
   updateAllVisibleOrbits(): void {
     const uiManagerInstance = ServiceLocator.getUiManager();
+    const searchManager = uiManagerInstance.searchManager;
 
-    if (uiManagerInstance.searchManager?.isResultsOpen && !settingsManager.disableUI && !settingsManager.lowPerf) {
+    // A held group (Watchlist) keeps its orbits current without the results list being open.
+    if ((searchManager?.isResultsOpen || searchManager?.isGroupHighlightHeld) && !settingsManager.disableUI && !settingsManager.lowPerf) {
       const currentSearchSats = uiManagerInstance.searchManager.getLastResultGroup()?.ids;
 
       if (typeof currentSearchSats !== 'undefined') {
@@ -630,9 +685,13 @@ export class OrbitManager {
     return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   }
 
+  private hasSlot_(satId: number): boolean {
+    return satId >= 0 && satId < this.glBuffers_.length;
+  }
+
   /** Returns the orbit line buffer for an object, allocating it on first use. Undefined when the id has no slot. */
   getGlBuffer(satId: number): WebGLBuffer | undefined {
-    if (!(satId >= 0 && satId < this.glBuffers_.length)) {
+    if (!this.hasSlot_(satId)) {
       return undefined;
     }
 
@@ -710,8 +769,7 @@ export class OrbitManager {
            */
         }
 
-        this.lineManagerInstance_.setColorUniforms([colorData[id * 4], colorData[id * 4 + 1], colorData[id * 4 + 2], colorData[id * 4 + 3] * settingsManager.orbitGroupAlpha]);
-        this.writePathToGpu_(id);
+        this.drawOrbit_(id, [colorData[id * 4], colorData[id * 4 + 1], colorData[id * 4 + 2], colorData[id * 4 + 3] * settingsManager.orbitGroupAlpha]);
       });
       this.lineManagerInstance_.endOrbitBatch();
     }
@@ -728,8 +786,7 @@ export class OrbitManager {
       if (!OrbitManager.checkColorBuffersValidity_(hoverId, colorSchemeManagerInstance.colorData)) {
         return;
       }
-      this.lineManagerInstance_.setColorUniforms(settingsManager.orbitHoverColor);
-      this.writePathToGpu_(hoverId);
+      this.drawOrbit_(hoverId, settingsManager.orbitHoverColor);
     }
   }
 
@@ -755,31 +812,25 @@ export class OrbitManager {
 
     // There might be some z-fighting
     if (mainCameraInstance.cameraType === CameraType.PLANETARIUM) {
-      this.lineManagerInstance_.setColorUniforms(settingsManager.orbitPlanetariumColor);
-      this.currentInView_.forEach((id) => {
-        this.writePathToGpu_(id);
-      });
+      this.currentInView_.forEach((id) => this.drawOrbit_(id, settingsManager.orbitPlanetariumColor));
 
       return;
     }
 
     this.currentInView_.forEach((id) => {
-      this.lineManagerInstance_.setColorUniforms(this.inViewOrbitColorOverrides_.get(id) ?? settingsManager.orbitInViewColor);
-      this.writePathToGpu_(id);
+      this.drawOrbit_(id, this.inViewOrbitColorOverrides_.get(id) ?? settingsManager.orbitInViewColor);
     });
   }
 
   private drawPrimaryObjectOrbit_() {
     if (this.currentSelectId_ !== -1 && !ServiceLocator.getCatalogManager().getObject(this.currentSelectId_, GetSatType.EXTRA_ONLY)?.isStatic()) {
-      this.lineManagerInstance_.setColorUniforms(settingsManager.orbitSelectColor);
-      this.writePathToGpu_(this.currentSelectId_);
+      this.drawOrbit_(this.currentSelectId_, settingsManager.orbitSelectColor);
     }
   }
 
   private drawSecondaryObjectOrbit_(): void {
     if (this.secondarySelectId_ !== -1 && !ServiceLocator.getCatalogManager().getObject(this.secondarySelectId_, GetSatType.EXTRA_ONLY)?.isStatic()) {
-      this.lineManagerInstance_.setColorUniforms(settingsManager.orbitSelectColor2);
-      this.writePathToGpu_(this.secondarySelectId_);
+      this.drawOrbit_(this.secondarySelectId_, settingsManager.orbitSelectColor2);
     }
   }
 
@@ -806,6 +857,24 @@ export class OrbitManager {
       return;
     }
 
+    if (getLineLayer()) {
+      this.setOrbitPoints(satId, pointsOut);
+    } else {
+      this.uploadVariableLengthPath_(satId, pointsOut);
+    }
+
+    this.lastUploadedPath_.set(satId, pointsOut);
+
+    // Invalidate the alignment cache so alignOrbitSelectedObject reads the
+    // fresh GPU data next frame instead of reusing a stale orbit shape.
+    this.orbitCache.delete(satId);
+
+    this.inProgress_[satId] = false;
+  }
+
+  private uploadVariableLengthPath_(satId: number, pointsOut: Float32Array): void {
+    // three.js may start later and then needs the points.
+    this.paths_.set(satId, { points: pointsOut, version: 0 });
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(satId) ?? null);
@@ -823,18 +892,13 @@ export class OrbitManager {
       gl.bufferData(gl.ARRAY_BUFFER, pointsOut, gl.DYNAMIC_DRAW);
       this.bufferByteSizes_.set(satId, pointsOut.byteLength);
     }
-
-    this.lastUploadedPath_.set(satId, pointsOut);
-
-    // Invalidate the alignment cache so alignOrbitSelectedObject reads the
-    // fresh GPU data next frame instead of reusing a stale orbit shape.
-    this.orbitCache.delete(satId);
-
-    this.inProgress_[satId] = false;
   }
 
   /** Returns the current data from the buffer for the given satId. */
   getBufferData(satId: number): Float32Array | null {
+    if (getLineLayer()) {
+      return this.hasSlot_(satId) ? (this.paths_.get(satId)?.points.slice() ?? new Float32Array((settingsManager.orbitSegments + 1) * 4)) : null;
+    }
     const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
     const buffer = this.getGlBuffer(satId);
 
@@ -865,7 +929,7 @@ export class OrbitManager {
     // colorData is sized to numObjects but glBuffers_ is sized to missileSats,
     // so an id can pass an upstream colorData check yet have no orbit buffer
     // (e.g. FOV markers, or stale picking values). Skip rather than crash the render loop.
-    if (!this.getGlBuffer(id)) {
+    if (this.layer_ ? !this.hasSlot_(id) : !this.getGlBuffer(id)) {
       return null;
     }
 
@@ -880,13 +944,61 @@ export class OrbitManager {
     return obj;
   }
 
-  private writePathToGpu_(id: number) {
-    // A selected demonstration model should not have an orbit running through its close-up.
-    if (
+  private drawOrbit_(id: number, color: ArrayLike<number>): void {
+    if (this.layer_) {
+      this.requestOrbit_(this.layer_, id, color);
+    } else {
+      this.lineManagerInstance_.setColorUniforms(color as vec4);
+      this.writePathToGpu_(id);
+    }
+  }
+
+  /** Asks three.js to draw an orbit. The counterpart of {@link writePathToGpu_}. */
+  private requestOrbit_(layer: LineLayer, id: number, color: ArrayLike<number>): void {
+    const obj = this.isHiddenInCloseUp_(id) ? null : this.getDrawableOrbitObject_(id);
+    const path = this.paths_.get(id);
+
+    if (!obj || !path) {
+      return;
+    }
+    const isEarthFixed = obj.isMissile() || settingsManager.isOrbitCruncherInEcf;
+    const anchor = this.orbitAnchors_.get(id) ?? OrbitManager.zeroAnchor_;
+    // The rendered dot position, so that the line starts exactly at the dot. {0,0,0} means not placed yet.
+    const position = obj.isStatic() ? null : ServiceLocator.getDotsManager().getRenderedPositionArray(Number(id));
+    const head = position && (position[0] !== 0 || position[1] !== 0 || position[2] !== 0) ? position : null;
+
+    FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
+
+    if (layer.mode !== 'globe') {
+      layer.path(path, { color, offset: anchor, isEarthFixed, isOnTop: settingsManager.showOrbitThroughEarth, head, headOffset: OrbitManager.zeroAnchor_ });
+
+      return;
+    }
+    const shift = ServiceLocator.getScene().worldShift ?? OrbitManager.zeroAnchor_;
+    const gmst = isEarthFixed ? ServiceLocator.getTimeManager().gmst : 0;
+    const now = isEarthFixed ? rotateEcefToEciZ(anchor[0], anchor[1], anchor[2], Math.cos(gmst), Math.sin(gmst)) : anchor;
+
+    layer.path(path, {
+      color,
+      offset: [now[0] + shift[0], now[1] + shift[1], now[2] + shift[2]],
+      isEarthFixed,
+      isOnTop: settingsManager.showOrbitThroughEarth,
+      head,
+      headOffset: shift,
+    });
+  }
+
+  /** A selected demonstration model should not have an orbit running through its close-up. */
+  private isHiddenInCloseUp_(id: number): boolean {
+    return (
       id === this.currentSelectId_ &&
       ModelResolver.getObjectModelOverride(id) === 'santa-sleigh' &&
       ServiceLocator.getMainCamera().state.camDistBuffer < settingsManager.nearZoomLevel
-    ) {
+    );
+  }
+
+  private writePathToGpu_(id: number) {
+    if (this.isHiddenInCloseUp_(id)) {
       return;
     }
     const obj = this.getDrawableOrbitObject_(id);

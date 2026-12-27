@@ -1,6 +1,6 @@
 {
   "name": "keeptrack.space",
-  "version": "14.3.1",
+  "version": "14.4.0",
   "private": true,
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",
@@ -65,6 +65,7 @@
     "plugin:export-template": "tsx ./scripts/plugin/export-template.ts",
     "start": "tsx ./build/dev-server.ts --profile=oss",
     "start:pro": "tsx ./build/dev-server.ts --profile=pro",
+    "start:kruczek-space": "tsx ./build/dev-server.ts --profile=kruczek-space",
     "start:solar-system": "tsx ./build/dev-server.ts --profile=solar-system",
     "start:ci": "tsx ./build/dev-server.ts --static",
     "test": "node scripts/test/local-runner.mjs",
@@ -131,6 +132,7 @@
     "@types/opener": "^1.4.3",
     "@types/papaparse": "^5.5.3",
     "@types/semver": "^7.8.0",
+    "@types/three": "0.188.0",
     "@types/webgl2": "^0.0.12",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^4.1.12",
@@ -187,6 +189,7 @@
     "openmeteo": "^1.2.3",
     "requestidlecallback-polyfill": "^1.0.2",
     "resizable": "^2.0.0",
+    "three": "0.188.0",
     "uuid": "^14.0.3",
     "webgl-obj-loader": "^2.0.8"
   },

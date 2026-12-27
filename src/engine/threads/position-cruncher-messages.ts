@@ -25,6 +25,8 @@ export const enum PosCruncherMsgType {
   SAT_EDIT_BATCH = 9,
   /** Stop or restart the propagation loop (embed parking: nothing is drawn, so nothing is propagated). */
   PAUSE = 10,
+  /** Optional boot work. Only OBJ_DATA sets the catalog and starts propagation. */
+  PREPARE_TLES = 11,
 }
 
 export enum MarkerMode {
@@ -114,6 +116,7 @@ export interface PosCruncherMsgCameraData {
 }
 
 export type PosCruncherInMsg =
+  | { typ: PosCruncherMsgType.PREPARE_TLES; tle1s: string[]; tle2s: string[] }
   | PosCruncherMsgObjData
   | PosCruncherMsgOffset
   | PosCruncherMsgSatEdit
@@ -147,9 +150,6 @@ export interface PosCruncherOutExtraData {
   satId: number;
 }
 
-export interface PosCruncherOutBadObject {
-  badObjectId: number;
-  seqNum?: number;
-}
+export type PosCruncherOutBadObject = { seqNum?: number } & ({ badObjectId: number } | { badObjectIds: number[] });
 
 export type PosCruncherOutMsg = PosCruncherOutPosition | PosCruncherOutVelocity | PosCruncherOutExtraData | PosCruncherOutBadObject;

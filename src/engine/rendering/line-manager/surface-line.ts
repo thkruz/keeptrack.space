@@ -1,9 +1,10 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { DEG2RAD, ellipsoidRadiusAlong, Kilometers, liftToEllipsoid, llaRad2ecef, Radians } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
 import { GlUtils } from '../gl-utils';
-import { Line, type LineDrawContext } from './line';
+import { Line, type LineDrawContext, type LinePath, type LineRequests } from './line';
 
 /** One vertex of a surface line, degrees. */
 export interface SurfacePoint {
@@ -139,6 +140,9 @@ export class SurfaceLine extends Line {
   private drawCalls_: { mode: 'strip' | 'lines'; first: number; count: number }[] = [];
   private fillBuf_: WebGLBuffer | null = null;
   private fillCount_ = 0;
+  private fillPoints_ = new Float32Array(0);
+  /** The solid strips for three.js */
+  private paths_: LinePath[] = [];
   private fillAlphaScale_ = SURFACE_FILL_ALPHA_SCALE;
 
   constructor(strips: SurfacePoint[][], color: vec4, dashed: boolean, fill?: SurfaceFill) {
@@ -195,26 +199,43 @@ export class SurfaceLine extends Line {
         this.drawCalls_.push({ mode: 'lines', first, count });
       }
     }
-    const gl = ServiceLocator.getRenderer().gl;
-
-    GlUtils.bindBufferDynamicDraw(gl, this.vertBuf_, new Float32Array(data.length > 0 ? data : [0, 0, 0, 0]));
+    this.setPoints_(new Float32Array(data.length > 0 ? data : [0, 0, 0, 0]));
+    this.paths_ = this.drawCalls_.filter(({ mode }) => mode === 'strip').map(({ first, count }) => ({ points: this.points_.subarray(first * 4, (first + count) * 4), version: 0 }));
   }
 
   private setFill_(strips: SurfacePoint[][], fill?: SurfaceFill): void {
     const tris = fill && strips[0] ? buildFillTriangles(fill.center, strips[0]) : [];
-    const gl = ServiceLocator.getRenderer().gl;
-
     this.fillAlphaScale_ = fill?.alphaScale ?? SURFACE_FILL_ALPHA_SCALE;
     this.fillCount_ = tris.length / 4;
-    if (this.fillCount_ === 0) {
+    this.fillPoints_ = new Float32Array(tris);
+    if (this.fillCount_ === 0 || getLineLayer()) {
       return;
     }
+    const gl = ServiceLocator.getRenderer().gl;
+
     this.fillBuf_ ??= gl.createBuffer();
-    GlUtils.bindBufferDynamicDraw(gl, this.fillBuf_, new Float32Array(tris));
+    GlUtils.bindBufferDynamicDraw(gl, this.fillBuf_, this.fillPoints_);
   }
 
   update(): void {
     // Static in ECEF; the shader applies Earth rotation.
+  }
+
+  request(layer: LineRequests, { passWorldOffset }: Pick<LineDrawContext, 'passWorldOffset'>): void {
+    if (!this.isDraw_) {
+      return;
+    }
+    const color = this.getDrawColor_();
+    const options = { color, offset: passWorldOffset, isEarthFixed: true };
+
+    layer.triangles(this.fillPoints_, { ...options, color: [color[0], color[1], color[2], color[3] * this.fillAlphaScale_] });
+    for (const path of this.paths_) {
+      layer.path(path, options);
+    }
+    // A line is either solid or dashed.
+    if (this.paths_.length === 0 && this.drawCalls_.length > 0) {
+      layer.segments(this.points_, options);
+    }
   }
 
   draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {

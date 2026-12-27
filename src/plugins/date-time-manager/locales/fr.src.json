@@ -43,6 +43,7 @@
         "now": "Maintenant",
         "done": "Terminé",
         "pause": "Pause",
+        "resume": "Reprendre",
         "propagation": "Propagation orbitale",
         "month": "Mois",
         "year": "Année",
@@ -54,6 +55,7 @@
       },
       "clock": {
         "live": "EN DIRECT",
+        "oldData": "DONNÉES ANCIENNES",
         "paused": "EN PAUSE",
         "simulated": "SIMULÉ"
       }

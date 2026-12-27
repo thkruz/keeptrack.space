@@ -347,6 +347,9 @@ const settingsOverride = {
       enabled: true,
     },
     // RMB plugins
+    SkyCardPlugin: {
+      enabled: false,
+    },
     EarthPresetsPlugin: {
       enabled: false,
     },

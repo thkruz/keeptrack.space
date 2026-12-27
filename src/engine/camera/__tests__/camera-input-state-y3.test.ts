@@ -102,7 +102,7 @@ describe('CameraInputHandler', () => {
       down('W');
       expect(spies.keyDownW_).toHaveBeenCalledTimes(1);
       down('w');
-      expect(spies.keyDownW_.mock.calls.length).toBeGreaterThan(1);
+      expect(spies.keyDownW_).toHaveBeenCalledTimes(2);
       down('ArrowUp');
       expect(spies.keyDownArrowUp_).toHaveBeenCalledTimes(1);
       down('Shift');
@@ -120,7 +120,7 @@ describe('CameraInputHandler', () => {
       up('S');
       expect(spies.keyUpS_).toHaveBeenCalledTimes(1);
       up('q');
-      expect(spies.keyUpQ_).toHaveBeenCalled();
+      expect(spies.keyUpQ_).toHaveBeenCalledTimes(1);
       up('ArrowLeft');
       expect(spies.keyUpArrowLeft_).toHaveBeenCalledTimes(1);
       up('v');

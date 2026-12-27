@@ -30,6 +30,7 @@ const callbacks = (): ProximityOpsCallbacks => ({
   onProgress: vi.fn(),
   onComplete: vi.fn(),
   onError: vi.fn(),
+  onLoadFailed: vi.fn(),
 });
 
 interface OnMessageable {
@@ -50,6 +51,57 @@ describe('ProximityOpsThreadManager', () => {
       mgr.terminate();
       expect(worker.terminate).toHaveBeenCalled();
       expect(mgr.isReady).toBe(false);
+    });
+  });
+
+  describe('worker startup', () => {
+    const fail = (worker: Worker) => worker.onmessageerror?.(new MessageEvent('messageerror'));
+
+    it('accepts a search before the worker is ready', () => {
+      const { mgr, worker } = makeMgr();
+
+      expect(mgr.isReady).toBe(false);
+      expect(mgr.canPost).toBe(true);
+      mgr.startSurvey(params(), callbacks());
+      expect(worker.postMessage).toHaveBeenCalledOnce();
+    });
+
+    it('reports a script that never loaded, then can start again', () => {
+      const { mgr, worker } = makeMgr();
+      const cbs = callbacks();
+
+      mgr.startSurvey(params(), cbs);
+      fail(worker);
+
+      expect(cbs.onLoadFailed).toHaveBeenCalledOnce();
+      expect(cbs.onError).not.toHaveBeenCalled();
+      expect(mgr.canPost).toBe(false);
+
+      initWithWorkerStub(mgr, makeWorkerStub());
+      expect(mgr.canPost).toBe(true);
+    });
+
+    it('reports a crash after startup as an error', () => {
+      const { mgr, worker } = makeMgr();
+      const cbs = callbacks();
+
+      sendWorkerReady(mgr);
+      mgr.startSurvey(params(), cbs);
+      fail(worker);
+
+      expect(cbs.onError).toHaveBeenCalledOnce();
+      expect(cbs.onLoadFailed).not.toHaveBeenCalled();
+    });
+
+    it('stays silent when the search was canceled before the script failed', () => {
+      const { mgr, worker } = makeMgr();
+      const cbs = callbacks();
+
+      mgr.startSurvey(params(), cbs);
+      mgr.cancelSurvey();
+      fail(worker);
+
+      expect(cbs.onLoadFailed).not.toHaveBeenCalled();
     });
   });
 

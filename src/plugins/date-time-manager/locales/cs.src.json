@@ -43,6 +43,7 @@
         "now": "Nyní",
         "done": "Hotovo",
         "pause": "Pozastavit",
+        "resume": "Pokračovat",
         "propagation": "Propagace",
         "month": "Měsíc",
         "year": "Rok",
@@ -54,6 +55,7 @@
       },
       "clock": {
         "live": "ŽIVĚ",
+        "oldData": "STARÁ DATA",
         "paused": "POZASTAVENO",
         "simulated": "SIMULOVÁNO"
       }

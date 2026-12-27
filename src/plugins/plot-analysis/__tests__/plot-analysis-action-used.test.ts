@@ -7,11 +7,13 @@ import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-man
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
+import { loadCharts } from '../../shared/chart-loader';
+
+beforeAll(() => loadCharts());
 
 const clickHandlers: ((event: { data: unknown }) => void)[] = [];
 
-vi.mock('echarts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('echarts')>();
+vi.mock('echarts', () => {
   const chart = {
     on: (_name: string, cb: (event: { data: unknown }) => void) => {
       clickHandlers.push(cb);
@@ -22,7 +24,7 @@ vi.mock('echarts', async (importOriginal) => {
     hideLoading: vi.fn(),
   };
 
-  return { ...actual, init: vi.fn(() => chart), dispose: vi.fn() };
+  return { init: vi.fn(() => chart), dispose: vi.fn() };
 });
 
 describe('plot-analysis pluginActionUsed', () => {

@@ -44,6 +44,19 @@ describe('SatCruncherThreadManager', () => {
   });
 
   describe('send helpers', () => {
+    it('only sends matching preparation batches before the first catalog', () => {
+      const { mgr, worker } = makeMgr();
+
+      mgr.prepareTles([TLE1], []);
+      mgr.prepareTles([], []);
+      mgr.prepareTles([TLE1], [TLE2]);
+      expect(lastMsg(worker)).toEqual({ typ: PosCruncherMsgType.PREPARE_TLES, tle1s: [TLE1], tle2s: [TLE2] });
+      mgr.sendCatalogData('initial', 0);
+      mgr.prepareTles([TLE1], [TLE2]);
+      expect(worker.postMessage).toHaveBeenCalledTimes(2);
+      expect(lastMsg(worker)).toMatchObject({ typ: PosCruncherMsgType.OBJ_DATA, seqNum: 1 });
+    });
+
     it('sendCatalogData posts OBJ_DATA and increments the sequence number', () => {
       const { mgr, worker } = makeMgr();
 
@@ -206,6 +219,26 @@ describe('SatCruncherThreadManager', () => {
 
         deliver({ satPos: new Float32Array(3), gmst: 0, seqNum: 2 });
         expect(updateCruncherBuffers).toHaveBeenCalledTimes(1);
+      });
+
+      it('applies only current deactivations without treating them as frames', () => {
+        vi.useFakeTimers();
+        try {
+          const { mgr, objectCache, deliver, updateCruncherBuffers } = setup();
+          const sats = [0, 1, 2].map((id) => new Satellite({ id, tle1: TLE1 as TleLine1, tle2: TLE2 as TleLine2 }));
+
+          objectCache.push(...sats);
+          mgr.sendCatalogData('initial', 0);
+          deliver({ badObjectIds: [0, 1], seqNum: 0 });
+          expect(sats.every((sat) => sat.active)).toBe(true);
+          deliver({ badObjectIds: [1, 99, 2], seqNum: 1 });
+          expect(sats.map((sat) => sat.active)).toEqual([true, false, false]);
+          deliver({ badObjectId: 0, seqNum: 1 });
+          expect(sats[0].active).toBe(false);
+          expect(updateCruncherBuffers).not.toHaveBeenCalled();
+        } finally {
+          vi.useRealTimers();
+        }
       });
 
       it('drops a stale badObjectId so an old index cannot deactivate a satellite in the new catalog', () => {

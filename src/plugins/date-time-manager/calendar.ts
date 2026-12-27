@@ -10,6 +10,7 @@ export class Calendar {
   private calendarDate: Date;
   private simulationDate: Date;
   private isVisible: boolean = false;
+  private pickerObserver_?: ResizeObserver;
   private isEscapeCancel_ = false;
   /** attachEvents() runs after every render; the container persists, so only bind its click once */
   private isContainerClickBound_ = false;
@@ -44,9 +45,11 @@ export class Calendar {
 
     const datepickerDiv = document.getElementById('ui-datepicker-div');
 
-    if (datepickerDiv) {
-      datepickerDiv.remove();
-    }
+    // Adjusting the time rebuilds the picker. Keep the same controls within reach after each tap.
+    const scrollTop = datepickerDiv?.querySelector('.ui-datepicker-scroll')?.scrollTop ?? 0;
+    const active = datepickerDiv?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+
+    datepickerDiv?.remove();
 
     const newDatepickerDiv = document.createElement('div');
 
@@ -57,50 +60,83 @@ export class Calendar {
     newDatepickerDiv.style.zIndex = '1000';
 
     newDatepickerDiv.innerHTML = `
-      <div class="ui-datepicker-header ui-widget-header ui-helper-clearfix ui-corner-all">
-        <a class="ui-datepicker-prev ui-corner-all" data-handler="prev" data-event="click" title="${dt('prev')}">
-          <span class="ui-icon ui-icon-circle-triangle-w">${dt('prev')}</span>
-        </a>
-        <a class="ui-datepicker-next ui-corner-all" data-handler="next" data-event="click" title="${dt('next')}">
-          <span class="ui-icon ui-icon-circle-triangle-e">${dt('next')}</span>
-        </a>
-        <div class="ui-datepicker-title">
-          <select class="ui-datepicker-month browser-default" data-handler="selectMonth" data-event="change" aria-label="${dt('calendar.month')}">
-            ${this.renderMonthOptions_()}
-          </select>
-          <select class="ui-datepicker-year browser-default" data-handler="selectYear" data-event="change" aria-label="${dt('calendar.year')}">
-            ${this.renderYearOptions_()}
-          </select>
+      <div class="ui-datepicker-layout">
+        <div class="ui-datepicker-scroll">
+          <div class="ui-datepicker-header ui-widget-header ui-helper-clearfix ui-corner-all">
+            <a class="ui-datepicker-prev ui-corner-all" data-handler="prev" data-event="click" title="${dt('prev')}">
+              <span class="ui-icon ui-icon-circle-triangle-w">${dt('prev')}</span>
+            </a>
+            <a class="ui-datepicker-next ui-corner-all" data-handler="next" data-event="click" title="${dt('next')}">
+              <span class="ui-icon ui-icon-circle-triangle-e">${dt('next')}</span>
+            </a>
+            <div class="ui-datepicker-title">
+              <select class="ui-datepicker-month browser-default" data-handler="selectMonth" data-event="change" aria-label="${dt('calendar.month')}">
+                ${this.renderMonthOptions_()}
+              </select>
+              <select class="ui-datepicker-year browser-default" data-handler="selectYear" data-event="change" aria-label="${dt('calendar.year')}">
+                ${this.renderYearOptions_()}
+              </select>
+            </div>
+          </div>
+          <div class="ui-datepicker-goto">
+            <label for="${Calendar.GOTO_INPUT_ID}" class="ui-datepicker-goto-label">${dt('calendar.goTo')}</label>
+            <input id="${Calendar.GOTO_INPUT_ID}" type="text" class="ui-datepicker-goto-input browser-default keyboard-priority" spellcheck="false" autocomplete="off"
+              placeholder="YYYY-MM-DD HH:MM:SS" value="${formatUtcDateTime(this.simulationDate)}" kt-tooltip="${dt('calendar.goToTooltip')}" />
+          </div>
+          <table class="ui-datepicker-calendar">
+            <thead>
+              <tr>${this.renderDayHeaders()}</tr>
+            </thead>
+            <tbody>
+              ${this.renderCalendarDays()}
+            </tbody>
+          </table>
+          ${this.renderTimePicker()}
         </div>
-      </div>
-      <div class="ui-datepicker-goto">
-        <label for="${Calendar.GOTO_INPUT_ID}" class="ui-datepicker-goto-label">${dt('calendar.goTo')}</label>
-        <input id="${Calendar.GOTO_INPUT_ID}" type="text" class="ui-datepicker-goto-input browser-default keyboard-priority" spellcheck="false" autocomplete="off"
-          placeholder="YYYY-MM-DD HH:MM:SS" value="${formatUtcDateTime(this.simulationDate)}" kt-tooltip="${dt('calendar.goToTooltip')}" />
-      </div>
-      <table class="ui-datepicker-calendar">
-        <thead>
-          <tr>${this.renderDayHeaders()}</tr>
-        </thead>
-        <tbody>
-          ${this.renderCalendarDays()}
-        </tbody>
-      </table>
-      ${this.renderTimePicker()}
-      <div class="ui-datepicker-buttonpane ui-widget-content">
-        <button type="button" class="ui-datepicker-current ui-state-default ui-priority-secondary ui-corner-all" data-handler="today" data-event="click">
-          ${dt('calendar.now')}
-        </button>
-        <button type="button" class="ui-datepicker-pause ui-state-default ui-priority-secondary ui-corner-all" data-handler="pause" data-event="click">
-          ${dt('calendar.pause')}
-        </button>
-        <button type="button" class="ui-datepicker-close ui-state-default ui-priority-primary ui-corner-all" data-handler="hide" data-event="click">
-          ${dt('calendar.done')}
-        </button>
+        <div class="ui-datepicker-buttonpane ui-widget-content">
+          <button type="button" class="ui-datepicker-current ui-state-default ui-priority-secondary ui-corner-all" data-handler="today" data-event="click">
+            ${dt('calendar.now')}
+          </button>
+          <button type="button" class="ui-datepicker-pause ui-state-default ui-priority-secondary ui-corner-all" data-handler="pause" data-event="click">
+            ${dt(this.propagationRate === 0 ? 'calendar.resume' : 'calendar.pause')}
+          </button>
+          <button type="button" class="ui-datepicker-close ui-state-default ui-priority-primary ui-corner-all" data-handler="hide" data-event="click">
+            ${dt('calendar.done')}
+          </button>
+        </div>
       </div>
     `;
 
     document.body.appendChild(newDatepickerDiv);
+    if (this.isVisible) {
+      this.observeActions_(newDatepickerDiv);
+      const scroller = newDatepickerDiv.querySelector('.ui-datepicker-scroll');
+
+      if (scroller) {
+        scroller.scrollTop = scrollTop;
+      }
+      if (active?.matches('button, select')) {
+        const target = active.id ? document.getElementById(active.id) : newDatepickerDiv.querySelector<HTMLElement>(`[data-handler="${active.dataset.handler}"]`);
+
+        target?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  /** A tall phone can have space below the picker. Anchor notifications to the actual row, even after rotation. */
+  private observeActions_(picker: HTMLElement): void {
+    this.pickerObserver_?.disconnect();
+    const actions = picker.querySelector('.ui-datepicker-buttonpane');
+
+    if (!actions || !document.body.classList.contains('is-mobile-mode') || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    this.pickerObserver_ = new ResizeObserver(() => {
+      document.body.style.setProperty('--calendar-actions-top', `${actions.getBoundingClientRect().top}px`);
+    });
+    this.pickerObserver_.observe(picker);
+    this.pickerObserver_.observe(actions);
   }
 
   private attachEvents(): void {
@@ -329,21 +365,35 @@ export class Calendar {
         updateFunction(value);
       };
 
-      const onMouseMove = (e: MouseEvent) => {
-        e.preventDefault();
-        updateSliderPosition(e.clientX);
-      };
+      // Let a vertical swipe scroll the calendar without changing the time. Capture horizontal drags
+      // even when the finger leaves the thin track. A tap commits on release.
+      let pointer: number | null = null;
+      let startX = 0;
 
-      const onMouseUp = () => {
-        document.removeEventListener('mousemove', onMouseMove);
-        document.removeEventListener('mouseup', onMouseUp);
-      };
-
-      slider.addEventListener('mousedown', (e: MouseEvent) => {
-        e.preventDefault();
-        updateSliderPosition(e.clientX);
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
+      slider.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || e.button !== 0) {
+          return;
+        }
+        pointer = e.pointerId;
+        startX = e.clientX;
+        slider.setPointerCapture(e.pointerId);
+        if (e.pointerType === 'mouse') {
+          updateSliderPosition(e.clientX);
+        }
+      });
+      slider.addEventListener('pointermove', (e) => {
+        if (pointer === e.pointerId && (e.pointerType === 'mouse' || Math.abs(e.clientX - startX) > 6)) {
+          updateSliderPosition(e.clientX);
+        }
+      });
+      slider.addEventListener('pointerup', (e) => {
+        if (pointer === e.pointerId) {
+          updateSliderPosition(e.clientX);
+          pointer = null;
+        }
+      });
+      slider.addEventListener('lostpointercapture', () => {
+        pointer = null;
       });
     }
   }
@@ -709,14 +759,10 @@ export class Calendar {
 
   private pauseProp(): void {
     this.updatePropRate(0);
-    this.render();
-    this.attachEvents();
   }
 
   private playProp(): void {
     this.updatePropRate(1);
-    this.render();
-    this.attachEvents();
   }
 
   get isPickerVisible(): boolean {
@@ -745,12 +791,14 @@ export class Calendar {
     }
 
     this.isVisible = true;
+    document.body.classList.add('kt-calendar-open');
     document.removeEventListener('keydown', this.onEscapeKeyDown_);
     document.addEventListener('keydown', this.onEscapeKeyDown_);
     const datepicker = document.getElementById('ui-datepicker-div');
 
     if (datepicker) {
       datepicker.style.display = 'block';
+      this.observeActions_(datepicker);
     }
   }
 
@@ -774,6 +822,9 @@ export class Calendar {
 
   hideDatePicker(): void {
     this.isVisible = false;
+    this.pickerObserver_?.disconnect();
+    document.body.style.removeProperty('--calendar-actions-top');
+    document.body.classList.remove('kt-calendar-open');
     document.removeEventListener('keydown', this.onEscapeKeyDown_);
     const datepicker = document.getElementById('ui-datepicker-div');
 
@@ -790,6 +841,11 @@ export class Calendar {
     syncSimulationClock();
     setTimeRate(propRate);
     this.propagationRate = propRate;
+    const pause = document.querySelector('#ui-datepicker-div .ui-datepicker-pause');
+
+    if (pause) {
+      pause.textContent = dt(propRate === 0 ? 'calendar.resume' : 'calendar.pause');
+    }
     this.updateTimeInput();
     this.updateSliderPosition('ui_tpicker_proprate_slider', propRate, this.propRateLimitMax - this.propRateLimitMin, this.propRateLimitMin);
   }
@@ -855,8 +911,10 @@ export class Calendar {
 
     this.datetimeInputFormChange();
     this.updateTimeInput();
-    this.render();
-    this.attachEvents();
+    // Blur runs between pointerdown and click. Replacing the buttons here would swallow the user's tap.
+    this.updateSliderPosition('ui_tpicker_hour_slider', this.simulationDate.getUTCHours(), 23);
+    this.updateSliderPosition('ui_tpicker_minute_slider', this.simulationDate.getUTCMinutes(), 59);
+    this.updateSliderPosition('ui_tpicker_second_slider', this.simulationDate.getUTCSeconds(), 59);
   }
 
   private updateTimeInput(force = false): void {
@@ -893,6 +951,7 @@ export class Calendar {
   }
 
   public setDate(date: Date): void {
+    this.propagationRate = keepTrackApi.getTimeManager().propRate;
     this.calendarDate = new Date(date);
     this.simulationDate = new Date(date);
     this.render();

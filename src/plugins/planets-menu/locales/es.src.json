@@ -71,7 +71,7 @@
         "centerOn": "Centrar la cámara en {body}"
       },
       "help": {
-        "overview": "El menú Planetas convierte KeepTrack en un visor del sistema solar: seleccione cualquier planeta, planeta enano, la Luna o el Sol para centrar la cámara en él. Es la forma más rápida de estudiar la geometría cislunar y del espacio profundo junto al catálogo de objetos en órbita terrestre.",
+        "overview": "El menú Planetas convierte KeepTrack en un visor del sistema solar: seleccione cualquier planeta, planeta enano, la Luna o el Sol para centrar la cámara en él. Es la forma más rápida de estudiar la geometría cislunar y del espacio profundo junto al catálogo de objetos en órbita terrestre. Al hacer clic en un planeta de la escena se abre su ficha y la cámara no se mueve; pulse el botón de la ficha para volar hasta él.",
         "imgAlt": "El menú de Lista de Planetas con planetas, planetas enanos y otros cuerpos",
         "imgCaption": "Haga clic en cualquier cuerpo para centrar la cámara en él.",
         "howToUse": "<ol><li>Abra el menú <strong>Planetas</strong> desde el panel de complementos o pulse <strong>P</strong>.</li><li>Haga clic en un cuerpo, por ejemplo <strong>Marte</strong> o <strong>Luna</strong>. La cámara se recentra en él y los límites de zoom se ajustan a la nueva escala.</li><li>Pulse <strong>Home</strong> para volver a la Tierra, o <strong>Shift</strong>+<strong>Home</strong> para recentrar la Tierra en la vista.</li></ol>",

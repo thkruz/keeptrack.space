@@ -1,0 +1,29 @@
+{
+  "plugins": {
+    "SkyCardPlugin": {
+      "star": "Hvězda",
+      "spacecraft": "Kosmická sonda",
+      "brightness": "Jasnost",
+      "magnitude": "Magnituda {mag}",
+      "temperature": "Povrchová teplota",
+      "distanceFrom": "Vzdálenost od tělesa {parent}",
+      "distanceFromSun": "Vzdálenost od Slunce",
+      "orbit": "Doba oběhu",
+      "days": "{n} dní",
+      "years": "{n} let",
+      "constellation": "Souhvězdí",
+      "now": "Nyní",
+      "azEl": "Az {az}°  El {el}°",
+      "belowHorizon": "Pod obzorem",
+      "rises": "Vychází",
+      "sets": "Zapadá",
+      "never": "Nikdy",
+      "flyTo": "Letět k cíli {name}",
+      "close": "Zavřít",
+      "picture": "Obrázek (upravený):",
+      "needsSensor": "Vyberte senzor, abyste viděli čas východu a západu.",
+      "mapUnseenSouth": "Daleký jih byl při průletu sondy New Horizons ve tmě. Je zobrazen jednou barvou.",
+      "mapTitan": "Tato mapa ukazuje druhy povrchu, například pláně, duny a jezera. Není to fotografie. Radar podrobně zachytil 32 % Titanu, zbytek je odvozen z jiných přístrojů."
+    }
+  }
+}

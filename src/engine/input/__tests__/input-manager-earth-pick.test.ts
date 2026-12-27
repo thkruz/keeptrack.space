@@ -1,6 +1,8 @@
+import { CameraType } from '@app/engine/camera/camera-type';
 import { Scene } from '@app/engine/core/scene';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { InputManager } from '@app/engine/input/input-manager';
-import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
+import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { Degrees, eci2lla, Kilometers, lla2ecef } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -106,5 +108,40 @@ describe('InputManager.getEarthScreenPoint on the WGS84 ellipsoid', () => {
   it('still rejects undefined and NaN screen coordinates', () => {
     expect(() => InputManager.getEarthScreenPoint(undefined as never, 1, camAt([1, 0, 0]))).toThrow('x and y must be defined');
     expect(() => InputManager.getEarthScreenPoint(Number.NaN, 1, camAt([1, 0, 0]))).toThrow('x and y must be numbers');
+  });
+});
+
+describe('InputManager.getEarthScreenPoint on the flat map', () => {
+  const flatCamera = { cameraType: CameraType.FLAT_MAP } as never;
+  const gmst = 1.2;
+
+  beforeEach(() => {
+    vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst } as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [0, 0, 0],
+    [45, 10, 10],
+    [-30, -120, -120],
+    [20, 190, -170],
+  ])('reads lat %d, map lon %d as lon %d', (lat, mapLon, lon) => {
+    const kmPerDeg = (Math.PI * RADIUS_OF_EARTH) / 180;
+
+    vi.spyOn(InputManager, 'unProject').mockReturnValue([mapLon * kmPerDeg, lat * kmPerDeg, 0]);
+    const p = InputManager.getEarthScreenPoint(100, 100, flatCamera);
+    const lla = eci2lla({ x: p[0], y: p[1], z: p[2] } as never, gmst);
+
+    expect(lla.lat).toBeCloseTo(lat, 6);
+    expect(lla.lon).toBeCloseTo(lon, 6);
+  });
+
+  it('misses above the map', () => {
+    vi.spyOn(InputManager, 'unProject').mockReturnValue([0, 2 * RADIUS_OF_EARTH, 0]);
+
+    expect(InputManager.getEarthScreenPoint(100, 100, flatCamera)[0]).toBeNaN();
   });
 });

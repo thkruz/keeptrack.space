@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { type BundleSizes, budgetFor, findViolations, measureDist } from './bundle-budget-lib';
 
@@ -30,17 +31,49 @@ describe('bundle budget', () => {
     expect(findViolations({ ...base, cssBytes: 1 }, base, 0.02).map((x) => x.metric)).toEqual(['cssBytes']);
   });
 
-  it('counts shipped JavaScript outside dist/js in the transfer estimate only', () => {
+  it('measures the entry once in totals and includes nested chunks and non-JS transfers', async () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-'));
+    const html = '<script src="/js/main.123.js"></script>';
+    const entry = 'const entry = 42;'.repeat(200);
+    const chunk = 'export default 1;';
+    const css = '/* π */';
+    const gzip = (s: string) => gzipSync(s, { level: 9 }).length;
+    const brotli = (s: string) => brotliCompressSync(s).length;
+
+    try {
+      fs.mkdirSync(path.join(dist, 'js', 'chunks'), { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), html);
+      fs.writeFileSync(path.join(dist, 'js', 'main.123.js'), entry);
+      fs.writeFileSync(path.join(dist, 'js', 'chunks', 'small.js'), chunk);
+      fs.writeFileSync(path.join(dist, 'style.css'), css);
+      await expect(measureDist(dist)).resolves.toEqual({
+        entryJsBytes: Buffer.byteLength(entry),
+        entryJsGzip: gzip(entry),
+        entryJsBrotli: brotli(entry),
+        totalJsBytes: Buffer.byteLength(entry + chunk),
+        totalJsGzip: gzip(entry) + gzip(chunk),
+        totalJsBrotli: brotli(entry) + brotli(chunk),
+        cssBytes: Buffer.byteLength(css),
+        transferGzip: gzip(entry) + gzip(chunk) + gzip(html) + gzip(css),
+      });
+      fs.unlinkSync(path.join(dist, 'js', 'main.123.js'));
+      await expect(measureDist(dist)).rejects.toThrow(/main\.123\.js/u);
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
+  it('counts shipped JavaScript outside dist/js in the transfer estimate only', async () => {
     const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-'));
 
     fs.mkdirSync(path.join(dist, 'js'));
     fs.mkdirSync(path.join(dist, 'auth'));
     fs.writeFileSync(path.join(dist, 'index.html'), '<script src="./js/main.abc.js"></script>');
     fs.writeFileSync(path.join(dist, 'js', 'main.abc.js'), 'console.log(1);');
-    const before = measureDist(dist);
+    const before = await measureDist(dist);
 
     fs.writeFileSync(path.join(dist, 'auth', 'popup-callback.def.js'), 'x'.repeat(5000) + Math.random());
-    const after = measureDist(dist);
+    const after = await measureDist(dist);
 
     fs.rmSync(dist, { recursive: true, force: true });
     expect(after.totalJsBytes).toBe(before.totalJsBytes);

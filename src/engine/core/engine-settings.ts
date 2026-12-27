@@ -126,6 +126,8 @@ export interface EngineSettings {
   simulationTime: Date | null;
   // data
   isDisableLaunchSites: boolean;
+  /** Do not fetch or draw the deep-space probes (Voyager, New Horizons and so on). */
+  isDisableDeepSpaceProbes?: boolean;
   isDisableSensors: boolean;
   isDisablePropagationWorkers: boolean;
   staleGpThresholdHours: number;
@@ -183,7 +185,9 @@ export interface EngineSettings {
   isFlagDecalsFeatureEnabled: boolean;
   isGraySkybox: boolean;
   isPreserveDrawingBuffer: boolean;
+  rendererBackend: 'auto' | 'webgpu' | 'webgl2';
   isSkipTleInterpolation: boolean;
+  isThreeEnabled: boolean;
   isUseSunTexture: boolean;
   meshEarthshineStrength: number;
   meshOverride: string | null;
@@ -193,6 +197,7 @@ export interface EngineSettings {
   noMeshManager: boolean;
   observerMarkerLla: { lat: number; lon: number } | null;
   pickingDotSize: string;
+  satelliteShadowQuality: 'off' | 'low' | 'high';
   satShader: {
     /** The minimum zoom level at which large objects are displayed. */
     largeObjectMinZoom: number;

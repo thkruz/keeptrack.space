@@ -3,7 +3,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { PersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { OnboardingPlugin } from '@app/plugins/onboarding/onboarding';
-import type { TourEngine, TourStep } from '@app/plugins/onboarding/tour-engine';
+import { TourEngine, type TourStep } from '@app/plugins/onboarding/tour-engine';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,8 +42,18 @@ const step = (id: string): TourStep => ({ id, kind: 'coachmark', title: id, body
 describe('OnboardingPlugin flow', () => {
   let plugin: OnboardingPlugin;
   let internal: Internals;
+  /** Every engine a test starts: calling `onFinish` by hand drops the plugin's reference without stopping the engine. */
+  let engines: TourEngine[];
 
   beforeEach(() => {
+    engines = [];
+    const start = TourEngine.prototype.start;
+
+    vi.spyOn(TourEngine.prototype, 'start').mockImplementation(function (this: TourEngine, ...args) {
+      engines.push(this);
+
+      return start.apply(this, args);
+    });
     localStorage.clear();
     PersistenceManager.resetInstance();
     setupStandardEnvironment();
@@ -55,7 +65,9 @@ describe('OnboardingPlugin flow', () => {
   });
 
   afterEach(() => {
-    internal.engine_?.stop();
+    for (const engine of engines) {
+      engine.stop();
+    }
     document.getElementById('kt-tour-root')?.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();

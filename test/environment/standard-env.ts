@@ -390,6 +390,7 @@ export const mockCameraManager = <Camera>(<unknown>{
   getForwardVector: vi.fn(),
   init: vi.fn(),
   lookAtLatLon: vi.fn(),
+  snapToGroundPoint: vi.fn(),
   lookAtPosition: vi.fn(),
   // Mirror the real field write: the Plugin API's setCameraMode / restoreCameraMode delegate to these
   setCameraType: vi.fn((type: number) => {

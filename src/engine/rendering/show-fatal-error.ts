@@ -1,7 +1,7 @@
 import { t7e } from '@app/engine/locales/keys';
 import './a11y-error.css';
 
-import { settingsManager } from '@app/engine/core/engine-settings';
+import { getCopyrightNotice } from '@app/engine/utils/copyright-notice';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import logoPng from '@public/img/logo.png';
 
@@ -43,7 +43,7 @@ export function showFatalError(config: FatalErrorConfig): never {
       <footer class="a11y-error__footer">
         <span class="a11y-error__version">v${__VERSION__}-${__COMMIT_HASH__}</span>
         <span class="a11y-error__copyright">
-          ${settingsManager.isMobileModeEnabled ? t7e('copyright.noticeMobile') : t7e('copyright.notice')}
+          ${getCopyrightNotice()}
         </span>
         <span></span>
       </footer>

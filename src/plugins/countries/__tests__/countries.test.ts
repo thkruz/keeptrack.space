@@ -17,12 +17,13 @@ import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-man
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { settingsManager as settingsManagerSingleton } from '@app/settings/settings';
 import { defaultSat } from '@test/environment/apiMocks';
-import { mockUiManager, setupDefaultHtml } from '@test/environment/standard-env';
+import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
+import { mockUiManager } from '@test/environment/standard-env';
 import { standardPluginMenuButtonTests, standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
 
 const setupCountriesMenuTestEnvironment = () => {
-  setupDefaultHtml();
+  setupFreshPluginHtml();
 
   const mockGroupsManager = new GroupsManager();
   const topMenu = new TopMenu();

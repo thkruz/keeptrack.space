@@ -84,21 +84,22 @@ describe('SensorTimeline skip-ahead after leaving the field of view', () => {
     p().angleCalculationInterval_ = 30;
   });
 
+  // Count calls without keeping every propagation's arguments and result alive.
+  const getRae = SatMath.getRae;
+  const timeline = SensorTimeline as unknown as { secondsUntilPossibleView_: (...args: unknown[]) => number };
+  const skipSeconds = timeline.secondsUntilPossibleView_;
+
   afterEach(() => {
+    SatMath.getRae = getRae;
+    timeline.secondsUntilPossibleView_ = skipSeconds;
     vi.restoreAllMocks();
   });
 
   const runPasses = async (sat: Satellite, sensorList: DetailedSensor[], skip: boolean): Promise<Pass[][][]> => {
     mockSelection({ getSelectedSat: () => sat });
-    const skipSpy = vi.spyOn(SensorTimeline as never, 'secondsUntilPossibleView_');
-
-    if (!skip) {
-      skipSpy.mockReturnValue(0 as never);
-    }
+    timeline.secondsUntilPossibleView_ = skip ? skipSeconds : () => 0;
     p().enabledSensors_ = sensorList.map(cloneSensor);
     const lists = await p().calculatePasses_();
-
-    skipSpy.mockRestore();
 
     return lists.map((list: { passes: Pass[] }[]) => list.map((entry) => entry.passes));
   };
@@ -107,23 +108,30 @@ describe('SensorTimeline skip-ahead after leaving the field of view', () => {
     let baselinePasses = 0;
     let baselineSamples = 0;
     let skipSamples = 0;
-    const getRae = vi.spyOn(SatMath, 'getRae');
+    let samples = 0;
+
+    SatMath.getRae = (...args) => {
+      samples++;
+
+      return getRae(...args);
+    };
 
     for (const { name, sat } of SATS) {
-      getRae.mockClear();
+      samples = 0;
       // biome-ignore lint/performance/noAwaitInLoops: the getRae call count is read per run, so runs must not overlap
       const baseline = await runPasses(sat, ALL_SENSORS, false);
 
-      baselineSamples += getRae.mock.calls.length;
-      getRae.mockClear();
+      baselineSamples += samples;
+      samples = 0;
       const skipped = await runPasses(sat, ALL_SENSORS, true);
 
-      skipSamples += getRae.mock.calls.length;
+      skipSamples += samples;
       baselinePasses += baseline[1].reduce((sum, passes) => sum + passes.length, 0);
       expect(skipped, name).toEqual(baseline);
     }
 
     // The jump must pay for itself: at least half of the propagations are skipped across this mix of orbits
+    expect(skipSamples).toBeGreaterThan(0);
     expect(skipSamples).toBeLessThan(baselineSamples / 2);
     expect(baselinePasses).toBeGreaterThan(1000);
   }, 600_000);

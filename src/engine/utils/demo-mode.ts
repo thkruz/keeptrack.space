@@ -31,9 +31,6 @@ export class DemoManager {
       return;
     }
 
-    const satData = ServiceLocator.getCatalogManager().objectCache;
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-
     const realTime = <Milliseconds>Date.now();
 
     if (realTime - this.lastTime_ < this.UPDATE_INTERVAL_) {
@@ -41,32 +38,31 @@ export class DemoManager {
     }
 
     this.lastTime_ = realTime;
-    const catalogManagerInstance = ServiceLocator.getCatalogManager();
-    const activeSats = catalogManagerInstance.objectCache.filter((sat) => sat.isSatellite() && sat.active) as Satellite[];
-    const lastSatId = activeSats[activeSats.length - 1].id;
-
-    for (this.satellite; this.satellite < lastSatId; ) {
-      if (this.IS_RANDOM_) {
-        this.satellite = Math.floor(Math.random() * lastSatId);
+    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+    // Filter up front so the pick is bounded even when nothing qualifies
+    const candidates = ServiceLocator.getCatalogManager().objectCache.filter((obj) => {
+      if (!obj.isSatellite() || !obj.active) {
+        return false;
       }
+      const sat = obj as Satellite;
 
-      const sat = satData[this.satellite] as Satellite;
-
-      if (
-        !sat.isSatellite() ||
+      return !(
         colorSchemeManagerInstance.isOperationalPayloadOff(sat) ||
         colorSchemeManagerInstance.isNonOperationalPayloadOff(sat) ||
         colorSchemeManagerInstance.isRocketBodyOff(sat) ||
         colorSchemeManagerInstance.isDebrisOff(sat) ||
         colorSchemeManagerInstance.isInViewOff(sat)
-      ) {
-        continue;
-      }
+      );
+    });
 
-      ServiceLocator.getHoverManager().setHoverId(this.satellite);
-      ServiceLocator.getOrbitManager().setSelectOrbit(this.satellite);
-      this.satellite++;
-      break;
+    if (candidates.length === 0) {
+      return;
     }
+
+    const next = this.IS_RANDOM_ ? candidates[Math.floor(Math.random() * candidates.length)] : (candidates.find((sat) => sat.id >= this.satellite) ?? candidates[0]);
+
+    ServiceLocator.getHoverManager().setHoverId(next.id);
+    ServiceLocator.getOrbitManager().setSelectOrbit(next.id);
+    this.satellite = next.id + 1;
   }
 }

@@ -17,7 +17,7 @@ const makeManager = () => {
 
   initWithWorkerStub(mgr, stub);
 
-  return { mgr, postMessage };
+  return { mgr, postMessage, stub };
 };
 
 const params = (): Time2LonParams => ({
@@ -35,6 +35,20 @@ const callbacks = (): Time2LonCallbacks => ({
 });
 
 describe('Time2LonThreadManager', () => {
+  it('can queue work during startup and releases the current request on a worker failure', () => {
+    const { mgr, stub } = makeManager();
+    const cbs = callbacks();
+
+    expect(mgr.isReady).toBe(false);
+    expect(mgr.canPost).toBe(true);
+    mgr.startTime2Lon(params(), cbs);
+    stub.onmessageerror?.(new MessageEvent('messageerror'));
+
+    expect(mgr.canPost).toBe(false);
+    expect(cbs.onError).toHaveBeenCalledOnce();
+    expect(stub.terminate).toHaveBeenCalledOnce();
+  });
+
   it('posts a START message and returns an incrementing runId', () => {
     const { mgr, postMessage } = makeManager();
 

@@ -17,6 +17,7 @@
         "nightAsDay": "Vykreslovat noc jako den",
         "graticule": "Vykreslovat zeměpisnou síť",
         "politicalMap": "Vykreslovat státní hranice",
+        "satelliteShadows": "Stíny satelitů",
         "dimOrbitInEclipse": "Ztlumit orbitu v zatmění",
         "orbitEclipseAlpha": "Síla ztlumení v zatmění",
         "orbitFadeFactor": "Slábnutí čáry orbity"
@@ -28,11 +29,13 @@
         "nightAsDay": "Osvětlí noční stranu Země, jako by byl den",
         "graticule": "Vykreslí na Zemi čáry zeměpisné šířky a délky",
         "politicalMap": "Vykreslí na Zemi hranice států",
+        "satelliteShadows": "3D modely satelitů vrhají stíny samy na sebe a jejich kouty a mezery ztmavnou. Telefony vždy používají nízkou kvalitu.",
         "dimOrbitInEclipse": "Ztlumí část orbity vybraného satelitu, kde je satelit ve stínu Země",
         "orbitEclipseAlpha": "Neprůhlednost čáry orbity ve stínu Země: 0,05 ji téměř skryje, 1 znamená bez ztlumení",
         "orbitFadeFactor": "Jak daleko zůstává čára orbity jasná, než zeslábne: nižší hodnoty slábnou dříve"
       },
       "options": {
+        "off": "Vypnuto",
         "low": "Nízká",
         "medium": "Střední",
         "high": "Vysoká",

@@ -71,7 +71,7 @@
         "centerOn": "将相机对准{body}"
       },
       "help": {
-        "overview": "行星菜单将 KeepTrack 变成太阳系查看器：选择任意行星、矮行星、月球或太阳，即可将相机对准它。这是在地球轨道目录之外研究地月空间和深空几何关系的最快方式。",
+        "overview": "行星菜单将 KeepTrack 变成太阳系查看器：选择任意行星、矮行星、月球或太阳，即可将相机对准它。这是在地球轨道目录之外研究地月空间和深空几何关系的最快方式。点击场景中的行星会打开其信息卡，相机保持不动；按卡片上的按钮即可飞过去。",
         "imgAlt": "包含行星、矮行星和其他天体的行星列表菜单",
         "imgCaption": "点击任意天体即可将相机对准它。",
         "howToUse": "<ol><li>从抽屉打开<strong>行星</strong>菜单，或按 <strong>P</strong> 键。</li><li>点击一个天体，例如<strong>火星</strong>或<strong>月球</strong>。相机会重新对准它，缩放范围也会根据新的尺度进行调整。</li><li>按 <strong>Home</strong> 键返回地球，或按 <strong>Shift</strong>+<strong>Home</strong> 将地球重新置于视图中央。</li></ol>",

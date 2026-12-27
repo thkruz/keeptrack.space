@@ -234,6 +234,22 @@ describe('PluginDrawer wiring helpers (j2)', () => {
     });
   });
 
+  it('uses the catalog for phone Search and reserves Tools for the command palette', () => {
+    p().isMobileMode_ = true;
+    expect(p().phoneSearchHtml_(false)).not.toContain('drawer-command-trigger');
+    document.body.insertAdjacentHTML('beforeend', `<input id="search" value="ISS">${p().phoneSearchHtml_(true)}`);
+    const open = vi.spyOn(C, 'openCommandPalette_').mockImplementation(() => undefined);
+    const close = vi.spyOn(drawer, 'close');
+
+    p().wireSearchTrigger_();
+    getEl('drawer-search-trigger')!.click();
+    expect(close).toHaveBeenCalledOnce();
+    expect(document.activeElement?.id).toBe('search');
+    expect(open).not.toHaveBeenCalled();
+    getEl('drawer-command-trigger')!.click();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('search trigger opens the palette on click and on Enter or Space only', () => {
     document.body.insertAdjacentHTML('beforeend', '<div id="drawer-search-trigger"></div>');
     const open = vi.spyOn(C, 'openCommandPalette_').mockImplementation(() => undefined);

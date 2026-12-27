@@ -603,14 +603,14 @@ export class MouseInput {
   private finishClickRelease_(evt: MouseEvent, id: number): void {
     this.clickedSat = id;
     if (evt.button === 0) {
-      this.handleLeftClickRelease_();
+      this.handleLeftClickRelease_(evt);
     }
     if (evt.button === 2) {
       this.handleRightClickRelease_(evt);
     }
   }
 
-  private handleLeftClickRelease_(): void {
+  private handleLeftClickRelease_(evt: MouseEvent): void {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
     const inputCamera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
     // Ctrl + Left Click assigns the clicked object as the secondary (reference)
@@ -621,6 +621,11 @@ export class MouseInput {
       this.selectClickedSatInFirstPerson_(catalogManagerInstance);
     } else if (userActionGate.allowSelection(this.clickedSat)) {
       FocusTarget.getInstance().requestSelect(this.clickedSat);
+      const coords = this.clickedSat === -1 ? MouseInput.getEventCanvasCoords_(evt) : null;
+
+      if (coords) {
+        EventBus.getInstance().emit(EventBusEvent.emptySkyClicked, { x: coords.x, y: coords.y });
+      }
     }
   }
 

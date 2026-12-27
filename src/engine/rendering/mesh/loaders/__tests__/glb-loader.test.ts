@@ -1,3 +1,4 @@
+import { SurfaceClass } from '@app/engine/rendering/mesh/surface-class';
 import { vi } from 'vitest';
 import { computeMeshBounds } from '../../mesh-bounds';
 import { GLB_VERTEX_FLOATS } from '../../mesh-layout';
@@ -74,9 +75,27 @@ describe('static GLB loading', () => {
     const material = { pbrMetallicRoughness: { baseColorFactor: [0.4, 0.5, 0.6, 1], metallicFactor: 0.9, roughnessFactor: 0.25 }, doubleSided: true };
     const result = parseGlb(encode({ ...doc, materials: [material] }, bin));
     expect(result.pbr?.groups).toEqual([
-      { start: 0, count: 3, material: { metallic: 0.9, roughness: 0.25, normalScale: 1, occlusionStrength: 1, doubleSided: true, maps: [-1, -1, -1, -1] } },
+      {
+        start: 0,
+        count: 3,
+        material: { metallic: 0.9, roughness: 0.25, normalScale: 1, occlusionStrength: 1, doubleSided: true, maps: [-1, -1, -1, -1], surface: SurfaceClass.METAL, uvMetres: 0 },
+      },
     ]);
     expect(result.vertices[9]).toBeCloseTo(0.4);
+  });
+
+  it.each([
+    ['across the panel', [2, 2, 1], 2],
+    ['along its normal, which changes no surface size', [1, 1, 100], 1],
+  ])('measures texture scale with a node stretched %s', (_, scale, metres) => {
+    const { doc, bin } = fixture();
+    const node = { mesh: 0, scale };
+    const uvs = { bufferView: 0, byteOffset: 0, componentType: 5126, count: 3, type: 'VEC2' };
+    const primitive = { attributes: { POSITION: 0, TEXCOORD_0: 3 }, indices: 2, material: 0 };
+    const materials = [{ name: 'SolarCells', pbrMetallicRoughness: { metallicFactor: 0.1, roughnessFactor: 0.4 } }];
+    const model = { ...doc, nodes: [node], meshes: [{ primitives: [primitive] }], materials, accessors: [...doc.accessors, uvs] };
+
+    expect(parseGlb(encode(model, bin)).pbr?.groups[0].material.uvMetres).toBeCloseTo(metres, 6);
   });
 
   it('rejects invalid PBR factors and texture references', () => {

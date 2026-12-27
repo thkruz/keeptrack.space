@@ -52,19 +52,9 @@ describe('SatSelection extracted helpers', () => {
       expect(select).toHaveBeenCalledTimes(2);
     });
 
-    it('sends celestial types to changePlanet and stops', () => {
-      const change = vi.fn();
-
-      EventBus.getInstance().on(EventBusEvent.planetSelected, change);
-
-      expect(m().selectByType_({ type: SpaceObjectType.MOON, name: 'Moon' })).toBe(false);
-      expect(change).toHaveBeenCalledWith('Moon');
-    });
-
-    it('ignores agencies, launch sites and stars silently, and logs an unknown type', () => {
+    it('ignores agencies and launch sites silently, and logs an unknown type', () => {
       const log = vi.spyOn(errorManagerInstance, 'log').mockImplementation(() => undefined);
 
-      expect(m().selectByType_({ type: SpaceObjectType.STAR })).toBe(false);
       expect(m().selectByType_({ type: SpaceObjectType.LAUNCH_SITE })).toBe(false);
       expect(m().selectByType_({ type: SpaceObjectType.PAYLOAD_OWNER })).toBe(false);
       expect(log).not.toHaveBeenCalled();
@@ -85,22 +75,44 @@ describe('SatSelection extracted helpers', () => {
       expect(byType).not.toHaveBeenCalled();
     });
 
-    it('routes a Planet dot to the deep-space focus helper or to changePlanet', () => {
+    it('only reports a clicked planet, moon, far spacecraft or star: the camera stays', () => {
       const focus = vi.spyOn(deepSpaceFocus, 'focusDeepSpaceSatellite').mockImplementation(() => undefined as never);
       const change = vi.fn();
-      const planet = Object.assign(Object.create(Planet.prototype), { name: 'Voyager 1', type: SpaceObjectType.PAYLOAD });
-      const scene = vi.spyOn(ServiceLocator, 'getScene');
+      const clicked = vi.fn();
+      const planet = (name: string) => Object.assign(Object.create(Planet.prototype), { name, type: SpaceObjectType.PAYLOAD });
 
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ deepSpaceSatellites: { 'Voyager 1': {} } } as never);
+      EventBus.getInstance().on(EventBusEvent.planetSelected, change);
+      EventBus.getInstance().on(EventBusEvent.skyObjectClicked, clicked);
+
+      expect(m().routeActiveObject_(planet('Voyager 1'))).toBe(false);
+      expect(m().routeActiveObject_(planet('Mars'))).toBe(false);
+      expect(m().routeActiveObject_({ name: 'Moon', type: SpaceObjectType.MOON })).toBe(false);
+      expect(m().routeActiveObject_({ name: 'Rigel', type: SpaceObjectType.STAR, ra: 1, dec: 0 })).toBe(false);
+
+      expect(clicked.mock.calls.map(([o]) => [o.kind, o.name])).toEqual([
+        ['spacecraft', 'Voyager 1'],
+        ['body', 'Mars'],
+        ['body', 'Moon'],
+        ['star', 'Rigel'],
+      ]);
+      expect(focus).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
+    });
+
+    it('flyToBody goes to a far spacecraft with the focus helper and to anything else through the planets menu', () => {
+      const focus = vi.spyOn(deepSpaceFocus, 'focusDeepSpaceSatellite').mockImplementation(() => undefined as never);
+      const change = vi.fn();
+
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ deepSpaceSatellites: { 'Voyager 1': {} } } as never);
       EventBus.getInstance().on(EventBusEvent.planetSelected, change);
 
-      scene.mockReturnValue({ deepSpaceSatellites: { 'Voyager 1': {} } } as never);
-      expect(m().routeActiveObject_(planet)).toBe(false);
+      SatSelection.flyToBody('Voyager 1');
       expect(focus).toHaveBeenCalledWith('Voyager 1');
       expect(change).not.toHaveBeenCalled();
 
-      scene.mockReturnValue({ deepSpaceSatellites: {} } as never);
-      expect(m().routeActiveObject_(planet)).toBe(false);
-      expect(change).toHaveBeenCalledWith('Voyager 1');
+      SatSelection.flyToBody('Mars');
+      expect(change).toHaveBeenCalledWith('Mars');
     });
 
     it('delegates other objects to selectByType_', () => {

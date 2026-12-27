@@ -9,6 +9,8 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { Degrees, GreenwichMeanSiderealTime, Kilometers, RADIUS_OF_EARTH, rae2eci } from '@ootk/src/main';
 import { mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
+import type { SurfaceLayer } from '../three/surface-layer';
+import type { FlatCoverage, SurfaceShape } from '../three/surface-types';
 import { CustomMesh } from './custom-mesh';
 
 interface SurfaceMeshParams {
@@ -22,6 +24,11 @@ interface SurfaceMeshParams {
   elSegments: number;
   reverse?: boolean;
 }
+
+const DEG2RAD = Math.PI / 180;
+const VOLUME_ALPHA = 0.15;
+/** One layer on the flat map; in 3D the front and back of the volume overlap. */
+const FLAT_MAP_ALPHA = 0.28;
 
 export class SensorFovMesh extends CustomMesh {
   private readonly azimuthSegments = 32;
@@ -46,6 +53,11 @@ export class SensorFovMesh extends CustomMesh {
   /** Map-sized quad used on the flat map, where coverage is evaluated per fragment instead of projecting the mesh */
   private flatQuadVao_: WebGLVertexArrayObject | null = null;
   private flatQuadBuf_: WebGLBuffer | null = null;
+  /** The index list that is in the index buffer */
+  private uploadedIndices_: ArrayLike<number> | null = null;
+  private volumeShape_: SurfaceShape | null = null;
+  private bottomShape_: SurfaceShape | null = null;
+  private flatShape_: SurfaceShape | null = null;
   /**
    * A typed array that stores the indices for the bottom part of the sensor field of view mesh.
    * This is used when wanting to display on the bottom of the sensor.
@@ -82,14 +94,21 @@ export class SensorFovMesh extends CustomMesh {
       return;
     }
 
+    const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
+    const isFullVolume = isFovDrawn || this.sensor.isVolumetric;
+
+    if (this.surfaces_) {
+      this.drawSurface_(this.surfaces_, color, isFlatMap, isFullVolume);
+
+      return;
+    }
+
     const gl = this.gl_;
 
     gl.useProgram(this.program_);
     if (tgtBuffer) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     }
-
-    const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
 
     gl.uniformMatrix4fv(this.uniforms_.u_mvMatrix, false, this.mvMatrix_);
     gl.uniformMatrix4fv(this.uniforms_.u_pMatrix, false, pMatrix);
@@ -98,7 +117,6 @@ export class SensorFovMesh extends CustomMesh {
     gl.uniform4fv(this.uniforms_.u_color, color);
 
     gl.uniform1i(this.uniforms_.u_flatMapMode, isFlatMap ? 1 : 0);
-    const isFullVolume = isFovDrawn || this.sensor.isVolumetric;
 
     if (isFlatMap) {
       this.setFlatMapUniforms_(isFullVolume);
@@ -126,14 +144,70 @@ export class SensorFovMesh extends CustomMesh {
     const indicies = isFullVolume ? this.sortedIndices : this.indiciesBottom_;
 
     // Use the pre-sorted indices
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.gl_.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indicies), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers_.vertIndexBuf);
+    if (this.uploadedIndices_ !== indicies) {
+      this.uploadedIndices_ = indicies;
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indicies), gl.STATIC_DRAW);
+    }
     gl.drawElements(gl.TRIANGLES, indicies.length, gl.UNSIGNED_SHORT, 0);
 
     gl.bindVertexArray(null);
 
     gl.depthMask(true); // Re-enable depth writing
     gl.disable(gl.BLEND);
+  }
+
+  private drawSurface_(surfaces: SurfaceLayer, [r, g, b]: readonly number[], isFlatMap: boolean, isFullVolume: boolean): void {
+    if (isFlatMap) {
+      this.flatShape_ ??= { vertices: new Float32Array(12), indices: new Uint16Array([0, 1, 2, 2, 1, 3]), version: 0 };
+      const quad = SensorFovMesh.flatMapQuad_();
+
+      // Each pane has its own pan.
+      if (quad[0] !== this.flatShape_.vertices[0]) {
+        this.flatShape_.vertices.set(quad);
+        this.flatShape_.version++;
+      }
+      surfaces.surface(this.flatShape_, { color: [r, g, b, FLAT_MAP_ALPHA], coverage: this.getFlatCoverage_(isFullVolume) });
+
+      return;
+    }
+    surfaces.surface(this.shapeOf_(isFullVolume), { color: [r, g, b, VOLUME_ALPHA], matrix: this.mvMatrix_, shift: Scene.getInstance().worldShift });
+  }
+
+  private shapeOf_(isFullVolume: boolean): SurfaceShape {
+    if (isFullVolume) {
+      this.volumeShape_ ??= { vertices: this.vertices_, indices: new Uint16Array(this.sortedIndices), version: 0 };
+
+      return this.volumeShape_;
+    }
+    this.bottomShape_ ??= { vertices: this.vertices_, indices: this.indiciesBottom_ ?? new Uint16Array(0), version: 0 };
+
+    return this.bottomShape_;
+  }
+
+  /** The limits that decide which ground points are covered on the flat map */
+  private getFlatCoverage_(isFullVolume: boolean): FlatCoverage {
+    const { minAz, azRange, minEl, maxEl, minRange, maxRange } = this.getSensorFovParams_();
+
+    return {
+      sensorLatLon: [this.sensor.lat * DEG2RAD, this.sensor.lon * DEG2RAD],
+      azLimits: [minAz, this.sensor.maxAz - minAz >= 360 ? 360 : azRange],
+      // The bottom-only footprint (surveillance fence, STF) is the subpoint set of the minimum-elevation surface
+      elLimits: [minEl, isFullVolume ? maxEl : minEl],
+      rngLimits: [minRange, maxRange],
+    };
+  }
+
+  /** Three map widths around the camera, so a panned view never shows an edge; the shader wraps longitude */
+  private static flatMapQuad_(): Float32Array {
+    const mapW = 2 * Math.PI * RADIUS_OF_EARTH;
+    const camX = ServiceLocator.getMainCamera().flatMapPanX;
+    const x0 = camX - 1.5 * mapW;
+    const x1 = camX + 1.5 * mapW;
+    const yTop = (Math.PI / 2) * RADIUS_OF_EARTH;
+    const z = 0.01;
+
+    return new Float32Array([x0, -yTop, z, x1, -yTop, z, x0, yTop, z, x1, yTop, z]);
   }
 
   /**
@@ -144,15 +218,12 @@ export class SensorFovMesh extends CustomMesh {
    */
   private setFlatMapUniforms_(isFullVolume: boolean): void {
     const gl = this.gl_;
-    const DEG2RAD = Math.PI / 180;
-    const { minAz, azRange, minEl, maxEl, minRange, maxRange } = this.getSensorFovParams_();
-    // The bottom-only footprint (surveillance fence, STF) is the subpoint set of the minimum-elevation surface
-    const elTop = isFullVolume ? maxEl : minEl;
+    const { sensorLatLon, azLimits, elLimits, rngLimits } = this.getFlatCoverage_(isFullVolume);
 
-    gl.uniform2f(this.uniforms_.u_sensorLatLon, this.sensor.lat * DEG2RAD, this.sensor.lon * DEG2RAD);
-    gl.uniform2f(this.uniforms_.u_azLimits, minAz, this.sensor.maxAz - minAz >= 360 ? 360 : azRange);
-    gl.uniform2f(this.uniforms_.u_elLimits, minEl, elTop);
-    gl.uniform2f(this.uniforms_.u_rngLimits, minRange, maxRange);
+    gl.uniform2f(this.uniforms_.u_sensorLatLon, sensorLatLon[0], sensorLatLon[1]);
+    gl.uniform2f(this.uniforms_.u_azLimits, azLimits[0], azLimits[1]);
+    gl.uniform2f(this.uniforms_.u_elLimits, elLimits[0], elLimits[1]);
+    gl.uniform2f(this.uniforms_.u_rngLimits, rngLimits[0], rngLimits[1]);
     gl.uniform1f(this.uniforms_.u_earthRadius, RADIUS_OF_EARTH);
   }
 
@@ -169,17 +240,9 @@ export class SensorFovMesh extends CustomMesh {
       gl.bindVertexArray(null);
     }
 
-    // Cover three map widths around the camera so a panned view never shows an edge; the shader wraps longitude
-    const mapW = 2 * Math.PI * RADIUS_OF_EARTH;
-    const camX = ServiceLocator.getMainCamera().flatMapPanX;
-    const x0 = camX - 1.5 * mapW;
-    const x1 = camX + 1.5 * mapW;
-    const yTop = (Math.PI / 2) * RADIUS_OF_EARTH;
-    const z = 0.01;
-
     gl.bindVertexArray(this.flatQuadVao_);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.flatQuadBuf_);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, -yTop, z, x1, -yTop, z, x0, yTop, z, x1, yTop, z]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, SensorFovMesh.flatMapQuad_(), gl.DYNAMIC_DRAW);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
   }

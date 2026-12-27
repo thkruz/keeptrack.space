@@ -25,10 +25,13 @@ import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BODY_GLYPH_WORDS, BodyGlyph, DOT_HIDE_BODY_RADII, packBodyGlyphs } from './body-glyph';
 import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
+import { DotEditLog } from './dot-edits';
 import { IDotsShaderProvider } from './dots-shader-provider';
 import { createBaseFragShader, createBaseVertShader, DotStatus } from './dots-shaders-base';
 import { GlUtils } from './gl-utils';
 import { WGS84_GLSL } from './shaders/wgs84-glsl';
+import type { DotMode, DotShape, DotView } from './three/dot-types';
+import { getDotExtensionLoader, getDotLayer } from './three/dots';
 import { ViewportManager } from './viewport-manager';
 import { WebGlProgramHelper } from './webgl-program';
 import { WebGLRenderer } from './webgl-renderer';
@@ -137,6 +140,10 @@ export class DotsManager {
   private isSizeBufferOneTime_ = false;
   /** When true, renders the picking shader to the screen instead of visual dots */
   debugShowPicking = false;
+  /** Report every direct write to the dot buffers here. */
+  readonly edits = new DotEditLog();
+  /** The shaders are built once, so later changes of these settings have no effect. */
+  private dotShape_: DotShape | null = null;
 
   buffers = {
     position: <WebGLBuffer>(<unknown>null),
@@ -190,6 +197,7 @@ export class DotsManager {
         u_minSize: <WebGLUniformLocation>(<unknown>null),
         u_maxSize: <WebGLUniformLocation>(<unknown>null),
         u_starMinSize: <WebGLUniformLocation>(<unknown>null),
+        u_dotOpacity: <WebGLUniformLocation>(<unknown>null),
         worldOffset: <WebGLUniformLocation>(<unknown>null),
         logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
         u_flatMapMode: <WebGLUniformLocation>(<unknown>null),
@@ -331,6 +339,10 @@ export class DotsManager {
       return;
     }
 
+    if (this.drawWithThree_(projectionCameraMatrix, tgtBuffer)) {
+      return;
+    }
+
     const gl = ServiceLocator.getRenderer().gl;
 
     gl.useProgram(this.programs.dots.program);
@@ -366,7 +378,15 @@ export class DotsManager {
       gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
     }
 
-    if (mainCamera.cameraType === CameraType.PLANETARIUM) {
+    // A capture (e.g. a simulated telescope image) needs the regular dots, not those of the view it borrows
+    const sizes = ServiceLocator.getRenderer().isCapturing ? null : mainCamera.dotSizesOverride;
+
+    gl.uniform1f(this.programs.dots.uniforms.u_dotOpacity, sizes?.opacity ?? 1);
+    if (sizes) {
+      gl.uniform1f(this.programs.dots.uniforms.u_minSize, sizes.minSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, sizes.maxSize);
+      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, sizes.starMinSize);
+    } else if (mainCamera.cameraType === CameraType.PLANETARIUM) {
       gl.uniform1f(this.programs.dots.uniforms.u_minSize, this.settings_.satShader.minSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_maxSize, this.settings_.satShader.maxSizePlanetarium);
       gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, this.settings_.satShader.minSizePlanetarium);
@@ -461,6 +481,119 @@ export class DotsManager {
       this.drawGpuPickingFrameBuffer(projectionCameraMatrix, ServiceLocator.getMainCamera().state.mouseX, ServiceLocator.getMainCamera().state.mouseY);
       profiler.endGpu(GpuStage.picking);
     }
+  }
+
+  /**
+   * Draws the dots of this pane with three.js.
+   * @returns false when that is off, not ready or not possible for this frame
+   */
+  private drawWithThree_(matrix: mat4, tgtBuffer: WebGLFramebuffer | null): boolean {
+    const layer = getDotLayer();
+
+    if (!layer) {
+      return false;
+    }
+    const isUnsupportedShader = this.shaderProvider_ !== null && getDotExtensionLoader() === null;
+
+    if (tgtBuffer || this.debugShowPicking || isUnsupportedShader || !this.positionData || !this.sizeData) {
+      layer.forget();
+
+      return false;
+    }
+    const { colorData, pickableData } = ServiceLocator.getColorSchemeManager();
+    const isCapturing = ServiceLocator.getRenderer().isCapturing;
+    const viewports = ServiceLocator.getViewportManager();
+    const pane = viewports?.activePane ?? null;
+    const view = this.createDotView_(matrix, pane, isCapturing);
+    const [firstBody, lastBody] = this.bodyRange_();
+    const isDrawn = layer.draw(
+      {
+        positions: this.positionData,
+        colors: colorData,
+        pickable: pickableData,
+        status: this.sizeData,
+        edits: this.edits,
+        firstBody,
+        lastBody,
+        glyphWords: this.bodyGlyphWords_,
+      },
+      view,
+      (this.dotShape_ ??= DotsManager.createDotShape_(this.settings_.satShader)),
+      pane ? viewports.frame : null,
+      !isCapturing && !settingsManager.isDisableGpuPicking
+    );
+
+    if (isDrawn) {
+      FrameProfiler.getInstance().addCounter(CounterStage.dots, view.count);
+    } else {
+      layer.forget();
+    }
+
+    return isDrawn;
+  }
+
+  /** The settings hold most of these as text for the shaders. */
+  private static createDotShape_(satShader: EngineSettings['satShader']): DotShape {
+    return {
+      starSize: Number(satShader.starSize),
+      distanceBeforeGrow: Number(satShader.distanceBeforeGrow),
+      depthPullFactor: Number(satShader.depthPullFactor),
+      depthPullMaxKm: Number(satShader.depthPullMaxKm),
+      blurFactor1: Number(satShader.blurFactor1),
+      blurFactor2: Number(satShader.blurFactor2),
+    };
+  }
+
+  private createDotView_(matrix: mat4, pane: DotView['pane'], isCapturing: boolean): DotView {
+    const camera = ServiceLocator.getMainCamera();
+    const { satShader } = this.settings_;
+    const modes: Partial<Record<CameraType, DotMode>> = { [CameraType.FLAT_MAP]: 'flat', [CameraType.POLAR_VIEW]: 'polar' };
+    const mode = modes[camera.cameraType] ?? 'globe';
+    const hasStars = this.starIndex2 > this.starIndex1;
+    const isPlanetarium = camera.cameraType === CameraType.PLANETARIUM;
+    // A capture (e.g. a simulated telescope image) needs the regular dots, not those of the view it borrows
+    const sizes = (isCapturing ? null : camera.dotSizesOverride) ?? {
+      opacity: 1,
+      minSize: isPlanetarium ? satShader.minSizePlanetarium : (camera.satShaderSizes.minSize ?? satShader.minSize),
+      maxSize: isPlanetarium ? satShader.maxSizePlanetarium : (camera.satShaderSizes.maxSize ?? satShader.maxSize),
+      starMinSize: isPlanetarium ? satShader.minSizePlanetarium : satShader.starMinSize,
+    };
+
+    return {
+      mode,
+      matrix,
+      pane,
+      // The flat views start from the plain positions.
+      offset: mode === 'globe' ? (Scene.getInstance().worldShift ?? [0, 0, 0]) : [0, 0, 0],
+      camera: camera.getCamPos(),
+      positionGmst: this.cruncherGmst,
+      gmst: ServiceLocator.getTimeManager().gmst,
+      depthFactor: DepthManager.getConfig().logDepthBufFC,
+      flatCenterX: camera.flatMapPanX,
+      zoom: mode === 'polar' ? camera.polarViewZoom : camera.flatMapZoom,
+      sensorEcef: this.sensorEcef,
+      ecefToEnu: this.ecefToEnu,
+      minSize: Number(sizes.minSize),
+      maxSize: Number(sizes.maxSize),
+      starMinSize: Number(sizes.starMinSize),
+      opacity: sizes.opacity ?? 1,
+      pickSize: Number(settingsManager.pickingDotSize),
+      style: satShader.dotStyle,
+      hasMarkers: satShader.isStatusMarkers,
+      hasGlyphs: DotsManager.isSolarSystemView_(),
+      firstStar: hasStars ? this.starIndex1 : -1,
+      lastStar: hasStars ? this.starIndex2 : -1,
+      hidden: this.hiddenBodyDotIndex_(),
+      // During a catalog swap the settings may already count the new catalog.
+      count: Math.min(settingsManager.dotsOnScreen, Math.floor(this.positionData.length / 3)),
+    };
+  }
+
+  /** First and last dot of the solar-system bodies, or -1 twice */
+  private bodyRange_(): [number, number] {
+    const { planetDot1: first, planetDot2: end } = this;
+
+    return Number.isInteger(first) && Number.isInteger(end) && end > first ? [first, end - 1] : [-1, -1];
   }
 
   /**
@@ -569,11 +702,10 @@ export class DotsManager {
    * view. Only the drawn glyph, its 1.4x sprite and the matching pick-size floor follow it.
    */
   private setPlanetRangeUniforms_(gl: WebGL2RenderingContext, uniforms: PickingRangeUniforms | BodyRangeUniforms): void {
-    const end = this.planetDot2;
-    const hasPlanets = Number.isInteger(this.planetDot1) && Number.isInteger(end) && end > this.planetDot1;
+    const [first, last] = this.bodyRange_();
 
-    gl.uniform1i(uniforms.u_planetIdx1, hasPlanets ? this.planetDot1 : -1);
-    gl.uniform1i(uniforms.u_planetIdx2, hasPlanets ? end - 1 : -1);
+    gl.uniform1i(uniforms.u_planetIdx1, first);
+    gl.uniform1i(uniforms.u_planetIdx2, last);
     gl.uniform1i(uniforms.u_planetGlyph, DotsManager.isSolarSystemView_() ? 1 : 0);
     gl.uniform1i(uniforms.u_hiddenBodyIdx, this.hiddenBodyDotIndex_());
 
@@ -1109,6 +1241,7 @@ export class DotsManager {
    * initBuffers() can reallocate them for a new catalog.
    */
   resetForCatalogSwap(): void {
+    getDotLayer()?.forget();
     this.positionBufferOneTime_ = false;
     this.isSizeBufferOneTime_ = false;
     if (this.shaderProvider_) {
@@ -1703,6 +1836,7 @@ export class DotsManager {
       this.sizeData[Number(selectedSat)] = DotStatus.Selected;
     }
 
+    this.edits.onStatusChanged();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.size);
     if (!this.isSizeBufferOneTime_) {
       gl.bufferData(gl.ARRAY_BUFFER, this.sizeData, gl.DYNAMIC_DRAW);
@@ -1889,6 +2023,13 @@ export class DotsManager {
 
                 gl_Position = position;
                 ${DepthManager.getLogDepthVertCode()}
+
+                // Stars share one depth, the farthest. The squares of a close double star cover each
+                // other completely, and rounding noise in the depth would choose which one the mouse
+                // finds. With equal depth the one drawn last wins, and the catalog has the brightest last.
+                if (!u_flatMapMode && !u_polarViewMode && gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2) {
+                    gl_Position.z = gl_Position.w;
+                }
 
                 float pickSize;
                 if (u_polarViewMode) {

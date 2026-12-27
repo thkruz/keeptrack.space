@@ -50,12 +50,13 @@ export class OBJLoader extends MeshLoader {
        */
       const positionAttr = layout.attributeMap[OBJ.Layout.POSITION.key];
 
+      /*
+       * vertexData is an ArrayBuffer: this view writes into it
+       */
+      const vertexArray = new Float32Array(vertexData);
+
       if (positionAttr) {
-        /*
-         * vertexData is a Float32Array
-         * For each vertex, scale the position components
-         */
-        const vertexArray = new Float32Array(vertexData);
+        // For each vertex, scale the position components
 
         for (let i = 0; i < vertexArray.length; i += layout.stride / 4) {
           // positionAttr.offset is in bytes, convert to floats
@@ -78,6 +79,8 @@ export class OBJLoader extends MeshLoader {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
       const useUint32 = numItems > 65535;
       let indexCount: number;
+      /** What the index buffer holds: the parts in the order of their materials */
+      let indices: Uint16Array | Uint32Array;
 
       if (useUint32) {
         // Build Uint32Array directly from raw indices to avoid Uint16 truncation
@@ -88,11 +91,13 @@ export class OBJLoader extends MeshLoader {
 
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, uint32Indices, gl.STATIC_DRAW);
         indexCount = rawIndices.length;
+        indices = uint32Indices;
       } else {
         const indexData = mesh[meshName].makeIndexBufferDataForMaterials(...Object.values(mesh[meshName].materialIndices));
 
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indexData, gl.STATIC_DRAW);
         indexCount = indexData.numItems as number;
+        indices = new Uint16Array(indexData);
       }
 
       indexBuffer.numItems = indexCount;
@@ -116,10 +121,11 @@ export class OBJLoader extends MeshLoader {
         // Same 0.001 m -> km factor as the vertex buffer above, so the box matches aVertexPosition.
         bounds: computeMeshBounds(mesh[meshName].vertices ?? [], 0.001),
         geometry: {
+          vertices: vertexArray,
           positions: new Float32Array(mesh[meshName].vertices),
           normals: new Float32Array(mesh[meshName].vertexNormals),
           uvs: new Float32Array(mesh[meshName].textures),
-          indices: new Uint16Array(mesh[meshName].indices),
+          indices,
           attributes: {
             positions: new BufferAttribute({ location: 0, vertices: 3, offset: 0, stride: layout.stride }),
             normals: new BufferAttribute({ location: 1, vertices: 3, offset: 12, stride: layout.stride }),

@@ -385,4 +385,27 @@ describe('LineManager', () => {
       expect(bind).not.toHaveBeenCalled();
     });
   });
+
+  describe('with three.js', () => {
+    it('asks for every line once, J2000 lines last and with their matrix, and draws nothing itself', () => {
+      const calls: string[] = [];
+      const layer = {
+        setView: () => calls.push('view'),
+        setJ2000: (matrix: unknown) => calls.push(matrix ? 'j2000' : 'scene'),
+        segments: (points: Float32Array) => calls.push(`line ${points[0]}`),
+      };
+
+      vi.spyOn(ServiceLocator.getRenderer(), 'threeHost', 'get').mockReturnValue({ lines: layer } as never);
+      lm.createRef2Ref([1, 0, 0], [1, 1, 1], LineColors.RED, 'J2000' as never);
+      lm.createRef2Ref([2, 0, 0], [1, 1, 1], LineColors.RED);
+      lm.createRef2Ref([3, 0, 0], [1, 1, 1], LineColors.RED);
+      lm.lines[2].isGarbage = true;
+      const runBeforeDraw = vi.spyOn(lm, 'runBeforeDraw');
+
+      lm.draw(mat4.create());
+
+      expect(calls).toEqual(['view', 'scene', 'line 2', 'j2000', 'line 1', 'scene']);
+      expect(runBeforeDraw).not.toHaveBeenCalled();
+    });
+  });
 });

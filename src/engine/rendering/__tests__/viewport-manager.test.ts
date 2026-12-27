@@ -43,6 +43,18 @@ describe('ViewportManager', () => {
     vi.restoreAllMocks();
   });
 
+  it('names the active pane only while one of several panes is drawn', () => {
+    manager.ensureMainViewport(mainCamera);
+    expect(manager.activePane).toBeNull();
+
+    manager.setLayout(ViewportLayout.SPLIT_H);
+    expect(manager.activePane).toBeNull();
+    const internal = manager as unknown as { activePass_: unknown; viewports_: { rect: object }[] };
+
+    internal.activePass_ = internal.viewports_[1];
+    expect(manager.activePane).toEqual(internal.viewports_[1].rect);
+  });
+
   describe('layout transitions', () => {
     it('starts in single layout with no secondary viewport', () => {
       manager.ensureMainViewport(mainCamera);

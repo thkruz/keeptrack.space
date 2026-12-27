@@ -9,7 +9,14 @@ import { RADIUS_OF_SUN } from '@app/engine/utils/constants';
 import { glsl } from '@app/engine/utils/development/formatter';
 import { mat4, vec2, vec4 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
-import { Sun } from './sun';
+import { getEffectLayer, registerThreeEffect } from '../three/effects';
+import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
+import type { ThreeView } from '../three/three-host';
+import { Sun, type SunEffectInput, type SunOccluder, type SunSurface, type SunView } from './sun';
+import { keepingGlTarget } from './sun-three';
+
+registerThreeEffect('sunRays', async () => (await import('../three/god-rays-look')).sunRaysEffect);
+registerSceneryLook('sunRays', async () => (await import('../three/god-rays-look')).sunRaysLook);
 /* eslint-disable no-useless-escape */
 /* eslint-disable camelcase */
 
@@ -56,16 +63,7 @@ export class Godrays {
     }
 
     const gl = this.gl_;
-
-    // Calculate sun's screen-space radius
-    const sunPosArr = [this.sun_.eci.x, this.sun_.eci.y, this.sun_.eci.z];
-    const distanceFromSun = ServiceLocator.getMainCamera().getDistFromEntity(sunPosArr);
-
-    // sunRadius is 0.02 at 62e6 km and 1.0 at 10000 km - scale it accordingly
-    // with 0.02 being the max size
-    let sunRadius = (RADIUS_OF_SUN / distanceFromSun) * 6250;
-
-    sunRadius = Math.min(Math.max(sunRadius, 0.02), 1.0);
+    const sunRadius = this.screenRadius_();
 
     this.mesh.program.use();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
@@ -86,6 +84,56 @@ export class Godrays {
 
     // Future writing needs to have a depth test
     gl.depthMask(true);
+  }
+
+  /**
+   * The Sun, what hides it and the rays, all with three.js. False when `draw` and the passes before it have to.
+   * @param view where the composite goes
+   */
+  drawWithThree(view: SunView, sun: SunSurface, occluders: SunOccluder[]): boolean {
+    const effects = getEffectLayer();
+    const scenery = getSceneryLayer();
+
+    if (!this.isLoaded_ || !effects || !scenery) {
+      return false;
+    }
+    const sunPosition = this.getScreenCoords_(view.projection as mat4, view.view as mat4);
+
+    if (isNaN(sunPosition[0]) || isNaN(sunPosition[1])) {
+      return true; // `draw` shows nothing then either
+    }
+    const { width, height } = ServiceLocator.getScene().scenerySize;
+    const input: SunEffectInput = { width, height, projection: view.projection, view: view.view, sun, occluders };
+
+    return keepingGlTarget(this.gl_, () => {
+      if (!effects.run('sunRays', this, input, view.stage)) {
+        return false;
+      }
+      scenery.begin(view as ThreeView);
+      const isDrawn = scenery.add({
+        owner: this,
+        kind: 'sunRays',
+        shape: null,
+        values: {
+          sunPosition: sunPosition as Float32Array,
+          resolution: [this.gl_.canvas.width, this.gl_.canvas.height],
+          sunRadius: this.screenRadius_(),
+          hdrBoost: ServiceLocator.getScene().sunHdrBoost,
+        },
+      });
+
+      scenery.finish();
+
+      return isDrawn;
+    });
+  }
+
+  /** Radius of the disc on the screen: 0.02 far away, up to 1 close by. */
+  private screenRadius_(): number {
+    const sunPosArr = [this.sun_.eci.x, this.sun_.eci.y, this.sun_.eci.z];
+    const distanceFromSun = ServiceLocator.getMainCamera().getDistFromEntity(sunPosArr);
+
+    return Math.min(Math.max((RADIUS_OF_SUN / distanceFromSun) * 6250, 0.02), 1.0);
   }
 
   init(gl: WebGL2RenderingContext, sun: Sun): void {
@@ -228,20 +276,23 @@ export class Godrays {
     }
     const gl = this.gl_;
 
-    if (this.fbWidth_ === gl.drawingBufferWidth && this.fbHeight_ === gl.drawingBufferHeight) {
+    // The scenery can be drawn smaller than the canvas, and its viewport applies here too.
+    const { width, height } = ServiceLocator.getScene().scenerySize;
+
+    if (this.fbWidth_ === width && this.fbHeight_ === height) {
       return;
     }
 
     gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.drawingBufferWidth, gl.drawingBufferHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.renderBuffer);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
 
-    this.fbWidth_ = gl.drawingBufferWidth;
-    this.fbHeight_ = gl.drawingBufferHeight;
+    this.fbWidth_ = width;
+    this.fbHeight_ = height;
   }
 
   /*

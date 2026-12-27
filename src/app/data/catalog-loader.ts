@@ -35,6 +35,7 @@ import { MissileObject } from '../../engine/objects/MissileObject';
 import { Planet } from '../../engine/objects/planet';
 import { SettingsManager } from '../../settings/settings';
 import { apiFetch } from './api-fetch';
+import { medianEpochMs, setCatalogFreshness } from './catalog-freshness';
 import { CatalogManager } from './catalog-manager';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
 import { orgDataService } from './catalogs/org-data-service';
@@ -153,31 +154,88 @@ interface AdditionalCatalogs_ {
   externalCatalog: Promise<AsciiTleSat[] | null> | null;
 }
 
+type CatalogIndexes = Pick<CatalogManager, 'sccIndex' | 'cosparIndex'>;
+
 export class CatalogLoader {
-  static filterTLEDatabase(resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null): void {
+  private static readonly BATCH_SIZE_ = 128;
+  private static readonly YIELD_INTERVAL_MS_ = 12;
+
+  static async filterTLEDatabase(resp: KeepTrackTLEFile[], extraSats: ExtraSat[] | null, asciiCatalog: AsciiTleSat[] | null, jsCatalog: JsSat[] | null): Promise<void> {
     let tempObjData: Satellite[] = [];
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
-    catalogManagerInstance.sccIndex = <{ [key: string]: number }>{};
-    catalogManagerInstance.cosparIndex = <{ [key: string]: number }>{};
+    const indexes: CatalogIndexes = { sccIndex: {}, cosparIndex: {} };
 
     const notionalSatNum = 400000; // Start at 400,000 to avoid conflicts with real satellites
+    // Keep live swaps synchronous. Only yield while building the initial catalog.
+    const thread = catalogManagerInstance.satCruncherThread;
+    const prepare = !settingsManager.isDisablePropagationWorkers && thread?.isAwaitingCatalog && resp.length >= 1024;
+    const incremental = prepare || (!catalogManagerInstance.objectCache && resp.length >= 1024);
+    let deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+    let sent = 0;
 
     for (let i = 0; i < resp.length; i++) {
       CatalogLoader.addSccNum_(resp, i);
-
-      if (!CatalogLoader.convertSccNum_(resp, i)) {
-        continue;
+      if (CatalogLoader.convertSccNum_(resp, i)) {
+        CatalogLoader.processAllSats_(resp, i, indexes, tempObjData, notionalSatNum);
       }
+      if (incremental && (i + 1) % CatalogLoader.BATCH_SIZE_ === 0) {
+        if (prepare && tempObjData.length - sent >= 512) {
+          const chunk = tempObjData.slice(sent);
 
-      CatalogLoader.processAllSats_(resp, i, catalogManagerInstance, tempObjData, notionalSatNum);
+          thread.prepareTles(
+            chunk.map((sat) => sat.tle1),
+            chunk.map((sat) => sat.tle2)
+          );
+          sent = tempObjData.length;
+        }
+        if (performance.now() >= deadline) {
+          // biome-ignore lint/performance/noAwaitInLoops: sequential chunks let the loading screen repaint in catalog order.
+          await CatalogLoader.yieldToBrowser_();
+          deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+        }
+      }
     }
 
-    tempObjData = CatalogLoader.mergeSecondaryCatalogs_(extraSats, asciiCatalog, jsCatalog, catalogManagerInstance, tempObjData);
+    tempObjData = CatalogLoader.mergeSecondaryCatalogs_(extraSats, asciiCatalog, prepare ? null : jsCatalog, indexes, tempObjData);
+    if (prepare && jsCatalog) {
+      for (let i = 0; i < jsCatalog.length; i += CatalogLoader.BATCH_SIZE_) {
+        CatalogLoader.processJsCatalog_(jsCatalog.slice(i, i + CatalogLoader.BATCH_SIZE_), indexes, tempObjData);
+        if (performance.now() >= deadline) {
+          // biome-ignore lint/performance/noAwaitInLoops: secondary rows may override earlier objects and must stay ordered.
+          await CatalogLoader.yieldToBrowser_();
+          deadline = performance.now() + CatalogLoader.YIELD_INTERVAL_MS_;
+        }
+      }
+    }
 
+    catalogManagerInstance.sccIndex = indexes.sccIndex;
+    catalogManagerInstance.cosparIndex = indexes.cosparIndex;
     CatalogLoader.addNonSatelliteObjects_(catalogManagerInstance, tempObjData);
 
     catalogManagerInstance.objectCache = tempObjData;
+  }
+
+  private static yieldToBrowser_(): Promise<void> {
+    const { scheduler } = globalThis as { scheduler?: { postTask?: (work: () => void) => Promise<void>; yield?: () => Promise<void> } };
+
+    // Normal priority lets graphics and worker messages run between batches.
+    return scheduler?.postTask?.(() => undefined) ?? scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  // Synthetic Vimpel objects are merged last but contain many old, resonant orbits.
+  // Give the worker a head start with the same zeroed SCC as the Satellite constructor.
+  private static prepareVimpel_(rows: JsSat[], catalog: CatalogManager): void {
+    const tle1s: string[] = [];
+    const tle2s: string[] = [];
+
+    for (const { TLE1, TLE2 } of rows) {
+      if (typeof TLE1 === 'string' && TLE1[7] === 'V' && typeof TLE2 === 'string' && !CatalogLoader.shouldSkipRegime_(TLE2)) {
+        tle1s.push(CatalogLoader.applyConfidence_(`${TLE1.slice(0, 2)}00000${TLE1.slice(7)}`, CatalogSource.VIMPEL));
+        tle2s.push(`${TLE2.slice(0, 2)}00000${TLE2.slice(7)}`);
+      }
+    }
+    catalog.satCruncherThread.prepareTles(tle1s, tle2s);
   }
 
   /** Converts the SCC number of one row to 6 digits; returns false when the row is malformed and must be skipped. */
@@ -206,7 +264,7 @@ export class CatalogLoader {
     extraSats: ExtraSat[] | null,
     asciiCatalog: AsciiTleSat[] | null,
     jsCatalog: JsSat[] | null,
-    catalogManagerInstance: CatalogManager,
+    catalogManagerInstance: CatalogIndexes,
     tempObjData: Satellite[]
   ): Satellite[] {
     if (CatalogLoader.hasEntries_(extraSats)) {
@@ -242,7 +300,7 @@ export class CatalogLoader {
    *
    *  If all files are missing, the function will return an error.
    */
-  static async load(): Promise<void> {
+  static async load(sceneReady?: Promise<void>): Promise<void> {
     /*
      * At boot nothing is propagated yet and keeptrack.ts builds the buffers after this returns.
      * Called again later (Catalog Browser: Default, CelesTrak Only) it is a live catalog swap: run
@@ -255,15 +313,16 @@ export class CatalogLoader {
       return;
     }
 
-    await CatalogLoader.loadSources_();
+    await CatalogLoader.loadSources_(sceneReady);
   }
 
   /** Fetches the configured catalog sources and parses them (the body of {@link load}). */
-  private static async loadSources_(): Promise<void> {
+  private static async loadSources_(sceneReady?: Promise<void>): Promise<void> {
     const settingsManager: SettingsManager = window.settingsManager;
 
     // Loading the live catalog measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     // Fire-and-forget: fetch org data from R2 in parallel with catalog loading
     orgDataService.init();
@@ -280,13 +339,15 @@ export class CatalogLoader {
       const catalogs = { extraSats, asciiCatalog, jsCatalog, externalCatalog };
 
       if (settingsManager.dataSources.externalTLEsOnly) {
+        await sceneReady;
         await CatalogLoader.loadExternalOnly_(settingsManager, catalogs);
       } else if (settingsManager.isUseDebrisCatalog) {
+        await sceneReady;
         await CatalogLoader.loadDebris_(settingsManager, catalogs);
       } else if (settingsManager.offlineMode) {
-        await CatalogLoader.loadOffline_(settingsManager, catalogs);
+        await CatalogLoader.loadOffline_(settingsManager, catalogs, sceneReady);
       } else {
-        await CatalogLoader.loadPrimary_(settingsManager, catalogs);
+        await CatalogLoader.loadPrimary_(settingsManager, catalogs, sceneReady);
       }
     } catch {
       errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.catalogsLoadFailed'));
@@ -335,62 +396,48 @@ export class CatalogLoader {
   }
 
   /** Loads the bundled offline catalog. */
-  private static async loadOffline_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog, externalCatalog }: AdditionalCatalogs_): Promise<void> {
-    await fetch(`${settingsManager.installDirectory}tle/tle.json`)
-      .then((response) => response.json())
-      .then((data) =>
-        CatalogLoader.parse({
-          keepTrackTle: data,
-          keepTrackExtra: extraSats,
-          keepTrackAscii: asciiCatalog,
-          externalCatalog,
-          vimpelCatalog: jsCatalog,
-        })
-      );
+  private static async loadOffline_(settingsManager: SettingsManager, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>): Promise<void> {
+    const response = await fetch(`${settingsManager.installDirectory}tle/tle.json`);
+
+    await CatalogLoader.parseResponse_(response, catalogs, sceneReady, !settingsManager.offlineMode);
   }
 
   /** Loads the primary catalog, falling back to the offline catalog on failure. */
-  private static async loadPrimary_(settingsManager: SettingsManager, { extraSats, asciiCatalog, jsCatalog, externalCatalog }: AdditionalCatalogs_): Promise<void> {
-    // Load the primary catalog
-    await apiFetch(settingsManager.dataSources.tle)
-      .catch(() => {
-        // Network failure: treat like a failed response
-        throw new Error('Failed to fetch');
-      })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch');
-        }
+  private static async loadPrimary_(settingsManager: SettingsManager, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>): Promise<void> {
+    const response = await apiFetch(settingsManager.dataSources.tle).catch(() => null);
 
-        return response.json();
-      })
-      .then((data) =>
-        CatalogLoader.parse({
-          keepTrackTle: data,
-          keepTrackExtra: extraSats,
-          keepTrackAscii: asciiCatalog,
-          externalCatalog,
-          vimpelCatalog: jsCatalog,
-        })
-      )
-      .catch(async (error) => {
-        if (error.message === 'Failed to fetch') {
-          errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.usingOfflineCatalog'));
-          await fetch(`${settingsManager.installDirectory}tle/tle.json`)
-            .then((response) => response.json())
-            .then((data) =>
-              CatalogLoader.parse({
-                keepTrackTle: data,
-                keepTrackExtra: extraSats,
-                keepTrackAscii: asciiCatalog,
-                externalCatalog,
-                vimpelCatalog: jsCatalog,
-              })
-            );
-        } else {
+    if (response?.ok) {
+      try {
+        await CatalogLoader.parseResponse_(response, catalogs, sceneReady);
+
+        return;
+      } catch (error) {
+        // The connection can also fail while reading the response body.
+        if (!(error instanceof Error && error.message === 'Failed to fetch')) {
           errorManagerInstance.error(error, 'tleManagerInstance.loadCatalog', t7e('errorMsgs.CatalogLoader.catalogLoadError'));
+
+          return;
         }
-      });
+      }
+    }
+    errorManagerInstance.warn(t7e('errorMsgs.CatalogLoader.usingOfflineCatalog'));
+    await CatalogLoader.loadOffline_(settingsManager, catalogs, sceneReady);
+  }
+
+  private static async parseResponse_(response: Response, catalogs: AdditionalCatalogs_, sceneReady?: Promise<void>, isFallback = false): Promise<void> {
+    const [data] = await Promise.all([response.json(), sceneReady]);
+    const epochMs = medianEpochMs(data);
+
+    // Judged by the data itself, so a copy from the service worker's cache or an API that stopped updating counts too.
+    setCatalogFreshness(epochMs === null ? null : { epochMs, isFallback, isChosenOffline: window.settingsManager.offlineMode });
+
+    await CatalogLoader.parse({
+      keepTrackTle: data,
+      keepTrackExtra: catalogs.extraSats,
+      keepTrackAscii: catalogs.asciiCatalog,
+      externalCatalog: catalogs.externalCatalog,
+      vimpelCatalog: catalogs.jsCatalog,
+    });
   }
 
   /**
@@ -438,7 +485,7 @@ export class CatalogLoader {
        * Filter TLEs
        * Sets catalogManagerInstance.satData internally to reduce memory usage
        */
-      CatalogLoader.filterTLEDatabase(resp, extraSats, asciiCatalog, jsCatalog);
+      await CatalogLoader.filterTLEDatabase(resp, extraSats, asciiCatalog, jsCatalog);
 
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
@@ -448,14 +495,14 @@ export class CatalogLoader {
       // Runs on every parse, so catalog and elset reloads re-evaluate it.
       refreshDockedVehicles(catalogManagerInstance.objectCache as Satellite[]);
 
-      const satDataString = CatalogLoader.getSatDataString_(catalogManagerInstance.objectCache);
-
       /** Send satDataString to satCruncher to begin propagation loop */
       if (settingsManager.isDisablePropagationWorkers) {
         // Nothing to propagate and no worker to tell. KeepTrack.start() reports the cruncher ready after the UI's
         // post-start pass, the point where a worker's first reply would have arrived.
         return;
       }
+      const satDataString = CatalogLoader.getSatDataString_(catalogManagerInstance.objectCache);
+
       catalogManagerInstance.satCruncherThread.sendCatalogData(satDataString, catalogManagerInstance.fieldOfViewSet.length, settingsManager.lowPerf);
     });
   }
@@ -587,6 +634,7 @@ export class CatalogLoader {
 
     // Reloading from raw TLEs measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       // Deselect current satellite
@@ -762,6 +810,7 @@ export class CatalogLoader {
 
     // Reloading from raw TLEs measures GP age against the wall clock again.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       // Deselect current satellite
@@ -856,6 +905,7 @@ export class CatalogLoader {
     // Default to wall-clock GP age; callers loading a historic snapshot (e.g. the
     // HistoricCatalogPlugin) re-establish settingsManager.catalogReferenceTime afterward.
     settingsManager.catalogReferenceTime = null;
+    setCatalogFreshness(null);
 
     try {
       SatSelection.getInstance().select(-1);
@@ -1200,11 +1250,17 @@ export class CatalogLoader {
    * TODO: This should be done by the catalog-manager itself
    */
   private static addSccNum_(resp: KeepTrackTLEFile[], i: number) {
-    resp[i].sccNum = resp[i].tle1.substring(2, 7).trim().padStart(5, '0');
-    // Also update TLE1
-    resp[i].tle1 = <TleLine1>(resp[i].tle1.substring(0, 2) + resp[i].sccNum + resp[i].tle1.substring(7));
-    // Also update TLE2
-    resp[i].tle2 = <TleLine2>(resp[i].tle2.substring(0, 2) + resp[i].sccNum + resp[i].tle2.substring(7));
+    const row = resp[i];
+    const scc = row.tle1.substring(2, 7).trim().padStart(5, '0');
+
+    row.sccNum = scc;
+    // Most rows already contain the correct fixed-width number on both lines.
+    if (row.tle1.substring(2, 7) !== scc) {
+      row.tle1 = <TleLine1>(row.tle1.substring(0, 2) + scc + row.tle1.substring(7));
+    }
+    if (row.tle2.substring(2, 7) !== scc) {
+      row.tle2 = <TleLine2>(row.tle2.substring(0, 2) + scc + row.tle2.substring(7));
+    }
   }
 
   /**
@@ -1226,6 +1282,18 @@ export class CatalogLoader {
     }
     if (settingsManager.isEnableJscCatalog) {
       jsCatalog = CatalogLoader.getJscCatalog_(settingsManager);
+      // This smaller file often arrives well before the primary JSON is parsed.
+      if (settingsManager.isMobileModeEnabled && !settingsManager.isDisablePropagationWorkers && !settingsManager.dataSources.externalTLEsOnly) {
+        const catalog = ServiceLocator.getCatalogManager();
+
+        if (catalog.satCruncherThread?.isAwaitingCatalog) {
+          jsCatalog = jsCatalog.then((rows) => {
+            CatalogLoader.prepareVimpel_(rows, catalog);
+
+            return rows;
+          });
+        }
+      }
     }
     if (settingsManager.dataSources.externalTLEs) {
       externalCatalog = CatalogLoader.getExternalCatalog_(settingsManager);
@@ -1374,6 +1442,10 @@ export class CatalogLoader {
 
         // Order matters here
         if (obj.isSatellite()) {
+          // The position worker only needs a slot until an edit activates it.
+          if (obj.active === false) {
+            return { active: false };
+          }
           data = {
             tle1: (obj as Satellite).tle1,
             tle2: (obj as Satellite).tle2,
@@ -1532,7 +1604,7 @@ export class CatalogLoader {
     return !settingsManager.isDebrisOnly || row.type === SpaceObjectType.ROCKET_BODY || row.type === SpaceObjectType.DEBRIS;
   }
 
-  private static processAllSats_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogManager, tempObjData: BaseObject[], notionalSatNum: number): void {
+  private static processAllSats_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogIndexes, tempObjData: BaseObject[], notionalSatNum: number): void {
     if (!CatalogLoader.prepareSatRow_(resp, i)) {
       return;
     }
@@ -1615,7 +1687,7 @@ export class CatalogLoader {
   }
 
   /** Adds one row to the catalog; returns false when the row was a duplicate of an existing satellite. */
-  private static addSatToCatalog_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogManager, tempObjData: BaseObject[], rcs: number | null): boolean {
+  private static addSatToCatalog_(resp: KeepTrackTLEFile[], i: number, catalogManagerInstance: CatalogIndexes, tempObjData: BaseObject[], rcs: number | null): boolean {
     // Never fail just because of one bad satellite
     let isAddedToCatalog = false;
 
@@ -1729,7 +1801,7 @@ export class CatalogLoader {
     }
   }
 
-  private static processAsciiCatalogKnown_(catalogManagerInstance: CatalogManager, element: AsciiTleSat, tempSatData: Satellite[]) {
+  private static processAsciiCatalogKnown_(catalogManagerInstance: CatalogIndexes, element: AsciiTleSat, tempSatData: Satellite[]) {
     // sccIndex is keyed by the canonical 6-digit numeric form. element.SCC may
     // be alpha-5 ("T0001") — canonicalize before the lookup so an external
     // update for an alpha-5 satellite still finds the existing slot instead
@@ -1771,7 +1843,7 @@ export class CatalogLoader {
     }
   }
 
-  private static processAsciiCatalogUnknown_(element: AsciiTleSat, tempSatData: BaseObject[], catalogManagerInstance: CatalogManager) {
+  private static processAsciiCatalogUnknown_(element: AsciiTleSat, tempSatData: BaseObject[], catalogManagerInstance: CatalogIndexes) {
     if (isStationModule(element.SCC)) {
       return;
     }
@@ -1861,7 +1933,7 @@ export class CatalogLoader {
     return asciiSatInfo;
   }
 
-  private static processAsciiCatalog_(asciiCatalog: AsciiTleSat[], catalogManagerInstance: CatalogManager, tempSatData: Satellite[]) {
+  private static processAsciiCatalog_(asciiCatalog: AsciiTleSat[], catalogManagerInstance: CatalogIndexes, tempSatData: Satellite[]) {
     CatalogLoader.logAsciiCatalogSource_();
 
     // If asciiCatalog catalogue
@@ -1895,7 +1967,7 @@ export class CatalogLoader {
   }
 
   /** Rebuilds the id and index tables after an external TLE source was merged; returns the (possibly filtered) list. */
-  private static reindexAfterExternal_(catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): Satellite[] {
+  private static reindexAfterExternal_(catalogManagerInstance: CatalogIndexes, tempSatData: Satellite[]): Satellite[] {
     if (settingsManager.dataSources.externalTLEs) {
       if (settingsManager.dataSources.externalTLEsOnly) {
         tempSatData = tempSatData.filter((sat) => {
@@ -1925,7 +1997,7 @@ export class CatalogLoader {
     return tempSatData;
   }
 
-  private static processExtraSats_(extraSats: ExtraSat[], catalogManagerInstance: CatalogManager, tempSatData: Satellite[]) {
+  private static processExtraSats_(extraSats: ExtraSat[], catalogManagerInstance: CatalogIndexes, tempSatData: Satellite[]) {
     // If extra catalogue
     for (const element of extraSats) {
       if (!element.SCC || !element.TLE1 || !element.TLE2) {
@@ -1945,7 +2017,7 @@ export class CatalogLoader {
   }
 
   /** Applies an extra.json entry to a satellite that is already in the catalog. */
-  private static updateExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): void {
+  private static updateExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogIndexes, tempSatData: Satellite[]): void {
     const i = catalogManagerInstance.sccIndex[canonicalKey];
 
     if (typeof tempSatData[i] === 'undefined') {
@@ -1957,7 +2029,7 @@ export class CatalogLoader {
   }
 
   /** Adds a satellite that only exists in extra.json. */
-  private static addExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogManager, tempSatData: Satellite[]): void {
+  private static addExtraSat_(element: ExtraSat, canonicalKey: string, catalogManagerInstance: CatalogIndexes, tempSatData: Satellite[]): void {
     if (CatalogLoader.shouldSkipRegime_(element.TLE2)) {
       return;
     }
@@ -1996,7 +2068,7 @@ export class CatalogLoader {
     tempSatData.push(satellite);
   }
 
-  private static processJsCatalog_(jsCatalog: JsSat[], catalogManagerInstance: CatalogManager, tempObjData: BaseObject[]) {
+  private static processJsCatalog_(jsCatalog: JsSat[], catalogManagerInstance: CatalogIndexes, tempObjData: BaseObject[]) {
     errorManagerInstance.debug(`Processing ${settingsManager.isEnableJscCatalog ? 'JSC Vimpel' : 'Extended'} Catalog`);
     // If jsCatalog catalogue
     for (const element of jsCatalog) {
@@ -2299,6 +2371,9 @@ export class CatalogLoader {
 
     const score = CatalogLoader.SOURCE_CONFIDENCE_[source ?? ''] ?? CatalogLoader.DEFAULT_CONFIDENCE_;
 
+    if (tle1[64] === String(score)) {
+      return tle1 as TleLine1;
+    }
     return `${tle1.substring(0, 64)}${score}${tle1.substring(65)}` as TleLine1;
   }
 

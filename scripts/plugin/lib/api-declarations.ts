@@ -93,6 +93,13 @@ export const rewriteAliases = (text: string, fileRel: string, rules: AliasRule[]
 
 /** Emit the declaration closure of the supported facade entries into `outDir` (synced in place, never cleared). */
 export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraRoots: string[] = []): EmitResult {
+  const entries = SUPPORTED_SPECIFIERS.map((s) => resolve(REPO_ROOT, FACADE_ENTRIES[s]));
+
+  return emitDeclarationRoots([...entries, ...extraRoots], outDir);
+}
+
+/** Use the same compiler, alias rewriting and closure walk for the real API and isolated test fixtures. */
+export function emitDeclarationRoots(rootNames: string[], outDir: string): EmitResult {
   const config = ts.getParsedCommandLineOfConfigFile(
     resolve(REPO_ROOT, 'tsconfig.build.json'),
     {},
@@ -117,7 +124,6 @@ export function emitFacadeDeclarations(outDir: string = DECLARATIONS_DIR, extraR
   mkdirSync(staging, { recursive: true });
   outDir = staging;
 
-  const rootNames = [...SUPPORTED_SPECIFIERS.map((s) => resolve(REPO_ROOT, FACADE_ENTRIES[s])), ...extraRoots];
   const options: ts.CompilerOptions = {
     ...config.options,
     declaration: true,

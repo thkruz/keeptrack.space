@@ -118,7 +118,9 @@ describe('SensorManager position + observation', () => {
   it('cameraToCurrentSensor_ zooms GEO for a long-range sensor and snaps the camera', () => {
     const camera = ServiceLocator.getMainCamera();
     const zoomSpy = vi.spyOn(camera, 'changeZoom').mockImplementation(() => undefined);
-    const snapSpy = vi.spyOn(camera, 'camSnap').mockImplementation(() => undefined);
+    const snapSpy = vi.fn();
+
+    camera.snapToGroundPoint = snapSpy;
 
     p().cameraToCurrentSensor_(sensor({ maxRng: 40000 }));
 

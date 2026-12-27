@@ -97,7 +97,12 @@ export class Venus extends CelestialBody {
       return;
     }
     super.draw(sunPosition, tgtBuffer);
-    // After the surface: the shell blends over it and depth-tests against it.
+  }
+
+  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+    if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
+      return;
+    }
     this.atmosphere_.draw(sunPosition, tgtBuffer);
   }
 }

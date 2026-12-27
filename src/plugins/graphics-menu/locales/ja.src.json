@@ -17,6 +17,7 @@
         "nightAsDay": "夜を昼のように表示",
         "graticule": "経緯線を表示",
         "politicalMap": "国境を表示",
+        "satelliteShadows": "衛星の影",
         "dimOrbitInEclipse": "食中の軌道線を暗くする",
         "orbitEclipseAlpha": "日食時の減光の強さ",
         "orbitFadeFactor": "軌道線のフェード"
@@ -28,11 +29,13 @@
         "nightAsDay": "地球の夜側を昼のように明るく表示します",
         "graticule": "地球上に緯度線と経度線を表示します",
         "politicalMap": "地球上に国境線を表示します",
+        "satelliteShadows": "3D の衛星が自分自身に影を落とし、角やすき間が暗くなります。スマートフォンでは常に「低」を使います。",
         "dimOrbitInEclipse": "衛星が地球の影に入っている区間の軌道線を暗く表示します",
         "orbitEclipseAlpha": "地球の影にある軌道線の不透明度: 0.05 でほぼ見えなくなり、1 で減光なし",
         "orbitFadeFactor": "軌道線がフェードするまで明るく保たれる長さ: 値が小さいほど早くフェードします"
       },
       "options": {
+        "off": "オフ",
         "low": "低",
         "medium": "中",
         "high": "高",

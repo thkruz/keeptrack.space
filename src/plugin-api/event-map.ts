@@ -9,6 +9,7 @@ import type { SolarBody } from '@app/engine/core/interfaces';
 import type { AccountUserInfo } from '@app/engine/events/account-user';
 import type { EngineEventMap, LineOverlayState, LoadingStatus } from '@app/engine/events/event-bus';
 import { EventBusEvent, type PluginActionSubject } from '@app/engine/events/event-bus-events';
+import type { EmptySkyClick, SkyObject } from '@app/engine/events/sky-object';
 import type { PanTouchEvent, TapTouchEvent } from '@app/engine/input/input-manager/touch-input';
 import type { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
@@ -26,6 +27,7 @@ export interface PluginEventMap {
   [EventBusEvent.orbitPathUpdated]: [number, Float32Array, [number, number, number], number | undefined, number | undefined, boolean];
   [EventBusEvent.drawManagerLoadScene]: [];
   [EventBusEvent.drawOptionalScenery]: [];
+  [EventBusEvent.drawSceneryModels]: [];
   [EventBusEvent.drawOverlay]: [];
   [EventBusEvent.updateLoop]: [];
   [EventBusEvent.rmbMenuActions]: [string, number];
@@ -61,6 +63,8 @@ export interface PluginEventMap {
   [EventBusEvent.setSecondarySat]: [Satellite | null, number];
   [EventBusEvent.focusChanged]: [number, number];
   [EventBusEvent.planetSelected]: [SolarBody];
+  [EventBusEvent.skyObjectClicked]: [SkyObject];
+  [EventBusEvent.emptySkyClicked]: [EmptySkyClick];
   [EventBusEvent.earthCenteredForSelection]: [boolean];
   [EventBusEvent.earthLookApplied]: [];
   [EventBusEvent.selectionCleared]: [];

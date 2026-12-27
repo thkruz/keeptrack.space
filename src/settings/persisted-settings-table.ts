@@ -148,23 +148,27 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
     key: StorageKey.SETTINGS_HQ_GRAPHICS,
     serialize: (sm) =>
       JSON.stringify({
-        oceanGlint: sm.hqOceanGlint,
         softTerminator: sm.hqSoftTerminator,
         filmicTonemap: sm.hqFilmicTonemap,
         clouds: sm.hqClouds,
         cloudAmount: sm.hqCloudAmount,
         cloudEvolution: sm.cloudEvolutionStrength,
         cloudMaxOpacity: sm.cloudMaxOpacity,
+        cloudSim: sm.cloudSimQuality,
+        auroraVolume: sm.auroraVolumeQuality,
+        ocean: sm.oceanQuality,
+        temporalAntialiasing: sm.temporalAntialiasing,
+        autoExposure: sm.autoExposure,
         cloudLayer2d: sm.cloudLayer2d,
         cloudLayer2dShadow: sm.cloudLayer2dShadowStrength,
         cloudLayer2dShading: sm.cloudLayer2dShadingStrength,
         atmosphere: sm.hqAtmosphere,
+        satelliteShadows: sm.satelliteShadowQuality,
       }),
     deserialize: (sm, raw) => {
       try {
         const v = JSON.parse(raw) as Record<string, unknown>;
 
-        sm.hqOceanGlint = v.oceanGlint === true;
         sm.hqSoftTerminator = v.softTerminator === true;
         sm.hqFilmicTonemap = v.filmicTonemap === true;
         sm.hqClouds = oneOfOrNull_(v.clouds, ['painted', 'volumetric'] as const);
@@ -172,10 +176,16 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         sm.cloudEvolutionStrength = unit01(v.cloudEvolution, 0.5);
         // Same range as CLOUD_MAX_OPACITY in cloud-visibility.ts.
         sm.cloudMaxOpacity = clampedOr_(v.cloudMaxOpacity, 0.3, 1, 0.95);
+        sm.cloudSimQuality = oneOfOrNull_(v.cloudSim, ['off', 'low', 'medium', 'high'] as const) ?? 'medium';
+        sm.auroraVolumeQuality = oneOfOrNull_(v.auroraVolume, ['off', 'low', 'high'] as const) ?? 'low';
+        sm.oceanQuality = oneOfOrNull_(v.ocean, ['off', 'low', 'high'] as const) ?? 'low';
+        sm.temporalAntialiasing = oneOfOrNull_(v.temporalAntialiasing, ['off', 'performance', 'quality'] as const) ?? 'quality';
+        sm.autoExposure = v.autoExposure !== false;
         sm.cloudLayer2d = v.cloudLayer2d !== false;
         sm.cloudLayer2dShadowStrength = unit01(v.cloudLayer2dShadow, 0.5);
         sm.cloudLayer2dShadingStrength = unit01(v.cloudLayer2dShading, 1);
         sm.hqAtmosphere = oneOfOrNull_(v.atmosphere, ['shell', 'scattering'] as const);
+        sm.satelliteShadowQuality = oneOfOrNull_(v.satelliteShadows, ['off', 'low', 'high'] as const) ?? 'high';
       } catch {
         // Corrupt value: keep the defaults (all off).
       }

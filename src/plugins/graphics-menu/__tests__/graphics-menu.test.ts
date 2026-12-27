@@ -147,7 +147,13 @@ describe('GraphicsMenuPlugin behaviour', () => {
     // Black Earth has no quality rule: the selector must not touch it.
     expect(moduleSettingsManager.isBlackEarth).toBe(true);
     expect(moduleSettingsManager.graphicsQuality).toBe('low');
-    // With only minLevel-low rules in the OSS set, every level matches; the highest wins.
+    // Satellite shadows are the one OSS control whose value differs by level, and only Low uses the small size.
+    expect(moduleSettingsManager.satelliteShadowQuality).toBe('low');
+    expect(activeLevel()).toBe('low');
+
+    (getEl('gm-quality-medium') as HTMLButtonElement).click();
+    expect(moduleSettingsManager.satelliteShadowQuality).toBe('high');
+    // Medium, High and Ultra are the same in the OSS set; the highest wins.
     expect(activeLevel()).toBe('ultra');
 
     flip(toggleEl('graphics-orbits', 'dimOrbitInEclipse'), false);

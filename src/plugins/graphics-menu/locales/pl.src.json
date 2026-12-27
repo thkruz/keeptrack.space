@@ -17,6 +17,7 @@
         "nightAsDay": "Rysuj noc jak dzień",
         "graticule": "Rysuj siatkę kartograficzną",
         "politicalMap": "Rysuj granice państw",
+        "satelliteShadows": "Cienie satelitów",
         "dimOrbitInEclipse": "Przyciemnij orbitę w zaćmieniu",
         "orbitEclipseAlpha": "Siła przyciemnienia w zaćmieniu",
         "orbitFadeFactor": "Zanikanie linii orbity"
@@ -28,11 +29,13 @@
         "nightAsDay": "Oświetla nocną stronę Ziemi tak, jakby był dzień",
         "graticule": "Rysuje na Ziemi linie szerokości i długości geograficznej",
         "politicalMap": "Rysuje na Ziemi granice krajów",
+        "satelliteShadows": "Satelity 3D rzucają cienie same na siebie, a ich narożniki i szczeliny ciemnieją. Telefony zawsze używają niskiej jakości.",
         "dimOrbitInEclipse": "Przyciemnia część linii orbity, na której satelita jest w cieniu Ziemi",
         "orbitEclipseAlpha": "Krycie linii orbity w cieniu Ziemi: 0,05 prawie ją ukrywa, 1 oznacza brak przyciemnienia",
         "orbitFadeFactor": "Jak długo linia orbity pozostaje jasna, zanim zaniknie: niższe wartości zanikają wcześniej"
       },
       "options": {
+        "off": "Wyłączone",
         "low": "Niska",
         "medium": "Średnia",
         "high": "Wysoka",

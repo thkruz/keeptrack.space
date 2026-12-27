@@ -117,7 +117,8 @@ export class SearchManager {
   }
 
   /**
-   * Plugins (Watchlist) set this directly, so the body class is kept in sync
+   * True only while the list is on screen (a held highlight group does not count).
+   * It is set in several places, so the body class is kept in sync
    * here rather than at each slideIn/slideOut call site. The toast stack sits
    * top-right, exactly where the results list docks, and its cards covered and
    * swallowed clicks on the first result rows.
@@ -132,6 +133,7 @@ export class SearchManager {
 
   private lastResultGroup_: ObjectGroup<GroupType> | null = null;
   private selectedIndex_ = -1;
+  private searchStatus_: HTMLElement | null = null;
 
   init() {
     const uiWrapper = getEl('ui-wrapper');
@@ -139,6 +141,11 @@ export class SearchManager {
 
     searchResults.id = TOP_SEARCH_RESULT_ID;
     uiWrapper!.prepend(searchResults);
+    // Keep the live region mounted while typing. Bottom-of-screen toasts are behind the phone keyboard.
+    this.searchStatus_ = document.createElement('div');
+    this.searchStatus_.id = 'search-status';
+    this.searchStatus_.setAttribute('role', 'status');
+    searchResults.after(this.searchStatus_);
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.addListeners_.bind(this));
     // A filter change can hide (or reveal) objects in the open results, so re-run the search.
@@ -406,6 +413,7 @@ export class SearchManager {
   }
 
   private onSearchBlur_(): void {
+    this.clearSearchStatus_();
     if (this.isSearchOpen && this.getCurrentSearch().length === 0) {
       this.toggleSearch();
     }
@@ -557,7 +565,8 @@ export class SearchManager {
   /**
    * Point the camera at a clicked search result. Stars use lookAtStar; sensors
    * and launch sites are ground-fixed, so the camera rotates to their lat/lon.
-   * Everything else (satellites, missiles, planets) routes through selectSat,
+   * Picking a planet from the list is a request to go there, unlike a click on
+   * its dot. Everything else (satellites, missiles) routes through selectSat,
    * which performs its own camera move.
    */
   private static lookAtSearchResult_(obj: BaseObject, satId: number): void {
@@ -581,7 +590,13 @@ export class SearchManager {
       return;
     }
 
-    if (userActionGate.allowSelection(satId)) {
+    if (!userActionGate.allowSelection(satId)) {
+      return;
+    }
+
+    if (SatSelection.isSkyObject(obj)) {
+      SatSelection.flyToBody(obj.name);
+    } else {
       SatSelection.getInstance().select(satId);
     }
   }
@@ -629,6 +644,7 @@ export class SearchManager {
    * Also updates the color scheme if necessary.
    */
   hideResults(): void {
+    this.clearSearchStatus_();
     try {
       const catalogManagerInstance = ServiceLocator.getCatalogManager();
       const dotsManagerInstance = ServiceLocator.getDotsManager();
@@ -644,6 +660,8 @@ export class SearchManager {
         resultsEl.innerHTML = '';
       }
       groupManagerInstance.clearSelect();
+      // The group is gone, so there is no highlight left to hold.
+      this.isGroupHighlightHeld = false;
       this.isResultsOpen = false;
       this.isQueryRetained_ = false;
 
@@ -671,6 +689,7 @@ export class SearchManager {
 
   doSearch(searchString: string, isPreventDropDown?: boolean): void {
     this.selectedIndex_ = -1;
+    this.clearSearchStatus_();
     // Any new search replaces the group the watchlist was holding; the watchlist re-asserts it after its own call.
     this.isGroupHighlightHeld = false;
     // A newer keystroke supersedes any miss still waiting to be reported.
@@ -812,6 +831,7 @@ export class SearchManager {
     }
 
     if (idList.length === 0) {
+      this.hideResults();
       // lastSearch is the term list, so test the typed string's length instead.
       if (searchString_.length >= settingsManager.minimumSearchCharacters) {
         // Sensors are not loaded when the build disables them (phone mode, embeds): say so instead of a bare miss.
@@ -826,9 +846,18 @@ export class SearchManager {
           noResultsKey = 'searchManager.noResultsSensors';
         }
 
-        this.scheduleNoResultsToast_(searchString_, noResultsKey, uiManagerInstance);
+        if (this.searchStatus_ && settingsManager.isMobileModeEnabled && !isPreventDropDown && SearchManager.isUserTypingInSearch_()) {
+          this.searchStatus_.textContent = t7e(noResultsKey as TranslationKey);
+        } else {
+          this.scheduleNoResultsToast_(searchString_, noResultsKey, uiManagerInstance);
+        }
       }
-      this.hideResults();
+    }
+  }
+
+  private clearSearchStatus_(): void {
+    if (this.searchStatus_?.textContent) {
+      this.searchStatus_.textContent = '';
     }
   }
 
@@ -925,18 +954,25 @@ export class SearchManager {
     const satData = catalogManagerInstance.objectCache;
 
     const resultsBox = getEl('search-results', true);
-    let htmlStr = '';
+    let htmlStr = SearchManager.resultCountHtml_(results.length, totalFound);
+    let decayedRows = '';
 
-    htmlStr += SearchManager.resultCountHtml_(results.length, totalFound);
-
-    htmlStr += results.reduce((html, result) => {
+    // Keep the original ranking within each group, but reserve scarce phone space for tappable rows first.
+    for (const result of results) {
       const obj = <Satellite | OemSatellite | MissileObject>satData[result.id];
+      const isDecayed = SearchManager.isDecayed_(obj, dotsManagerInstance);
+      const row = SearchManager.resultRowHtml_(result, obj, isDecayed);
 
-      return html + SearchManager.resultRowHtml_(result, obj, dotsManagerInstance);
-    }, '');
+      if (settingsManager.isMobileModeEnabled && isDecayed) {
+        decayedRows += row;
+      } else {
+        htmlStr += row;
+      }
+    }
 
     if (resultsBox) {
-      resultsBox.innerHTML = htmlStr;
+      resultsBox.innerHTML = htmlStr + decayedRows;
+      resultsBox.scrollTop = 0;
     }
     this.showResultsList_();
 
@@ -972,12 +1008,7 @@ export class SearchManager {
   }
 
   /** One result row: type badge, name column and the right-hand column. */
-  private static resultRowHtml_(
-    result: SearchResult,
-    obj: Satellite | OemSatellite | MissileObject,
-    dotsManagerInstance: ReturnType<typeof ServiceLocator.getDotsManager>
-  ): string {
-    const isDecayed = SearchManager.isDecayed_(obj, dotsManagerInstance);
+  private static resultRowHtml_(result: SearchResult, obj: Satellite | OemSatellite | MissileObject, isDecayed: boolean): string {
     const decayedClass = isDecayed ? ' search-result-decayed' : '';
     let html = '';
 

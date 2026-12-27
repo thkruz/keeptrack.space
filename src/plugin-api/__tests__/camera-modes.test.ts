@@ -142,6 +142,34 @@ describe('Plugin API 2.0 camera modes', () => {
     expect(getActiveCameraMode()).toBeNull();
   });
 
+  it('sets the dot sizes of the mode, with full strength by default, and gives the settings back on exit', () => {
+    register({
+      name: 'test-dots',
+      cameraType: CameraType.POLAR_VIEW,
+      overrides: { dotSizes: { minSize: 3, maxSize: 9, starMinSize: 0 } },
+      createHandler: () => ({}),
+    });
+    camera.cameraType = CameraType.POLAR_VIEW;
+    frame(camera);
+    expect(camera.dotSizesOverride).toEqual({ minSize: 3, maxSize: 9, starMinSize: 0, opacity: 1 });
+
+    camera.cameraType = CameraType.FIXED_TO_EARTH;
+    frame(camera);
+    expect(camera.dotSizesOverride).toBeNull();
+  });
+
+  it('passes on the dot opacity of the mode', () => {
+    register({
+      name: 'test-faint-dots',
+      cameraType: CameraType.POLAR_VIEW,
+      overrides: { dotSizes: { minSize: 3, maxSize: 9, starMinSize: 0, opacity: 0.4 } },
+      createHandler: () => ({}),
+    });
+    camera.cameraType = CameraType.POLAR_VIEW;
+    frame(camera);
+    expect(camera.dotSizesOverride?.opacity).toBe(0.4);
+  });
+
   it('ignores non-finite writes', () => {
     register({
       name: 'test-nan',

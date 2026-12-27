@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { assertNoApiKeyInDist, isDevKeyAllowed, resolveDevApiKey } from '../lib/dev-api-key';
+import { assertNoApiKeyInDist, isDevKeyAllowed, readEnvFileVar, resolveDevApiKey } from '../lib/dev-api-key';
 
 const KEY = 'kt_0123456789abcdef0123456789abcdef';
 
@@ -57,5 +57,12 @@ describe('dev api key build guard', () => {
 
     writeFileSync(join(dir, 'js', 'main.js'), `var a="${KEY}";`);
     expect(() => assertNoApiKeyInDist(dir, 'development', false, './none', { KEEPTRACK_API_KEY: KEY })).not.toThrow();
+  });
+});
+
+describe('.env.example', () => {
+  it('has no API key value, because the build copies the file to .env and a made-up key is rejected by the API', () => {
+    // Compared as a boolean so a failure never prints the value.
+    expect(readEnvFileVar('.env.example', 'KEEPTRACK_API_KEY') === '').toBe(true);
   });
 });

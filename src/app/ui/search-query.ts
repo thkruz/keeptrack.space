@@ -542,6 +542,9 @@ function isSearchableType(obj: BaseObject): boolean {
   return false;
 }
 
+// Reuse the collation rules across the tens of thousands of comparisons in a catalog search.
+const noradOrder = new Intl.Collator('en', { numeric: true });
+
 /** Run the fast numeric (NORAD-only) search path. */
 export function runNumOnlySearch(searchString: string, remember = true): { results: SearchResult[]; totalFound: number } {
   const state: NumSearchState = { results: [], totalFound: 0, limit: settingsManager.searchLimit, seenIds: new Set<number>() };
@@ -560,7 +563,7 @@ export function runNumOnlySearch(searchString: string, remember = true): { resul
   // Skip sats with no catalog number (briefly possible after a reload).
   const satData = (getSearchableObjects(true) as Satellite[])
     .filter((sat) => Boolean(sat.sccNum6 ?? sat.sccNum))
-    .sort((a, b) => (a.sccNum6 ?? a.sccNum ?? '').localeCompare(b.sccNum6 ?? b.sccNum ?? '', 'en', { numeric: true }));
+    .sort((a, b) => noradOrder.compare(a.sccNum6 ?? a.sccNum ?? '', b.sccNum6 ?? b.sccNum ?? ''));
 
   // Zero-padded 6-digit key -> sats, so each term resolves to its exact object
   // without a catalog scan. Matching on the padded key keeps a leading-zero

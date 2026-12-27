@@ -42,7 +42,6 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
@@ -742,7 +741,7 @@ export class SensorManager {
     } else {
       ServiceLocator.getMainCamera().changeZoom(ZoomValue.LEO);
     }
-    ServiceLocator.getMainCamera().camSnap(lat2pitch(targetSensor.lat), lon2yaw(targetSensor.lon, timeManagerInstance.selectedDate));
+    ServiceLocator.getMainCamera().snapToGroundPoint(targetSensor.lat, targetSensor.lon, timeManagerInstance.selectedDate);
   }
 
   private updatePositionCruncher_(): void {

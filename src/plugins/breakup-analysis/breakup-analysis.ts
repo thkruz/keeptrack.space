@@ -23,9 +23,10 @@ import {
   updateSearchSettings,
 } from '@keeptrack/plugin-api';
 import scatterPlotPng from '@public/img/icons/scatter-plot.png';
+import type * as echarts from 'echarts';
 import type { EChartsCoreOption } from 'echarts';
-import * as echarts from 'echarts';
 import { Satellite } from 'ootk';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import { buildCsvRows, buildGabbardData, calcYearsBetween, FragmentSortKey, GabbardData, SortDir, sortFragments, summarizeEvent } from './breakup-analysis-core';
 import { BreakupLabels, buildEventInfoCard, buildEventListTable, buildFragmentTable, buildStatsCard, FRAGMENT_DEFAULT_MAX_ROWS } from './breakup-analysis-table';
 import './breakup-analysis.css';
@@ -573,6 +574,15 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
     }
 
     section.style.display = 'block';
+    if (
+      deferChart(chartDom, this.scope_, () => {
+        if (this.isMenuButtonActive && this.selectedEventId_ !== null) {
+          this.renderGabbard_();
+        }
+      })
+    ) {
+      return;
+    }
 
     const option = this.buildGabbardOption_(data);
 
@@ -590,7 +600,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       }
 
       if (!this.gabbardChart_) {
-        this.gabbardChart_ = echarts.init(dom);
+        this.gabbardChart_ = getCharts().init(dom);
         this.resizeHandler_ = () => this.gabbardChart_?.resize();
         window.addEventListener('resize', this.resizeHandler_);
       }
@@ -623,7 +633,7 @@ export class BreakupAnalysis extends KeepTrackPlugin implements ICommandPaletteC
       this.resizeHandler_ = null;
     }
     if (this.gabbardChart_) {
-      echarts.dispose(this.gabbardChart_);
+      getCharts().dispose(this.gabbardChart_);
       this.gabbardChart_ = null;
     }
   }

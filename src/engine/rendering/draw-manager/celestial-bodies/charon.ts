@@ -22,22 +22,56 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
-import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
+import { DEG2RAD, type EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, SpaceObjectType, TemeVec3, Vector3D } from '@ootk/src/main';
 import { KM_PER_AU } from 'astronomy-engine';
 import { PlanetColors } from './celestial-body';
-import { charonChebyshevCoeffs } from './charon-chebyshev';
 import { DwarfPlanet } from './dwarf-planet';
+import type { BodyAttitude } from './planet-orientation';
+import { plutoChebyshevCoeffs } from './pluto-chebyshev';
+
 export enum CharonTextureQuality {
   POTATO = '512',
-  MEDIUM = '2k',
-  HIGH = '4k',
+  ULTRA = '4k',
+}
+
+/**
+ * Charon's circle around Pluto, fitted to JPL Horizons (901 seen from 999, 572 dates in UT from 1990 to 2047): never more
+ * than 8 km off, and 5 km on average. A circle cannot do much better. Angles in degrees, J2000 frame; the angle in the
+ * orbit starts at right ascension `poleRa` + 90.
+ */
+const ORBIT = { radiusKm: 19595.8, poleRa: 133.0084, poleDec: -6.2445, angleAtJ2000: 304.1226, perDay: 56.36253057 };
+const J2000_POSIX = Date.UTC(2000, 0, 1, 11, 58, 55, 816) / 1000;
+
+/** Pluto's path plus the circle: the 5-year polynomials of the ephemeris cannot follow an orbit of 6.4 days. */
+class CharonInterpolator extends ChebyshevInterpolator {
+  interpolate(epoch: EpochUTC): J2000 | null {
+    const pluto = super.interpolate(epoch);
+
+    if (!pluto) {
+      return null;
+    }
+
+    const [ra, dec] = [ORBIT.poleRa * DEG2RAD, ORBIT.poleDec * DEG2RAD];
+    const angle = (ORBIT.angleAtJ2000 + (ORBIT.perDay * (epoch.posix - J2000_POSIX)) / 86400) * DEG2RAD;
+    const speed = (ORBIT.radiusKm * ORBIT.perDay * DEG2RAD) / 86400;
+    const node = [-Math.sin(ra), Math.cos(ra), 0];
+    const quarter = [-Math.sin(dec) * Math.cos(ra), -Math.sin(dec) * Math.sin(ra), Math.cos(dec)];
+    const { position: p, velocity: v } = pluto;
+    const position = [p.x, p.y, p.z].map((c, i) => c + ORBIT.radiusKm * (node[i] * Math.cos(angle) + quarter[i] * Math.sin(angle)));
+    const velocity = [v.x, v.y, v.z].map((c, i) => c + speed * (quarter[i] * Math.cos(angle) - node[i] * Math.sin(angle)));
+
+    return new J2000(
+      epoch,
+      new Vector3D(...(position as [Kilometers, Kilometers, Kilometers])),
+      new Vector3D(...(velocity as [KilometersPerSecond, KilometersPerSecond, KilometersPerSecond]))
+    );
+  }
 }
 
 /**
  * Charon is carried as Pluto's moon: it declares a `parentBody`, wears the moon glyph, and the
- * menu nests it under Pluto. It still rides its own heliocentric Chebyshev ephemeris rather
- * than the planet-moon catalog - the Pluto-Charon system is near enough a binary that both
- * bodies are fitted directly from Horizons, so the moon classification is taxonomy, not motion.
+ * menu nests it under Pluto. Its position is Pluto's plus a circular orbit
+ * (see `CharonInterpolator`) rather than an entry of the planet-moon catalog.
  */
 export class Charon extends DwarfPlanet {
   readonly RADIUS = 606;
@@ -50,11 +84,11 @@ export class Charon extends DwarfPlanet {
   /** Mean Pluto-Charon center-to-center separation. */
   semiMajorAxisKm = 19596 as Kilometers;
   eci: TemeVec3;
-  rotation = [0, 0, 0];
   color = PlanetColors.CHARON;
-  tintColor: [number, number, number] = [0.85, 0.85, 0.88];
   textureQuality: CharonTextureQuality = CharonTextureQuality.POTATO;
-  protected interpolator_ = new ChebyshevInterpolator(charonChebyshevCoeffs);
+  protected interpolator_ = new CharonInterpolator(plutoChebyshevCoeffs);
+  /** Every frame, like Pluto, so that neither is drawn at an older moment than the other. */
+  protected minimumPositionUpdateIntervalMs_ = 0;
 
   getName(): SolarBody {
     return 'Charon' as SolarBody;
@@ -72,11 +106,35 @@ export class Charon extends DwarfPlanet {
     }
   }
   getTexturePath(): string {
-    return `${settingsManager.installDirectory}textures/pluto${this.textureQuality}.jpg`;
+    return `${settingsManager.installDirectory}textures/charon-nh${this.textureQuality}.webp`;
+  }
+
+  protected get canStreamMap_(): boolean {
+    return true;
+  }
+
+  protected get hasSlopeMap_(): boolean {
+    return true;
+  }
+
+  protected get isStreamedMapGray_(): boolean {
+    return true;
+  }
+
+  /** The New Horizons pictures have light and shadow of their own. */
+  protected readonly reliefHeightKm_ = 0.2;
+
+  protected getBumpTexturePath_(): string {
+    return `${settingsManager.installDirectory}textures/charon-nh-slopes.webp`;
+  }
+
+  /** WGCCRE 2015 report. Longitude 0 faces Pluto. */
+  protected get attitude(): BodyAttitude {
+    return { poleRaDeg: 132.993, poleDecDeg: -6.163, primeMeridianDeg: 122.695, spinDegPerDay: 56.3625225 };
   }
 
   useHighestQualityTexture(): void {
-    this.textureQuality = CharonTextureQuality.HIGH;
+    this.textureQuality = CharonTextureQuality.ULTRA;
     this.loadTexture();
   }
 }

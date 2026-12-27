@@ -40,7 +40,7 @@
         "enterTargetNumber": "Enter a target catalog number.",
         "targetNotFound": "Target satellite not found in catalog.",
         "targetSameAsSource": "Target satellite cannot be the same as source.",
-        "fovRange": "Field of View must be a number between 0 and 180 degrees.",
+        "fovRange": "Field of View must be a number between 0 and 90 degrees.",
         "redRange": "Red color value must be a number between 0 and 1.",
         "greenRange": "Green color value must be a number between 0 and 1.",
         "blueRange": "Blue color value must be a number between 0 and 1.",

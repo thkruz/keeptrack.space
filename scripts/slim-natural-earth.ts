@@ -5,7 +5,8 @@
  * renderer only needs the geometry, an English name, the localized names for
  * the app's supported languages, the label anchor point, and the label ranking
  * used for zoom-based decluttering. Stripping the rest and truncating
- * coordinate precision cuts file size by roughly half.
+ * coordinate precision cuts file size by roughly half. It also moves Crimea
+ * from Russia to Ukraine (see lib/crimea-outline.ts).
  *
  * Usage: npx tsx scripts/slim-natural-earth.ts
  * Rewrites whichever public/data/ne_{110m,50m,10m}_admin_0_countries.geojson
@@ -17,6 +18,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { moveCrimeaToUkraine } from './lib/crimea-outline';
 
 /** App locales with a Natural Earth NAME_* column (cs has none; falls back to en). */
 const NE_LOCALE_COLUMNS: Record<string, string> = {
@@ -293,6 +295,8 @@ for (const [scale, decimals] of Object.entries(PRECISION)) {
   const raw = JSON.parse(readFileSync(file, 'utf8')) as { features: NeFeature[] };
   const factor = 10 ** decimals;
   const features = raw.features.map((f) => slimFeature(f, factor)).filter((f) => f !== null);
+
+  moveCrimeaToUkraine(features);
   const out = JSON.stringify({ type: 'FeatureCollection', features });
 
   writeFileSync(file, `${out}\n`);

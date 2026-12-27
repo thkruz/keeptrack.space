@@ -17,6 +17,7 @@
         "nightAsDay": "Afficher la nuit comme le jour",
         "graticule": "Afficher le graticule",
         "politicalMap": "Afficher les frontières",
+        "satelliteShadows": "Ombres des satellites",
         "dimOrbitInEclipse": "Assombrir l'orbite en éclipse",
         "orbitEclipseAlpha": "Intensité de l'assombrissement en éclipse",
         "orbitFadeFactor": "Estompage de la ligne d'orbite"
@@ -28,11 +29,13 @@
         "nightAsDay": "Éclaire la face nocturne de la Terre comme en plein jour",
         "graticule": "Trace les lignes de latitude et de longitude sur la Terre",
         "politicalMap": "Trace les frontières des pays sur la Terre",
+        "satelliteShadows": "Les satellites en 3D projettent des ombres sur eux-mêmes, et leurs angles et interstices s’assombrissent. Les téléphones utilisent toujours la qualité basse.",
         "dimOrbitInEclipse": "Assombrit la partie de la ligne d'orbite où le satellite est dans l'ombre de la Terre",
         "orbitEclipseAlpha": "Opacité de la ligne d'orbite dans l'ombre de la Terre : 0,05 la masque presque, 1 signifie aucun assombrissement",
         "orbitFadeFactor": "Sur quelle longueur la ligne d'orbite reste lumineuse avant de s'estomper : les valeurs basses s'estompent plus tôt"
       },
       "options": {
+        "off": "Désactivé",
         "low": "Basse",
         "medium": "Moyenne",
         "high": "Haute",

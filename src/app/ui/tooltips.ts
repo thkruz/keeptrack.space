@@ -266,7 +266,7 @@ export class Tooltips {
 
     el.addEventListener('mouseleave', () => {
       state.isHovered = false;
-      this.dismiss_();
+      this.onTargetLeft_(el);
     });
 
     // Keyboard users reach tooltipped controls with Tab: show on keyboard focus, hide on blur.
@@ -274,7 +274,7 @@ export class Tooltips {
       this.onFocus_(el);
     });
     el.addEventListener('blur', () => {
-      this.dismiss_();
+      this.onTargetLeft_(el);
     });
 
     /*
@@ -301,6 +301,17 @@ export class Tooltips {
     el.style.cursor = 'pointer';
   }
 
+  /**
+   * mouseleave or blur. A touch tap fires both on the previously tapped element just after the new target's tip opens, so
+   * only the element that owns a tap-shown tip may close it (#663).
+   */
+  private onTargetLeft_(el: HTMLElement): void {
+    if (this.shownFor_ && this.shownFor_ !== el) {
+      return;
+    }
+    this.dismiss_();
+  }
+
   private dismiss_(): void {
     if (this.showTimer_) {
       clearTimeout(this.showTimer_);
@@ -312,8 +323,9 @@ export class Tooltips {
   }
 
   private onMouseEnter_(el: HTMLElement, state: TooltipHandlerState): void {
-    // Touch screens emulate mouseenter after a tap; hover tooltips would then stick over neighbouring labels (#217).
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches && !el.hasAttribute(this.tapAttr)) {
+    // Touch screens emulate mouseenter after a tap, and again when a menu opens under the last tap position; hover
+    // tooltips would then stick over neighbouring labels (#217, #663). Tap-to-toggle targets show on tap instead.
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches) {
       return;
     }
 
@@ -658,8 +670,16 @@ export class Tooltips {
     const customMenuEl = customSensorEl?.closest<HTMLElement>('.side-menu-parent') ?? null;
 
     if (customMenuEl) {
+      const menuRect = customMenuEl.getBoundingClientRect();
+
+      // Settings on a phone has no room beside the menu; below the row would cover the next row's control, so keep the
+      // default position above it (#663)
+      if (customSensorEl?.id === 'settings-menu' && menuRect.right + tooltipRect.width + 16 > viewportWidth) {
+        return;
+      }
+
       const placed = computeSideTooltipPlacement({
-        menu: customMenuEl.getBoundingClientRect(),
+        menu: menuRect,
         target: targetRect,
         tip: tooltipRect,
         viewport: { width: viewportWidth, height: viewportHeight },

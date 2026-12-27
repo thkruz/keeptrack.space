@@ -1,6 +1,7 @@
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 import { GLB_VERTEX_FLOATS } from '../mesh-layout';
 import type { PbrGroup, PbrSource, PbrTexture, TextureInfo } from '../pbr-material';
+import { classifySurface } from '../surface-class';
 import { decodeMeshoptViews, type MeshoptDecode, type MeshoptView } from './meshopt-views';
 
 interface Accessor {
@@ -29,6 +30,7 @@ interface Node {
   scale?: number[];
 }
 interface GlbMaterial {
+  name?: string;
   pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: TextureInfo; metallicRoughnessTexture?: TextureInfo; metallicFactor?: number; roughnessFactor?: number };
   normalTexture?: TextureInfo;
   occlusionTexture?: TextureInfo;
@@ -54,6 +56,30 @@ interface Document {
   textures?: { source?: number; sampler?: number; extensions?: { KHR_texture_basisu?: { source: number } } }[];
   samplers?: { wrapS?: number; wrapT?: number; minFilter?: number; magFilter?: number }[];
 }
+/** Metres per texture-coordinate unit, averaged over the triangles. */
+const uvScale = (pos: Float64Array, uv: Float64Array, indices: Float64Array, world: mat4): number => {
+  let area = 0;
+  let uvArea = 0;
+
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    // Edges are measured after the node transform, which can stretch each axis differently.
+    const edge = (to: number): number[] => {
+      const [x, y, z] = [0, 1, 2].map((k) => pos[to * 3 + k] - pos[a * 3 + k]);
+
+      return [0, 1, 2].map((k) => world[k] * x + world[k + 4] * y + world[k + 8] * z);
+    };
+    const [ux, uy, uz] = edge(b);
+    const [vx, vy, vz] = edge(c);
+
+    area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    uvArea += Math.abs((uv[b * 2] - uv[a * 2]) * (uv[c * 2 + 1] - uv[a * 2 + 1]) - (uv[c * 2] - uv[a * 2]) * (uv[b * 2 + 1] - uv[a * 2 + 1]));
+  }
+  const scale = Math.sqrt(area / uvArea);
+
+  return Number.isFinite(scale) ? scale : 0;
+};
+
 export interface ParsedGlb {
   vertices: Float32Array;
   positions: Float32Array;
@@ -232,7 +258,18 @@ export function parseGlb(data: ArrayBuffer, decodeMeshopt?: MeshoptDecode): Pars
     groups.push({
       start: totalIndices,
       count: rawIndices.length,
-      material: legacy ? null : { metallic, roughness, maps, normalScale, occlusionStrength, doubleSided: material.doubleSided ?? false },
+      material: legacy
+        ? null
+        : {
+            metallic,
+            roughness,
+            maps,
+            normalScale,
+            occlusionStrength,
+            doubleSided: material.doubleSided ?? false,
+            surface: classifySurface({ name: material.name, metallic, roughness, baseColor }),
+            uvMetres: uv ? uvScale(pos, uv, rawIndices, world) : 0,
+          },
     });
     const specular = finiteVector(legacy?.specular ?? diffuse.map((c) => 0.04 * (1 - metallic) + c * metallic), 3);
     const shininess = legacy?.shininess ?? Math.min(1000, Math.max(0, 2 / Math.max(0.001, roughness ** 4) - 2));

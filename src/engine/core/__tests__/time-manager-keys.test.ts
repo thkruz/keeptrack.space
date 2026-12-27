@@ -37,8 +37,11 @@ describe('TimeManager keyboard rate and step helpers', () => {
   it.each([
     [1, (2 * 1) / 3],
     [-1, -1.5],
-    [-2000, -3000],
-    [0, 0],
+    [-2000, -1000],
+    [-900, -1000],
+    [2000, 1000],
+    [0, -0.001],
+    [0.0005, -0.001],
   ])('slowDownKey_ from rate %p applies %p', (rate, expected) => {
     tm.propRate = rate;
     priv.slowDownKey_();
@@ -48,12 +51,41 @@ describe('TimeManager keyboard rate and step helpers', () => {
   it.each([
     [1, 1.5],
     [-1, -(2 * 1) / 3],
-    [2000, 3000],
-    [0, 0],
+    [2000, 1000],
+    [900, 1000],
+    [-2000, -1000],
+    [0, 0.001],
+    [-0.0005, 0.001],
   ])('speedUpKey_ from rate %p applies %p', (rate, expected) => {
     tm.propRate = rate;
     priv.speedUpKey_();
     expect(applied).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
+    ['speedUpKey_', -1, 1],
+    ['slowDownKey_', 1, -1],
+  ] as const)('repeated %s from rate %p crosses zero and stops at the cap', (key, from, sign) => {
+    const seen: number[] = [];
+
+    applied.mockImplementation((rate: number) => {
+      tm.propRate = rate;
+      seen.push(rate);
+    });
+    tm.propRate = from;
+    for (let i = 0; i < 80; i++) {
+      priv[key]();
+    }
+
+    expect(tm.propRate).toBe(sign * 1000);
+    // Every press before the cap moves strictly in the key's direction
+    const beforeCap = seen.slice(0, seen.indexOf(sign * 1000) + 1);
+
+    beforeCap.reduce((previous, rate) => {
+      expect((rate - previous) * sign).toBeGreaterThan(0);
+
+      return rate;
+    }, from);
   });
 
   it('stepTimeKey_ moves the static offset by the signed amount when the guard allows it', () => {

@@ -109,13 +109,14 @@ from `@keeptrack/plugin-api` (see "Web workers" in `docs/plugin-api.md`), and ta
 
 ### Still present in v14, planned for removal in v15
 
-Thirteen deprecated APIs stay in v14 because code or saved data still uses them (or, for
+Fourteen deprecated APIs stay in v14 because code or saved data still uses them (or, for
 `PersistenceManager.validateStorage()`, so plugin code that calls it keeps compiling) and the replacement does not
 behave identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
 - `ReportData.body`, `columns`, `isHeaders` (reports plugin): use the structured `table` field of the report definition (see `src/plugins/reports/README.md`). The old fields stay because externally registered reports still build on them.
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
+- `settingsManager.hqOceanGlint`: use `oceanQuality` (`'off'`, `'low'` or `'high'`). The old value is ignored.
 - `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.

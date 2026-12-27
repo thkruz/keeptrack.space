@@ -40,6 +40,8 @@ import { SensorToRaeLine } from './line-manager/sensor-to-rae-line';
 import { SensorToSatLine } from './line-manager/sensor-to-sat-line';
 import { SensorToSunLine } from './line-manager/sensor-to-sun-line';
 import { WGS84_GLSL } from './shaders/wgs84-glsl';
+import type { LineLayer } from './three/line-layer';
+import { getLineLayer } from './three/lines';
 
 export class LineManager {
   attribs = {
@@ -546,6 +548,19 @@ export class LineManager {
 
     FrameProfiler.getInstance().addCounter(CounterStage.lines, this.lines.length);
 
+    for (let i = this.lines.length - 1; i >= 0; i--) {
+      if (this.lines[i].isGarbage) {
+        this.lines.splice(i, 1);
+      }
+    }
+    const layer = getLineLayer();
+
+    if (layer) {
+      this.requestLines_(layer);
+
+      return;
+    }
+
     const modelViewMatrix = mat4.create();
     const gl = ServiceLocator.getRenderer().gl;
 
@@ -554,12 +569,6 @@ export class LineManager {
 
     this.runBeforeDraw(modelViewMatrix, projectionCameraMatrix, tgtBuffer);
 
-    for (let i = this.lines.length - 1; i >= 0; i--) {
-      if (this.lines[i].isGarbage) {
-        this.lines.splice(i, 1);
-      }
-    }
-
     const temeLines = this.lines.filter((line) => line.referenceFrame === 'TEME');
     const j2000Lines = this.lines.filter((line) => line.referenceFrame === 'J2000');
 
@@ -567,19 +576,53 @@ export class LineManager {
       this.drawLine_(line, gl);
     }
 
-    // Apply ecliptic rotation to modelMatrix
-    // TEME to J2000 transformation
-    const temeToJ2000Matrix = getTemeToJ2000Matrix(ServiceLocator.getTimeManager().simulationTimeObj);
-
-    mat4.rotateX(temeToJ2000Matrix, temeToJ2000Matrix, EARTH_OBLIQUITY_RADIANS);
-
-    gl.uniformMatrix4fv(this.uniforms_.u_mVMatrix, false, temeToJ2000Matrix);
+    gl.uniformMatrix4fv(this.uniforms_.u_mVMatrix, false, LineManager.j2000Matrix_());
 
     for (const line of j2000Lines) {
       this.drawLine_(line, gl);
     }
 
     this.runAfterDraw();
+  }
+
+  /** The lines of this frame for three.js, in the same order as {@link draw}. */
+  private requestLines_(layer: LineLayer): void {
+    this.setThreeView();
+    for (const frame of ['TEME', 'J2000'] as const) {
+      const lines = this.lines.filter((line) => line.referenceFrame === frame && !Object.hasOwn(line, 'draw'));
+
+      if (lines.length > 0) {
+        layer.setJ2000(frame === 'J2000' ? LineManager.j2000Matrix_() : null);
+        lines.forEach((line) => line.request(layer, this));
+      }
+    }
+    layer.setJ2000(null);
+  }
+
+  /** Tells three.js how the current view shows lines. The counterpart of {@link setWorldUniforms}. */
+  setThreeView(): void {
+    const { cameraType, flatMapPanX } = ServiceLocator.getMainCamera();
+    const { sensorEcef, ecefToEnu } = ServiceLocator.getDotsManager();
+    const mode = cameraType === CameraType.FLAT_MAP ? 'flat' : cameraType === CameraType.POLAR_VIEW ? 'polar' : 'globe';
+
+    this.setPassOffsets_(mode !== 'globe');
+    getLineLayer()?.setView({ mode, gmst: ServiceLocator.getTimeManager().gmst, flatMapCenterX: flatMapPanX, sensorEcef, ecefToEnu });
+  }
+
+  /** J2000 ecliptic to the frame of the scene */
+  private static j2000Matrix_(): mat4 {
+    const matrix = getTemeToJ2000Matrix(ServiceLocator.getTimeManager().simulationTimeObj);
+
+    return mat4.rotateX(matrix, matrix, EARTH_OBLIQUITY_RADIANS);
+  }
+
+  /**
+   * World offset of this pass, and the one for camera-anchored lines (constellations). The 2D projections work on
+   * positions from the middle of the Earth, so both are zero there.
+   */
+  private setPassOffsets_(isProjected: boolean): void {
+    this.passWorldOffset = isProjected ? [0, 0, 0] : ((Scene.getInstance().worldShift ?? [0, 0, 0]) as [number, number, number]);
+    this.cameraAnchorWorldOffset = isProjected ? this.passWorldOffset : (ServiceLocator.getMainCamera().getCamPos() as [number, number, number]);
   }
 
   /** Draws one line; a line whose `draw` was replaced on the instance is skipped (it would receive the live context). */
@@ -765,16 +808,9 @@ export class LineManager {
     // A pass always starts outside an orbit batch, whatever happened to the last one.
     this.isOrbitBatch_ = false;
 
-    // 2D projections reproject raw ECI in-shader; zero the world offset for them
-    const worldShift = isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]);
-
-    gl.uniform3fv(this.uniforms_.worldOffset, worldShift);
-
-    // Per-line worldOffset overrides (camera-anchored constellation lines) restore
-    // the pass value from here after drawing. Camera anchoring is meaningless in
-    // the 2D projections, so it falls back to the pass offset there.
-    this.passWorldOffset = worldShift as [number, number, number];
-    this.cameraAnchorWorldOffset = isFlatMap || isPolarView ? this.passWorldOffset : (mainCamera.getCamPos() as [number, number, number]);
+    // Per-line worldOffset overrides (camera-anchored constellation lines) restore the pass value after drawing.
+    this.setPassOffsets_(isFlatMap || isPolarView);
+    gl.uniform3fv(this.uniforms_.worldOffset, this.passWorldOffset);
 
     // Always set u_gmst — needed by flat map, polar view, AND ECF mode
     const gmst = ServiceLocator.getTimeManager().gmst;

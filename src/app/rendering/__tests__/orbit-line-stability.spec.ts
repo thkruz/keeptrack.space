@@ -36,6 +36,8 @@ interface FrameSample {
 test.describe('Orbit-line ECF stability', () => {
   test('a selected geostationary satellite draws an anchor-relative line glued to its dot', async ({ page }) => {
     await waitForAppReady(page, {
+      // Only here does the engine keep the first point in a buffer that can be read back.
+      query: 'renderer=webgl2&three=0',
       settings: { noCatalogOnLoad: false, isOrbitCruncherInEcf: true, isDisableLoginGate: true },
     });
 

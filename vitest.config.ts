@@ -21,6 +21,9 @@ try {
   pluginsProCoverageExcludes = [];
 }
 
+// Linked checkouts are separate projects. Vitest scans hidden directories independently of Git.
+const worktreeGlob = '**/.worktrees/**';
+
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
 // A full run loads the machine, so tests and hooks get more time. This is an environment variable
@@ -90,6 +93,7 @@ export const baseConfig = defineConfig({
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
+        worktreeGlob,
         'node_modules/**',
         // 'node_modules/**' is root-relative and misses the copy inside the
         // plugins-pro submodule, which has its own package.json.
@@ -130,6 +134,7 @@ export const baseConfig = defineConfig({
     exclude: [
       // Retained private QA workspaces junction the source tree; never rediscover tests there.
       'docs-local/**',
+      worktreeGlob,
       '**/.stryker-tmp*/**',
       'node_modules/**',
       '**/node_modules/**',

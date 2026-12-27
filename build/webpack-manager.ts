@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
 import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
+import { GAME_EDITION, GAME_MESHES } from './lib/game-files';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
@@ -107,17 +108,21 @@ export class WebpackManager {
     // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
     return [
       new CopyRspackPlugin({
-        patterns: [{ from: proMeshes, to: '../meshes' }],
+        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: this.isGameBuild_() ? [] : [GAME_MESHES] } }],
       }),
     ];
   }
 
-  /** The Craftworks editor is a page of its own, built in its own repo and kept in the Pro pack. */
+  private static isGameBuild_(): boolean {
+    return this.config.edition === GAME_EDITION;
+  }
+
+  /** The Craftworks editor is a page of its own, built in its own repo and kept in the Pro pack. Only the game has it. */
   private static createCraftworksPlugins_(dirName: string): CopyRspackPlugin[] {
     const page = `${dirName}/../src/plugins-pro/public/craftworks`;
 
     // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
-    return this.config.isPro && existsSync(page) ? [new CopyRspackPlugin({ patterns: [{ from: page, to: '../craftworks' }] })] : [];
+    return this.config.isPro && this.isGameBuild_() && existsSync(page) ? [new CopyRspackPlugin({ patterns: [{ from: page, to: '../craftworks' }] })] : [];
   }
 
   static createConfig(config: BuildConfig, isWatch: boolean = false): Configuration[] {
@@ -273,6 +278,7 @@ export class WebpackManager {
       },
       module: {
         rules: [
+          ...(this.isGameBuild_() ? [] : [{ test: /src[\\/](?:engine[\\/]locales[\\/]keys\.ts|locales[\\/][^\\/]+\.json)$/u, enforce: 'pre' as const, use: [`${dirName}/lib/drop-game-text-loader.mjs`] }]),
           {
             // The worker subpath is a pure re-export barrel (pinned by src/plugin-api/__tests__/worker-subpath.test.ts):
             // marking it side-effect free lets a worker that imports one helper skip the modules behind the others.
@@ -390,7 +396,7 @@ export class WebpackManager {
         // build never share minified modules, and a profile that aliases a different asset
         // (configs/<profile>/logo.png) never reuses another profile's resolved module.
         version: `${mode}-${createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 16)}`,
-        buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, '../package.json')],
+        buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, 'lib/drop-game-text-loader.mjs'), resolve(buildRoot, '../package.json')],
         storage: {
           type: 'filesystem',
           directory: 'node_modules/.cache/rspack',

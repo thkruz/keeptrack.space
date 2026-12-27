@@ -749,19 +749,25 @@ export const pluginManifest: PluginDescriptor[] = [
     ossClassName: 'PlanetsMenuPlugin',
     defaultConfig: { enabled: true, order: 233 },
   },
-  {
-    configKey: 'KruczekSpacePlugin',
-    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/kruczek-space/kruczek-space') : undefined,
-    proClassName: 'KruczekSpacePlugin',
-    // Takes over the camera, keyboard and clock, so only its own build profile turns it on.
-    defaultConfig: { enabled: false },
-  },
-  {
-    configKey: 'CraftworksPlugin',
-    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/craftworks/craftworks') : undefined,
-    proClassName: 'CraftworksPlugin',
-    defaultConfig: { enabled: false },
-  },
+  // Kruczek Space and its rocket editor exist only in the game's own build: everywhere else the bundler drops these lines and
+  // the code behind them, so no saved setting can start them. build/lib/game-files.ts checks every finished build.
+  ...(__IS_PRO__ && __EDITION__ === 'kruczek-space'
+    ? [
+        {
+          configKey: 'KruczekSpacePlugin' as const,
+          proImport: () => import(/* @vite-ignore */ '@plugins-pro/kruczek-space/kruczek-space'),
+          proClassName: 'KruczekSpacePlugin',
+          // Takes over the camera, keyboard and clock.
+          defaultConfig: { enabled: false },
+        },
+        {
+          configKey: 'CraftworksPlugin' as const,
+          proImport: () => import(/* @vite-ignore */ '@plugins-pro/craftworks/craftworks'),
+          proClassName: 'CraftworksPlugin',
+          defaultConfig: { enabled: false },
+        },
+      ]
+    : []),
   {
     configKey: 'CuriosityScene',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,

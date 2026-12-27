@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { BuildError, ConsoleStyles, ErrorCodes, handleBuildError, logWithStyle } from './lib/build-error';
 import { BuildConfig, ConfigManager } from './lib/config-manager';
 import { assertNoApiKeyInDist } from './lib/dev-api-key';
+import { assertNoGameInDist } from './lib/game-files';
 import { FileSystemManager } from './lib/filesystem-manager';
 import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
@@ -242,6 +243,7 @@ class BuildManager {
 
         try {
           assertNoApiKeyInDist(resolve(buildDirectory), config.mode, config.isWatch, `./${config.envFilePath}`);
+          assertNoGameInDist(resolve(buildDirectory), config.edition);
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);
           process.exit(1);

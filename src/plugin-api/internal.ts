@@ -238,6 +238,7 @@ export {
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
+  isSecondaryPane,
   type OptionalScenerySnapshot,
   presentMainCanvas,
   readMainViewPixels,

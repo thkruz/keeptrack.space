@@ -154,6 +154,9 @@ export function setEarthAtmosphere(program: EarthAtmosphereProgram, options: { r
   return true;
 }
 
+/** True while a pane other than the main one is being drawn (split view). An effect that keeps a history follows one camera only. */
+export const isSecondaryPane = (): boolean => ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false;
+
 /** Fill the earth's single cloud layer slot (null clears it). False before the earth exists. */
 export function setEarthCloudLayerHook(hook: EarthCloudLayerHook | null): boolean {
   const earth = earth_();

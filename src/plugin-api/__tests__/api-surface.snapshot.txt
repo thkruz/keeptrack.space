@@ -934,6 +934,7 @@ isMilkyWayTextureLoaded value
 isPluginLoginRequired value
 isProContentAllowed value
 isSceneryTargetUsable value
+isSecondaryPane value
 markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value

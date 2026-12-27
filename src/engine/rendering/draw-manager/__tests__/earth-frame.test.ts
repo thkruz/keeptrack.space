@@ -235,7 +235,7 @@ describe('Earth cloud layer', () => {
     expect(earth['activeCloudLayerTexture_']()).toBe(texture);
   });
 
-  it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds off, with no texture, or with an idle hook', () => {
+  it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds or ambient lighting off, with no texture, or with an idle hook', () => {
     earth.cloudLayerHook = null;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
     earth.cloudLayerHook = hook;
@@ -247,6 +247,11 @@ describe('Earth cloud layer', () => {
     settingsManager.isDrawCloudsMap = false;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
     settingsManager.isDrawCloudsMap = true;
+
+    settingsManager.isEarthAmbientLighting = false;
+    expect(earth['activeCloudLayerTexture_']()).toBeNull();
+    expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
+    settingsManager.isEarthAmbientLighting = true;
 
     earth.textureClouds[EarthCloudTextureQuality.MEDIUM] = null as never;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
@@ -859,7 +864,7 @@ describe('Earth.setSurfaceUniforms_', () => {
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [0, 0, 0], zoomLevel: () => 0.5 } as never);
     Object.assign(settingsManager, {
       centerBody: SolarBody.Mars,
-      isEarthAmbientLighting: false,
+      isEarthAmbientLighting: true,
       isEarthGrayScale: false,
       isDrawNightAsDay: false,
       isDrawGraticule: false,
@@ -875,7 +880,7 @@ describe('Earth.setSurfaceUniforms_', () => {
     const f = Object.fromEntries(named(rec.calls, 'uniform1f').map((c) => [c[1], c[2]]));
 
     expect(f).toMatchObject({
-      uIsAmbientLighting: 0,
+      uIsAmbientLighting: 1,
       uZoomLevel: 1,
       uCloudOpacity: 0,
       uisGrayScale: 0,

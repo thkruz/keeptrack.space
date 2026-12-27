@@ -1379,6 +1379,14 @@
         "reason": "First-party graphics hook: this file connects the three.js clouds."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/close-ground.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "DepthManager"
+        ],
+        "reason": "First-party graphics: draws the grass, shrubs and rocks around the launch site with the scene's logarithmic depth."
+      },
+      {
         "file": "src/plugins-pro/kruczek-space/flame/flame-look.ts",
         "kind": "graphics-hook",
         "symbols": [

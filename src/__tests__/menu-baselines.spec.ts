@@ -97,6 +97,8 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
   // A name the Pro manifest already lists stays a Pro shot even when an OSS stub declares the same plugin id (NaturalEventsPlugin).
   const listedPro = new Set(readManifest(PRO_MANIFEST)[project]?.shots ?? []);
   const isProShot = (name: string): boolean => listedPro.has(name) || (name.startsWith('menu-') && proIds.has(name.slice('menu-'.length)));
+  // A Pro build never takes the shots its own menus replace, so recording one must not drop them from the OSS list.
+  const replaced = new Set(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.replaced ?? []) : []);
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
   if (proBuild()) {
@@ -105,7 +107,7 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
   for (const [path, isPro] of files) {
     const all = readManifest(path);
     const entry = all[project] ?? { shots: [], flaky: [] };
-    const kept = entry.shots.filter((s) => !s.startsWith(prefix));
+    const kept = entry.shots.filter((s) => !s.startsWith(prefix) || (!isPro && replaced.has(s)));
     const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
     all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky, ...(entry.replaced ? { replaced: entry.replaced } : {}) };

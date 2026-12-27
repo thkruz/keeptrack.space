@@ -47,8 +47,8 @@ const settingsOverride = {
   kruczekSpaceStars: 'always',
   isAutoStart: true,
   // Where Craftworks may be opened from and talk to the game; the first one is opened. The localhost ones only count
-  // when the game runs on localhost. Craftworks has no public address yet: add its https one here when it does.
-  kruczekSpaceCraftworks: ['http://127.0.0.1:5173/', 'http://localhost:5173/', 'http://127.0.0.1:5587/'],
+  // when the game runs on localhost. 'craftworks/' is the copy inside this build.
+  kruczekSpaceCraftworks: ['craftworks/', 'http://127.0.0.1:5173/', 'http://localhost:5173/', 'http://127.0.0.1:5587/'],
 };
 
 // Expose these to the console

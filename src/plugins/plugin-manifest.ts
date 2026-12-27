@@ -757,6 +757,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: false },
   },
   {
+    configKey: 'CraftworksPlugin',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/craftworks/craftworks') : undefined,
+    proClassName: 'CraftworksPlugin',
+    defaultConfig: { enabled: false },
+  },
+  {
     configKey: 'CuriosityScene',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
     proClassName: 'CuriosityScene',

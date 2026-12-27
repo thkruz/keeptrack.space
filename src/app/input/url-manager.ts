@@ -390,6 +390,10 @@ export abstract class UrlManager {
     'debugFailTexture',
     'debugFailStatus',
     'debugFailCount',
+    // Read by the Kruczek Space plugin itself
+    'ks-site',
+    'ks-day',
+    'ks-stars',
   ]);
 
   /** Applies a parameter once KeepTrack is ready. */

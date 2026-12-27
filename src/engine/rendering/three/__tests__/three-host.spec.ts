@@ -106,7 +106,7 @@ test.describe('three.js beside the engine', () => {
 
       expect(result.isWebGpu, `the engine runs on ${backend}`).toBe(backend === 'webgpu');
       expect(result.isHostWebGpu, 'three.js runs on the same graphics API').toBe(result.isWebGpu);
-      expect(result.rows?.length).toBe(35);
+      expect(result.rows?.length).toBe(39);
       expect(result.rows?.filter((row) => !row.isOk)).toEqual([]);
       expectCleanBoot(page);
     });
@@ -142,8 +142,14 @@ test.describe('three.js beside the engine', () => {
     });
   }
 
-  test('is not loaded by default', async ({ page }) => {
+  test('is on by default', async ({ page }) => {
     await waitForAppReady(page);
+
+    expect(await page.evaluate(() => Boolean((window as unknown as AppWindow).keepTrack.api.getRenderer().threeHost))).toBe(true);
+  });
+
+  test('is not loaded with ?three=0', async ({ page }) => {
+    await waitForAppReady(page, { query: 'three=0' });
 
     expect(await page.evaluate(() => (window as unknown as AppWindow).keepTrack.api.getRenderer().threeHost)).toBeNull();
     expect(await page.evaluate(() => (globalThis as unknown as { __THREE__?: string }).__THREE__)).toBeUndefined();

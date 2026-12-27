@@ -141,6 +141,10 @@ The high-resolution Earth in the hosted app uses NASA Earth Observatory imagery
 (Blue Marble Next Generation and Black Marble) and elevation data from NOAA NCEI
 (ETOPO 2022). NASA and NOAA do not endorse KeepTrack.
 
+The clouds are made from cloud measurements. We acknowledge the use of imagery
+provided by services from NASA's Global Imagery Browse Services (GIBS), part of
+NASA's Earth Science Data and Information System (ESDIS).
+
 ## License and trademarks
 
 See [LICENSE](LICENSE) for the GNU Affero General Public License, version 3.

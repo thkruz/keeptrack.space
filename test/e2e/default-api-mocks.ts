@@ -89,6 +89,8 @@ export async function installDefaultApiMocks(context: BrowserContext): Promise<v
       [/^\/v4\/sats\/brief(?:\?.*)?$/u, (route) => file(route, 'tle.json')],
       [/^\/v4\/r2\/vimpel\.json$/u, (route) => file(route, 'vimpel.json')],
     ],
+    // Ads: an empty script. Real ads differ from run to run, and their frames log errors that the console guard rejects.
+    'pagead2.googlesyndication.com': [[/^\/pagead\/js\/adsbygoogle\.js(?:\?.*)?$/u, (route) => route.fulfill({ contentType: 'text/javascript', headers: CORS, body: '' })]],
     // Deep-space probe ephemerides: always the committed fixture, from R2 and from the app's own server (the
     // fallback path), so results do not depend on whether the git-ignored public/data/ephemeris folder exists.
     localhost: [[EPHEMERIS_PATH, ephemeris]],

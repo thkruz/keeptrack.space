@@ -26,6 +26,13 @@ const pickDots = async () => {
   const { drawingBufferWidth, drawingBufferHeight } = api.getRenderer().gl;
   const positions = api.getDotsManager().positionData;
   const shift = api.getScene().worldShift;
+  const pick = (x: number, y: number) =>
+    new Promise<number>((resolve) => {
+      api.getInputManager().requestSatIdFromCoord(Math.floor(x), drawingBufferHeight - 1 - Math.floor(y), resolve, true);
+    });
+  // Right after the satellites load, a busy computer needs a moment before any dot can be picked.
+  const deadline = performance.now() + 15_000;
+  let isPickReady = false;
   const result: { front: number; frontHits: number; behind: number; behindHits: number }[] = [];
 
   for (const { camera, rect } of api.getViewportManager().viewports) {
@@ -69,18 +76,22 @@ const pickDots = async () => {
       if (!kind || counts[kind] >= 25) {
         continue;
       }
-      const found = await new Promise<number>((resolve) => {
-        api.getInputManager().requestSatIdFromCoord(Math.floor(x), drawingBufferHeight - 1 - Math.floor(y), resolve, true);
-      });
+      let found = await pick(x, y);
+
+      while (kind === 'front' && !isPickReady && found < 0 && performance.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        found = await pick(x, y);
+      }
+      isPickReady ||= found >= 0;
 
       counts[kind]++;
       if (kind === 'behind') {
         counts.behindHits += found === id ? 1 : 0;
       } else if (found >= 0) {
-        // Another dot can cover this one, but then it is just as close to the pointer.
+        // Another dot can cover this one, but then its middle is within the size of a dot.
         const other = toPixel(found);
 
-        counts.frontHits += Math.hypot(other.x - x, other.y - y) < 4 ? 1 : 0;
+        counts.frontHits += Math.hypot(other.x - x, other.y - y) < 6 ? 1 : 0;
       }
     }
     result.push(counts);

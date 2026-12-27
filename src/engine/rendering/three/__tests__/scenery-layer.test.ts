@@ -247,6 +247,11 @@ describe('SceneryLayer', () => {
 
     expect(layer.add(dust)).toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
+
+    layer.retry('failing-look');
+    expect(layer.hasFailed(dust)).toBe(false);
+    layer.add(dust);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a kind that nobody registered', () => {

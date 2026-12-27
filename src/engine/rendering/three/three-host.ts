@@ -81,10 +81,12 @@ export class ThreeHost {
   private timer_: THREE.GPUTimer | null = null;
   private width_ = 0;
   private height_ = 0;
+  private hasFailed_ = false;
 
   private constructor(
     private readonly gl_: WebGL2RenderingContext,
-    readonly renderer: THREE.WebGPURenderer
+    readonly renderer: THREE.WebGPURenderer,
+    private readonly onFailure_: () => void
   ) {
     this.layer_ = asWebGpu(gl_);
     this.isWebGpu = this.layer_ !== null;
@@ -106,7 +108,20 @@ export class ThreeHost {
     this.camera_.coordinateSystem = this.isWebGpu ? THREE.WebGPUCoordinateSystem : THREE.WebGLCoordinateSystem;
   }
 
-  static async create(gl: WebGL2RenderingContext): Promise<ThreeHost> {
+  /** @param onFailure called once when three.js breaks while it draws. The host then draws nothing any more. */
+  static async create(gl: WebGL2RenderingContext, onFailure: () => void): Promise<ThreeHost> {
+    try {
+      return await ThreeHost.start_(gl, onFailure);
+    } catch (error) {
+      // The engine goes on without three.js, on the same context.
+      if (!asWebGpu(gl) && !gl.isContextLost()) {
+        restoreEngineGlState(gl, null);
+      }
+      throw error;
+    }
+  }
+
+  private static async start_(gl: WebGL2RenderingContext, onFailure: () => void): Promise<ThreeHost> {
     if (THREE.REVISION !== SUPPORTED_THREE_REVISION) {
       throw new Error(`three.js r${THREE.REVISION} is installed, r${SUPPORTED_THREE_REVISION} is needed`);
     }
@@ -140,7 +155,7 @@ export class ThreeHost {
       restoreEngineGlState(gl, null);
     }
 
-    const host = new ThreeHost(gl, renderer);
+    const host = new ThreeHost(gl, renderer, onFailure);
 
     await host.checkShapes_();
 
@@ -173,11 +188,25 @@ export class ThreeHost {
     }
   }
 
-  /** Draws the scene on top of what the engine has drawn so far. Does nothing after the device or context was lost. */
+  /** Draws the scene on top of what the engine has drawn so far. Does nothing after a failure or a lost context. */
   render(scene: THREE.Scene, view: ThreeView): void {
-    if (this.gl_.isContextLost()) {
+    if (this.hasFailed_ || this.gl_.isContextLost()) {
       return;
     }
+    try {
+      this.draw_(scene, view);
+    } catch (error) {
+      // It would most likely break again in every frame, before the engine has drawn the rest of the picture.
+      if (!this.gl_.isContextLost()) {
+        this.hasFailed_ = true;
+        // eslint-disable-next-line no-console
+        console.warn("three.js stopped working; the engine's own shaders draw from now on", error);
+        this.onFailure_();
+      }
+    }
+  }
+
+  private draw_(scene: THREE.Scene, view: ThreeView): void {
     const { layer_: layer, renderer } = this;
     const target = view.target ? this.targets_.get(view.target) : null;
 
@@ -218,7 +247,7 @@ export class ThreeHost {
    * @returns false after the device or context was lost
    */
   use(stage: string, draw: () => void): boolean {
-    if (this.gl_.isContextLost()) {
+    if (this.hasFailed_ || this.gl_.isContextLost()) {
       return false;
     }
     const { layer_: layer, renderer } = this;

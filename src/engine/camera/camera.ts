@@ -484,7 +484,7 @@ export class Camera {
 
       this.state.isLocalRotateReset = true;
       this.fov = 0.6 as Radians;
-      renderer.glInit();
+      renderer.updatePMatrix();
       if (isSatSelected) {
         this.state.camZoomSnappedOnSat = true;
         this.cameraType = CameraType.FIXED_TO_SAT_ECI;
@@ -635,7 +635,7 @@ export class Camera {
         this.fov = settingsManager.fieldOfViewMin as Radians;
       }
       this.fovTarget_ = this.fov;
-      ServiceLocator.getRenderer().glInit();
+      ServiceLocator.getRenderer().updatePMatrix();
     }
   }
 

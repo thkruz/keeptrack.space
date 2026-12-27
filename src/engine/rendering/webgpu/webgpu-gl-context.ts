@@ -154,6 +154,18 @@ const MOST_KEPT_READS = 32;
 /** The picture has moved on after this long: a direct readPixels then starts over. */
 const OLDEST_READ_MS = 2000;
 
+let isLeaving = false;
+
+/** The browser destroys the device of a page that is closed or left. That is no failure. */
+export const isPageLeaving = (): boolean => isLeaving;
+
+globalThis.addEventListener?.('pagehide', () => {
+  isLeaving = true;
+});
+globalThis.addEventListener?.('pageshow', () => {
+  isLeaving = false;
+});
+
 export class WebGpuGlContext {
   readonly isWebGpu = true;
   readonly canvas: HTMLCanvasElement;
@@ -250,10 +262,16 @@ export class WebGpuGlContext {
     this.viewport_ = [0, 0, this.canvas.width, this.canvas.height];
     this.scissorBox_ = [0, 0, this.canvas.width, this.canvas.height];
 
-    void this.device.lost.then((info) => {
+    // Whatever the reason, nothing can be drawn any more, and the user must hear about it.
+    void this.device.lost.then(() => {
       this.isLost_ = true;
-      if (info.reason !== 'destroyed') {
-        this.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+      const report = () => this.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+
+      if (isLeaving) {
+        // Only a page that comes back from the back/forward cache gets this event.
+        window.addEventListener('pageshow', report, { once: true });
+      } else {
+        report();
       }
     });
     this.device.addEventListener('uncapturederror', (event) => this.report_((event as GPUUncapturedErrorEvent).error.message));

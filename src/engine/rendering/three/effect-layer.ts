@@ -23,6 +23,7 @@ interface Entry {
 export class EffectLayer {
   private readonly makers_ = new Map<string, EffectMaker>();
   private readonly loading_ = new Set<string>();
+  private readonly failedKinds_ = new Set<string>();
   private readonly entries_ = new WeakMap<object, Entry>();
   private readonly tools_: EffectTools;
   /** Effects are prepared one after another, for the same reason as the shaders of the scenery. */
@@ -68,6 +69,18 @@ export class EffectLayer {
     const entry = this.entries_.get(owner);
 
     return entry?.state === 'ready' ? entry.effect : null;
+  }
+
+  /** Whether the effect of an owner will never draw, so there is no point in waiting for it */
+  hasFailed(kind: string, owner: object): boolean {
+    return this.failedKinds_.has(kind) || this.entries_.get(owner)?.state === 'failed';
+  }
+
+  /** The user asked for it again: a kind whose code could not be loaded (a lost connection, say) may load once more. */
+  retry(kind: string): void {
+    if (this.failedKinds_.delete(kind)) {
+      this.loading_.delete(kind);
+    }
   }
 
   /** Frees the effect of an owner that will not come back. Remove the scenery parts that read it first. */
@@ -139,7 +152,10 @@ export class EffectLayer {
     this.loading_.add(kind);
     load().then(
       (maker) => this.makers_.set(kind, maker),
-      (error: unknown) => errorManagerInstance.debug(`Could not load the three.js effect "${kind}": ${error}`)
+      (error: unknown) => {
+        this.failedKinds_.add(kind);
+        errorManagerInstance.debug(`Could not load the three.js effect "${kind}": ${error}`);
+      }
     );
   }
 }

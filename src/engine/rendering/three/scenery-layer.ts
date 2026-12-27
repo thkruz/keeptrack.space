@@ -70,6 +70,7 @@ export class SceneryLayer {
   private readonly shapes_ = new WeakMap<SceneryShape, { geometry: THREE.BufferGeometry; users: number }>();
   private readonly pictureSize_ = uniform(new THREE.Vector2(1, 1));
   private readonly loading_ = new Set<string>();
+  private readonly failedLooks_ = new Set<string>();
   private view_: ThreeView | null = null;
   /** One at a time. On WebGL2 three.js would otherwise change the state of the context between our draws. */
   private isCompiling_ = false;
@@ -113,6 +114,18 @@ export class SceneryLayer {
     }
 
     return true;
+  }
+
+  /** Whether a part will never be drawn, so there is no point in waiting for it */
+  hasFailed({ kind, owner }: Pick<SceneryPart, 'kind' | 'owner'>): boolean {
+    return this.failedLooks_.has(kind) || (this.entries_.get(owner)?.program.hasFailed ?? false);
+  }
+
+  /** The user asked for it again: a kind whose code could not be loaded (a lost connection, say) may load once more. */
+  retry(kind: string): void {
+    if (this.failedLooks_.delete(kind)) {
+      this.loading_.delete(kind);
+    }
   }
 
   /** False when the caller must draw the part itself. */
@@ -289,7 +302,10 @@ export class SceneryLayer {
     this.loading_.add(kind);
     load().then(
       (maker) => this.looks_.set(kind, maker),
-      (error: unknown) => errorManagerInstance.debug(`Could not load the three.js code of the scenery "${kind}": ${error}`)
+      (error: unknown) => {
+        this.failedLooks_.add(kind);
+        errorManagerInstance.debug(`Could not load the three.js code of the scenery "${kind}": ${error}`);
+      }
     );
   }
 

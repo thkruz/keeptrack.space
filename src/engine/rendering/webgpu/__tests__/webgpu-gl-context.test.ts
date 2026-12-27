@@ -158,16 +158,28 @@ describe('WebGpuGlContext device loss', () => {
     expect((onLost.mock.calls[0][0] as Event).cancelable).toBe(true);
   });
 
-  it('fires no event when the device was destroyed on purpose', async () => {
+  it('fires the event for a destroyed device too, but waits while the page is left', async () => {
     const { gl, canvas, lose } = setup();
+    const other = setup();
     const onLost = vi.fn();
+    const onOtherLost = vi.fn();
+
+    other.canvas.addEventListener('webglcontextlost', onOtherLost);
+    other.lose('destroyed');
+    await settle();
+    expect(onOtherLost).toHaveBeenCalledTimes(1);
 
     canvas.addEventListener('webglcontextlost', onLost);
+    window.dispatchEvent(new Event('pagehide'));
     lose('destroyed');
     await settle();
-
     expect(gl.isContextLost()).toBe(true);
     expect(onLost).not.toHaveBeenCalled();
+
+    // Back from the back/forward cache: the user sees a page that cannot draw.
+    window.dispatchEvent(new Event('pageshow'));
+    window.dispatchEvent(new Event('pageshow'));
+    expect(onLost).toHaveBeenCalledTimes(1);
   });
 });
 

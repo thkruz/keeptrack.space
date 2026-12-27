@@ -899,6 +899,7 @@ attachSatInfoBoxHost value
 attachTopMenuNavHost value
 bodySunDirection value
 borrowMainCamera value
+cancelGraphicsTrial value
 centeredBodyMatrix value
 checkDeclaredPluginApi value
 clearSwath value
@@ -907,6 +908,7 @@ constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
+failGraphicsTrial value
 followMoon value
 getAccountIdentity value
 getActiveEngine value
@@ -925,6 +927,7 @@ getSceneryLayer value
 getSurfaceLayer value
 getSwathTargetId value
 getTopMenuNavItems value
+hasGraphicsTrialFailed value
 hasLoginGateToken value
 installLoginGateHost value
 isEarthReady value
@@ -939,6 +942,7 @@ isSecondaryPane value
 markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value
+passGraphicsTrial value
 presentMainCanvas value
 readMainViewPixels value
 refreshSwath value
@@ -979,6 +983,7 @@ setSwathParams value
 setSwathTarget value
 setUnregisteredPluginsFirstPartyForTests value
 snapshotOptionalScenery value
+startGraphicsTrial value
 stripLateOptionalScenery value
 suspendOptionalScenery value
 toAccountUserInfo value

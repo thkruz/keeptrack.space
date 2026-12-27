@@ -1376,6 +1376,12 @@
         "reason": "First-party graphics hook: the high-quality graphics controller swaps the earth surface mesh, fills the cloud layer, scenery target (HDR), sky background and planet map tile hooks, and installs them only while gated content is unlocked."
       },
       {
+        "file": "src/plugins-pro/shared/graphics/cloud-trial.ts",
+        "kind": "cloud",
+        "symbols": ["cancelGraphicsTrial", "failGraphicsTrial", "hasGraphicsTrialFailed", "passGraphicsTrial", "startGraphicsTrial"],
+        "reason": "First-party graphics: tells the renderer which cloud effect is being tried, so a graphics failure turns that effect off for the session and not WebGPU as a whole; renderer startup state, not community API."
+      },
+      {
         "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-volume-hook.ts",
         "kind": "graphics-hook",
         "symbols": [

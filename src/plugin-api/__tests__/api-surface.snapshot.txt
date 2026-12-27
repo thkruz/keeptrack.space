@@ -909,6 +909,7 @@ enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
 followMoon value
 getAccountIdentity value
+getActiveEngine value
 getEarthMapTextures value
 getEarthSurface value
 getEffectLayer value

@@ -131,6 +131,7 @@ export type KeepTrackPluginsConfiguration = {
   CuriosityScene?: PluginConfiguration;
   DeepSpaceMissionsPlugin?: PluginConfiguration;
   KruczekSpacePlugin?: PluginConfiguration;
+  CraftworksPlugin?: PluginConfiguration;
   Screenshot?: PluginConfiguration;
   PhotoMode?: PluginConfiguration;
   TimeMachine?: PluginConfiguration;

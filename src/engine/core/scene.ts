@@ -1075,7 +1075,10 @@ export class Scene {
     this.drawEarthOpaque_(renderer, camera);
     renderer.threeHost?.scenery.finish();
     profiler.beginGpu(GpuStage.scenery);
+    // Whoever adds a part must call flush() before the next one draws with its own shaders.
+    renderer.threeHost?.scenery.begin(this.sceneryView_(camera, GpuStage.scenery));
     EventBus.getInstance().emit(EventBusEvent.drawSceneryModels);
+    renderer.threeHost?.scenery.finish();
     profiler.endGpu(GpuStage.scenery);
 
     const isModelInScenery = this.isModelInScenery_;

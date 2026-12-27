@@ -1,4 +1,26 @@
-import { abs, clamp, dot, exp, Fn, float, floor, greaterThanEqual, ivec2, length, lessThanEqual, max, min, mix, select, sqrt, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import {
+  abs,
+  clamp,
+  dot,
+  exp,
+  Fn,
+  float,
+  floor,
+  greaterThanEqual,
+  ivec2,
+  length,
+  lessThanEqual,
+  max,
+  min,
+  mix,
+  select,
+  smoothstep,
+  sqrt,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { PreparePass, ThreeEffect } from './effect';
 import { type Float, FullPass, lightTarget, Picture, type PictureInput, passUv, pictureOf, type Texel, type Vec2, type Vec3, type Vec4 } from './pass';
@@ -194,13 +216,17 @@ export class TemporalSmoothing implements ThreeEffect<TemporalSmoothingInput> {
       const old = readHistory(this.history_, from).toVar();
       const history = squeeze(old.rgb as unknown as Vec3);
       // A still picture may keep detail that this frame's samples missed (a boom thinner than a pixel); a moving one may not.
-      const motion = length(from.sub(uv).mul(outputSize));
+      const motion = length(from.sub(uv).mul(outputSize)).toVar();
       const reach = deviation.mul(mix(3, 1.1, clamp(motion.mul(0.5), 0, 1))).add(1e-4);
       const away = abs(history.sub(mean).div(reach)).toVar();
       const over = max(away.x, max(away.y, away.z)).toVar();
       const held = mean.add(history.sub(mean).div(max(over, 1)));
+      // Far from everything around it: something else was here, like a rocket in front of the sky. Any share of it would
+      // leave a faint copy behind when the view turns.
+      const isSame = float(1).sub(smoothstep(2, 5, over).mul(smoothstep(0.5, 2, motion)));
       const count = min(old.a, HISTORY_LIMIT)
         .mul(select(over.greaterThan(1), max(0.35, float(1).div(max(over, 1))), float(1)))
+        .mul(isSame)
         .toVar();
       const confidence = max(best, 0.05).toVar();
       const blended = vec4(unsqueeze(mix(held, current, confidence.div(count.add(confidence))) as unknown as Vec3), count.add(confidence));

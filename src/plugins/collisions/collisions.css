@@ -48,7 +48,7 @@
 }
 
 /* Each provider owns its controls, exports and attribution. */
-#Collisions-content.kt-near-active > :not(.kt-screen),
+#Collisions-content.kt-near-active > :not(.kt-screen, .side-menu-title-bar),
 #kt-near [hidden] {
   display: none !important;
 }

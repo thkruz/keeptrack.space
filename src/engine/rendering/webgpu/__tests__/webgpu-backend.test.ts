@@ -90,7 +90,7 @@ describe('createWebGpuContext', () => {
     resetGraphicsTrialsForTest();
   });
 
-  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)') => {
+  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)', platform = 'Linux x86_64') => {
     stubGpuConstants();
     const fake = createFakeGpu();
     const adapter = {
@@ -104,16 +104,17 @@ describe('createWebGpuContext', () => {
 
     const requestAdapter = vi.fn(() => Promise.resolve(adapterChange === 'missing' ? null : adapter));
 
-    vi.stubGlobal('navigator', { userAgent, gpu: { requestAdapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
+    vi.stubGlobal('navigator', { userAgent, platform, gpu: { requestAdapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
 
     return { canvas, getContext, adapter, requestAdapter, ...fake, fakeCanvas: fake.canvas };
   };
 
   it.each([
-    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', {}],
-    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', { powerPreference: 'high-performance' }],
-  ])('asks for the fast GPU except on Windows, where Chromium warns about it: %s', async (userAgent, options) => {
-    const { canvas, requestAdapter } = setup(undefined, userAgent);
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', {}],
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 7)', 'Win32', {}],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', { powerPreference: 'high-performance' }],
+  ])('asks for the fast GPU except on a Windows host, where Chromium warns about it: %s on %s', async (userAgent, platform, options) => {
+    const { canvas, requestAdapter } = setup(undefined, userAgent, platform);
 
     await createWebGpuContext(canvas, COMPILER_DIRECTORY, replaceCanvas);
 

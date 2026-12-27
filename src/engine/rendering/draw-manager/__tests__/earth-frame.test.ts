@@ -7,7 +7,13 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Earth, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
-import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQuality } from '@app/engine/rendering/draw-manager/earth-quality-enums';
+import {
+  EarthBumpTextureQuality,
+  EarthCloudTextureQuality,
+  EarthDayTextureQuality,
+  EarthNightTextureQuality,
+  EarthSpecTextureQuality,
+} from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
@@ -235,7 +241,7 @@ describe('Earth cloud layer', () => {
     expect(earth['activeCloudLayerTexture_']()).toBe(texture);
   });
 
-  it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds off, with no texture, or with an idle hook', () => {
+  it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds or ambient lighting off, with no texture, or with an idle hook', () => {
     earth.cloudLayerHook = null;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
     earth.cloudLayerHook = hook;
@@ -247,6 +253,11 @@ describe('Earth cloud layer', () => {
     settingsManager.isDrawCloudsMap = false;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
     settingsManager.isDrawCloudsMap = true;
+
+    settingsManager.isEarthAmbientLighting = false;
+    expect(earth['activeCloudLayerTexture_']()).toBeNull();
+    expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
+    settingsManager.isEarthAmbientLighting = true;
 
     earth.textureClouds[EarthCloudTextureQuality.MEDIUM] = null as never;
     expect(earth['activeCloudLayerTexture_']()).toBeNull();
@@ -859,7 +870,7 @@ describe('Earth.setSurfaceUniforms_', () => {
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [0, 0, 0], zoomLevel: () => 0.5 } as never);
     Object.assign(settingsManager, {
       centerBody: SolarBody.Mars,
-      isEarthAmbientLighting: false,
+      isEarthAmbientLighting: true,
       isEarthGrayScale: false,
       isDrawNightAsDay: false,
       isDrawGraticule: false,
@@ -875,7 +886,7 @@ describe('Earth.setSurfaceUniforms_', () => {
     const f = Object.fromEntries(named(rec.calls, 'uniform1f').map((c) => [c[1], c[2]]));
 
     expect(f).toMatchObject({
-      uIsAmbientLighting: 0,
+      uIsAmbientLighting: 1,
       uZoomLevel: 1,
       uCloudOpacity: 0,
       uisGrayScale: 0,
@@ -1092,10 +1103,26 @@ describe('Earth.init', () => {
     expect(settingsManager.earthSpecTextureQuality).toBeDefined();
   });
 
-  it('leaves the qualities alone when the graphics plugin is enabled', () => {
+  // The open source build has this config on but no such plugin, so nothing else sets the qualities.
+  it('fills in the defaults when the graphics plugin is enabled in the config but not in the build', () => {
     settingsManager.plugins.GraphicsSettingsPlugin = { enabled: true } as never;
     earth.init(global.mocks.glMock);
-    expect(settingsManager.earthDayTextureQuality).toBeUndefined();
+    expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.MEDIUM);
+    expect(settingsManager.earthNightTextureQuality).toBe(EarthNightTextureQuality.MEDIUM);
+    expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.MEDIUM);
+    expect(settingsManager.earthBumpTextureQuality).toBe(EarthBumpTextureQuality.OFF);
+    expect(settingsManager.earthSpecTextureQuality).toBe(EarthSpecTextureQuality.OFF);
+  });
+
+  it('keeps qualities that were set before init, including off', () => {
+    settingsManager.plugins.GraphicsSettingsPlugin = { enabled: true } as never;
+    settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.OFF;
+    settingsManager.earthBumpTextureQuality = EarthBumpTextureQuality.HIGH;
+    settingsManager.earthDayTextureQuality = EarthDayTextureQuality.LOW;
+    earth.init(global.mocks.glMock);
+    expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.OFF);
+    expect(settingsManager.earthBumpTextureQuality).toBe(EarthBumpTextureQuality.HIGH);
+    expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.LOW);
   });
 
   it('builds the surface mesh once, wires its VAOs, and builds the atmosphere and aurora on every call', () => {

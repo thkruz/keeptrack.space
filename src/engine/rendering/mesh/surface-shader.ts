@@ -100,7 +100,7 @@ Surface applySurface(vec3 base, float metal, float rough) {
     float inside = mix(smoothstep(-0.5 * edgePx, 0.5 * edgePx + 1e-4, edge), 0.93, far);
     float bus = max(lines(at.x + 0.25, 0.5, 0.018, pxAt.x), 0.45 * lines(at.y, 0.06, 0.006, pxAt.y));
     float pick = hash12(id + 3.0);
-    vec3 silicon = mix(vec3(0.010, 0.016, 0.052), vec3(0.020, 0.024, 0.060), pick) * mix(vec3(1.0), base * 1.6, 0.35);
+    vec3 silicon = mix(vec3(0.025, 0.07, 0.29), vec3(0.04, 0.09, 0.34), pick) * mix(vec3(1.0), base * 1.6, 0.35);
     // An untextured cell material in a strong color states its own: copper flexible blankets, blue or teal cells.
     float strong = 1.0 - min(base.r, min(base.g, base.b)) / max(max(base.r, max(base.g, base.b)), 1e-4);
     float stated = smoothstep(0.76, 0.86, strong) * step(uPbrMaps.x, 0.5);

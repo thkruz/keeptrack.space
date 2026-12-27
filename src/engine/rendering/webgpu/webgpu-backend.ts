@@ -88,8 +88,9 @@ export const createWebGpuContext = async (canvas: HTMLCanvasElement, installDire
   let isClaimed = false;
 
   try {
-    // Chromium on Windows ignores powerPreference and logs a warning about it.
-    const adapterOptions: GPURequestAdapterOptions = navigator.userAgent.includes('Windows') ? {} : { powerPreference: 'high-performance' };
+    // Chromium on Windows ignores powerPreference and logs a warning about it. The platform names the real host; the user
+    // agent may be a phone's (device emulation, "request mobile site").
+    const adapterOptions: GPURequestAdapterOptions = navigator.platform.startsWith('Win') ? {} : { powerPreference: 'high-performance' };
     const adapter = await navigator.gpu.requestAdapter(adapterOptions);
 
     // A software adapter is slower than the browser's WebGL2.

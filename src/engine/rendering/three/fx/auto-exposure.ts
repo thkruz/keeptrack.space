@@ -1,7 +1,7 @@
-import { abs, clamp, dot, Fn, float, floor, If, int, ivec2, Loop, log2, max, min, pow, select, sign, sqrt, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, clamp, dot, Fn, float, floor, If, int, ivec2, Loop, log2, max, min, pow, select, sign, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { PreparePass, ThreeEffect } from './effect';
-import { type Float, FullPass, lightTarget, Picture, type PictureInput, passUv, pictureOf, type Texel, type Vec2, type Vec4 } from './pass';
+import { FullPass, lightTarget, Picture, type PictureInput, passUv, pictureOf, type Texel, type Vec2, type Vec4 } from './pass';
 
 export interface AutoExposureInput {
   color: PictureInput;
@@ -49,10 +49,10 @@ export const planSteps = (width: number, height: number): { width: number; heigh
  * Averages 8 by 8 texels with 4 by 4 smoothed reads. A size that 8 does not divide gives its last row more weight. The
  * first step turns the picture upside down, so that this is the top of the view and not the ground.
  */
-const shrink = (source: Picture, outputSize: Vec2, isFirst: boolean, read: (color: Vec4) => Float): Vec4 =>
+const shrink = (source: Picture, outputSize: Vec2, isFirst: boolean, read: (color: Vec4) => Vec2): Vec4 =>
   Fn(() => {
     const corner = floor(passUv().mul(outputSize)).mul(STEP).toVar();
-    const sum = float(0).toVar();
+    const sum = vec2(0).toVar();
 
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 4; x++) {
@@ -62,7 +62,7 @@ const shrink = (source: Picture, outputSize: Vec2, isFirst: boolean, read: (colo
       }
     }
 
-    return vec4(sum.div(16), 0, 0, 1);
+    return vec4(sum.div(16), 0, 1);
   })() as unknown as Vec4;
 
 /** Measures how bright the picture is, and follows it slowly as an eye does. */
@@ -83,7 +83,7 @@ export class AutoExposure implements ThreeEffect<AutoExposureInput> {
 
   constructor() {
     this.steps_ = this.targets_.map(
-      (_, i) => new FullPass(shrink(this.sources_[i], this.sizes_[i] as unknown as Vec2, i === 0, i === 0 ? (c) => this.squaredLight_(c) : (c) => c.r))
+      (_, i) => new FullPass(shrink(this.sources_[i], this.sizes_[i] as unknown as Vec2, i === 0, i === 0 ? (c) => this.light_(c) : (c) => c.rg as unknown as Vec2))
     );
     this.adapt_ = new FullPass(this.adaptShader_());
   }
@@ -150,17 +150,17 @@ export class AutoExposure implements ThreeEffect<AutoExposureInput> {
     [...this.steps_, this.adapt_].forEach((pass) => pass.dispose());
   }
 
-  /** Squares favor what is lit: a thin crescent in black space must not read as darkness. */
-  private squaredLight_(color: Vec4): Float {
+  /** The light squared, and the light. Their sums give a mean in which each part counts by its own light. */
+  private light_(color: Vec4): Vec2 {
     const light = min(dot(pow(max(color.rgb, vec3(0)), vec3(this.gamma_)), vec3(0.2126, 0.7152, 0.0722)), CEILING).toVar();
 
-    return light.mul(light) as unknown as Float;
+    return vec2(light.mul(light), light) as unknown as Vec2;
   }
 
   private adaptShader_(): Vec4 {
     return Fn(() => {
       const size = this.last_.size;
-      const sum = float(0).toVar();
+      const sum = vec2(0).toVar();
       const n = float(0).toVar();
 
       Loop(STEP * STEP, ({ i }) => {
@@ -168,11 +168,12 @@ export class AutoExposure implements ThreeEffect<AutoExposureInput> {
         const texel = ivec2(index.mod(int(STEP)), index.div(int(STEP))).toVar() as unknown as Texel;
 
         If(float(texel.x).lessThan(size.x).and(float(texel.y).lessThan(size.y)), () => {
-          sum.addAssign(this.last_.load(texel).r);
+          sum.addAssign(this.last_.load(texel).rg);
           n.addAssign(1);
         });
       });
-      const light = max(sqrt(sum.div(max(n, 1))), 1e-3).toVar();
+      // Black space around a small lit Earth has no light, so it does not count.
+      const light = max(sum.x.div(max(sum.y, n.mul(1e-6))), 1e-3).toVar();
       const wanted = clamp(log2(this.curve_.x.div(light)).mul(this.curve_.y), this.curve_.z, this.curve_.w).toVar();
       const before = this.before_.load(ivec2(0, 0) as unknown as Texel).r.toVar();
 

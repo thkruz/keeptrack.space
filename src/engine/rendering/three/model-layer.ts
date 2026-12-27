@@ -109,7 +109,7 @@ export class ModelLayer {
     const state = this.passes_.get(pass);
 
     if (state !== 'ready') {
-      if (!state && !this.compiling_) {
+      if (!state && this.compiling_ === null) {
         this.warmUp_(view, pass);
       }
 
@@ -334,7 +334,7 @@ export class ModelLayer {
       };
 
       // On WebGL2 three.js would wait forever for a shader that is deleted before it is ready.
-      if (this.compiling_) {
+      if (this.compiling_ !== null) {
         this.compiling_.then(free);
       } else {
         free();

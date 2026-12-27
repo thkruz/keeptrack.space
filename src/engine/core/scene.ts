@@ -661,6 +661,8 @@ export class Scene {
   renderBackground(renderer: WebGLRenderer, camera: Camera): void {
     this.isEarthSurfaceDrawnInBackground_ = false;
     this.isAsteroidBeltDue_ = false;
+    // The flat map and draw-less mode have no scenery, so a model the globe drew there must not count as drawn again.
+    this.isModelInScenery_ = false;
     this.trackDrawTime_(renderer);
 
     this.updateVisualsBasedOnPerformance_();

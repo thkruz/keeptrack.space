@@ -34,6 +34,31 @@ describe('Catalog Loader', () => {
     settingsManager.isStarlinkOnly = false;
   });
 
+  it('yields to other startup tasks without exposing partially built indexes', async () => {
+    const catalog = ServiceLocator.getCatalogManager();
+    const original = catalog.sccIndex;
+    const rows = JSON.parse(readFileSync('./test/environment/TLE2.json', 'utf8'));
+    const batch = Array.from({ length: 1025 }, (_, i) => ({ ...rows[i % rows.length] }));
+    const postTask = vi.fn(async (resume: () => void) => {
+      expect(catalog.sccIndex).toBe(original);
+      expect(catalog.objectCache).toBeUndefined();
+      resume();
+    });
+    let now = 0;
+
+    vi.stubGlobal('scheduler', { postTask });
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 20));
+    catalog.objectCache = undefined as never;
+    try {
+      await CatalogLoader.parse({ keepTrackTle: batch });
+      expect(postTask).toHaveBeenCalledTimes(8);
+      expect(catalog.sccIndex).not.toBe(original);
+      expect(catalog.objectCache.slice(0, 6).map((obj) => obj.name)).toEqual(rows.map((row: { name: string }) => row.name));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should load the catalog', async () => {
     settingsManager.isDisableAsciiCatalog = true;
     await CatalogLoader.load();
@@ -124,8 +149,9 @@ describe('Catalog Loader', () => {
     expect(callOrder).toEqual(['listener', 'filterTLEDatabase']);
   });
 
-  it('yields during the first mobile load, then publishes the full ordered catalog with the final partial batch', async () => {
+  it.each([true, false])('publishes both catalogs and the final partial batch after yielding (mobile=%s)', async (isMobile) => {
     const manager = ServiceLocator.getCatalogManager();
+    const originalIndex = manager.sccIndex;
     const original = manager.satCruncherThread;
     const mobile = settingsManager.isMobileModeEnabled;
     const disabled = settingsManager.isDisablePropagationWorkers;
@@ -133,6 +159,7 @@ describe('Catalog Loader', () => {
     const prepareTles = vi.spyOn(thread, 'prepareTles');
     const sendCatalogData = vi.spyOn(thread, 'sendCatalogData');
     const yieldToBrowser = vi.fn(() => {
+      expect(manager.sccIndex).toBe(originalIndex);
       expect(sendCatalogData).not.toHaveBeenCalled();
 
       return Promise.resolve();
@@ -149,7 +176,7 @@ describe('Catalog Loader', () => {
     let clock = 0;
 
     try {
-      settingsManager.isMobileModeEnabled = true;
+      settingsManager.isMobileModeEnabled = isMobile;
       settingsManager.isDisablePropagationWorkers = false;
       manager.satCruncherThread = thread;
       vi.stubGlobal('scheduler', { yield: yieldToBrowser });

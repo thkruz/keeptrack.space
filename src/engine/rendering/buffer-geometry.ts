@@ -110,8 +110,8 @@ export class BufferGeometry {
     gl.bindVertexArray(null);
   }
 
-  setCombinedBuffer(gl: WebGL2RenderingContext, array: number[]) {
-    const vertices = new Float32Array(array);
+  setCombinedBuffer(gl: WebGL2RenderingContext, array: number[] | Float32Array) {
+    const vertices = array instanceof Float32Array ? array : new Float32Array(array);
 
     this.combinedBuffer = GlUtils.createArrayBuffer(gl, vertices);
     this.keep_({ vertices });

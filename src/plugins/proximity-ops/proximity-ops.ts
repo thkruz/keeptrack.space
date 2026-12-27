@@ -11,6 +11,7 @@ import {
   type IHelpConfig,
   type IKeyboardShortcut,
   initMaterialSelects,
+  isPluginWorkerAvailable,
   isThisNode,
   KeepTrackPlugin,
   keepTrackApi,
@@ -286,10 +287,6 @@ export class ProximityOps extends KeepTrackPlugin {
   addJs(): void {
     super.addJs();
 
-    this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
-    this.scope_.track(() => this.threadManager_?.terminate());
-    this.threadManager_.init();
-
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
   }
 
@@ -405,6 +402,13 @@ export class ProximityOps extends KeepTrackPlugin {
       }
 
       return;
+    }
+
+    // Start downloading the worker while the user configures the search.
+    if (!this.threadManager_ && isPluginWorkerAvailable()) {
+      this.threadManager_ = new ProximityOpsThreadManager(this.scope_);
+      this.scope_.track(() => this.threadManager_?.terminate());
+      this.threadManager_.init();
     }
 
     if (this.RPOs.length > 0 && !this.isSideMenuSettingsOpen) {

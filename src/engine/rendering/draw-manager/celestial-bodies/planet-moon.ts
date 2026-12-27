@@ -115,12 +115,12 @@ export abstract class PlanetMoon extends CelestialBody {
     await super.init(gl);
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry | Promise<BufferGeometry> {
     if (!this.shape) {
       return super.createGeometry_(gl);
     }
 
-    return new IrregularBodyGeometry(gl, {
+    return IrregularBodyGeometry.create(gl, {
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,

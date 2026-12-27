@@ -15,16 +15,16 @@
       }
     },
     "pro": {
-      "measuredOn": "2026-12-25",
+      "measuredOn": "2026-12-27",
       "baseline": {
-        "entryJsBytes": 5423266,
-        "entryJsGzip": 1366257,
-        "entryJsBrotli": 1060284,
-        "totalJsBytes": 29151852,
-        "totalJsGzip": 9111485,
-        "totalJsBrotli": 7398171,
+        "entryJsBytes": 5506584,
+        "entryJsGzip": 1390310,
+        "entryJsBrotli": 1081889,
+        "totalJsBytes": 31137385,
+        "totalJsGzip": 9733082,
+        "totalJsBrotli": 7932317,
         "cssBytes": 17474,
-        "transferGzip": 9264761
+        "transferGzip": 10194670
       }
     }
   }

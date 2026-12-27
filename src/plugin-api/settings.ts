@@ -199,6 +199,8 @@ export interface SettingsView {
   readonly gpsElevationMask: Degrees;
   /** Written by plugins. */
   readonly graphicsQuality: GraphicsQualityLevel;
+  /** Read by plugins (read and written). */
+  readonly groundDetail: 'off' | 'low' | 'high';
   /** Written by plugins. */
   readonly hiResHeight: number | null;
   /** Read by plugins (read and written). */
@@ -860,6 +862,7 @@ const VIEW_KEYS_ = new Set<string>([
   'godraysWeight',
   'gpsElevationMask',
   'graphicsQuality',
+  'groundDetail',
   'hiResHeight',
   'hiResWidth',
   'hqAtmosphere',

@@ -157,6 +157,7 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         cloudSim: sm.cloudSimQuality,
         auroraVolume: sm.auroraVolumeQuality,
         ocean: sm.oceanQuality,
+        groundDetail: sm.groundDetail,
         temporalAntialiasing: sm.temporalAntialiasing,
         autoExposure: sm.autoExposure,
         cloudLayer2d: sm.cloudLayer2d,
@@ -179,6 +180,7 @@ export const PERSISTED_SETTINGS_TABLE: readonly PersistedSettingEntry[] = [
         sm.cloudSimQuality = oneOfOrNull_(v.cloudSim, ['off', 'low', 'medium', 'high'] as const) ?? 'medium';
         sm.auroraVolumeQuality = oneOfOrNull_(v.auroraVolume, ['off', 'low', 'high'] as const) ?? 'low';
         sm.oceanQuality = oneOfOrNull_(v.ocean, ['off', 'low', 'high'] as const) ?? 'low';
+        sm.groundDetail = oneOfOrNull_(v.groundDetail, ['off', 'low', 'high'] as const) ?? 'low';
         sm.temporalAntialiasing = oneOfOrNull_(v.temporalAntialiasing, ['off', 'performance', 'quality'] as const) ?? 'quality';
         sm.autoExposure = v.autoExposure !== false;
         sm.cloudLayer2d = v.cloudLayer2d !== false;

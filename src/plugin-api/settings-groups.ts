@@ -87,6 +87,7 @@ export const GRAPHICS_SETTING_KEYS = [
   'godraysSamples',
   'godraysWeight',
   'graphicsQuality',
+  'groundDetail',
   'hiResHeight',
   'hiResWidth',
   'hqAtmosphere',

@@ -194,6 +194,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/tiled-earth/ground-detail-nodes.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the fine ground texture. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/tiled-earth/tile-look.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the map tiles. It is loaded only while three.js draws the Earth.",
@@ -1291,6 +1297,14 @@
           "SceneryLookMaker"
         ],
         "reason": "First-party graphics hook: this file draws the lit cloud layer with three.js."
+      },
+      {
+        "file": "src/plugins-pro/tiled-earth/ground-detail-nodes.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics: names the picture type of the three.js scenery shaders."
       },
       {
         "file": "src/plugins-pro/tiled-earth/tile-look.ts",

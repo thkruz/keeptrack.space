@@ -817,7 +817,7 @@
 @keeptrack/plugin-api FovMeshView.targetId :: readonly number
 @keeptrack/plugin-api FovMeshView.targetName :: readonly string
 @keeptrack/plugin-api FovMeshView.verticalFov :: readonly number
-@keeptrack/plugin-api GRAPHICS_SETTING_KEYS :: value readonly ["auroraVolumeQuality", "autoExposure", "cloudEvolutionStrength", "cloudLayer2d", "cloudLayer2dShadingStrength", "cloudLayer2dShadowStrength", "cloudMaxOpacity", "cloudSimQuality", "earthBumpTextureQuality", "earthCloudTextureQuality", "earthDayTextureQuality", "earthNightTextureQuality", "earthSpecTextureQuality", "earthTextureStyle", "godraysDecay", "godraysDensity", "godraysExposure", "godraysIlluminationDecay", "godraysSamples", "godraysWeight", "graphicsQuality", "hiResHeight", "hiResWidth", "hqAtmosphere", "hqCloudAmount", "hqClouds", "hqFilmicTonemap", "hqOceanGlint", "hqSoftTerminator", "isDisableGodrays", "milkyWayTextureQuality", "oceanQuality", "satelliteShadowQuality", "temporalAntialiasing", "terrainReliefExaggeration"]
+@keeptrack/plugin-api GRAPHICS_SETTING_KEYS :: value readonly ["auroraVolumeQuality", "autoExposure", "cloudEvolutionStrength", "cloudLayer2d", "cloudLayer2dShadingStrength", "cloudLayer2dShadowStrength", "cloudMaxOpacity", "cloudSimQuality", "earthBumpTextureQuality", "earthCloudTextureQuality", "earthDayTextureQuality", "earthNightTextureQuality", "earthSpecTextureQuality", "earthTextureStyle", "godraysDecay", "godraysDensity", "godraysExposure", "godraysIlluminationDecay", "godraysSamples", "godraysWeight", "graphicsQuality", "groundDetail", "hiResHeight", "hiResWidth", "hqAtmosphere", "hqCloudAmount", "hqClouds", "hqFilmicTonemap", "hqOceanGlint", "hqSoftTerminator", "isDisableGodrays", "milkyWayTextureQuality", "oceanQuality", "satelliteShadowQuality", "temporalAntialiasing", "terrainReliefExaggeration"]
 @keeptrack/plugin-api GetSatType :: enum {DEFAULT = 0, EXTRA_ONLY = 1, POSITION_ONLY = 2, SKIP_POS_VEL = 3}
 @keeptrack/plugin-api GraphicsQualityLevel :: type 'low' | 'medium' | 'high' | 'ultra'
 @keeptrack/plugin-api GraphicsSettings :: class
@@ -852,6 +852,7 @@
 @keeptrack/plugin-api GraphicsSettings.godraysWeight :: number
 @keeptrack/plugin-api GraphicsSettings.graphicsQuality :: GraphicsQualityLevel
 @keeptrack/plugin-api GraphicsSettings.graticuleSavedValue :: boolean
+@keeptrack/plugin-api GraphicsSettings.groundDetail :: "low" | "high" | "off"
 @keeptrack/plugin-api GraphicsSettings.hiresMilkWay :: boolean
 @keeptrack/plugin-api GraphicsSettings.hqAtmosphere :: string
 @keeptrack/plugin-api GraphicsSettings.hqCloudAmount :: number
@@ -934,6 +935,7 @@
 @keeptrack/plugin-api GraphicsSettingsPatch.godraysSamples :: readonly number
 @keeptrack/plugin-api GraphicsSettingsPatch.godraysWeight :: readonly number
 @keeptrack/plugin-api GraphicsSettingsPatch.graphicsQuality :: readonly GraphicsQualityLevel
+@keeptrack/plugin-api GraphicsSettingsPatch.groundDetail :: readonly "low" | "high" | "off"
 @keeptrack/plugin-api GraphicsSettingsPatch.hiResHeight :: readonly number
 @keeptrack/plugin-api GraphicsSettingsPatch.hiResWidth :: readonly number
 @keeptrack/plugin-api GraphicsSettingsPatch.hqAtmosphere :: readonly string
@@ -1610,7 +1612,7 @@
 @keeptrack/plugin-api OwnedLines.capture :: <T>(create: () => T) => T
 @keeptrack/plugin-api OwnedLines.clear :: () => void
 @keeptrack/plugin-api OwnedLines.count :: readonly number
-@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.6.0"
+@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.7.0"
 @keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.celestialBodySelected, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
@@ -2220,6 +2222,7 @@
 @keeptrack/plugin-api SettingsView.godraysWeight :: readonly number
 @keeptrack/plugin-api SettingsView.gpsElevationMask :: readonly Degrees
 @keeptrack/plugin-api SettingsView.graphicsQuality :: readonly GraphicsQualityLevel
+@keeptrack/plugin-api SettingsView.groundDetail :: readonly "low" | "high" | "off"
 @keeptrack/plugin-api SettingsView.hiResHeight :: readonly number
 @keeptrack/plugin-api SettingsView.hiResWidth :: readonly number
 @keeptrack/plugin-api SettingsView.hqAtmosphere :: readonly string

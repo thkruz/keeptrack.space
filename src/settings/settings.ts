@@ -81,6 +81,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   cloudSimQuality: 'graphics',
   auroraVolumeQuality: 'graphics',
   oceanQuality: 'graphics',
+  groundDetail: 'graphics',
   temporalAntialiasing: 'graphics',
   autoExposure: 'graphics',
   cloudLayer2d: 'graphics',

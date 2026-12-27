@@ -169,6 +169,15 @@ describe('Scene.renderBackground', () => {
       expect(scene.beginSceneryTarget_).not.toHaveBeenCalled();
       expect(renderer.postProcessingManager.curBuffer).toBe('initial');
     });
+
+    it.each(['a custom background', 'draw-less mode'])('forgets the model the globe drew in its scenery, for %s', (mode) => {
+      customBackground = mode === 'a custom background';
+      sm.isDrawLess = !customBackground;
+      scene.isModelInScenery_ = true;
+      scene.renderBackground(renderer, camera());
+
+      expect(scene.isModelInScenery_).toBe(false);
+    });
   });
 
   describe('draw-less mode', () => {

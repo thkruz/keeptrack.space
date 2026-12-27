@@ -103,6 +103,7 @@ export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/eng
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
 export { type ExclusiveView } from '@app/engine/rendering/exclusive-view';
+export { cancelGraphicsTrial, failGraphicsTrial, hasGraphicsTrialFailed, passGraphicsTrial, startGraphicsTrial } from '@app/engine/rendering/graphics-trial';
 export { Mesh } from '@app/engine/rendering/mesh';
 export { GlbWorkerClient } from '@app/engine/rendering/mesh/loaders/glb-worker-client';
 export { uploadPbrTextures } from '@app/engine/rendering/mesh/loaders/pbr-textures';

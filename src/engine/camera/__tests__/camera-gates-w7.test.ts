@@ -139,7 +139,8 @@ describe('Camera gates W7', () => {
     beforeEach(() => {
       settingsManager.fieldOfViewMax = 1;
       settingsManager.fieldOfViewMin = 0.1;
-      vi.spyOn(ServiceLocator.getRenderer(), 'glInit').mockImplementation(() => undefined);
+      vi.spyOn(ServiceLocator.getRenderer(), 'glInit').mockImplementation(() => undefined as never);
+      vi.spyOn(ServiceLocator.getRenderer(), 'updatePMatrix').mockImplementation(() => undefined);
     });
 
     it.each([CameraType.PLANETARIUM, CameraType.FPS, CameraType.ASTRONOMY])('adjusts FOV and rebuilds the projection in %s', (type) => {
@@ -150,7 +151,8 @@ describe('Camera gates W7', () => {
 
       expect(camera.fov).toBeCloseTo(0.7);
       expect(cam.fovTarget_).toBeCloseTo(0.7);
-      expect(ServiceLocator.getRenderer().glInit).toHaveBeenCalledTimes(1);
+      expect(ServiceLocator.getRenderer().updatePMatrix).toHaveBeenCalledTimes(1);
+      expect(ServiceLocator.getRenderer().glInit).not.toHaveBeenCalled();
     });
 
     it('clamps to the maximum FOV', () => {
@@ -178,7 +180,7 @@ describe('Camera gates W7', () => {
       cam.zoomWheelFov_(1000);
 
       expect(camera.fov).toBe(before);
-      expect(ServiceLocator.getRenderer().glInit).not.toHaveBeenCalled();
+      expect(ServiceLocator.getRenderer().updatePMatrix).not.toHaveBeenCalled();
     });
   });
 

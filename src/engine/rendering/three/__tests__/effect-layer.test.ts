@@ -65,8 +65,10 @@ describe('EffectLayer', () => {
     effect.render.mockImplementationOnce(() => {
       throw new Error('no memory');
     });
+    expect(layer.hasFailed('broken', owner)).toBe(false);
     expect(layer.run('broken', owner, 1, 'test')).toBe(false);
     expect(layer.run('broken', owner, 1, 'test')).toBe(false);
+    expect(layer.hasFailed('broken', owner)).toBe(true);
     expect(host.use).toHaveBeenCalledTimes(1);
     expect(layer.get(owner)).toBeNull();
     expect(effect.dispose).toHaveBeenCalledTimes(1);
@@ -138,8 +140,17 @@ describe('EffectLayer', () => {
     registerThreeEffect('offline', load);
     expect(layer.run('offline', {}, 1, 'test')).toBe(false);
     await settle();
+    expect(layer.hasFailed('offline', {})).toBe(true);
     expect(layer.run('offline', {}, 1, 'test')).toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
+
+    layer.retry('offline');
+    expect(layer.hasFailed('offline', {})).toBe(false);
+    layer.run('offline', {}, 1, 'test');
+    layer.retry('offline');
+    layer.run('offline', {}, 1, 'test');
+    // A kind that is still on its way is not asked for twice.
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('names a kind that nobody registered', () => {

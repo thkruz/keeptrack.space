@@ -192,7 +192,8 @@ export abstract class CelestialBody {
   protected get hasSlopeMap_(): boolean {
     return false;
   }
-  /** Loaded asynchronously after init; relief shading stays off until it arrives. */
+  private pendingReliefPath_: string | null = null;
+  /** Loaded on approach. Relief shading stays off until the texture arrives. */
   protected bumpTexture_: WebGLTexture | null = null;
 
   typeToString(): string {
@@ -318,7 +319,8 @@ export abstract class CelestialBody {
       });
 
       this.isLoaded_ = true;
-      this.loadBumpTexture_(gl);
+      this.bumpTexture_ = null;
+      this.pendingReliefPath_ = this.getBumpTexturePath_();
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.bodyInitError').replace('{name}', this.getName()), e);
     }
@@ -337,13 +339,8 @@ export abstract class CelestialBody {
   }
 
   /** Non-blocking: the body draws without relief until the height map arrives. */
-  private loadBumpTexture_(gl: WebGL2RenderingContext): void {
-    const bumpPath = this.getBumpTexturePath_();
-
-    if (!bumpPath) {
-      return;
-    }
-
+  private loadBumpTexture_(gl: WebGL2RenderingContext, bumpPath: string): void {
+    this.pendingReliefPath_ = null;
     GlUtils.initTexture(gl, bumpPath)
       .then((texture) => {
         this.bumpTexture_ = texture;
@@ -446,7 +443,14 @@ export abstract class CelestialBody {
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_ || this.drawWithThree_(sunPosition)) {
+    if (!this.isLoaded_) {
+      return;
+    }
+    // Start at roughly one degree of apparent diameter, before terrain is legible.
+    if (this.pendingReliefPath_ && ServiceLocator.getMainCamera().getDistFromEntity(this.position) <= 100 * this.RADIUS) {
+      this.loadBumpTexture_(this.gl_, this.pendingReliefPath_);
+    }
+    if (this.drawWithThree_(sunPosition)) {
       return;
     }
     const gl = this.gl_;

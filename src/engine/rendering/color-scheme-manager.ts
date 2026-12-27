@@ -456,11 +456,37 @@ export class ColorSchemeManager {
       }
       const data = this.colorCruncher_.consumeColorData();
 
-      if (data && data.colorData.length === this.colorData.length) {
-        this.colorData.set(data.colorData);
-        this.pickableData.set(data.pickableData);
-        this.hideDockedDots_();
-        this.isColorBufferDirty_ = true;
+      if (data && data.colorData.length === this.colorData.length && data.pickableData.length === this.pickableData.length) {
+        this.hideDockedDots_(data.colorData, data.pickableData);
+        let first = 0;
+        let end = data.pickableData.length;
+
+        // Trim unchanged ends. A few bodies can change pickability even on an idle globe.
+        if (
+          !this.isColorBufferDirty_ &&
+          this.colorBufferOneTime &&
+          this.pickableBufferOneTime &&
+          !this.fovFadeAlpha_ &&
+          !this.objectColorOverrides_.size &&
+          !ServiceLocator.getDotsManager()?.edits.colors.size &&
+          this.lastUploadedSelSat_ < 0 &&
+          this.lastUploadedSecSat_ < 0 &&
+          this.lastUploadedHovSat_ < 0
+        ) {
+          while (first < end && this.matchesWorkerDot_(first, data.colorData, data.pickableData)) {
+            first++;
+          }
+          if (first === end) {
+            return;
+          }
+          while (end > first && this.matchesWorkerDot_(end - 1, data.colorData, data.pickableData)) {
+            end--;
+          }
+        } else {
+          this.isColorBufferDirty_ = true;
+        }
+        this.colorData.set(data.colorData.subarray(first * 4, end * 4), first * 4);
+        this.pickableData.set(data.pickableData.subarray(first, end), first);
         // Save clean copy before overlay so setFovFadeAlpha can reapply without compounding
         if (this.fovFadeAlpha_) {
           if (!this.cleanColorData_ || this.cleanColorData_.length !== this.colorData.length) {
@@ -470,7 +496,7 @@ export class ColorSchemeManager {
         }
         this.applyFovFadeOverlay_();
         this.setSelectedAndHoverBuffer_();
-        this.sendColorBufferToGpu();
+        this.sendColorBufferToGpu(first, end);
       }
     });
 
@@ -894,13 +920,25 @@ export class ColorSchemeManager {
   }
 
   /** The color worker knows nothing about docking, so blank the docked vehicles in its result. */
-  private hideDockedDots_(): void {
+  private hideDockedDots_(colors: Float32Array, picking: Int8Array): void {
     for (const id of getDockedIds()) {
-      if (id * 4 + 3 < this.colorData.length) {
-        this.colorData.fill(0, id * 4, id * 4 + 4);
-        this.pickableData[id] = Pickable.No;
+      if (id * 4 + 3 < colors.length) {
+        colors.fill(0, id * 4, id * 4 + 4);
+        picking[id] = Pickable.No;
       }
     }
+  }
+
+  private matchesWorkerDot_(id: number, colors: Float32Array, picking: Int8Array): boolean {
+    const i = id * 4;
+
+    return (
+      picking[id] === this.pickableData[id] &&
+      colors[i] === this.colorData[i] &&
+      colors[i + 1] === this.colorData[i + 1] &&
+      colors[i + 2] === this.colorData[i + 2] &&
+      colors[i + 3] === this.colorData[i + 3]
+    );
   }
 
   private getColorIfDisabledSat_(objectData: BaseObject[], i: number): ColorInformation | null {
@@ -1311,8 +1349,7 @@ export class ColorSchemeManager {
    * Sends the color buffer to the GPU
    */
   private sendColorBufferToGpu(firstDot = 0, endDot = 0) {
-    // Main-thread schemes recolor a few hundred dots per tick. A worker
-    // result, a cross-window change or a new buffer still needs a full upload.
+    // Both worker and main-thread updates can supply a changed range.
     const full = this.isColorBufferDirty_ || !this.colorBufferOneTime || !this.pickableBufferOneTime;
 
     if (!full && endDot <= firstDot) {

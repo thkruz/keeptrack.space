@@ -330,6 +330,12 @@
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file connects the three.js clouds. It is loaded only while three.js draws the Earth.",
       "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/graphics/cloud-sim/cloud-sim-three.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file draws a cloud layer with three.js. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
     }
   ],
   "ossShared": {
@@ -1150,7 +1156,9 @@
           "EarthCloudLayerContext",
           "EarthCloudLayerHook",
           "NativeGpu",
-          "getNativeGpu"
+          "getEffectLayer",
+          "getNativeGpu",
+          "getSceneryLayer"
         ],
         "reason": "First-party cloud layer: marches the simulated clouds with native WebGPU passes and composites them through the earth cloud hook, so it needs the GPU device and the hook types that are not public."
       },
@@ -1411,6 +1419,19 @@
           "getSceneryLayer"
         ],
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+      },
+      {
+        "file": "src/plugins-pro/shared/graphics/cloud-sim/cloud-sim-three.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "EffectMaker",
+          "EffectTools",
+          "PreparePass",
+          "SceneryLookMaker",
+          "ThreeEffect",
+          "getNativeGpu"
+        ],
+        "reason": "First-party graphics hook: this file draws a cloud layer with three.js."
       },
       {
         "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-three.ts",

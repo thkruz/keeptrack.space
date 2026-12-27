@@ -1,4 +1,4 @@
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { EffectLayer } from '../effect-layer';
 import { registerThreeEffect } from '../effects';
@@ -159,5 +159,24 @@ describe('EffectLayer', () => {
 
     kind.dispose();
     expect(() => layer.run('gone', {}, 1, 'test')).toThrow('Unknown kind of effect: gone');
+  });
+
+  it('gives up an effect whose compute shader does not build', async () => {
+    const { effect, host, layer } = setup();
+    const owner = {};
+    const compileComputeAsync = vi.fn(async () => {
+      await Promise.resolve();
+      THREE.error('Async compute pipeline creation failed');
+    });
+
+    host.renderer = { compileComputeAsync } as unknown as THREE.WebGPURenderer;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    registerThreeEffect('compute', () => Promise.resolve((tools) => ({ ...(effect as ThreeEffect<number>), prepare: () => tools.compileCompute([]) }) as ThreeEffect<number>));
+    layer.run('compute', owner, 1, 'test');
+    await settle();
+    layer.run('compute', owner, 1, 'test');
+    await settle();
+    expect(compileComputeAsync).toHaveBeenCalledOnce();
+    expect(layer.hasFailed('compute', owner)).toBe(true);
   });
 });

@@ -113,6 +113,14 @@ export class WebpackManager {
     ];
   }
 
+  /** Copies the Pro pack's own textures into the build, beside the base textures. */
+  private static createProTextureAssetPlugins_(dirName: string): CopyRspackPlugin[] {
+    const textures = `${dirName}/../src/plugins-pro/public/textures`;
+
+    // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
+    return this.config.isPro && existsSync(textures) ? [new CopyRspackPlugin({ patterns: [{ from: textures, to: '../textures' }] })] : [];
+  }
+
   private static isGameBuild_(): boolean {
     return this.config.edition === GAME_EDITION;
   }
@@ -449,6 +457,7 @@ export class WebpackManager {
           this.createVersionFilePlugin_(`${dirName}/../${subFolder}`),
           ...this.createSolarSystemPackAssetPlugins_(dirName),
           ...this.createProMeshAssetPlugins_(dirName),
+          ...this.createProTextureAssetPlugins_(dirName),
           ...this.createCraftworksPlugins_(dirName),
           new HtmlRspackPlugin({
             filename: '../index.html',

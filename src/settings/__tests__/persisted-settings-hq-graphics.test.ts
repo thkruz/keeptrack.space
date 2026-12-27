@@ -75,6 +75,14 @@ describe('HQ graphics persisted setting', () => {
     expect(restore(JSON.stringify({ clouds: 'bogus', atmosphere: 'bogus' })).hqAtmosphere).toBeNull();
   });
 
+  it('keeps the ground detail level through a save, and falls back to low', () => {
+    for (const level of ['off', 'low', 'high'] as const) {
+      expect(restore(JSON.stringify({ groundDetail: level })).groundDetail).toBe(level);
+    }
+    expect(restore(JSON.stringify({ groundDetail: 'ultra' })).groundDetail).toBe('low');
+    expect(restore(JSON.stringify({})).groundDetail).toBe('low');
+  });
+
   it('keeps the aurora, ocean and shadow levels through a save, and rejects unknown ones', () => {
     for (const level of ['off', 'low', 'high'] as const) {
       const s = restore(JSON.stringify({ auroraVolume: level, ocean: level, satelliteShadows: level }));

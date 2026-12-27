@@ -85,6 +85,8 @@ export class GraphicsSettings {
   auroraVolumeQuality: 'off' | 'low' | 'high' = 'low';
   /** Sunlight on a sea roughened by wind (Pro). 'high' adds fine streaks and swell. */
   oceanQuality: 'off' | 'low' | 'high' = 'low';
+  /** Fine texture on the ground where the Earth map is stretched (Pro). 'high' hides repeats better. 'off' shows only the map. */
+  groundDetail: 'off' | 'low' | 'high' = 'low';
   /** Average frames for smooth edges (Pro, HDR). 'performance' also draws the scenery smaller and scales it up. */
   temporalAntialiasing: 'off' | 'performance' | 'quality' = 'quality';
   /** Follow the brightness of the picture, with film-style color (Pro, HDR). */

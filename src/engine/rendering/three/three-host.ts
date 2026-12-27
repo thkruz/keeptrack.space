@@ -9,6 +9,7 @@ import { EffectLayer } from './effect-layer';
 import { type EngineTarget, EngineTargets } from './engine-targets';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
+import { EngineTextures } from './model-textures';
 import { SceneryLayer } from './scenery-layer';
 import { checkShaders } from './shader-errors';
 import { resetThreeState, restoreEngineGlState } from './share-webgl';
@@ -74,6 +75,8 @@ export class ThreeHost {
   readonly scenery: SceneryLayer;
   /** Effects that draw pictures of their own: clouds, light shafts, bloom */
   readonly effects: EffectLayer;
+  /** Lets a scene that belongs to a feature show textures that the engine loaded */
+  readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
   private readonly targets_: EngineTargets;
@@ -90,6 +93,7 @@ export class ThreeHost {
   ) {
     this.layer_ = asWebGpu(gl_);
     this.isWebGpu = this.layer_ !== null;
+    this.textures = new EngineTextures(this.isWebGpu);
     this.targets_ = new EngineTargets(renderer, this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);

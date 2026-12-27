@@ -76,6 +76,27 @@ describe('CatalogLoader.load orchestration', () => {
     expect(parseSpy).toHaveBeenCalled();
   });
 
+  it.each([200, 401])('downloads during graphics startup but waits for the scene before parsing (HTTP %i)', async (status) => {
+    setSettings();
+    const json = vi.fn().mockResolvedValue([]);
+    const response = { ...okResponse(), json };
+
+    apiFetchSpy.mockResolvedValue({ ...response, status, ok: status === 200 } as never);
+    vi.mocked(fetch).mockResolvedValue(response as never);
+    let finish!: () => void;
+    const sceneReady = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const loaded = CatalogLoader.load(sceneReady);
+
+    await vi.waitFor(() => expect(json).toHaveBeenCalledOnce());
+    expect(parseSpy).not.toHaveBeenCalled();
+    finish();
+    await loaded;
+    expect(parseSpy).toHaveBeenCalledOnce();
+    expect(apiFetchSpy).toHaveBeenCalledOnce();
+  });
+
   it('loads external-only when externalTLEsOnly is set', async () => {
     setSettings({ dataSources: { externalTLEs: 'https://x/tle', externalTLEsOnly: true } });
 
@@ -118,13 +139,22 @@ describe('CatalogLoader.load orchestration', () => {
 
     await CatalogLoader.load();
 
-    // A non-ok status throws "Failed to fetch" and the catch fetches the local tle.json.
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
     expect(parseSpy).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the offline catalog when the primary fetch rejects', async () => {
     apiFetchSpy.mockRejectedValue(new TypeError('NetworkError'));
+    setSettings();
+
+    await CatalogLoader.load();
+
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the offline catalog if the connection drops while reading the body', async () => {
+    apiFetchSpy.mockResolvedValue({ ...okResponse(), json: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) } as never);
     setSettings();
 
     await CatalogLoader.load();

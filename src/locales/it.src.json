@@ -438,7 +438,8 @@
   "offlineBanner": {
     "message": "Sei offline. Funzionano ancora: il catalogo caricato e la propagazione orbitale. Non disponibili finché non ti riconnetti: aggiornamento del catalogo, sincronizzazione dell'account e accesso.",
     "catalogAge": "Dati del catalogo salvati {{age}}.",
-    "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati."
+    "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati.",
+    "oldCatalog": "Impossibile caricare i dati satellitari più recenti. Le posizioni usano una copia ({{age}}) e potrebbero essere errate. Ricarica la pagina per riprovare."
   },
   "staleVersion": {
     "message": "KeepTrack è stato aggiornato e una parte dell'app non si è caricata. Ricarica la pagina per ottenere la nuova versione.",

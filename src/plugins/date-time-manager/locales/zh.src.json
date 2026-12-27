@@ -55,6 +55,7 @@
       },
       "clock": {
         "live": "实时",
+        "oldData": "旧数据",
         "paused": "已暂停",
         "simulated": "模拟"
       }

@@ -55,6 +55,7 @@
       },
       "clock": {
         "live": "ライブ",
+        "oldData": "古いデータ",
         "paused": "一時停止",
         "simulated": "シミュレーション"
       }

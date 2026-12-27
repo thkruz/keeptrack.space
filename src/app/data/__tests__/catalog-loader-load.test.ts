@@ -1,4 +1,5 @@
 import * as apiFetchMod from '@app/app/data/api-fetch';
+import { getCatalogFreshness, isCatalogOld, medianEpochMs, setCatalogFreshness } from '@app/app/data/catalog-freshness';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
 import { SatCruncherThreadManager } from '@app/app/threads/sat-cruncher-thread-manager';
@@ -141,6 +142,53 @@ describe('CatalogLoader.load orchestration', () => {
 
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tle/tle.json'));
     expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('catalog freshness', () => {
+    const NOW = Date.UTC(2026, 11, 27);
+    const row = (epoch: string) => ({ tle1: `1 25544U 98067A   ${epoch}  .00007976  00000-0  15510-3 0  9996`, tle2: '' });
+    const march = [row('26068.50000000'), row('26068.70691881'), row('26364.00000000')];
+
+    afterEach(() => setCatalogFreshness(null));
+
+    it('takes the median epoch, so one planned epoch in the future does not hide old data', () => {
+      expect(medianEpochMs(march)).toBeCloseTo(Date.UTC(2026, 0, 1) + 67.70691881 * 86_400_000, -1);
+      expect(medianEpochMs([{}, null, row('bad')])).toBeNull();
+      expect(medianEpochMs({ error: 'x' })).toBeNull();
+    });
+
+    it('marks the bundled copy as an old fallback, and a good live load as fresh', async () => {
+      apiFetchSpy.mockResolvedValue({ ...okResponse(), ok: false, status: 401 } as never);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(okResponse(march)))
+      );
+      setSettings();
+      await CatalogLoader.load();
+      expect(getCatalogFreshness()).toMatchObject({ isFallback: true, isChosenOffline: false });
+      expect(isCatalogOld(NOW)).toBe(true);
+
+      apiFetchSpy.mockResolvedValue(okResponse([row('26360.50000000')]) as never);
+      await CatalogLoader.load();
+      expect(getCatalogFreshness()).toMatchObject({ isFallback: false });
+      expect(isCatalogOld(NOW)).toBe(false);
+    });
+
+    it('calls an old copy from the live address old too, and offline mode a choice', async () => {
+      apiFetchSpy.mockResolvedValue(okResponse(march) as never);
+      setSettings();
+      await CatalogLoader.load();
+      expect(getCatalogFreshness()).toMatchObject({ isFallback: false, isChosenOffline: false });
+      expect(isCatalogOld(NOW)).toBe(true);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(okResponse(march)))
+      );
+      setSettings({ offlineMode: true });
+      await CatalogLoader.load();
+      expect(getCatalogFreshness()).toMatchObject({ isFallback: false, isChosenOffline: true });
+    });
   });
 
   it('falls back to the offline catalog when the primary fetch rejects', async () => {

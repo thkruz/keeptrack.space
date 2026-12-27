@@ -18,6 +18,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 import { gitExecutable } from '../scripts/gates/lib/process-tools';
+import { readEnvFileVar } from './lib/dev-api-key';
+import { API_KEY_VAR, downloadCatalog, findCatalogProblems, OFFLINE_CATALOG_PATH } from './lib/offline-catalog';
 import { downloadVimpel, findProblems, OFFLINE_VIMPEL_PATH, serialize } from './lib/offline-vimpel';
 import {
   checkVersion,
@@ -108,6 +110,9 @@ async function main(): Promise<void> {
       ...findProblems(JSON.parse(readFileSync(resolve(root, OFFLINE_VIMPEL_PATH), 'utf8'))).map(
         (problem) => `${OFFLINE_VIMPEL_PATH}: ${problem}. Run npx tsx scripts/fetch-vimpel.ts`
       ),
+      ...findCatalogProblems(JSON.parse(readFileSync(resolve(root, OFFLINE_CATALOG_PATH), 'utf8'))).map(
+        (problem) => `${OFFLINE_CATALOG_PATH}: ${problem}. Run npx tsx scripts/fetch-tle.ts`
+      ),
     ];
 
     if (problems.length) {
@@ -129,14 +134,15 @@ async function main(): Promise<void> {
   }
 
   // Downloaded before anything is written, so a failure leaves the branch untouched.
-  const vimpel = await downloadVimpel();
+  const [vimpel, catalog] = await Promise.all([downloadVimpel(), downloadCatalog(process.env[API_KEY_VAR] || readEnvFileVar(resolve(root, '.env'), API_KEY_VAR))]);
 
   writeFileSync(resolve(root, OFFLINE_VIMPEL_PATH), serialize(vimpel), 'utf8');
+  writeFileSync(resolve(root, OFFLINE_CATALOG_PATH), JSON.stringify(catalog), 'utf8');
   writeFileSync(packagePath, setPackageVersion(readFileSync(packagePath, 'utf8'), nextVersion));
   // The same two commands .releaserc.json runs in prepareCmd.
   execFileSync(process.execPath, [resolve(root, 'node_modules/auto-changelog-thkruz/src/index.js'), '--latest-version', `v${nextVersion}`], { cwd: root, stdio: 'inherit' });
   execFileSync(process.execPath, [resolve(root, 'node_modules/tsx/dist/cli.mjs'), './build/update-version-references.ts'], { cwd: root, stdio: 'inherit' });
-  console.log(`Prepared ${nextVersion}. Commit package.json, docs/CHANGELOG.md, README.md, CITATION.cff and ${OFFLINE_VIMPEL_PATH}.`);
+  console.log(`Prepared ${nextVersion}. Commit package.json, docs/CHANGELOG.md, README.md, CITATION.cff, ${OFFLINE_CATALOG_PATH} and ${OFFLINE_VIMPEL_PATH}.`);
 }
 
 main().catch((error) => {

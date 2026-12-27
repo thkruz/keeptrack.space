@@ -1,36 +1,18 @@
 /**
- * Fetch the latest TLE data from the KeepTrack API and save to public/tle/tle.json.
+ * Refresh public/tle/tle.json, the satellite catalog used offline and when the API cannot be reached.
+ * build/release-prep.ts does the same for every release. Needs KEEPTRACK_API_KEY in the environment or in .env.
  *
  * Usage:
  *   npx tsx scripts/fetch-tle.ts
  */
-
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readEnvFileVar } from '../build/lib/dev-api-key';
+import { API_KEY_VAR, downloadCatalog, OFFLINE_CATALOG_PATH } from '../build/lib/offline-catalog';
 
-const TLE_URL = 'https://api.keeptrack.space/v4/sats';
-const OUT_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'tle', 'tle.json');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const entries = await downloadCatalog(process.env[API_KEY_VAR] || readEnvFileVar(resolve(root, '.env'), API_KEY_VAR));
 
-/**
- * Fetch TLE data from the KeepTrack API and save to a local file. The output is used by the Best Pass plugin to calculate satellite passes without needing to make API calls from the client.
- */
-async function main() {
-  console.log(`Fetching TLE data from ${TLE_URL}...`);
-
-  const res = await fetch(TLE_URL);
-
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-  }
-
-  const data = await res.text();
-
-  writeFileSync(OUT_PATH, data, 'utf-8');
-  console.log(`Saved to ${OUT_PATH} (${(Buffer.byteLength(data) / 1024 / 1024).toFixed(1)} MB)`);
-}
-
-await main().catch((err) => {
-  console.error(err);
-  throw new Error('Failed to fetch and save TLE data');
-});
+writeFileSync(resolve(root, OFFLINE_CATALOG_PATH), JSON.stringify(entries), 'utf8');
+console.log(`Saved ${OFFLINE_CATALOG_PATH} (${entries.length} objects)`);

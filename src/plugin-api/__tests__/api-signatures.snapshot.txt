@@ -2710,7 +2710,7 @@
 @keeptrack/plugin-api findFovMesh :: value (shape: FovMeshShape, key: FovMeshKey) => FovMeshView | null
 @keeptrack/plugin-api findObjectIdByNorad :: value (norad: number | string) => number | null
 @keeptrack/plugin-api focusDeepSpaceSatellite :: value (name: string) => boolean
-@keeptrack/plugin-api formatCatalogAge :: value (cachedAt: number, now?: number, locale?: string) => string
+@keeptrack/plugin-api formatCatalogAge :: value (cachedAt: number, now?: number, locale?: string | undefined) => string
 @keeptrack/plugin-api formatCatalogSourceName :: value (source: string) => string
 @keeptrack/plugin-api formatGpAge :: value (ageHours: number | null, thresholdHours?: number) => string
 @keeptrack/plugin-api formatLocaleNumber :: value (value: number, decimals: number) => string

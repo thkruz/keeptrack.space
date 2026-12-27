@@ -218,6 +218,24 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/kruczek-space/flame/noise.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is three.js shader code. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/kruczek-space/reentry/plasma-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is three.js shader code. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/kruczek-space/smoke/smoke-look.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is three.js shader code. It is loaded only while three.js draws.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/santa-tracker/santa-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code that draws Santa's marker. It is loaded only while three.js draws.",
@@ -1403,7 +1421,41 @@
         "reason": "First-party graphics hook: this file is three.js shader code."
       },
       {
+        "file": "src/plugins-pro/kruczek-space/reentry/plasma-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file is three.js shader code."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/smoke/smoke-look.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics hook: this file is three.js shader code."
+      },
+      {
         "file": "src/plugins-pro/kruczek-space/flame/flame.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getSceneryLayer",
+          "registerSceneryLook"
+        ],
+        "reason": "First-party graphics hook: this file draws with three.js through the scenery layer."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/reentry/plasma.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "getSceneryLayer",
+          "registerSceneryLook"
+        ],
+        "reason": "First-party graphics hook: this file draws with three.js through the scenery layer."
+      },
+      {
+        "file": "src/plugins-pro/kruczek-space/smoke/smoke.ts",
         "kind": "graphics-hook",
         "symbols": [
           "getSceneryLayer",

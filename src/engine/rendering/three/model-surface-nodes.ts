@@ -157,7 +157,7 @@ export const applySurface = (s: Surface, { position, normal, uv, surface, baseMa
     const inside = mix(smoothstep(edgePx.mul(-0.5), edgePx.mul(0.5).add(1e-4), edge), 0.93, far).toVar();
     const bus = max(lines(at.x.add(0.25), 0.5, 0.018, pxAt.x), lines(at.y, 0.06, 0.006, pxAt.y).mul(0.45)).toVar();
     const pick = hash12(id.add(3)).toVar();
-    const plain = mix(vec3(0.01, 0.016, 0.052), vec3(0.02, 0.024, 0.06), pick).mul(mix(vec3(1), base.mul(1.6), 0.35));
+    const plain = mix(vec3(0.025, 0.07, 0.29), vec3(0.04, 0.09, 0.34), pick).mul(mix(vec3(1), base.mul(1.6), 0.35));
     // An untextured cell material in a strong color states its own: copper flexible blankets, blue or teal cells.
     const stated = smoothstep(0.76, 0.86, saturation).mul(step(baseMap, 0.5)).toVar();
     const silicon = mix(plain, base.mul(pick.mul(0.5).add(0.75)), stated);

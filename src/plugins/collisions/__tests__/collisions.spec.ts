@@ -28,6 +28,8 @@ test.describe('Collisions Plugin', () => {
     await expect(page.locator('#kt-near-refresh')).toBeVisible();
     await expect(page.locator('#kt-near-open')).toBeVisible();
     await expect(page.locator('#kt-near-results')).toBeAttached();
+    // The mocked daily screen parsed: its two fast passes list on the default tab.
+    await expect(page.locator('#kt-near-results .kt-near-pass')).toHaveCount(2);
     await expect(page.locator('#Collisions-fetch-btn')).not.toBeVisible();
 
     // Close via DOM click (toast notifications may intercept Playwright clicks)

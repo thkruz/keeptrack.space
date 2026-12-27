@@ -1,0 +1,17 @@
+{
+  "schema": "keeptrack.close-approaches/1",
+  "source": "spacetrack-gp",
+  "cutoff": "2099-01-01T00:00:00.000Z",
+  "start": "2099-01-01T00:00:00.000Z",
+  "end": "2099-01-02T00:00:00.000Z",
+  "objects": [
+    { "id": 90001, "name": "TEST SAT A", "status": "", "gpPayload": true },
+    { "id": 90002, "name": "TEST SAT B", "status": "", "gpPayload": true },
+    { "id": 90003, "name": "TEST SAT C", "status": "", "gpPayload": false }
+  ],
+  "events": [
+    { "a": 90001, "b": 90002, "utc": "2099-01-01T06:00:00.000Z", "missM": 250, "speedMps": 12000, "radiusM": 2, "pMax": 0.0001 },
+    { "a": 90001, "b": 90003, "utc": "2099-01-01T12:00:00.000Z", "missM": 800, "speedMps": 9000, "radiusM": 2, "pMax": 0.00001 },
+    { "a": 90002, "b": 90003, "utc": "2099-01-01T18:00:00.000Z", "missM": 120, "speedMps": 4, "radiusM": 2, "pMax": null }
+  ]
+}

@@ -26,6 +26,10 @@ const SAT_DETAIL: Record<string, unknown> = { 25544: readFixture('sat-detail-255
 const STAR_CATALOG = readFixture('star-catalog.json');
 const CONSTELLATIONS = readFixture('constellations.json');
 
+// Daily close-approach screen (near-miss.ts parseScreen): invented objects. Its cutoff is far in the future because the app
+// rejects a screen older than 48 hours by the real clock, and moving dates would change the menu screenshots every day.
+const CLOSE_APPROACHES = readFixture('close-approaches.json');
+
 // The app runs on localhost, so every cross-origin answer needs CORS headers or the browser logs an error.
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
@@ -75,6 +79,8 @@ export async function installDefaultApiMocks(context: BrowserContext): Promise<v
       ],
       // Per-satellite detail: the fixture for NORAD 25544 (alternate name, country), nothing to merge for any other id.
       [/^\/v4\/sat\/[^/?]+(?:\?.*)?$/u, (route) => json(route, SAT_DETAIL[new URL(route.request().url()).pathname.split('/').pop() ?? ''] ?? {})],
+      // The Collisions menu's daily screen: a plain GET with no query. Any other method falls through to the guard.
+      [/^\/v4\/close-approaches\/latest$/u, (route) => (route.request().method() === 'GET' ? json(route, CLOSE_APPROACHES) : route.fallback())],
       // Fire-and-forget selection analytics.
       [/^\/v4\/analytics\/select$/u, (route) => route.fulfill({ status: 204, headers: CORS })],
       // Most-tracked ranking: empty. Specs that assert rows route their own response.

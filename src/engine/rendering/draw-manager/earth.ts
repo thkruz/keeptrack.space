@@ -1242,11 +1242,12 @@ export class Earth {
     gl.disable(gl.BLEND);
   }
 
-  /** The cloud texture the layer hook should use, or null when it does not draw this frame (no hook, clouds off or unloaded, hook idle). */
+  /** The cloud texture the layer hook should use, or null when it does not draw this frame (no hook, clouds or ambient lighting off, clouds unloaded, hook idle). */
   private activeCloudLayerTexture_(): WebGLTexture | null {
     const hook = this.cloudLayerHook;
 
-    if (!hook || this.cloudLayerFailed_ || !settingsManager.isDrawCloudsMap) {
+    // Without ambient lighting the ground is unlit, and a separately lit cloud layer would shine white over a black Earth.
+    if (!hook || this.cloudLayerFailed_ || !settingsManager.isDrawCloudsMap || !settingsManager.isEarthAmbientLighting) {
       return null;
     }
     const texture = this.textureClouds[settingsManager.earthCloudTextureQuality];

@@ -5,6 +5,9 @@ import i18next from 'i18next';
 import { glsl } from '../../utils/development/formatter';
 import { BufferAttribute } from '../buffer-attribute';
 import { DepthManager } from '../depth-manager';
+import type { SpriteLayer } from '../three/sprite-layer';
+import type { SpriteImage } from '../three/sprite-types';
+import { getSpriteLayer } from '../three/sprites';
 import { WebGlProgramHelper } from '../webgl-program';
 import { PoliticalCountry, PoliticalMap } from './political-map';
 
@@ -20,6 +23,8 @@ const MAX_LABELS = 384;
 const LABEL_ALT_KM = 20 as Kilometers;
 /** View-space pull toward the camera (km) so near-side labels never z-fight the globe. */
 const DEPTH_BIAS_KM = 150;
+/** Label height as a part of the longer side of the canvas */
+const LABEL_SIZE = 0.012;
 /** How often the visible-label set is re-evaluated. */
 const REBUILD_INTERVAL_MS = 250;
 
@@ -134,6 +139,8 @@ export class CountryLabelManager {
   private quadBuffer_: WebGLBuffer | null = null;
   private instanceBuffer_: WebGLBuffer | null = null;
   private atlasTexture_: WebGLTexture | null = null;
+  /** The atlas for three.js, used instead of the texture once it runs */
+  private atlasImage_: SpriteImage | null = null;
   private atlasEntries_: AtlasEntry[] = [];
   private atlasRevision_ = -1;
   private atlasLocale_ = '';
@@ -189,7 +196,9 @@ export class CountryLabelManager {
 
     const locale = (i18next.language ?? 'en').slice(0, 2);
 
-    if (politicalMap.labelRevision !== this.atlasRevision_ || locale !== this.atlasLocale_) {
+    const isAtlasForThreeMissing = getSpriteLayer() !== null && !this.atlasImage_;
+
+    if (politicalMap.labelRevision !== this.atlasRevision_ || locale !== this.atlasLocale_ || isAtlasForThreeMissing) {
       this.buildAtlas_(countries, locale);
       this.atlasRevision_ = politicalMap.labelRevision;
       this.atlasLocale_ = locale;
@@ -229,7 +238,17 @@ export class CountryLabelManager {
   }
 
   draw(projectionCameraMatrix: mat4, worldShift: number[] | null, gmst: number, tgtBuffer: WebGLFramebuffer | null): void {
-    if (!this.isReady_ || this.instanceCount_ === 0 || !this.atlasTexture_) {
+    if (!this.isReady_ || this.instanceCount_ === 0) {
+      return;
+    }
+    const layer = getSpriteLayer();
+
+    if (layer) {
+      this.requestSprites_(layer, worldShift ?? [0, 0, 0], gmst);
+
+      return;
+    }
+    if (!this.atlasTexture_) {
       return;
     }
 
@@ -242,7 +261,7 @@ export class CountryLabelManager {
     gl.uniform3fv(this.uniforms_.worldOffset, (worldShift as [number, number, number] | null) ?? [0, 0, 0]);
     gl.uniform1f(this.uniforms_.u_gmst, gmst);
     gl.uniform2f(this.uniforms_.u_screenSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.uniform1f(this.uniforms_.u_labelHeight, Math.max(gl.drawingBufferWidth, gl.drawingBufferHeight) * 0.012);
+    gl.uniform1f(this.uniforms_.u_labelHeight, Math.max(gl.drawingBufferWidth, gl.drawingBufferHeight) * LABEL_SIZE);
     gl.uniform1f(this.uniforms_.u_depthBias, DEPTH_BIAS_KM);
     gl.uniform1f(this.uniforms_.u_logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
 
@@ -263,6 +282,27 @@ export class CountryLabelManager {
 
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+
+  /** Asks three.js for the labels. The counterpart of the shader below. */
+  private requestSprites_(layer: SpriteLayer, shift: ArrayLike<number>, gmst: number): void {
+    if (!this.atlasImage_) {
+      return;
+    }
+    const { drawingBufferWidth: canvasWidth, drawingBufferHeight: canvasHeight } = this.gl_!;
+    const labelHeight = Math.max(canvasWidth, canvasHeight) * LABEL_SIZE;
+    const height = labelHeight / canvasHeight;
+    const cos = Math.cos(gmst);
+    const sin = Math.sin(gmst);
+    const sprites = layer.begin({ look: this.atlasImage_, depth: 'test' });
+
+    for (let i = 0; i < this.instanceCount_; i++) {
+      const [x, y, z, u0, v0, u1, v1, aspect] = this.instanceData_.subarray(i * 8, i * 8 + 8);
+      const width = (labelHeight * aspect) / canvasWidth;
+
+      sprites.anchor(x * cos - y * sin + shift[0], x * sin + y * cos + shift[1], z + shift[2], DEPTH_BIAS_KM);
+      sprites.quad(-width / 2, -height / 2, width, height, u0, v0, u1, v1);
+    }
   }
 
   private buildAtlas_(countries: PoliticalCountry[], locale: string): void {
@@ -310,6 +350,13 @@ export class CountryLabelManager {
 
     // Major countries first so the MAX_LABELS cap trims the least important.
     this.atlasEntries_.sort((a, b) => a.labelRank - b.labelRank || a.minLabel - b.minLabel);
+
+    if (getSpriteLayer()) {
+      this.atlasImage_ ??= { canvas, minAlpha: 0.05 };
+      this.atlasImage_.canvas = canvas;
+
+      return;
+    }
 
     this.atlasTexture_ ??= gl.createTexture();
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);

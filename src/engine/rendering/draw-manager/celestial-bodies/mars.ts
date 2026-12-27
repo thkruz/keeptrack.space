@@ -71,6 +71,10 @@ export class Mars extends CelestialBody {
     return `${settingsManager.installDirectory}textures/mars-mola-slopes.webp`;
   }
 
+  protected get surfaceFinish_() {
+    return 'mars' as const;
+  }
+
   /**
    * Mars is dusty, so its disk is more evenly bright than a smooth ball (Minnaert's law with k = 0.7), and the brightest
    * plains are rolled off so automatic exposure does not turn them white.

@@ -18,9 +18,18 @@
  *     formats are not available or a framebuffer is incomplete.
  */
 
+import { GpuStage } from '@app/engine/utils/frame-profiler';
+import { mat4 } from 'gl-matrix';
 import { DepthManager } from './depth-manager';
 import { ExposurePass, FocusPass, type PassTools, type SceneryExposureSettings, type SceneryFocusSettings, type SceneryTemporalSettings, TemporalPass } from './scenery-passes';
-import { halton, modelFarKm, reproject, type SceneryFrame } from './scenery-reprojection';
+import { halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
+import { getEffectLayer, registerThreeEffect } from './three/effects';
+import type { EngineTarget } from './three/engine-targets';
+import { getSceneryLayer } from './three/scenery';
+import { SCENERY_FINISH, type SceneryFinishInput } from './three/scenery-finish-types';
+import type { SceneryPart, SceneryValue } from './three/scenery-types';
+
+registerThreeEffect<SceneryFinishInput>(SCENERY_FINISH, async () => (await import('./three/scenery-finish')).makeSceneryFinish);
 
 /** Number of levels in the bloom pyramid. Level 0 is half the drawing-buffer size. */
 export const SCENERY_BLOOM_LEVELS = 5;
@@ -72,6 +81,8 @@ export interface SceneryTargetHook {
   getSettings(): SceneryTargetSettings;
   /** Called with the resolve program in use, before the draw; set the hook's uniforms here. */
   bind(gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation | null>, ctx: SceneryResolveContext): void;
+  /** The same step for three.js: a scenery look made with `p.effect<SceneryFinish>().look()`, and its numbers for this frame. */
+  threeLook?: { kind: string; values(): Record<string, SceneryValue> };
 }
 
 export type SceneryTargetStatus = 'idle' | 'active' | 'unsupported' | 'incomplete' | 'error';
@@ -269,6 +280,7 @@ interface Resources {
   depth: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   bloom: BloomLevel[];
+  engineTarget: EngineTarget;
 }
 
 /** Sub-pixel offsets before the sequence repeats, at full size. A smaller picture needs more to cover each pixel. */
@@ -307,6 +319,8 @@ export class SceneryTarget {
   private canvasViewport_: Int32Array | null = null;
   /** Holds 0: the exposure correction while automatic exposure is off. */
   private noExposure_: WebGLTexture | null = null;
+  /** Keeps the three.js steps and their look from frame to frame. */
+  private readonly threeOwner_ = {};
   private readonly onContextRestored_ = (): void => {
     this.isContextRestored_ = true;
   };
@@ -329,6 +343,11 @@ export class SceneryTarget {
   /** The framebuffer the scenery renders into, or null when the target is not allocated. */
   get framebuffer(): WebGLFramebuffer | null {
     return this.res_?.framebuffer ?? null;
+  }
+
+  /** The framebuffer with its textures, for three.js. The same object until the target is allocated again. */
+  get engineTarget(): EngineTarget | null {
+    return this.res_?.engineTarget ?? null;
   }
 
   get plan(): SceneryAttachmentPlan | null {
@@ -355,6 +374,7 @@ export class SceneryTarget {
   /** Allows another attempt after the owner changed something (a new hook, a restored context). */
   reset(): void {
     this.release_();
+    this.releaseThree_();
     this.failed_ = false;
     this.failureReason = '';
     this.status = 'idle';
@@ -459,15 +479,18 @@ export class SceneryTarget {
         return;
       }
 
-      gl.disable(gl.SCISSOR_TEST);
-      gl.disable(gl.BLEND);
-      gl.disable(gl.DEPTH_TEST);
-      gl.disable(gl.CULL_FACE);
-      gl.colorMask(true, true, true, true);
-      gl.bindVertexArray(this.vao_);
-
       const isBloom = settings.bloomIntensity > 0 && res.bloom.length > 0;
-      const picture = this.runPasses_(res, settings);
+      const motion = this.takeMotion_();
+
+      if (this.finishWithThree_(res, hook, settings, isBloom, motion)) {
+        this.temporal_.release();
+        this.focus_.release();
+        this.exposure_.release();
+
+        return;
+      }
+      this.prepareToDraw_();
+      const picture = this.runPasses_(res, settings, motion);
 
       if (isBloom) {
         this.runBloom_(res, settings, picture);
@@ -477,6 +500,71 @@ export class SceneryTarget {
     } finally {
       this.restoreState_(saved);
     }
+  }
+
+  private prepareToDraw_(): void {
+    const gl = this.gl_;
+
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.colorMask(true, true, true, true);
+    gl.bindVertexArray(this.vao_);
+  }
+
+  /** How everything moved since the last frame, or null after a cut. Call once per frame. */
+  private takeMotion_(): SceneryReprojection | null {
+    const [now, before] = [this.frame_, this.previousFrame_];
+
+    this.previousFrame_ = now;
+
+    return this.settings_?.temporal && now && before && now.model?.key === before.model?.key ? reproject(now, before) : null;
+  }
+
+  /** False while three.js is off or still prepares its shaders. */
+  private finishWithThree_(res: Resources, hook: SceneryTargetHook, settings: SceneryTargetSettings, isBloom: boolean, motion: SceneryReprojection | null): boolean {
+    const effects = getEffectLayer();
+    const scenery = getSceneryLayer();
+
+    if (!effects || !scenery || !hook.threeLook) {
+      return false;
+    }
+    const { plan, color, depth } = res;
+    const frame = this.frame_;
+    const input: SceneryFinishInput = {
+      color,
+      depth,
+      width: plan.width,
+      height: plan.height,
+      outputWidth: plan.outputWidth,
+      outputHeight: plan.outputHeight,
+      gamma: settings.gamma,
+      logDepthFC: DepthManager.getConfig().logDepthBufFC,
+      jitter: settings.temporal ? this.jitterPixels_ : null,
+      motion,
+      focus: settings.focus ?? null,
+      subjectKm: frame ? Math.max(0, viewDepthOf(frame) ?? 0) : 0,
+      exposure: settings.exposure ?? null,
+      gain: 2 ** (settings.exposureBias ?? 0),
+      bloom: isBloom ? { threshold: settings.bloomThreshold, radius: settings.bloomRadius } : null,
+      sharpen: settings.temporal ? TEMPORAL_SHARPEN : 0,
+      modelDepth: frame?.model ? DepthManager.encodeDepth(modelFarKm(frame)) : 0,
+      nowMs: performance.now(),
+    };
+
+    if (!effects.run(SCENERY_FINISH, this.threeOwner_, input, GpuStage.sceneryResolve)) {
+      return false;
+    }
+    const part: SceneryPart = { owner: this.threeOwner_, kind: hook.threeLook.kind, shape: null, values: hook.threeLook.values() };
+
+    // The look places its own vertices, so the camera does not matter.
+    scenery.begin({ projection: mat4.create(), view: mat4.create(), pane: null, stage: GpuStage.sceneryResolve });
+    const isDrawn = scenery.add(part);
+
+    scenery.finish();
+
+    return isDrawn;
   }
 
   /** Leaves out what this device cannot compile; the rest of the picture does not depend on it. */
@@ -497,21 +585,17 @@ export class SceneryTarget {
   }
 
   /** The picture the bloom and the resolve read, at canvas size, and the exposure to show it with. */
-  private runPasses_(res: Resources, settings: SceneryTargetSettings): Picture {
+  private runPasses_(res: Resources, settings: SceneryTargetSettings, motion: SceneryReprojection | null): Picture {
     const { plan } = res;
     const output = { width: plan.outputWidth, height: plan.outputHeight };
     const logDepthFC = DepthManager.getConfig().logDepthBufFC;
     let { color } = res;
 
     if (settings.temporal) {
-      const [now, before] = [this.frame_, this.previousFrame_];
-      const isSameScene = now && before && now.model?.key === before.model?.key;
-
-      color = this.temporal_.run({ ...res, width: plan.width, height: plan.height }, output, this.jitterPixels_, logDepthFC, isSameScene ? reproject(now, before) : null);
+      color = this.temporal_.run({ ...res, width: plan.width, height: plan.height }, output, this.jitterPixels_, logDepthFC, motion);
     } else {
       this.temporal_.release();
     }
-    this.previousFrame_ = this.frame_;
 
     if (settings.focus) {
       color = this.focus_.run(color, { texture: res.depth, width: plan.width, height: plan.height }, output, settings.gamma, logDepthFC, settings.focus, this.frame_);
@@ -539,6 +623,7 @@ export class SceneryTarget {
   }
 
   dispose(): void {
+    this.releaseThree_();
     (this.gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
     this.release_();
     if (this.noExposure_) {
@@ -726,6 +811,13 @@ export class SceneryTarget {
     this.status = status;
     this.failureReason = reason;
     this.release_();
+    this.releaseThree_();
+  }
+
+  /** Not on a resize: the shaders of three.js would have to be prepared again. */
+  private releaseThree_(): void {
+    getSceneryLayer()?.remove(this.threeOwner_);
+    getEffectLayer()?.remove(this.threeOwner_);
   }
 
   private release_(): void {
@@ -799,7 +891,7 @@ export class SceneryTarget {
       const bloom: BloomLevel[] = [];
       let isComplete = mainStatus === gl.FRAMEBUFFER_COMPLETE;
 
-      this.res_ = { plan, color, depth, framebuffer, bloom };
+      this.res_ = { plan, color, depth, framebuffer, bloom, engineTarget: { framebuffer, color, depth, width: plan.width, height: plan.height } };
 
       for (const size of plan.bloom) {
         const texture = this.makeTexture_(size.width, size.height, gl.RGBA16F);

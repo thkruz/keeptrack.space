@@ -814,6 +814,9 @@ CoWorkerOutMsgType type
 ControllerPanel value
 CustomMesh value
 DepthManager value
+DotExtension type
+DotPixelNodes type
+DotVertexNodes type
 DotsShaderProviderConfig type
 DotsShaderSettings type
 DsMsgCancel type
@@ -832,6 +835,7 @@ DsWorkerOutMsgType type
 EarthAtmosphereBindContext type
 EarthAtmosphereProgram type
 EarthAtmosphereRenderHook type
+EarthAtmosphereScenery type
 EarthAuroraHook type
 EarthCloudLayerContext type
 EarthCloudLayerHook type
@@ -839,7 +843,10 @@ EarthLayerContext type
 EarthSurfaceDrawContext type
 EarthSurfaceOverlay type
 EarthTextureKind type
+EffectMaker type
+EffectTools type
 ExclusiveView type
+FinishView type
 FovPredCancelMsg type
 FovPredInMsg type
 FovPredInitMsg type
@@ -864,10 +871,13 @@ PlanetMoon value
 PluginApiMap type
 PluginRegistry value
 PoliticalMap value
+PreparePass type
 ProvidedBody type
 SatSelection value
 ScenarioWindow value
 SceneryExposureSettings type
+SceneryFinish type
+SceneryLookMaker type
 SceneryTargetHook type
 SceneryTargetSettings type
 ServiceLocator value
@@ -879,6 +889,8 @@ SkyBackgroundHook type
 StreamedMap type
 StreamedMapHook type
 StreamedMapView type
+SurfaceShape type
+ThreeEffect type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
@@ -890,6 +902,7 @@ borrowMainCamera value
 centeredBodyMatrix value
 checkDeclaredPluginApi value
 clearSwath value
+cloudEvolutionValues value
 constructFirstPartyPlugin value
 currentKeepTrack value
 enforceLoginGates value
@@ -898,6 +911,7 @@ followMoon value
 getAccountIdentity value
 getEarthMapTextures value
 getEarthSurface value
+getEffectLayer value
 getGraphicsApiName value
 getHostColorData value
 getHostRenderer value
@@ -906,6 +920,8 @@ getMainCanvas value
 getMainGlContext value
 getMainPostProcessingBuffer value
 getNativeGpu value
+getSceneryLayer value
+getSurfaceLayer value
 getSwathTargetId value
 getTopMenuNavItems value
 hasLoginGateToken value
@@ -918,6 +934,7 @@ isMilkyWayTextureLoaded value
 isPluginLoginRequired value
 isProContentAllowed value
 isSceneryTargetUsable value
+isSecondaryPane value
 markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value
@@ -925,10 +942,13 @@ presentMainCanvas value
 readMainViewPixels value
 refreshSwath value
 registerBodyProvider value
+registerDotExtension value
 registerDotsShaderProvider value
 registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value
+registerSceneryLook value
+registerThreeEffect value
 reinitEarth value
 reinitSkybox value
 renderHostFrame value

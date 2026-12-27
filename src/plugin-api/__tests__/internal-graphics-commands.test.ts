@@ -10,6 +10,7 @@ import {
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
+  isSecondaryPane,
   refreshSwath,
   reinitEarth,
   reinitSkybox,
@@ -165,6 +166,17 @@ describe('first-party graphics commands', () => {
     expect(isMilkyWayTextureLoaded('high')).toBe(true);
     expect(isMilkyWayTextureLoaded('ultra')).toBe(false);
     expect(getMainGlContext()).toBe(gl);
+  });
+
+  it('isSecondaryPane follows the pane that is being drawn, and is false without split view', () => {
+    const manager = vi.spyOn(ServiceLocator, 'getViewportManager');
+
+    manager.mockReturnValue({ isSecondaryRenderPass: () => true } as never);
+    expect(isSecondaryPane()).toBe(true);
+    manager.mockReturnValue({ isSecondaryRenderPass: () => false } as never);
+    expect(isSecondaryPane()).toBe(false);
+    manager.mockReturnValue(null as never);
+    expect(isSecondaryPane()).toBe(false);
   });
 
   it('swath commands drive the scene swath factory', () => {

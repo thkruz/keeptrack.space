@@ -11,6 +11,7 @@ import {
   cloudEvolutionOffset,
   cloudEvolutionPhase,
   cloudEvolutionStormNoise,
+  cloudEvolutionValues,
   directionFromUv,
   evolveCloudCoverage,
   uvFromDirection,
@@ -355,5 +356,31 @@ describe('cloud evolution field offsets (W9)', () => {
     expect(CLOUD_EVOLUTION_GLSL).toContain('return float(ceHashU(m * 8u + i) >> 8u) * (1.0 / 16777216.0);');
     expect(CLOUD_EVOLUTION_GLSL).toContain('return 37.0 * vec3(ceHashK(m, s), ceHashK(m, s + 1u), ceHashK(m, s + 2u));');
     expect(CLOUD_EVOLUTION_GLSL).not.toContain('ceHash(vec3(m');
+  });
+});
+
+describe('cloudEvolutionValues', () => {
+  it('goes from one period to the next without a jump', () => {
+    const { periodDays, stormPeriodDays } = CLOUD_EVOLUTION;
+    const near = (a: number[], b: number[]) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], 5));
+
+    for (const [period, from, to] of [
+      [periodDays, 'cloudHoles0', 'cloudHoles1'],
+      [stormPeriodDays, 'cloudStorms0', 'cloudStorms1'],
+    ] as const) {
+      const before = cloudEvolutionValues(period * 7 - 1e-7, 1);
+      const after = cloudEvolutionValues(period * 7 + 1e-7, 1);
+
+      expect(before[to][3]).toBeCloseTo(1, 5);
+      expect(after[to][3]).toBeCloseTo(0, 5);
+      near(after[from].slice(0, 3), before[to].slice(0, 3));
+    }
+  });
+
+  it('changes nothing at strength 0 or below, and only moves the thresholds once the holes have their full depth', () => {
+    expect(cloudEvolutionValues(3, 0).cloudCut).toEqual([0, 0]);
+    expect(cloudEvolutionValues(3, -1).cloudCut).toEqual([0, 0]);
+    expect(cloudEvolutionValues(3, 0.25).cloudCut).toEqual([0.5, 0]);
+    expect(cloudEvolutionValues(3, 1).cloudCut).toEqual([1, expect.closeTo(0.05, 9)]);
   });
 });

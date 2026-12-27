@@ -142,7 +142,7 @@ export class SaturnRings extends CelestialBody {
   }
 
   draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_) {
+    if (!this.isLoaded_ || this.drawWithThree_(sunPosition)) {
       return;
     }
     const gl = this.gl_;
@@ -165,6 +165,14 @@ export class SaturnRings extends CelestialBody {
     gl.bindVertexArray(null);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
+  }
+
+  protected sceneryExtras_() {
+    return {
+      kind: 'saturnRings',
+      values: { radii: [Saturn.EQUATORIAL_RADIUS_KM, Saturn.POLAR_RADIUS_KM] },
+      pictures: { ringAlpha: { source: this.mesh.material.alphaMap } },
+    };
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {

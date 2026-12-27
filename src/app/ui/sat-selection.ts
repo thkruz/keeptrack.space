@@ -809,6 +809,7 @@ export class SatSelection {
       colorData[id * 4 + c] = newColor[c]; // R, G, B, A
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, id * 4 * 4, new Float32Array(newColor as number[]));
+    ServiceLocator.getDotsManager().edits.onColorChanged(id, newColor);
   }
 
   private static restoreDotStatus_(gl: WebGL2RenderingContext, id: number) {
@@ -826,6 +827,7 @@ export class SatSelection {
     dotsManagerInstance.sizeData[id] = restoredStatus;
     gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
     gl.bufferSubData(gl.ARRAY_BUFFER, id, new Int8Array([restoredStatus]));
+    dotsManagerInstance.edits.onStatusChanged();
   }
 
   private highlightSelectedDot_(gl: WebGL2RenderingContext, i: number) {
@@ -839,6 +841,7 @@ export class SatSelection {
     if (i >= 0 && i < colorSchemeManagerInstance.colorData.length / 4) {
       gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.color); // Ensure we are using the correct buffer
       gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * Float32Array.BYTES_PER_ELEMENT, new Float32Array(settingsManager.selectedColor));
+      dotsManagerInstance.edits.onColorChanged(i, settingsManager.selectedColor);
     } else {
       throw new RangeError(`bufferSubData: Index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
     }
@@ -846,6 +849,7 @@ export class SatSelection {
     dotsManagerInstance.sizeData[i] = DotStatus.Selected;
     gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
     gl.bufferSubData(gl.ARRAY_BUFFER, i, new Int8Array([DotStatus.Selected]));
+    dotsManagerInstance.edits.onStatusChanged();
   }
 
   private setSecondary_(id: number, isPreventToast: boolean): void {

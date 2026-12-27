@@ -1,5 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCENERY_BLOOM_LEVELS, SceneryTarget, type SceneryTargetHook } from '../scenery-target';
+import { SCENERY_FINISH } from '../three/scenery-finish-types';
+
+const three = vi.hoisted(() => ({ effects: null as unknown, scenery: null as unknown }));
+
+vi.mock('../three/effects', async (original) => ({ ...(await original<object>()), getEffectLayer: () => three.effects }));
+vi.mock('../three/scenery', async (original) => ({ ...(await original<object>()), getSceneryLayer: () => three.scenery }));
 
 const CONSTS = {
   FRAMEBUFFER: 1,
@@ -227,6 +233,51 @@ describe('SceneryTarget optional passes', () => {
     raw.drawArrays.mockClear();
     t.resolve(plain);
     expect(raw.drawArrays).toHaveBeenCalled();
+  });
+});
+
+describe('SceneryTarget with three.js', () => {
+  const setup = ({ isEffectReady = true, isLookReady = true, hasLook = true } = {}) => {
+    const effects = { run: vi.fn((..._: unknown[]) => isEffectReady), remove: vi.fn() };
+    const scenery = { begin: vi.fn(), add: vi.fn((..._: unknown[]) => isLookReady), finish: vi.fn(), remove: vi.fn() };
+    const { gl, raw } = makeGl({ width: 200, height: 100 });
+    const target = new SceneryTarget(gl);
+    const hook = makeHook({
+      getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, exposureBias: 1 }),
+      ...(hasLook ? { threeLook: { kind: 'look', values: () => ({ film: 1 }) } } : {}),
+    });
+
+    Object.assign(three, { effects, scenery });
+    target.begin(hook, CLEAR);
+    raw.drawArrays.mockClear();
+    target.resolve(hook);
+
+    return { effects, scenery, target, oldDraws: raw.drawArrays.mock.calls.length };
+  };
+
+  afterEach(() => Object.assign(three, { effects: null, scenery: null }));
+
+  it('hands over the whole end of the frame and draws nothing itself', () => {
+    const { effects, scenery, oldDraws } = setup();
+    const [kind, , input] = effects.run.mock.calls[0];
+
+    expect(kind).toBe(SCENERY_FINISH);
+    expect(input).toMatchObject({
+      width: 100,
+      height: 50,
+      outputWidth: 200,
+      outputHeight: 100,
+      gain: 2,
+      focus: PASSES.focus,
+      exposure: PASSES.exposure,
+      bloom: { threshold: 1, radius: 1 },
+    });
+    expect(scenery.add.mock.calls[0][0]).toMatchObject({ kind: 'look', values: { film: 1 } });
+    expect(oldDraws).toBe(0);
+  });
+
+  it.each([{ isEffectReady: false }, { isLookReady: false }, { hasLook: false }])('draws the old way when three.js cannot: %o', (state) => {
+    expect(setup(state).oldDraws).toBeGreaterThan(0);
   });
 });
 

@@ -132,6 +132,7 @@
     "@types/opener": "^1.4.3",
     "@types/papaparse": "^5.5.3",
     "@types/semver": "^7.8.0",
+    "@types/three": "0.188.0",
     "@types/webgl2": "^0.0.12",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^4.1.12",
@@ -188,6 +189,7 @@
     "openmeteo": "^1.2.3",
     "requestidlecallback-polyfill": "^1.0.2",
     "resizable": "^2.0.0",
+    "three": "0.188.0",
     "uuid": "^14.0.3",
     "webgl-obj-loader": "^2.0.8"
   },

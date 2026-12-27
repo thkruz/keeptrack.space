@@ -94,6 +94,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   earthNumLonSegs: 'graphics',
   isDrawAtmosphere: 'graphics',
   rendererBackend: 'graphics',
+  isThreeEnabled: 'graphics',
   isDrawAurora: 'graphics',
   isDrawGraticule: 'graphics',
   graticuleSavedValue: 'graphics',

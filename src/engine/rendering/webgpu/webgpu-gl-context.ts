@@ -475,6 +475,33 @@ export class WebGpuGlContext {
     return { color: color?.gpu ?? null, depth: depth?.gpu ?? null, width: (color ?? depth)?.width ?? 0, height: (color ?? depth)?.height ?? 0, samples: 1 };
   }
 
+  /** Samples per pixel of the canvas. */
+  get samples(): number {
+    return this.samples_;
+  }
+
+  /** The canvas textures for another renderer on this device. Call `shareCanvas()` before it draws. */
+  get canvasTextures(): { multisampled: GPUTexture | null; resolved: GPUTexture; depth: GPUTexture } {
+    this.ensureCanvasTarget_();
+
+    return { multisampled: this.canvasMultisampled_, resolved: this.canvasColor_?.gpu as GPUTexture, depth: this.canvasDepth_ as GPUTexture };
+  }
+
+  /** Submits everything drawn so far, so that another renderer on this device can draw on top and resolve the canvas. */
+  shareCanvas(): void {
+    this.ensureCanvasTarget_();
+    this.settleClears_(this.canvasTarget_);
+    this.schedulePresent_();
+    this.flush();
+    this.isResolveNeeded_ = false;
+  }
+
+  /** The same for a framebuffer of ours that the other renderer draws into. */
+  shareFramebuffer(framebuffer: WebGLFramebuffer): void {
+    this.settleClears_(framebuffer as unknown as GlFramebuffer);
+    this.flush();
+  }
+
   private describeTarget_(target: GlFramebuffer): PassTarget | null {
     if (target === this.canvasTarget_) {
       this.ensureCanvasTarget_();

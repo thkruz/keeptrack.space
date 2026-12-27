@@ -6,6 +6,8 @@ import { mat4 } from 'gl-matrix';
 import { CameraType } from '../../camera/camera-type';
 import { glsl } from '../../utils/development/formatter';
 import { DepthManager } from '../depth-manager';
+import type { SpriteLayer } from '../three/sprite-layer';
+import { getSpriteLayer } from '../three/sprites';
 
 /**
  * ECI position of the "you are here" pin: the WGS84 geodetic point OBSERVER_ALT_KM above the ellipsoid.
@@ -184,6 +186,14 @@ export class WorldMarkers {
       return;
     }
 
+    const layer = getSpriteLayer();
+
+    if (layer) {
+      this.requestSprites_(layer, markers, worldShift ?? [0, 0, 0]);
+
+      return;
+    }
+
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
       const o = i * FLOATS_PER_MARKER;
@@ -225,6 +235,23 @@ export class WorldMarkers {
     // Restore the shared defaults other passes assume.
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+
+  /** Asks three.js for the markers. Like point sprites, they keep their size in pixels in a smaller pane. */
+  private requestSprites_(layer: SpriteLayer, markers: MarkerSpec[], shift: [number, number, number]): void {
+    const pane = ServiceLocator.getViewportManager()?.activePane;
+    const viewWidth = pane?.width ?? this.gl_.drawingBufferWidth;
+    const viewHeight = pane?.height ?? this.gl_.drawingBufferHeight;
+
+    for (const { x, y, z, size, r, g, b, a, shape } of markers) {
+      const sprites = layer.begin({ look: shape === SHAPE_PIN ? 'pin' : 'glow', depth: 'test' });
+      const width = size / viewWidth;
+      const height = size / viewHeight;
+
+      sprites.anchor(x + shift[0], y + shift[1], z + shift[2], 0);
+      sprites.tint(r, g, b, a);
+      sprites.quad(-width / 2, -height / 2, width, height);
+    }
   }
 
   private collectMarkers_(): MarkerSpec[] {

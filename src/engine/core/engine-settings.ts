@@ -187,6 +187,7 @@ export interface EngineSettings {
   isPreserveDrawingBuffer: boolean;
   rendererBackend: 'auto' | 'webgpu' | 'webgl2';
   isSkipTleInterpolation: boolean;
+  isThreeEnabled: boolean;
   isUseSunTexture: boolean;
   meshEarthshineStrength: number;
   meshOverride: string | null;

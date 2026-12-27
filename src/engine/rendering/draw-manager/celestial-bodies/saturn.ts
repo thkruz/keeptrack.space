@@ -88,6 +88,10 @@ export class Saturn extends CelestialBody {
     return ['uPole', 'uRadii', 'uRingRadii', 'ringAlphaMap', 'uHasRings'];
   }
 
+  protected get surfaceFinish_() {
+    return 'saturn' as const;
+  }
+
   /** The rings' shadow: follow the sun ray from each cloud-top point to the ring plane and read the ring opacity there. */
   protected get surfaceGlsl_(): string {
     return `
@@ -117,6 +121,19 @@ export class Saturn extends CelestialBody {
         return color / (1.0 + 0.25 * peak * peak);
       }
     `;
+  }
+
+  protected sceneryExtras_() {
+    const ringAlpha = this.rings_.alphaTexture;
+
+    return {
+      values: {
+        radii: [Saturn.EQUATORIAL_RADIUS_KM, Saturn.POLAR_RADIUS_KM],
+        ringRadii: [SATURN_RING_INNER_KM, SATURN_RING_OUTER_KM],
+        hasRings: ringAlpha ? 1 : 0,
+      },
+      pictures: { ringAlpha: { source: ringAlpha } },
+    };
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {

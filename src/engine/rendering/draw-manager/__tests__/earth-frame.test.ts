@@ -11,6 +11,7 @@ import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQual
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
+import type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, mat4 } from 'gl-matrix';
@@ -224,6 +225,14 @@ describe('Earth cloud layer', () => {
   it('activeCloudLayerTexture_ returns the texture when everything is on', () => {
     expect(earth['activeCloudLayerTexture_']()).toBe(texture);
     expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(true);
+  });
+
+  it('keeps the painted clouds while the hook is active but not ready, however often it is asked', () => {
+    earth.cloudLayerHook = { ...hook, isReady: () => false };
+    for (let i = 0; i < 3; i++) {
+      expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
+    }
+    expect(earth['activeCloudLayerTexture_']()).toBe(texture);
   });
 
   it('activeCloudLayerTexture_ is null without a hook, after a failure, with clouds off, with no texture, or with an idle hook', () => {
@@ -998,10 +1007,10 @@ describe('Earth.setTextures_', () => {
     expect(run().TEXTURE1).toBe('P_NIGHT');
   });
 
-  it('leaves unit 1 unbound when night-as-day is on with only a night texture loaded', () => {
+  it('binds the night placeholder when night-as-day is on with only a night texture loaded', () => {
     earth.textureNight[nightKey()] = 'NIGHT' as never;
     settingsManager.isDrawNightAsDay = true;
-    expect(run()).not.toHaveProperty('TEXTURE1');
+    expect(run()).toMatchObject({ TEXTURE1: 'P_NIGHT' });
   });
 
   it('binds bump, spec, political, clouds and coverage textures only when enabled and loaded', () => {
@@ -1164,5 +1173,88 @@ describe('Earth cloud map upgrade on phones', () => {
     const { initTexture } = await ready(null, () => Promise.resolve(large));
 
     expect(initTexture).not.toHaveBeenCalled();
+  });
+});
+
+describe('Earth with three.js', () => {
+  let earth: Earth;
+  let rec: ReturnType<typeof recordingGl>;
+  const layer = { add: vi.fn(() => true), flush: vi.fn(), remove: vi.fn() };
+  const parts = () => (layer.add.mock.calls as unknown as [SceneryPart][]).map(([part]) => part);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    earth = new Earth();
+    rec = recordingGl();
+    earth['gl_'] = rec.gl;
+    earth['modelViewMatrix_'] = mat4.create();
+    earth.lightDirection = [0, 0, 1];
+    earth.surfaceMesh = { geometry: { sceneryShape: {} } } as never;
+    earth.atmosphereMesh = { geometry: { sceneryShape: {} } } as never;
+    const camera = { getForwardVector: () => [0, 0, 9000], getCamPosEarthCentered: () => [0, 0, 9000], calcDistanceBasedOnZoom: () => 9000, zoomLevel: () => 0.5 };
+
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue(camera as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery: layer } } as never);
+    settingsManager.centerBody = SolarBody.Earth;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('hands over the surface with the look of the plugin', () => {
+    earth.surfaceScenery = { kind: 'mine', choices: { isSoft: true }, values: () => ({ extra: 4 }) };
+
+    expect(earth['drawSurfaceWithThree_']()).toBe(true);
+    expect(parts()[0]).toMatchObject({ owner: earth.surfaceScenery, kind: 'mine', options: { choices: { isSoft: true } }, values: { extra: 4, camera: [0, 0, 9000] } });
+  });
+
+  it('leaves the surface to the shader of a plugin that has no look, on top of what waits', () => {
+    earth.surfaceScenery = { kind: null };
+
+    expect(earth['drawSurfaceWithThree_']()).toBe(false);
+    expect(layer.flush).toHaveBeenCalledTimes(1);
+    expect(layer.add).not.toHaveBeenCalled();
+  });
+
+  it('gives back the old look of the surface once', () => {
+    const look = { kind: 'mine' };
+
+    earth.surfaceScenery = look;
+    layer.remove.mockClear();
+    earth.surfaceScenery = look;
+    expect(layer.remove).not.toHaveBeenCalled();
+    earth.surfaceScenery = { kind: 'earth' };
+    expect(layer.remove.mock.calls).toEqual([[look]]);
+  });
+
+  it('draws what is behind the atmosphere before a plugin copies the picture', () => {
+    const target = {} as WebGLFramebuffer;
+    const scene = {} as WebGLTexture;
+    const prepare = vi.fn(() => ({ values: { haze: 2 }, pictures: { scene } }));
+
+    earth.atmosphereScenery = { kind: 'air', prepare };
+    expect(earth['drawAtmosphereWithThree_'](rec.gl, target, false)).toBe(true);
+    expect(named(rec.calls, 'bindFramebuffer')).toEqual([['bindFramebuffer', 'FRAMEBUFFER', target]]);
+    expect(layer.flush.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[0]);
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(layer.add.mock.invocationCallOrder[0]);
+    expect(parts()[0]).toMatchObject({ kind: 'air', options: { choices: { isDepthTested: false } }, values: { haze: 2 }, pictures: { scene: { source: scene } } });
+  });
+
+  it('uses one part with the depth test and one without, and gives both back', () => {
+    earth.atmosphereScenery = { kind: 'air' };
+    earth['drawAtmosphereWithThree_'](rec.gl, null, false);
+    earth['drawAtmosphereWithThree_'](rec.gl, null, true);
+    const owners = parts().map((part) => part.owner);
+
+    expect(owners[0]).not.toBe(owners[1]);
+    expect(layer.flush).not.toHaveBeenCalled();
+    layer.remove.mockClear();
+    earth.atmosphereScenery = null;
+    const removed = (layer.remove.mock.calls as unknown as [object][]).map(([owner]) => owner);
+
+    expect(owners.every((owner) => removed.includes(owner))).toBe(true);
+    expect(earth['drawAtmosphereWithThree_'](rec.gl, null, false)).toBe(false);
+    expect(layer.flush).toHaveBeenCalledTimes(1);
   });
 });

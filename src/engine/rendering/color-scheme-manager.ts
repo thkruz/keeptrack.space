@@ -1340,6 +1340,7 @@ export class ColorSchemeManager {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pickableData);
     }
     this.pickableUploadGeneration++;
+    ServiceLocator.getDotsManager()?.edits.onColorsReplaced();
 
     this.isColorBufferDirty_ = false;
   }

@@ -5,6 +5,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';
 import { GraphicsStartup } from './graphics-startup';
 import { getInjectedFailure, updateTextureStatus } from './texture-load-registry';
+import type { SurfaceShape } from './three/surface-types';
 
 /** Retry policy for transient texture-fetch failures. */
 const TEXTURE_RETRY_MAX_ATTEMPTS = 3;
@@ -666,6 +667,19 @@ export abstract class GlUtils {
   /**
    * Creates a box with the given width, length, and height.
    */
+  /** Drops the normals from interleaved positions and normals, for the three.js layer. */
+  public static toSurfaceShape({ combinedArray, vertIndex }: { combinedArray: ArrayLike<number>; vertIndex: ArrayLike<number> }): SurfaceShape {
+    const vertices = new Float32Array(combinedArray.length / 2);
+
+    for (let i = 0; i < vertices.length / 3; i++) {
+      vertices[i * 3] = combinedArray[i * 6];
+      vertices[i * 3 + 1] = combinedArray[i * 6 + 1];
+      vertices[i * 3 + 2] = combinedArray[i * 6 + 2];
+    }
+
+    return { vertices, indices: new Uint16Array(vertIndex), version: 0 };
+  }
+
   public static cube() {
     // prettier-ignore
     const vertices = [

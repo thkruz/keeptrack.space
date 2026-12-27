@@ -86,10 +86,12 @@ export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export type { StreamedMap, StreamedMapHook, StreamedMapView } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
+export { cloudEvolutionValues } from '@app/engine/rendering/draw-manager/cloud-evolution';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
   type EarthAtmosphereBindContext,
   type EarthAtmosphereRenderHook,
+  type EarthAtmosphereScenery,
   type EarthAuroraHook,
   type EarthCloudLayerContext,
   type EarthCloudLayerHook,
@@ -106,6 +108,16 @@ export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
+export { registerDotExtension } from '@app/engine/rendering/three/dots';
+export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
+export { getEffectLayer, registerThreeEffect } from '@app/engine/rendering/three/effects';
+export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/effect';
+export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
+export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scenery-finish';
+export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
+export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
+export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
@@ -226,6 +238,7 @@ export {
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
+  isSecondaryPane,
   type OptionalScenerySnapshot,
   presentMainCanvas,
   readMainViewPixels,

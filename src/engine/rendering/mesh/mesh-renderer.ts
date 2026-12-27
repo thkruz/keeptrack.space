@@ -6,9 +6,14 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
 import { OcclusionProgram } from '../draw-manager/post-processing';
+import type { SunOccluder } from '../draw-manager/sun';
+import { modelOccluder } from '../draw-manager/sun-three';
 import type { MeshManager, MeshModel } from '../mesh-manager';
+import type { ModelFlag } from '../three/model-types';
+import { getModelLayer } from '../three/models';
+import type { ThreeView } from '../three/three-host';
 import { MESH_ATTRIBUTES } from './mesh-layout';
-import { MeshShadow } from './mesh-shadow';
+import { MeshShadow, shadowQuality } from './mesh-shadow';
 import { MESH_SHADOW_SHADER } from './mesh-shadow-shader';
 import { PbrBindings } from './pbr-bindings';
 import { PBR_SHADER } from './pbr-shader';
@@ -155,13 +160,88 @@ export class MeshRenderer {
     gl.disable(gl.BLEND);
   }
 
-  /** Sun and Earth directions in model space, then the shadow pictures drawn from them. */
-  private updateShadow_(sun: ArrayLike<number>): void {
+  /** Draws with three.js. False when three.js is off, not ready, or failed: `draw` has to then. */
+  drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
+    const layer = getModelLayer();
+    const { detail, hasDetail } = this.pbrBindings_;
+
+    if (!layer || !detail || !this.isDrawable) {
+      return false;
+    }
+    const manager = this.meshManager_;
+    const { model, inSun } = manager.currentMeshObject;
+    const sun = manager.lightDirection ?? ServiceLocator.getScene().earth.lightDirection;
+
+    // The shadow pictures of three.js change the viewport and scissor, which `draw` needs when this returns false.
+    const gl = this.gl_;
+    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const wasScissor = gl.isEnabled(gl.SCISSOR_TEST);
+
+    this.toModelSpace_(sun);
+    const isDrawn = layer.draw(
+      {
+        model,
+        matrix: manager.mvMatrix_,
+        normalMatrix: manager.nMatrix_,
+        sun,
+        inSun,
+        earthshine: manager.earthshine,
+        earthModel: this.earthModel_,
+        shadowQuality: shadowQuality(),
+        sunModel: inSun > 0 ? this.sunModel_ : null,
+        flag: this.flag_(view.view),
+        detail,
+        hasDetail,
+      },
+      view,
+      pass
+    );
+
+    if (!isDrawn) {
+      gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+      if (wasScissor) {
+        gl.enable(gl.SCISSOR_TEST);
+      }
+    } else if (pass !== 'depth') {
+      this.shadow_.release();
+    }
+
+    return isDrawn;
+  }
+
+  private flag_(camMatrix: mat4): ModelFlag | null {
+    const atlas = this.meshManager_.prepareFlagDecal(camMatrix);
+
+    if (!atlas) {
+      return null;
+    }
+    const { model, flag } = this.meshManager_.currentMeshObject;
+    const bounds = model.bounds!;
+    const { dir, u, v } = this.meshManager_.decalBasis;
+
+    return {
+      atlas,
+      cell: flag!.cell,
+      center: bounds.center,
+      direction: dir,
+      right: u,
+      up: v,
+      halfSize: bounds.radius * settingsManager.flagDecalScale,
+      alpha: settingsManager.flagDecalAlpha,
+    };
+  }
+
+  private toModelSpace_(sun: ArrayLike<number>): void {
     // The model matrix is a rotation and a translation, so the transpose of its 3x3 part undoes the rotation.
     mat3.transpose(this.toModel_, mat3.fromMat4(this.toModel_, this.meshManager_.mvMatrix_));
     vec3.transformMat3(this.sunModel_, sun as vec3, this.toModel_);
     vec3.normalize(this.sunModel_, this.sunModel_);
     vec3.transformMat3(this.earthModel_, this.meshManager_.earthshine.direction as vec3, this.toModel_);
+  }
+
+  /** Sun and Earth directions in model space, then the shadow pictures drawn from them. */
+  private updateShadow_(sun: ArrayLike<number>): void {
+    this.toModelSpace_(sun);
     this.shadow_.update(this.meshManager_.currentMeshObject.model, this.meshManager_.currentMeshObject.inSun > 0 ? this.sunModel_ : null);
   }
 
@@ -244,6 +324,23 @@ export class MeshRenderer {
     gl.uniform3fv(this.uniforms_.uDecalV, basis.v);
     gl.uniform1f(this.uniforms_.uDecalHalfSize, bounds.radius * settingsManager.flagDecalScale);
     gl.uniform1f(this.uniforms_.uFlagAlpha, settingsManager.flagDecalAlpha);
+  }
+
+  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  addOccluder(occluders: SunOccluder[]): boolean {
+    const mesh = this.meshManager_.currentMeshObject;
+
+    // The same cases in which `drawOcclusion` draws nothing
+    if (settingsManager.disableUI || settingsManager.isDrawLess || !mesh?.model?.buffers?.vertexBuffer || (mesh.id ?? -1) === -1) {
+      return true;
+    }
+    const occluder = modelOccluder(mesh.model, this.meshManager_.mvMatrix_);
+
+    if (occluder) {
+      occluders.push(occluder);
+    }
+
+    return Boolean(occluder);
   }
 
   drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {

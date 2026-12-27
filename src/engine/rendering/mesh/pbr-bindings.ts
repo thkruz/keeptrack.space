@@ -6,6 +6,26 @@ import { SURFACE_LAYER_COUNT, SURFACE_TEXTURE_SIZE } from './surface-textures';
 /** Texture unit of the procedural detail layers. */
 export const SURFACE_DETAIL_UNIT = 6;
 
+/** Panels, blankets and tiles are sized to suit the spacecraft. In meters. */
+export const featureSize = (radiusKm: number): number => Math.min(0.7, Math.max(0.05, radiusKm * 1000 * 0.2));
+
+/** Solar cells per texture-coordinate unit, so that each cell comes out at a real size. */
+export const cellsPerUv = (material: PbrMaterial, feature: number): number => {
+  if (material.surface !== SurfaceClass.CELL || !material.uvMetres) {
+    return 0;
+  }
+  const cell = Math.min(0.08, Math.max(0.03, feature * 0.15));
+
+  return Math.max(1, Math.round(material.uvMetres / cell));
+};
+
+/** Which maps a material has: base (2 for a small repeating pattern), metallic/roughness, normal, occlusion. */
+export const mapFlags = ({ maps, isPatternBase }: PbrMaterial): [number, number, number, number] => {
+  const [base, mr, normal, ao] = maps.map((index) => (index >= 0 ? 1 : 0));
+
+  return [base && isPatternBase ? 2 : base, mr, normal, ao];
+};
+
 /** Locations and scratch storage are cached; no WebGL queries or allocations per draw. */
 export class PbrBindings {
   private readonly enabled_: WebGLUniformLocation | null;
@@ -36,6 +56,14 @@ export class PbrBindings {
     ['uPbrBase', 'uPbrMR', 'uPbrNormal', 'uPbrAO'].forEach((name, i) => {
       gl_.uniform1i(gl_.getUniformLocation(program, name), i + 2);
     });
+  }
+
+  get detail(): WebGLTexture | null {
+    return this.detail_;
+  }
+
+  get hasDetail(): boolean {
+    return this.hasDetail_;
   }
 
   /** Mip chains from `buildSurfaceLayer`, one per layer. */
@@ -71,24 +99,13 @@ export class PbrBindings {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** @param radiusKm Model radius. Panels, blankets and tiles are sized to suit the spacecraft. */
   model(radiusKm: number): void {
     const gl = this.gl_;
 
-    this.featureSize_ = Math.min(0.7, Math.max(0.05, radiusKm * 1000 * 0.2));
+    this.featureSize_ = featureSize(radiusKm);
     gl.activeTexture(gl.TEXTURE0 + SURFACE_DETAIL_UNIT);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.detail_);
     gl.activeTexture(gl.TEXTURE0);
-  }
-
-  /** Solar cells per texture-coordinate unit, so that each cell comes out at a real size. */
-  private cellsPerUv_(material: PbrMaterial): number {
-    if (material.surface !== SurfaceClass.CELL || !material.uvMetres) {
-      return 0;
-    }
-    const cell = Math.min(0.08, Math.max(0.03, this.featureSize_ * 0.15));
-
-    return Math.max(1, Math.round(material.uvMetres / cell));
   }
 
   view(camera: mat4): void {
@@ -106,14 +123,8 @@ export class PbrBindings {
     gl.activeTexture(gl.TEXTURE0);
     if (material) {
       gl.uniform4f(this.factors_, material.metallic, material.roughness, material.normalScale, material.occlusionStrength);
-      gl.uniform4f(this.surface_, material.surface ?? SurfaceClass.PLAIN, this.featureSize_, this.cellsPerUv_(material), this.hasDetail_ ? 1 : 0);
-      gl.uniform4f(
-        this.maps_,
-        material.maps[0] >= 0 ? (material.isPatternBase ? 2 : 1) : 0,
-        material.maps[1] >= 0 ? 1 : 0,
-        material.maps[2] >= 0 ? 1 : 0,
-        material.maps[3] >= 0 ? 1 : 0
-      );
+      gl.uniform4f(this.surface_, material.surface ?? SurfaceClass.PLAIN, this.featureSize_, cellsPerUv(material, this.featureSize_), this.hasDetail_ ? 1 : 0);
+      gl.uniform4f(this.maps_, ...mapFlags(material));
       gl.uniform1i(this.doubleSided_, material.doubleSided ? 1 : 0);
       if (material.doubleSided) {
         gl.disable(gl.CULL_FACE);

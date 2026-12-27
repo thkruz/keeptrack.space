@@ -120,15 +120,17 @@ export class SwathFanMesh extends CustomMesh {
     v[7] = edges[4] + shift[1];
     v[8] = edges[5] + shift[2];
 
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
+    this.uploadVertices_();
     this.isValid = true;
   }
 
   draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer): void {
     if (!this.isLoaded_ || !this.isValid || ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP) {
+      return;
+    }
+    if (this.surfaces_) {
+      this.surfaces_.fill(this.vertices_, this.indices_, this.color);
+
       return;
     }
     const gl = this.gl_;

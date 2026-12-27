@@ -433,7 +433,8 @@
   "offlineBanner": {
     "message": "You are offline. Still works: the loaded catalog and orbit propagation. Not available until you reconnect: catalog refresh, account sync and sign-in.",
     "catalogAge": "Catalog data saved {{age}}.",
-    "catalogStale": "Catalog data saved {{age}}; it may be out of date."
+    "catalogStale": "Catalog data saved {{age}}; it may be out of date.",
+    "oldCatalog": "The latest satellite data could not be loaded. Positions use a copy from {{age}} and may be wrong. Reload the page to try again."
   },
   "staleVersion": {
     "message": "KeepTrack has been updated and part of the app could not load. Reload to get the new version.",

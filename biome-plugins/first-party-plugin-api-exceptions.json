@@ -570,6 +570,14 @@
         "reason": "buildPreferencesUpdate serializes the host watchlist store into the legacy flat preferences payload that already-shipped clients read during the dual-write window (read only: serialize). Restoring runs through the per-key account sync, which writes the watchlist through storage."
       },
       {
+        "file": "src/plugins/date-time-manager/date-time-manager.ts",
+        "kind": "composition-root",
+        "symbols": [
+          "isCatalogOld"
+        ],
+        "reason": "Host status: the clock says OLD DATA instead of LIVE when the loaded catalog is too old."
+      },
+      {
         "file": "src/plugins/earth-presets/earth-presets.ts",
         "kind": "earth-shader",
         "symbols": [

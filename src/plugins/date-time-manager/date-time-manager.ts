@@ -25,19 +25,20 @@ import {
   refreshDisplayTimeZone,
   setDisplayTimeZone,
 } from '@keeptrack/plugin-api/catalog';
+import { isCatalogOld } from '@keeptrack/plugin-api/internal';
 import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import { Milliseconds } from 'ootk';
 import { Calendar } from './calendar';
 
-export type ClockMode = 'live' | 'paused' | 'simulated';
+export type ClockMode = 'live' | 'oldData' | 'paused' | 'simulated';
 
-/** Live: running at 1x and within 2 s of the wall clock. Paused: rate 0. Anything else is simulated. */
-export const getClockMode = (propRate: number, simulationTimeMs: number, nowMs: number): ClockMode => {
+/** Live: running at 1x and within 2 s of the wall clock; old data when the catalog is too old for that to be true. Paused: rate 0. Anything else is simulated. */
+export const getClockMode = (propRate: number, simulationTimeMs: number, nowMs: number, isOldCatalog = false): ClockMode => {
   if (propRate === 0) {
     return 'paused';
   }
   if (propRate === 1 && Math.abs(simulationTimeMs - nowMs) <= 2000) {
-    return 'live';
+    return isOldCatalog ? 'oldData' : 'live';
   }
 
   return 'simulated';
@@ -314,7 +315,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     }
   }
 
-  /** Writes "YYYY-MM-DD UTC · LIVE|PAUSED|SIMULATED" (plus the playback rate when simulated) under the clock; skips the DOM write unless the text changed. */
+  /** Writes "YYYY-MM-DD UTC · LIVE|OLD DATA|PAUSED|SIMULATED" (plus the playback rate when simulated) under the clock; skips the DOM write unless the text changed. */
   private updateStatus_(): void {
     const statusEl = getEl('datetime-status', true);
 
@@ -323,7 +324,7 @@ export class DateTimeManager extends KeepTrackPlugin {
     }
     const timeManagerInstance = keepTrackApi.getTimeManager();
     const simMs = timeManagerInstance.simulationTimeObj.getTime();
-    const mode = getClockMode(timeManagerInstance.propRate, simMs, Date.now());
+    const mode = getClockMode(timeManagerInstance.propRate, simMs, Date.now(), isCatalogOld());
     const label = t7e(`plugins.DateTimeManager.clock.${mode}` as Parameters<typeof t7e>[0]);
     // Paused and live states say it all; a simulated clock also shows its rate so a raised rate is never invisible.
     const rate = mode === 'simulated' ? ` · ${formatPlaybackRate(timeManagerInstance.propRate)}` : '';

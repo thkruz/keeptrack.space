@@ -930,6 +930,7 @@ getTopMenuNavItems value
 hasGraphicsTrialFailed value
 hasLoginGateToken value
 installLoginGateHost value
+isCatalogOld value
 isEarthReady value
 isEarthTextureLoaded value
 isFirstPartyPluginClass value

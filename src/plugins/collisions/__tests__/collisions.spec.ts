@@ -25,6 +25,9 @@ test.describe('Collisions Plugin', () => {
     await expect(sideMenu).toBeVisible({ timeout: 5_000 });
     await expect(bottomIcon).toHaveClass(/bmenu-item-selected/u);
 
+    // The daily results replace the older controls, not the menu's own title bar.
+    await expect(sideMenu.locator('.side-menu-title-bar')).toBeVisible();
+    await expect(page.locator('#Collisions-menu-close-btn')).toBeVisible();
     await expect(page.locator('#kt-near-refresh')).toBeVisible();
     await expect(page.locator('#kt-near-open')).toBeVisible();
     await expect(page.locator('#kt-near-results')).toBeAttached();

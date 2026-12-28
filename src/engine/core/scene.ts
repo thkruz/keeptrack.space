@@ -523,7 +523,7 @@ export class Scene {
     }
     const { jitter } = this.sceneryTarget;
 
-    this.isModelInScenery_ = jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
+    this.isModelInScenery_ = !!this.sceneryTarget.engineTarget && jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
     this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer, camera));
     if (jitter) {
       this.steadyMatrices_ = { camera, projection: camera.projectionMatrix, view: renderer.projectionCameraMatrix };
@@ -1015,23 +1015,13 @@ export class Scene {
     profiler.endGpu(GpuStage.scenery);
 
     const isModelInScenery = this.isModelInScenery_;
-
-    if (isModelInScenery) {
-      const view = this.sceneryView_(camera, GpuStage.mesh);
-
-      // Without the target, three.js would draw on the canvas.
-      if (!(view.target && renderer.meshManager.drawWithThree(view, 'scenery'))) {
-        profiler.beginGpu(GpuStage.mesh);
-        renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, this.sceneryFramebuffer_(), 'scenery');
-        profiler.endGpu(GpuStage.mesh);
-      }
-    }
+    const drewModel = isModelInScenery && renderer.meshManager.drawWithThree(this.sceneryView_(camera, GpuStage.mesh), 'scenery');
 
     // Everything above is scenery. Resolve it (bloom, roll-off, depth copy) before the dots, orbits and lines draw to the canvas.
     this.endSceneryTarget_(renderer);
     // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
-    if (isModelInScenery && !renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh), 'depth')) {
-      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, null, 'depth');
+    if (drewModel) {
+      renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh), 'depth');
     }
     this.drawAsteroidBelt_(renderer, camera);
 
@@ -1124,16 +1114,8 @@ export class Scene {
   }
 
   private drawSelectedSatModel_(renderer: WebGLRenderer, camera: Camera): void {
-    const profiler = FrameProfiler.getInstance();
-
-    // Draw Satellite Model if a satellite is selected (or deep-space satellite is centered) and meshManager is loaded
     if (this.isSatelliteModelWanted_(camera)) {
-      if (!renderer.postProcessingManager.curBuffer && renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh))) {
-        return;
-      }
-      profiler.beginGpu(GpuStage.mesh);
-      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
-      profiler.endGpu(GpuStage.mesh);
+      renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh));
     }
   }
 

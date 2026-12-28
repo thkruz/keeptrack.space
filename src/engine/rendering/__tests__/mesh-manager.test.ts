@@ -15,10 +15,7 @@ describe('MeshManager', () => {
   });
 
   it('should not throw when draw is called before init', () => {
-    const pMatrix = mat4.create();
-    const camMatrix = mat4.create();
-
-    expect(() => meshManager.draw(pMatrix, camMatrix)).not.toThrow();
+    expect(meshManager.drawWithThree({} as never)).toBe(false);
   });
 
   it('needs no occluder before init', () => {

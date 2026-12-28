@@ -1,5 +1,4 @@
-import { mat3, type mat4 } from 'gl-matrix';
-import type { PbrGpu, PbrMaterial } from './pbr-material';
+import type { PbrMaterial } from './pbr-material';
 import { SurfaceClass } from './surface-class';
 import { SURFACE_LAYER_COUNT, SURFACE_TEXTURE_SIZE } from './surface-textures';
 
@@ -26,36 +25,12 @@ export const mapFlags = ({ maps, isPatternBase }: PbrMaterial): [number, number,
   return [base && isPatternBase ? 2 : base, mr, normal, ao];
 };
 
-/** Locations and scratch storage are cached; no WebGL queries or allocations per draw. */
-export class PbrBindings {
-  private readonly enabled_: WebGLUniformLocation | null;
-  private readonly rotation_: WebGLUniformLocation | null;
-  private readonly factors_: WebGLUniformLocation | null;
-  private readonly maps_: WebGLUniformLocation | null;
-  private readonly doubleSided_: WebGLUniformLocation | null;
-  private readonly surface_: WebGLUniformLocation | null;
-  private readonly scratch_ = mat3.create();
+/** Uploads mip chains for the shared Three.js texture bridge. */
+export class SurfaceDetail {
   private detail_: WebGLTexture | null = null;
   private hasDetail_ = false;
-  private featureSize_ = 0.3;
-
-  constructor(
-    private readonly gl_: WebGL2RenderingContext,
-    program: WebGLProgram,
-    private readonly placeholder_: WebGLTexture
-  ) {
-    this.enabled_ = gl_.getUniformLocation(program, 'uPbrEnabled');
-    this.rotation_ = gl_.getUniformLocation(program, 'uPbrViewRotation');
-    this.factors_ = gl_.getUniformLocation(program, 'uPbrFactors');
-    this.maps_ = gl_.getUniformLocation(program, 'uPbrMaps');
-    this.doubleSided_ = gl_.getUniformLocation(program, 'uPbrDoubleSided');
-    this.surface_ = gl_.getUniformLocation(program, 'uSurface');
-    gl_.uniform1i(gl_.getUniformLocation(program, 'uSurfaceDetail'), SURFACE_DETAIL_UNIT);
-    // A neutral stand-in until the real layers arrive.
+  constructor(private readonly gl_: WebGL2RenderingContext) {
     this.uploadDetail_(Array.from({ length: SURFACE_LAYER_COUNT }, () => [new Uint8Array([128, 128, 0, 128])]));
-    ['uPbrBase', 'uPbrMR', 'uPbrNormal', 'uPbrAO'].forEach((name, i) => {
-      gl_.uniform1i(gl_.getUniformLocation(program, name), i + 2);
-    });
   }
 
   get detail(): WebGLTexture | null {
@@ -97,43 +72,5 @@ export class PbrBindings {
       gl.texParameterf(gl.TEXTURE_2D_ARRAY, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     }
     gl.activeTexture(gl.TEXTURE0);
-  }
-
-  model(radiusKm: number): void {
-    const gl = this.gl_;
-
-    this.featureSize_ = featureSize(radiusKm);
-    gl.activeTexture(gl.TEXTURE0 + SURFACE_DETAIL_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.detail_);
-    gl.activeTexture(gl.TEXTURE0);
-  }
-
-  view(camera: mat4): void {
-    mat3.fromMat4(this.scratch_, camera);
-    this.gl_.uniformMatrix3fv(this.rotation_, false, this.scratch_);
-  }
-
-  bind(material: PbrMaterial | null, gpu?: PbrGpu): void {
-    const gl = this.gl_;
-    gl.uniform1i(this.enabled_, material ? 1 : 0);
-    for (let i = 0; i < 4; i++) {
-      gl.activeTexture(gl.TEXTURE0 + i + 2);
-      gl.bindTexture(gl.TEXTURE_2D, material && material.maps[i] >= 0 ? gpu!.textures[material.maps[i]] : this.placeholder_);
-    }
-    gl.activeTexture(gl.TEXTURE0);
-    if (material) {
-      gl.uniform4f(this.factors_, material.metallic, material.roughness, material.normalScale, material.occlusionStrength);
-      gl.uniform4f(this.surface_, material.surface ?? SurfaceClass.PLAIN, this.featureSize_, cellsPerUv(material, this.featureSize_), this.hasDetail_ ? 1 : 0);
-      gl.uniform4f(this.maps_, ...mapFlags(material));
-      gl.uniform1i(this.doubleSided_, material.doubleSided ? 1 : 0);
-      if (material.doubleSided) {
-        gl.disable(gl.CULL_FACE);
-      } else {
-        gl.enable(gl.CULL_FACE);
-        gl.cullFace(gl.BACK);
-      }
-    } else {
-      gl.disable(gl.CULL_FACE);
-    }
   }
 }

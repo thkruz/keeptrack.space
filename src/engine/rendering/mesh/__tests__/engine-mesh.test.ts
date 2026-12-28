@@ -2,16 +2,13 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GLB_VERTEX_LAYOUT } from '@app/engine/rendering/mesh/mesh-layout';
 import { MeshRegistry } from '@app/engine/rendering/mesh/mesh-registry';
 import { MeshRenderer } from '@app/engine/rendering/mesh/mesh-renderer';
+import * as models from '@app/engine/rendering/three/models';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { mat3, mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { OBJ } from 'webgl-obj-loader';
 
-// A real OBJ vertex layout so MeshRenderer.applyAttributePointers_ runs the genuine
-// attribute-binding path (it reads layout.attributeMap[key].{size,type,...}).
-const realLayout = () =>
-  new OBJ.Layout(OBJ.Layout.POSITION, OBJ.Layout.NORMAL, OBJ.Layout.UV, OBJ.Layout.AMBIENT, OBJ.Layout.DIFFUSE, OBJ.Layout.SPECULAR, OBJ.Layout.SPECULAR_EXPONENT);
-
+const view = { view: mat4.create() } as never;
+const drawSpy = vi.fn(() => true);
 describe('MeshRegistry', () => {
   let registry: MeshRegistry;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -130,9 +127,8 @@ describe('MeshRenderer', () => {
       id: 1,
       inSun: 1,
       model: {
-        mesh: {},
-        layout: realLayout(),
-        buffers: { vertexBuffer: {}, indexBuffer: {}, indexCount: 3, useUint32Indices: false },
+        layout: GLB_VERTEX_LAYOUT,
+        geometry: { vertices: new Float32Array(60), indices: new Uint16Array([0, 1, 2]) },
       },
     },
     prepareFlagDecal: () => null,
@@ -158,6 +154,7 @@ describe('MeshRenderer', () => {
     (ServiceLocator.getMainCamera() as any).state.camDistBuffer = 0;
     // glMock methods are shared vi.fns — reset their call history each test.
     vi.clearAllMocks();
+    vi.spyOn(models, 'getModelLayer').mockReturnValue({ draw: drawSpy } as never);
   });
 
   afterEach(() => {
@@ -165,188 +162,48 @@ describe('MeshRenderer', () => {
     vi.restoreAllMocks();
   });
 
-  describe('flag decal', () => {
-    const named = () => vi.spyOn(gl(), 'getUniformLocation').mockImplementation((_p: unknown, name: string) => ({ name }) as never);
-    const flagEnabledWrites = (spy: { mock: { calls: unknown[][] } }) =>
-      spy.mock.calls.filter(([loc]) => (loc as { name?: string } | null)?.name === 'uFlagEnabled').map(([, v]) => v);
-
-    it('declares the decal uniforms in the fragment shader', () => {
-      const sourceSpy = vi.spyOn(gl(), 'shaderSource');
-
-      const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-
-      expect(renderer).toBeDefined();
-      const sources = sourceSpy.mock.calls.map(([, src]) => src as string);
-
-      expect(sources.some((src) => src.includes('uniform float uFlagEnabled') && src.includes('uFlagEnabled > 0.5'))).toBe(true);
-      expect(sources.some((src) => src.includes('out vec3 vModelPos'))).toBe(true);
-    });
-
-    it('fetches uniform locations once at init, never per draw', () => {
-      const locSpy = named();
-      const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-      const afterInit = locSpy.mock.calls.length;
-
-      expect(locSpy.mock.calls.map(([, n]) => n)).toEqual(expect.arrayContaining(['uFlagEnabled', 'uFlagAtlas', 'uFlagCell', 'uDecalDir', 'uDecalHalfSize', 'uFlagAlpha']));
-      renderer.draw(mat4.create(), mat4.create());
-      renderer.draw(mat4.create(), mat4.create());
-      expect(locSpy.mock.calls.length).toBe(afterInit);
-    });
-
-    it('writes uFlagEnabled = 0 when the decal is off', () => {
-      named();
-      const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-      const f1Spy = vi.spyOn(gl(), 'uniform1f');
-
-      renderer.draw(mat4.create(), mat4.create());
-
-      expect(flagEnabledWrites(f1Spy)).toEqual([0]);
-    });
-
-    it('writes uFlagEnabled = 1 and the decal uniforms when the manager supplies an atlas', () => {
-      named();
-      const base = fakeMeshManager();
-      const mm = fakeMeshManager({
-        prepareFlagDecal: () => ({ atlas: true }),
-        decalBasis: { dir: new Float32Array([0, 0, 1]), u: new Float32Array([1, 0, 0]), v: new Float32Array([0, 1, 0]) },
-        currentMeshObject: {
-          ...base.currentMeshObject,
-          model: { ...base.currentMeshObject.model, bounds: { center: new Float32Array([0, 0, 0]), radius: 2 } },
-          flag: { objectId: 1, enabled: true, cell: new Float32Array([0, 0, 0.1, 0.1]) },
-        },
-      });
-      const renderer = new MeshRenderer(mm as never, gl());
-      const f1Spy = vi.spyOn(gl(), 'uniform1f');
-      const v3Spy = vi.spyOn(gl(), 'uniform3fv');
-
-      settingsManager.flagDecalScale = 0.35;
-      renderer.draw(mat4.create(), mat4.create());
-
-      expect(flagEnabledWrites(f1Spy)).toEqual([1]);
-      // Half size = radius 2 * scale 0.35 = 0.7.
-      const half = f1Spy.mock.calls.find(([loc]) => (loc as { name?: string }).name === 'uDecalHalfSize')?.[1] as number;
-
-      expect(half).toBeCloseTo(0.7, 9);
-      expect(v3Spy.mock.calls.some(([loc]) => (loc as { name?: string }).name === 'uDecalDir')).toBe(true);
-    });
-  });
-
-  it('compiles shaders on construction', () => {
-    const createShaderSpy = vi.spyOn(gl(), 'createShader');
-
-    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-
-    expect(renderer).toBeDefined();
-    expect(createShaderSpy).toHaveBeenCalled();
-  });
-
-  it('draws the current mesh through the GL pipeline', () => {
+  it('submits model geometry to Three without building a legacy program', () => {
+    const program = vi.spyOn(gl(), 'createProgram');
+    const elements = vi.spyOn(gl(), 'drawElements');
     const mm = fakeMeshManager();
     const renderer = new MeshRenderer(mm as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    const attribSpy = vi.spyOn(gl(), 'vertexAttribPointer');
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(drawSpy).toHaveBeenCalledWith(gl().TRIANGLES, 3, gl().UNSIGNED_SHORT, 0);
-    // The attribute-binding path actually runs now (real GLint locations + real layout).
-    expect(attribSpy).toHaveBeenCalled();
-    expect(attribSpy.mock.calls[0][2]).toBe(gl().FLOAT);
+    expect(program).not.toHaveBeenCalled();
+    expect(renderer.drawWithThree(view, 'scenery')).toBe(true);
+    expect(drawSpy).toHaveBeenCalledWith(expect.objectContaining({ model: mm.currentMeshObject.model, flag: null }), view, 'scenery');
+    expect(elements).not.toHaveBeenCalled();
   });
-
-  it('warns and skips binding when an attribute location is not found (-1)', () => {
-    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-    const attribSpy = vi.spyOn(gl(), 'vertexAttribPointer');
-
-    vi.spyOn(gl(), 'getAttribLocation').mockReturnValue(-1);
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(attribSpy).not.toHaveBeenCalled();
-  });
-
-  it('uses the 32-bit index path when the model requests them', () => {
-    const mm = fakeMeshManager();
-
-    mm.currentMeshObject.model.buffers.useUint32Indices = true;
-    mm.currentMeshObject.model.buffers.indexCount = 70_000;
-    const renderer = new MeshRenderer(mm as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(drawSpy).toHaveBeenCalledWith(gl().TRIANGLES, 70_000, gl().UNSIGNED_INT, 0);
-  });
-
-  it('skips drawing when UI is disabled, the manager is not ready, or buffers are missing', () => {
-    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    settingsManager.disableUI = true;
-    renderer.draw(mat4.create(), mat4.create());
-    settingsManager.disableUI = false;
-
-    renderer.draw(mat4.create(), mat4.create()); // ready manager → draws
-    expect(drawSpy).toHaveBeenCalledTimes(1);
-
-    const notReady = new MeshRenderer(fakeMeshManager({ isReady: false }) as never, gl());
-
-    notReady.draw(mat4.create(), mat4.create());
-    expect(drawSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips drawing when the camera is beyond the near-zoom level', () => {
-    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    settingsManager.nearZoomLevel = -1; // camDistBuffer 0 >= -1 → bail
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(drawSpy).not.toHaveBeenCalled();
-  });
-
-  it('skips drawing when drawLess or noMeshManager is set', () => {
-    const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    settingsManager.isDrawLess = true;
-    renderer.draw(mat4.create(), mat4.create());
-    settingsManager.isDrawLess = false;
-    settingsManager.noMeshManager = true;
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(drawSpy).not.toHaveBeenCalled();
-  });
-
-  it('skips drawing while the model buffers are still downloading', () => {
-    const mm = fakeMeshManager();
-
-    mm.currentMeshObject.model.buffers = undefined as never;
-    const renderer = new MeshRenderer(mm as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(drawSpy).not.toHaveBeenCalled();
-  });
-
-  it('skips drawing when no object is selected (id -1 or undefined)', () => {
+  it('skips missing geometry and invalid selection', () => {
     const mm = fakeMeshManager();
     const renderer = new MeshRenderer(mm as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
-
+    expect(renderer.isDrawable).toBe(true);
     mm.currentMeshObject.id = -1;
-    renderer.draw(mat4.create(), mat4.create());
-    mm.currentMeshObject.id = undefined as never;
-    renderer.draw(mat4.create(), mat4.create());
-
+    expect(renderer.isDrawable).toBe(false);
+    mm.currentMeshObject.id = 1;
+    mm.currentMeshObject.model.geometry.indices = new Uint16Array();
+    expect(renderer.drawWithThree(view)).toBe(false);
     expect(drawSpy).not.toHaveBeenCalled();
   });
-
+  it.each(['disableUI', 'isDrawLess', 'noMeshManager'] as const)('respects %s', (key) => {
+    settingsManager[key] = true;
+    expect(new MeshRenderer(fakeMeshManager() as never, gl()).isDrawable).toBe(false);
+  });
+  it('requires a ready manager and a close camera', () => {
+    expect(new MeshRenderer(fakeMeshManager({ isReady: false }) as never, gl()).isDrawable).toBe(false);
+    settingsManager.nearZoomLevel = 0;
+    expect(new MeshRenderer(fakeMeshManager() as never, gl()).isDrawable).toBe(false);
+  });
+  it('supplies local light and keeps ambient shading in eclipse', () => {
+    const lightDirection = [0, 1, 0];
+    const mm = fakeMeshManager({ lightDirection });
+    const renderer = new MeshRenderer(mm as never, gl());
+    renderer.drawWithThree(view);
+    expect(drawSpy).toHaveBeenCalledWith(expect.objectContaining({ sun: lightDirection, sunModel: new Float32Array(lightDirection) }), view, 'canvas');
+    mm.currentMeshObject.inSun = 0;
+    renderer.drawWithThree(view);
+    expect(drawSpy).toHaveBeenLastCalledWith(expect.objectContaining({ sunModel: null, earthshine: mm.earthshine }), view, 'canvas');
+  });
   it('uses the camera zoom distance when a deep-space satellite is the centered body', () => {
     const renderer = new MeshRenderer(fakeMeshManager() as never, gl());
-    const drawSpy = vi.spyOn(gl(), 'drawElements');
     const camera = ServiceLocator.getMainCamera();
     const scene = ServiceLocator.getScene();
     const savedCenter = settingsManager.centerBody;
@@ -355,13 +212,13 @@ describe('MeshRenderer', () => {
 
     scene.deepSpaceSatellites = { probe: {} } as never;
     settingsManager.centerBody = 'probe' as never;
-    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawWithThree(view);
 
     expect(zoomSpy).toHaveBeenCalled();
     expect(drawSpy).not.toHaveBeenCalled();
 
     zoomSpy.mockReturnValue(10);
-    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawWithThree(view);
 
     expect(drawSpy).toHaveBeenCalledTimes(1);
 
@@ -372,47 +229,15 @@ describe('MeshRenderer', () => {
     const savedView = camera.matrixWorldInverse;
 
     camera.matrixWorldInverse = mat4.fromTranslation(mat4.create(), [0, 10, 0]);
-    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawWithThree(view);
     expect(drawSpy).toHaveBeenCalledTimes(2);
     camera.matrixWorldInverse = mat4.fromTranslation(mat4.create(), [0, 5_000_000, 0]);
-    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawWithThree(view);
     expect(drawSpy).toHaveBeenCalledTimes(2);
     camera.matrixWorldInverse = savedView;
     scene.applyWorldShiftForCamera(null);
 
     scene.deepSpaceSatellites = savedProbes;
     settingsManager.centerBody = savedCenter;
-  });
-
-  it('lights with the body light direction when the manager supplies one, else the earth direction', () => {
-    const mm = fakeMeshManager({ lightDirection: [0, 1, 0] });
-    const renderer = new MeshRenderer(mm as never, gl());
-    const uniformSpy = vi.spyOn(gl(), 'uniform3fv');
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(uniformSpy.mock.calls.some(([, v]) => (v as number[])[1] === 1)).toBe(true);
-
-    uniformSpy.mockClear();
-    mm.lightDirection = null as never;
-    const earthDir = ServiceLocator.getScene().earth.lightDirection;
-
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(uniformSpy.mock.calls.some(([, v]) => v === earthDir)).toBe(true);
-  });
-
-  it('draws GLB color using its own vertex stride', () => {
-    const mm = fakeMeshManager();
-
-    delete (mm.currentMeshObject.model as { mesh?: unknown }).mesh;
-    mm.currentMeshObject.model.layout = GLB_VERTEX_LAYOUT as never;
-    const renderer = new MeshRenderer(mm as never, gl());
-    const draw = vi.spyOn(gl(), 'drawElements');
-    const pointers = vi.spyOn(gl(), 'vertexAttribPointer');
-
-    renderer.draw(mat4.create(), mat4.create());
-    expect(draw).toHaveBeenCalledTimes(1);
-    expect(pointers.mock.calls.some((call) => call[4] === 72)).toBe(true);
   });
 });

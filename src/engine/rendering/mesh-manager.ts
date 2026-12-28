@@ -24,7 +24,7 @@ import { GLBLoader } from './mesh/loaders/glb-loader';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
 import { meshAssetUrls } from './mesh/mesh-assets';
 import type { MeshBounds } from './mesh/mesh-bounds';
-import type { MeshVertexLayout } from './mesh/mesh-layout';
+import { hasModelGeometry, type MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
 import type { PbrGpu } from './mesh/pbr-material';
@@ -60,18 +60,10 @@ export interface MeshFileOptions {
   gltf?: string;
   glb?: string;
 }
-export interface KeepTrackMeshBuffer {
-  vertexBuffer: WebGLBuffer;
-  indexBuffer: WebGLBuffer;
-  vertexCount: number;
-  indexCount: number;
-  useUint32Indices?: boolean;
-}
 export type MeshModel = {
   id: number;
   name: string;
   mesh?: Mesh;
-  buffers?: KeepTrackMeshBuffer;
   geometry?: Geometry;
   material?: Material;
   pbr?: PbrGpu;
@@ -133,21 +125,13 @@ export class MeshManager {
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
   private gl_: WebGL2RenderingContext;
-  isReady: boolean;
+  isReady = false;
 
-  /** True when the selected model's buffers are there and the camera is close enough to draw it. */
+  /** True when the selected model's geometry is ready and the camera is close enough to draw it. */
   get isDrawable(): boolean {
     return this.isReady && !!this.meshRenderer_?.isDrawable;
   }
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null, pass: MeshPass = 'canvas') {
-    if (!this.isReady || !this.meshRenderer_) {
-      return;
-    }
-    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer, pass);
-  }
-
-  /** Draws the model with three.js. False when it could not, and `draw` has to. */
   drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
     return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view, pass));
   }
@@ -228,7 +212,7 @@ export class MeshManager {
 
     this.setCurrentModel(resolvedMesh);
 
-    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
+    if (!hasModelGeometry(this.currentMeshObject.model) && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
       this.loadMesh_(modelName);
     }
 
@@ -306,7 +290,7 @@ export class MeshManager {
   private loadCurrentMeshIfNeeded_(): void {
     const meshName = this.currentMeshObject.model?.name;
 
-    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+    if (!hasModelGeometry(this.currentMeshObject.model) && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
       this.loadMesh_(meshName);
     }
   }

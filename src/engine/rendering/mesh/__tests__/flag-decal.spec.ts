@@ -26,7 +26,7 @@ type FlagWindow = {
       getPluginByName(n: string): { selectSat(id: number): void };
       getMainCamera(): { state: { camDistBuffer: number } };
       getMeshManager(): {
-        currentMeshObject: { model?: { name: string; buffers?: unknown; bounds?: { radius: number } }; flag?: { enabled: boolean }; inSun: number };
+        currentMeshObject: { model?: { name: string; geometry?: unknown; bounds?: { radius: number } }; flag?: { enabled: boolean }; inSun: number };
         flagAtlasState_: string;
       };
     };
@@ -67,7 +67,7 @@ async function closeUp(page: Page, sccNum: string, country: string, model: strin
     (name) => {
       const mm = (window as unknown as FlagWindow).keepTrack.api.getMeshManager();
 
-      return mm.currentMeshObject.model?.name === name && Boolean(mm.currentMeshObject.model.buffers) && mm.flagAtlasState_ === 'ready';
+      return mm.currentMeshObject.model?.name === name && Boolean(mm.currentMeshObject.model.geometry) && mm.flagAtlasState_ === 'ready';
     },
     model,
     { timeout: 30_000 }

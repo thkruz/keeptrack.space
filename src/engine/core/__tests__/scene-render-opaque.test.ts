@@ -59,7 +59,7 @@ describe('Scene.renderOpaque', () => {
     renderer = {
       projectionCameraMatrix: 'pcm',
       postProcessingManager: { curBuffer: 'buf' },
-      meshManager: { draw: vi.fn(() => calls.push('mesh')) },
+      meshManager: { drawWithThree: vi.fn(() => calls.push('mesh')) },
     };
 
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);
@@ -230,47 +230,47 @@ describe('Scene.renderOpaque', () => {
   describe('satellite model', () => {
     it('is not drawn with no satellite selected', () => {
       scene.renderOpaque(renderer, camera());
-      expect(renderer.meshManager.draw).not.toHaveBeenCalled();
+      expect(renderer.meshManager.drawWithThree).not.toHaveBeenCalled();
     });
 
     it('is drawn when a satellite is selected and the camera is close', () => {
       selectedSat = 5;
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 400));
 
-      expect(renderer.meshManager.draw).toHaveBeenCalledWith('proj', 'view', 'buf');
+      expect(renderer.meshManager.drawWithThree).toHaveBeenCalledWith(expect.objectContaining({ projection: 'proj', view: 'view' }));
     });
 
     it('is drawn for satellite id 0', () => {
       selectedSat = 0;
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 400));
-      expect(renderer.meshManager.draw).toHaveBeenCalledTimes(1);
+      expect(renderer.meshManager.drawWithThree).toHaveBeenCalledTimes(1);
     });
 
     it('is not drawn when the camera is too far away', () => {
       selectedSat = 5;
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 900));
-      expect(renderer.meshManager.draw).not.toHaveBeenCalled();
+      expect(renderer.meshManager.drawWithThree).not.toHaveBeenCalled();
     });
 
     it('is not drawn when the models override is on', () => {
       selectedSat = 5;
       sm.modelsOnSatelliteViewOverride = true;
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 400));
-      expect(renderer.meshManager.draw).not.toHaveBeenCalled();
+      expect(renderer.meshManager.drawWithThree).not.toHaveBeenCalled();
     });
 
     it('is not drawn when a plugin skips satellite models', () => {
       selectedSat = 5;
       vi.spyOn(EventBus.getInstance().methods, 'shouldSkipSatelliteModels').mockReturnValue(true);
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 400));
-      expect(renderer.meshManager.draw).not.toHaveBeenCalled();
+      expect(renderer.meshManager.drawWithThree).not.toHaveBeenCalled();
     });
 
     it('is drawn at any distance when a deep-space satellite is centered', () => {
       sm.centerBody = 'DSS-1';
       scene.deepSpaceSatellites = { 'DSS-1': {} };
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 900));
-      expect(renderer.meshManager.draw).toHaveBeenCalledTimes(1);
+      expect(renderer.meshManager.drawWithThree).toHaveBeenCalledTimes(1);
     });
 
     it('is not drawn at any distance for a deep-space satellite with the override on', () => {
@@ -278,7 +278,7 @@ describe('Scene.renderOpaque', () => {
       sm.modelsOnSatelliteViewOverride = true;
       scene.deepSpaceSatellites = { 'DSS-1': {} };
       scene.renderOpaque(renderer, camera(CameraType.CURRENT, 10));
-      expect(renderer.meshManager.draw).not.toHaveBeenCalled();
+      expect(renderer.meshManager.drawWithThree).not.toHaveBeenCalled();
     });
   });
 });

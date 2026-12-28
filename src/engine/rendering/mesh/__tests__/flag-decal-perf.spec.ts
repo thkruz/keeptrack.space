@@ -25,7 +25,7 @@ type PerfWindow = {
       getTimeManager(): { changePropRate(n: number): void };
       getMeshManager(): {
         draw(...a: unknown[]): void;
-        currentMeshObject: { model?: { name: string; buffers?: unknown }; flag?: { enabled: boolean } };
+        currentMeshObject: { model?: { name: string; geometry?: unknown }; flag?: { enabled: boolean } };
         flagAtlasState_?: string;
       };
     };
@@ -68,7 +68,7 @@ test.describe('Plan 04 perf gate @local @perf', () => {
     await page.evaluate(() => {
       (window as unknown as PerfWindow).keepTrack.api.getMainCamera().state.camDistBuffer = 0.2;
     });
-    await page.waitForFunction(() => Boolean((window as unknown as PerfWindow).keepTrack.api.getMeshManager().currentMeshObject.model?.buffers), undefined, {
+    await page.waitForFunction(() => Boolean((window as unknown as PerfWindow).keepTrack.api.getMeshManager().currentMeshObject.model?.geometry), undefined, {
       timeout: 30_000,
     });
     await page.waitForTimeout(2_000);

@@ -58,6 +58,7 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
   let layer: ModelLayer;
   let effect: ReturnType<typeof shadows> | null;
   const run = vi.fn();
+  const hasFailed = vi.fn();
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
       await Promise.resolve();
@@ -75,12 +76,13 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     render.mockClear();
     effect = shadows();
     remove.mockClear();
+    hasFailed.mockReturnValue(false);
     run.mockReset().mockReturnValue(true);
     layer = new ModelLayer({
       isWebGpu,
       depth: { logDepth: () => float(0.5) } as unknown as DepthNodes,
       render,
-      effects: { run, get: () => effect as never, remove },
+      effects: { run, hasFailed, get: () => effect as never, remove },
       compile: (object) =>
         new Promise<void>((done, fail) => {
           compiles.push({ object, done, fail });
@@ -88,7 +90,7 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     });
   });
 
-  it('leaves the drawing to the engine until the shader is ready', async () => {
+  it('skips drawing until the shader is ready', async () => {
     const f = frame(model([material(false)]));
 
     expect(layer.draw(f, view)).toBe(false);
@@ -138,13 +140,28 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     expect(mesh.geometry.groups[0].count).toBeGreaterThan(0);
   });
 
-  it('leaves the drawing to the engine until the shadow effect can run', () => {
+  it('skips drawing until the shadow effect can run', () => {
     effect = null;
     run.mockReturnValue(false);
 
     expect(layer.draw(frame(model([material(false)])), view)).toBe(false);
     expect(run).toHaveBeenCalledTimes(1);
     expect(compiles).toHaveLength(0);
+  });
+
+  it('keeps the model and its depth visible if shadow rendering fails permanently', async () => {
+    const f = frame(model([material(false)]));
+    await warmUp(f);
+    render.mockClear();
+    effect = null;
+    hasFailed.mockReturnValue(true);
+    run.mockReturnValue(false);
+    await warmUp(f);
+    await warmUp(f, 'depth');
+    expect(render).toHaveBeenCalledTimes(2);
+    const materials = (layer as unknown as { materials_: ModelMaterials }).materials_;
+    expect(materials.shadows.uniforms.isSunOn.value).toBe(0);
+    expect(materials.shadows.uniforms.isAmbientOn.value).toBe(0);
   });
 
   it('runs the shadow effect only when it has something to draw', () => {

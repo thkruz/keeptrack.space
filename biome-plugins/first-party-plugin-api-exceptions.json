@@ -1034,14 +1034,6 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
-        "file": "src/plugins-pro/shared/graphics/cloud-sim/cloud-sim-three.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "getNativeGpu"
-        ],
-        "reason": "First-party graphics hook: this file draws a cloud layer with three.js."
-      },
-      {
         "file": "src/plugins-pro/kruczek-space/close-ground.ts",
         "kind": "graphics-hook",
         "symbols": [

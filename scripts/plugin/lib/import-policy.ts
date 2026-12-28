@@ -18,7 +18,7 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|worker))?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|three|three-fx|worker))?|three\/(?:webgpu|tsl)|ootk|vitest|\.\.?\/.*)$/u;
 
 /** The unit-test kit (`setTestSettings`, `emitHostEventForTest`): importable from test files only. */
 export const TESTING_SPECIFIER = '@keeptrack/plugin-api/testing';

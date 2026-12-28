@@ -178,6 +178,8 @@ export const baseConfig = defineConfig({
       '@keeptrack/plugin-api/internal': path.resolve(__dirname, './src/plugin-api/internal.ts'),
       '@keeptrack/plugin-api/rendering': path.resolve(__dirname, './src/plugin-api/rendering.ts'),
       '@keeptrack/plugin-api/storage': path.resolve(__dirname, './src/plugin-api/storage.ts'),
+      '@keeptrack/plugin-api/three-fx': path.resolve(__dirname, './src/plugin-api/three-fx.ts'),
+      '@keeptrack/plugin-api/three': path.resolve(__dirname, './src/plugin-api/three.ts'),
       '@keeptrack/plugin-api/worker': path.resolve(__dirname, './src/plugin-api/worker.ts'),
       '@keeptrack/plugin-api/testing': path.resolve(__dirname, './src/plugin-api/testing.ts'),
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),

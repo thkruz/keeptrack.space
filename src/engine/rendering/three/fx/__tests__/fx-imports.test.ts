@@ -18,7 +18,7 @@ const filesIn = (folder: string): string[] =>
 const importsOf = (code: string): string[] => [...code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => match[1]);
 
 const isAllowed = (file: string, folder: string, source: string): boolean => {
-  if (/^three\/(?:tsl|webgpu|addons\/.+)$/u.test(source)) {
+  if (/^three\/(?:tsl|webgpu|addons\/.+)$/u.test(source) || source === '@keeptrack/plugin-api/three-fx') {
     return true;
   }
 
@@ -30,7 +30,7 @@ describe('three.js effects for other projects', () => {
     expect(importsOf("import a from 'a';\nimport 'b';\nexport * from \"c\";\nawait import('d');")).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it.each(FOLDERS)('%s imports only three.js and itself', (folder) => {
+  it.each(FOLDERS)('%s imports only three.js, the shared base and itself', (folder) => {
     const files = filesIn(folder);
 
     expect(files.length).toBeGreaterThan(0);

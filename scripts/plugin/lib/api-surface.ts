@@ -16,6 +16,8 @@ export const FACADE_ENTRIES = {
   '@keeptrack/plugin-api/rendering': 'src/plugin-api/rendering.ts',
   '@keeptrack/plugin-api/storage': 'src/plugin-api/storage.ts',
   '@keeptrack/plugin-api/testing': 'src/plugin-api/testing.ts',
+  '@keeptrack/plugin-api/three': 'src/plugin-api/three.ts',
+  '@keeptrack/plugin-api/three-fx': 'src/plugin-api/three-fx.ts',
   '@keeptrack/plugin-api/worker': 'src/plugin-api/worker.ts',
 } as const;
 

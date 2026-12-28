@@ -43,6 +43,8 @@ const ALIASES: [string, string][] = [
   ['@keeptrack/plugin-api/catalog', 'src/plugin-api/catalog'],
   ['@keeptrack/plugin-api/storage', 'src/plugin-api/storage'],
   ['@keeptrack/plugin-api/testing', 'src/plugin-api/testing'],
+  ['@keeptrack/plugin-api/three-fx', 'src/plugin-api/three-fx'],
+  ['@keeptrack/plugin-api/three', 'src/plugin-api/three'],
   ['@keeptrack/plugin-api/worker', 'src/plugin-api/worker'],
   ['@keeptrack/plugin-api', 'src/plugin-api/index'],
   ['@plugins-external/', 'src/plugins-external/'],

@@ -39,7 +39,55 @@ export interface GroundUnderCamera {
   height: number;
   /** Radius of the body (km) */
   radius: number;
+  /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
+  heightAt?(x: number, y: number, z: number): number;
 }
+
+type Place = ArrayLike<number>;
+
+/** No ground is this much higher or lower than the radius of its body (km). */
+const TALLEST = 12;
+/** First step (km) of the search for ground in the way, and how much longer each step is */
+const FIRST_STEP = 0.002;
+const STEP_GROWS = 1.02;
+/** Dots are drawn closer to the camera by this part of the distance, at most this far (km). */
+const DOT_PULL = 0.001;
+const DOT_PULL_MOST = 50;
+
+/** True when a body is in the way between the camera and a dot. Places from the middle of the body, in axes of the scene (km). */
+export const isBehindBody = (eye: Place, dot: Place, { radius, heightAt }: Pick<GroundUnderCamera, 'radius' | 'heightAt'>): boolean => {
+  if (Math.hypot(dot[0], dot[1], dot[2]) < radius / 2) {
+    return false; // The dot of the body itself
+  }
+  const way = [dot[0] - eye[0], dot[1] - eye[1], dot[2] - eye[2]];
+  const distance = Math.hypot(...way);
+  const [x, y, z] = way.map((part) => part / distance);
+  const end = distance - Math.min(distance * DOT_PULL, DOT_PULL_MOST);
+  const closest = Math.min(end, Math.max(0, -(eye[0] * x + eye[1] * y + eye[2] * z)));
+  const outAt = (t: number) => Math.hypot(eye[0] + x * t, eye[1] + y * t, eye[2] + z * t);
+
+  if (!heightAt) {
+    return outAt(closest) < radius;
+  }
+  if (outAt(closest) > radius + TALLEST) {
+    return false;
+  }
+  if (outAt(closest) < radius - TALLEST) {
+    return true;
+  }
+  for (let t = FIRST_STEP, step = FIRST_STEP; t < end; t += step, step *= STEP_GROWS) {
+    const out = outAt(t);
+
+    if (t > closest && out > radius + TALLEST) {
+      return false;
+    }
+    if (out < radius + TALLEST && out < radius + heightAt((eye[0] + x * t) / out, (eye[1] + y * t) / out, (eye[2] + z * t) / out)) {
+      return true;
+    }
+  }
+
+  return false;
+};
 
 /** How far a drag turns the camera around a body, as a part of the usual speed. `speed`: usual angle for one pixel. */
 export const groundDragScale = (ground: GroundUnderCamera | null, speed: number): number => {

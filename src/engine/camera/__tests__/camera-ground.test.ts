@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Camera } from '../camera';
-import { GroundWalk, groundDragScale, isGroundAt, isNearGround, moveOverGround } from '../camera-ground';
+import { GroundWalk, groundDragScale, isBehindBody, isGroundAt, isNearGround, moveOverGround } from '../camera-ground';
 import { CameraType } from '../camera-type';
 
 describe('camera near drawn ground', () => {
@@ -15,6 +15,49 @@ describe('camera near drawn ground', () => {
     expect(at(0.002)).toBeLessThan(at(1));
     expect(at(1)).toBeLessThan(at(50));
     expect(at(0.002)).toBeGreaterThan(0);
+  });
+});
+
+describe('dots behind a body', () => {
+  const radius = 1737.4;
+  /** A dot 380,000 km away in the x-z plane, this many degrees above the level of an eye on top of the body */
+  const dotAt = (degrees: number, out: number) => {
+    const angle = (degrees * Math.PI) / 180;
+
+    return [Math.cos(angle) * 380_000, 0, out + Math.sin(angle) * 380_000];
+  };
+
+  it('hides what is below the horizon of a smooth body, and nothing above it', () => {
+    const out = radius + 36; // The horizon is 11.6 degrees below the level of the eye.
+
+    expect(isBehindBody([0, 0, out], dotAt(-12, out), { radius })).toBe(true);
+    expect(isBehindBody([0, 0, out], dotAt(-11, out), { radius })).toBe(false);
+    expect(isBehindBody([0, 0, out], [0, 0, -400_000], { radius })).toBe(true);
+  });
+
+  it('leaves the dot of the body, dots before it and dots on its near side', () => {
+    expect(isBehindBody([0, 0, 9000], [0, 0, 0], { radius })).toBe(false);
+    expect(isBehindBody([0, 0, 9000], [0, 0, 2000], { radius })).toBe(false);
+    expect(isBehindBody([0, 0, 9000], [0, 0, radius], { radius })).toBe(false);
+    expect(isBehindBody([0, 0, 9000], [0, 0, -radius], { radius })).toBe(true);
+  });
+
+  it('follows the hills that are drawn', () => {
+    const out = radius + 1;
+    const heightAt = (x: number) => (x > 0.02 && x < 0.03 ? 5 : 0); // A range 35 to 52 km away, up to 5 km high
+
+    // The horizon is 1.9 degrees down, and the top of the range about 6 degrees up.
+    expect(isBehindBody([0, 0, out], dotAt(3, out), { radius, heightAt })).toBe(true);
+    expect(isBehindBody([0, 0, out], dotAt(9, out), { radius, heightAt })).toBe(false);
+    expect(isBehindBody([0, 0, out], dotAt(3, out), { radius, heightAt: () => 0 })).toBe(false);
+    expect(isBehindBody([0, 0, out], dotAt(-3, out), { radius, heightAt: () => 0 })).toBe(true);
+  });
+
+  it('works from a hollow lower than the radius of the body', () => {
+    const out = radius - 4;
+
+    expect(isBehindBody([0, 0, out], dotAt(5, out), { radius, heightAt: () => -5 })).toBe(false);
+    expect(isBehindBody([0, 0, out], dotAt(-5, out), { radius, heightAt: () => -5 })).toBe(true);
   });
 });
 

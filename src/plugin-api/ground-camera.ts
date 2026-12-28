@@ -3,7 +3,7 @@
  * `@keeptrack/plugin-api/internal`: it is not part of the community plugin contract.
  */
 
-import { moveZoomFloor } from '@app/engine/camera/camera-ground';
+import { type GroundUnderCamera, moveZoomFloor } from '@app/engine/camera/camera-ground';
 import { CameraType } from '@app/engine/camera/camera-type';
 import type { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -80,8 +80,8 @@ export function untiltGroundCamera(tilt: number): void {
   }
 }
 
-/** Tells the camera how high it is above the ground (km), or null when no ground is drawn. */
-export function setGroundUnderCamera(ground: { height: number; radius: number } | null): void {
+/** Tells the camera about the ground that is drawn below it, or null when there is none. */
+export function setGroundUnderCamera(ground: GroundUnderCamera | null): void {
   const camera = ServiceLocator.getMainCamera();
 
   if (camera) {

@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -8,7 +9,7 @@ import type { Viewport } from '@app/engine/rendering/viewport';
 import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection, SpaceObjectType } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
-import { isGroundAt } from '../camera/camera-ground';
+import { isBehindBody, isGroundAt } from '../camera/camera-ground';
 import { CameraType } from '../camera/camera-type';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
@@ -824,8 +825,46 @@ export class InputManager {
     const { gl } = ServiceLocator.getRenderer();
     // Each pane has its own camera, so dots must be placed as the pane under the cursor shows them.
     const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, gl.drawingBufferHeight - cy, gl) : null;
+    const isHidden = candidates.length > 0 ? this.hiddenByCenterBody_(pane?.camera ?? ServiceLocator.getMainCamera()) : null;
+
+    if (isHidden) {
+      candidates = candidates.filter(({ id }) => !isHidden(id));
+    }
 
     return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id, pane));
+  }
+
+  /** Tells which dots are behind the center body. Of all bodies, only the Earth is in the picking buffer. Null when nothing is hidden. */
+  private hiddenByCenterBody_(camera: Camera): ((id: number) => boolean) | null {
+    const { centerBody } = settingsManager;
+    const isGlobe = ![CameraType.FLAT_MAP, CameraType.POLAR_VIEW, CameraType.ASTRONOMY, CameraType.PLANETARIUM].includes(camera?.cameraType);
+
+    if (!isGlobe || !centerBody || centerBody === SolarBody.Earth) {
+      return null;
+    }
+    const scene = ServiceLocator.getScene();
+    const body = scene?.getBodyById(centerBody);
+    const { positionData } = ServiceLocator.getDotsManager();
+
+    if (!body || !('RADIUS' in body) || !positionData) {
+      return null;
+    }
+    const shift = scene.worldShift;
+    const position = camera.getCamPos();
+    // From the middle of the body
+    const eye = [0, 1, 2].map((i) => position[i] - body.position[i] - shift[i]);
+    const shape = camera.ground ?? { radius: body.RADIUS as number };
+    const catalog = ServiceLocator.getCatalogManager();
+
+    return (id) => {
+      // The dots of stars are directions, not places. isGroundAtPixel_ is for those.
+      if (id * 3 + 3 > positionData.length || catalog.getObject(id)?.type === SpaceObjectType.STAR) {
+        return false;
+      }
+      const dot = [0, 1, 2].map((i) => positionData[id * 3 + i] - body.position[i]);
+
+      return isBehindBody(eye, dot, shape);
+    };
   }
 
   private isGroundAtPixel_(cx: number, cy: number): boolean {

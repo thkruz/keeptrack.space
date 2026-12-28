@@ -23,7 +23,7 @@ interface Host {
   device?: GPUDevice;
 }
 const references = new WeakMap<THREE.Texture, GlTexture>();
-const hosts = new WeakMap<WebGL2RenderingContext, Host>();
+const hosts = new WeakMap<WebGLRenderingContext, Host>();
 
 /** Static images are uploaded before publication, so decoded bitmaps can be closed immediately. */
 export class StaticImages {
@@ -31,7 +31,7 @@ export class StaticImages {
     hosts.set(gl, { renderer, device });
   }
 
-  static anisotropy(gl: WebGL2RenderingContext): number {
+  static anisotropy(gl: WebGLRenderingContext): number {
     return Math.max(1, hosts.get(gl)?.renderer.getMaxAnisotropy() ?? 1);
   }
 
@@ -51,24 +51,29 @@ export class StaticImages {
     texture.needsUpdate = true;
   }
 
-  private static async upload_(gl: WebGL2RenderingContext, bitmap: ImageBitmap, checkMemory: boolean): Promise<THREE.Texture> {
+  /** Eager upload for model pictures whose decoded sources are released immediately. */
+  static initialize(gl: WebGLRenderingContext, texture: THREE.Texture): void {
     const host = hosts.get(gl);
     if (!host || gl.isContextLost()) {
       throw new Error('Three.js renderer unavailable');
     }
-    const { renderer, device } = host;
+    if (!host.device) {
+      resetThreeState(host.renderer);
+    }
+    host.renderer.initTexture(texture);
+  }
+
+  private static async upload_(gl: WebGL2RenderingContext, bitmap: ImageBitmap, checkMemory: boolean): Promise<THREE.Texture> {
+    const device = hosts.get(gl)?.device;
     const texture = new THREE.Texture(bitmap);
     StaticImages.configure(gl, texture, bitmap);
     try {
-      if (!device) {
-        resetThreeState(renderer);
-      }
       if (checkMemory) {
         device?.pushErrorScope('out-of-memory');
       }
       let memory: Promise<GPUError | null> | undefined;
       try {
-        renderer.initTexture(texture);
+        StaticImages.initialize(gl, texture);
       } finally {
         if (checkMemory) {
           memory = device?.popErrorScope();
@@ -84,8 +89,8 @@ export class StaticImages {
     }
   }
 
-  /** Only the legacy cloud diagnostic pass binds a native picture outside Three.js. */
-  static reference(gl: WebGL2RenderingContext, texture: THREE.Texture): WebGLTexture {
+  /** Borrow the native handle for the cloud diagnostic or rover fallback painter. */
+  static reference(gl: WebGLRenderingContext, texture: THREE.Texture): WebGLTexture {
     const host = hosts.get(gl);
     if (!host) {
       throw new Error('Three.js renderer unavailable');
@@ -96,7 +101,9 @@ export class StaticImages {
       return data.textureGPU;
     }
     const existing = references.get(texture);
-    if (existing && existing.gpu === data.texture) return existing;
+    if (existing && existing.gpu === data.texture) {
+      return existing;
+    }
     const handle = new GlTexture();
     handle.gpu = data.texture;
     handle.width = data.texture.width;

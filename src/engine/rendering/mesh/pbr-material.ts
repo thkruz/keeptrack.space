@@ -50,5 +50,7 @@ export interface PbrGpu {
   textureBytes: number;
   textureFormats: string[];
   groups: PbrGroup[];
-  textures: WebGLTexture[];
+  textures: import('three/webgpu').Texture[];
+  /** Borrowed only by the legacy rover painter. The native textures retain ownership. */
+  referenceTextures: () => WebGLTexture[];
 }

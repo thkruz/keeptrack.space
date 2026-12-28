@@ -12,7 +12,6 @@ import { registerThreeEffect } from './effects';
 import type { ModelShadowInput, ModelShadows } from './fx/model-shadows/model-shadows';
 import { prepare } from './line-batches';
 import { EARTH_LIGHT_SCALE, type ModelMaterialData, ModelMaterials } from './model-materials';
-import { EngineTextures } from './model-textures';
 import type { ModelFrame, ModelPass } from './model-types';
 import type { ThreeView } from './three-host';
 
@@ -54,13 +53,12 @@ const groupsOf = ({ pbr, geometry }: MeshModel) => pbr?.groups ?? [{ start: 0, c
 
 type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial[]>;
 
-/** Draws the selected satellite model. The engine's textures are shared, not copied. */
+/** Draws the selected satellite model. The model owns its native textures. */
 export class ModelLayer {
   readonly scene = new THREE.Scene();
   /** The same parts, writing only their depth */
   private readonly depthScene_ = new THREE.Scene();
 
-  private readonly textures_: EngineTextures;
   private readonly rotation_ = mat3.create();
   private readonly toView_ = mat3.create();
   private readonly scratch_ = vec3.create();
@@ -77,7 +75,6 @@ export class ModelLayer {
   private readonly warm_ = new Set<string>();
 
   constructor(private readonly host_: ShadowedModelHost) {
-    this.textures_ = new EngineTextures(host_.isWebGpu);
     for (const scene of [this.scene, this.depthScene_]) {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
@@ -200,7 +197,7 @@ export class ModelLayer {
   }
 
   private pictures_({ detail }: ModelFrame, shadows: ModelShadows | null) {
-    return { sun: shadows?.lightPicture ?? NO_TEXTURE, ambient: shadows?.ambientPicture ?? NO_TEXTURE, detail: this.textures_.get(detail, 'layers') };
+    return { sun: shadows?.lightPicture ?? NO_TEXTURE, ambient: shadows?.ambientPicture ?? NO_TEXTURE, detail: detail };
   }
 
   private setModel_(model: MeshModel): void {
@@ -257,7 +254,7 @@ export class ModelLayer {
 
     return this.materials_!.create(
       data,
-      material.maps.map((map) => (map >= 0 ? this.textures_.get(textures[map]) : NO_TEXTURE)),
+      material.maps.map((map) => (map >= 0 ? textures[map] : NO_TEXTURE)),
       material.doubleSided
     );
   }

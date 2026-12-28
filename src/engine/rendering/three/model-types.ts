@@ -41,6 +41,6 @@ export interface ModelFrame {
   sunModel: ArrayLike<number> | null;
   flag: ModelFlag | null;
   /** Layers of `surface-textures.ts`, or a neutral stand-in while `hasDetail` is false */
-  detail: WebGLTexture;
+  detail: import('three/webgpu').Texture;
   hasDetail: boolean;
 }

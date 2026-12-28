@@ -16,12 +16,11 @@ const model = (materials: (object | null)[]): MeshModel =>
     bounds: { radius: 5, center: [0, 0, 0] },
     layout: GLB_VERTEX_LAYOUT,
     geometry: { vertices: new Float32Array(3 * GLB_VERTEX_FLOATS), indices: new Uint32Array([0, 1, 2, 0, 1, 2]) },
-    pbr: { groups: materials.map((m, i) => ({ start: i * 3, count: 3, material: m })), textures: [engineTexture()] },
+    pbr: { groups: materials.map((m, i) => ({ start: i * 3, count: 3, material: m })), textures: [new THREE.Texture()] },
   }) as unknown as MeshModel;
 const view = { view: mat4.create() } as unknown as ThreeView;
-const engineTexture = () => ({ gpu: {} });
-const detail = engineTexture();
-const atlas = engineTexture();
+const detail = new THREE.DataArrayTexture();
+const atlas = new THREE.Texture();
 const lit = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const flag = { atlas, cell: [0, 0.5, 0.25, 0.5], center: [0, 0, 1], direction: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1], halfSize: 2, alpha: 0.9 };
 /** The shadow effect of the host, which the tests move along by hand */

@@ -1,9 +1,9 @@
+import * as THREE from 'three/webgpu';
+import { StaticImages } from '../three/static-images';
+import { releaseMipPixels } from './model-mipmaps';
 import type { PbrMaterial } from './pbr-material';
 import { SurfaceClass } from './surface-class';
 import { SURFACE_LAYER_COUNT, SURFACE_TEXTURE_SIZE } from './surface-textures';
-
-/** Texture unit of the procedural detail layers. */
-export const SURFACE_DETAIL_UNIT = 6;
 
 /** Panels, blankets and tiles are sized to suit the spacecraft. In meters. */
 export const featureSize = (radiusKm: number): number => Math.min(0.7, Math.max(0.05, radiusKm * 1000 * 0.2));
@@ -25,52 +25,54 @@ export const mapFlags = ({ maps, isPatternBase }: PbrMaterial): [number, number,
   return [base && isPatternBase ? 2 : base, mr, normal, ao];
 };
 
-/** Uploads mip chains for the shared Three.js texture bridge. */
-export class SurfaceDetail {
-  private detail_: WebGLTexture | null = null;
-  private hasDetail_ = false;
-  constructor(private readonly gl_: WebGL2RenderingContext) {
-    this.uploadDetail_(Array.from({ length: SURFACE_LAYER_COUNT }, () => [new Uint8Array([128, 128, 0, 128])]));
+/** Three's array texture with explicit mipmaps accepts RGBA data on both backends.
+ * DataArrayTexture only uploads level zero, which loses the worker's roughness correction.
+ */
+function detailMap(layers: Uint8Array[][], size: number, anisotropy: number): THREE.CompressedArrayTexture {
+  const mips = layers[0].map((_, level) => {
+    const width = Math.max(1, size >> level);
+    const stride = width * width * 4;
+    const data = new Uint8Array(layers.length * stride);
+    layers.forEach((layer, i) => {
+      if (layer[level]?.length !== stride) {
+        throw new Error('Invalid surface detail mip');
+      }
+      data.set(layer[level], i * stride);
+    });
+    return { data, width, height: width };
+  });
+  const texture = new THREE.CompressedArrayTexture(mips, size, size, layers.length);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = mips.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  texture.anisotropy = anisotropy;
+  if (size > 1) {
+    texture.onUpdate = releaseMipPixels;
   }
+  texture.needsUpdate = true;
+  return texture;
+}
 
-  get detail(): WebGLTexture | null {
+export class SurfaceDetail {
+  private detail_ = detailMap(
+    Array.from({ length: SURFACE_LAYER_COUNT }, () => [new Uint8Array([128, 128, 0, 128])]),
+    1,
+    1
+  );
+  constructor(private readonly gl_: WebGL2RenderingContext) {}
+
+  get detail(): THREE.CompressedArrayTexture {
     return this.detail_;
   }
-
   get hasDetail(): boolean {
-    return this.hasDetail_;
+    return this.detail_.image.width > 1;
   }
 
-  /** Mip chains from `buildSurfaceLayer`, one per layer. */
   setSurfaceDetail(layers: Uint8Array[][]): void {
-    this.gl_.deleteTexture(this.detail_);
-    this.uploadDetail_(layers);
-    this.hasDetail_ = true;
-  }
-
-  private uploadDetail_(layers: Uint8Array[][]): void {
-    const gl = this.gl_;
-    const levels = layers[0].length;
-    const size = levels > 1 ? SURFACE_TEXTURE_SIZE : 1;
-
-    this.detail_ = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + SURFACE_DETAIL_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.detail_);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, size, size, layers.length);
-    layers.forEach((mips, layer) => {
-      mips.forEach((data, level) => {
-        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, level, 0, 0, layer, size >> level, size >> level, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      });
-    });
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
-
-    if (anisotropy) {
-      gl.texParameterf(gl.TEXTURE_2D_ARRAY, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    if (layers.length !== SURFACE_LAYER_COUNT || layers.some((layer) => layer.length !== 1 + Math.log2(SURFACE_TEXTURE_SIZE))) {
+      throw new Error('Incomplete surface detail layers');
     }
-    gl.activeTexture(gl.TEXTURE0);
+    const texture = detailMap(layers, SURFACE_TEXTURE_SIZE, Math.min(4, StaticImages.anisotropy(this.gl_)));
+    this.detail_.dispose();
+    this.detail_ = texture;
   }
 }

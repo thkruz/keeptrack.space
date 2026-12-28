@@ -1,6 +1,6 @@
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 import { abs, clamp, Discard, dot, Fn, float, fwidth, If, max, min, mix, mod, normalize, pow, select, smoothstep, step, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { cloudOpacityOf, directionOfUv, evolvedCover, grayGround, paintedCloudLight, raisedSunShade, reliefNormal } from './earth-nodes';
+import { cloudOpacityOf, directionOfUv, evolvedCover, grayGround, paintedCloudLight, raisedSun, raisedSunShade, reliefNormal } from './earth-nodes';
 import type { Float, SceneryParams, Vec2, Vec3, Vec4 } from './scenery-params';
 import { bodyNormal, fromCenter, surfaceUv } from './scenery-surface';
 
@@ -25,6 +25,7 @@ export interface EarthGround {
   toSun: Vec3;
   /** Light of the Sun on flat ground, 0 to 1 */
   diffuse: Float;
+  sunlight: Float;
 }
 
 /** Places where a plugin can change the surface. */
@@ -33,6 +34,8 @@ export interface EarthSurfaceSteps {
   diffuse?: (cosine: Float) => Float;
   /** Color and strength of the night lights for that light */
   nightLights?: (diffuse: Float) => Vec3;
+  /** Direct sunlight left under cloud cover. */
+  sunlight?: (normal: Vec3, sun: Vec3, uv: Vec2) => Float;
   /** After the ground is lit and before clouds cover it */
   ground?: (ground: EarthGround) => Vec3;
   /** After the clouds and before borders and coverage */
@@ -73,7 +76,7 @@ const gridLines = (uv: Vec2): Float => {
   return max(grid, equatorAndGreenwich);
 };
 
-/** Same look as `surfaceFrag` in draw-manager/earth.ts. */
+/** Day and night maps on the Earth ellipsoid. */
 export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): Vec4 => {
   const point = fromCenter();
   const flat = bodyNormal();
@@ -105,18 +108,22 @@ export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): V
     const day = p.picture('day').sample(uv).rgb.toVar() as unknown as Vec3;
     const color = p.picture('shine').sample(uv).rgb.mul(diffuse).mul(SHINE).toVar() as unknown as Vec3;
 
+    const sunlight = steps.sunlight
+      ? steps.sunlight(n, select(isNightAsDay.greaterThan(0.5), raisedSun(n, sun, float(NIGHT_AS_DAY_SUN_COSINE) as unknown as Float), sun) as unknown as Vec3, uv)
+      : float(1);
+    const illumination = sunlight.add(AMBIENT_LIGHT);
     If(isNightAsDay.lessThan(0.5), () => {
       const lights = steps.nightLights ? steps.nightLights(diffuse) : vec3(pow(diffuse.oneMinus(), 2));
       const night = p.picture('night').sample(uv).rgb.mul(lights).mul(p.float('nightStrength'));
 
-      color.addAssign(day.mul(ground.mul(1 + AMBIENT_LIGHT)).add(night));
+      color.addAssign(day.mul(ground.mul(illumination)).add(night));
     }).Else(() => {
       const shade = select(isLit.greaterThan(0.5), raisedSunShade(bent, n, sun), float(1));
 
-      color.addAssign(day.mul(max(ground, shade.mul(NIGHT_AS_DAY_SUN_COSINE)).mul(1 + AMBIENT_LIGHT)));
+      color.addAssign(day.mul(max(ground, shade.mul(NIGHT_AS_DAY_SUN_COSINE)).mul(illumination)));
     });
     if (steps.ground) {
-      color.assign(steps.ground({ color, day, uv, point, normal: n, toCamera, toSun: sun, diffuse: diffuse as unknown as Float }));
+      color.assign(steps.ground({ color, day, uv, point, normal: n, sunlight: sunlight as unknown as Float, toCamera, toSun: sun, diffuse: diffuse as unknown as Float }));
     }
 
     // Clouds hide the ground under them. They fade out when the camera is low.

@@ -15,7 +15,6 @@ import type { Earth, EarthAtmosphereRenderHook, EarthAtmosphereScenery, EarthAur
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
-import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
@@ -89,11 +88,9 @@ export interface EarthAtmosphereProgram {
   readonly scenery?: EarthAtmosphereScenery;
 }
 
-/** The earth surface pieces the high-quality graphics controller swaps: stock shaders (read) and the surface mesh. */
+/** The surface is ready once the ellipsoid has been built. */
 export interface EarthSurfaceHandle {
-  readonly shaders: { readonly surfaceVert: string; readonly surfaceFrag: string };
-  surfaceMesh: Mesh;
-  /** What three.js draws in place of the mesh's shader. Set a new object for every change of the shader. */
+  readonly isReady: boolean;
   surfaceScenery: EarthSurfaceScenery;
 }
 
@@ -416,14 +413,8 @@ export function getEarthSurface(): EarthSurfaceHandle | null {
   if (surfaceEarth_ !== earth || !surfaceHandle_) {
     surfaceEarth_ = earth;
     surfaceHandle_ = {
-      get shaders() {
-        return earth.shaders;
-      },
-      get surfaceMesh() {
-        return earth.surfaceMesh;
-      },
-      set surfaceMesh(mesh: Mesh) {
-        earth.surfaceMesh = mesh;
+      get isReady() {
+        return Boolean(earth.surfaceMesh);
       },
       get surfaceScenery() {
         return earth.surfaceScenery;

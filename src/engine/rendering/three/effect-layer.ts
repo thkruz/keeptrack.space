@@ -41,13 +41,8 @@ export class EffectLayer {
     };
   }
 
-  /**
-   * Draws the pictures of an effect now. Set the framebuffer, viewport and blending again afterward.
-   * @param owner keeps the effect from frame to frame. A scenery part with the same owner reads it with `p.effect()`.
-   * @param stage name of this work in the frame profiler
-   * @returns false when the caller must use its own shaders: the effect is not ready, or it failed
-   */
-  run(kind: string, owner: object, input: unknown, stage: string): boolean {
+  /** Starts loading or compiling without submitting a draw. */
+  prepare(kind: string, owner: object, input: unknown): boolean {
     const entry = this.entries_.get(owner) ?? this.create_(kind, owner);
 
     if (entry?.state !== 'ready') {
@@ -58,6 +53,15 @@ export class EffectLayer {
 
       return false;
     }
+    return true;
+  }
+
+  /** Draws the effect when ready. Restore framebuffer, viewport and blending afterward. */
+  run(kind: string, owner: object, input: unknown, stage: string): boolean {
+    if (!this.prepare(kind, owner, input)) {
+      return false;
+    }
+    const entry = this.entries_.get(owner)!;
     try {
       return this.host_.use(stage, () => {
         entry.effect.update(input);

@@ -1059,11 +1059,9 @@
         "file": "src/plugins-pro/earth-atmosphere/hq-graphics.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "getSceneryLayer",
-          "Mesh",
-          "ShaderMaterial"
+          "getSceneryLayer"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "Checks whether the Three.js cloud layer already shades the Earth surface."
       },
       {
         "file": "src/plugins-pro/earth-atmosphere/scattering-hook.ts",

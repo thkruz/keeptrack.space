@@ -54,7 +54,7 @@ import { DepthManager } from '../depth-manager';
 import { OrbitPathLine } from '../line-manager/orbit-path';
 import { PlanetColors } from './celestial-bodies/celestial-body';
 import { ORBIT_ANCHOR_COUNT, RELATIVE_ORBIT_ANCHOR_COUNT, sampleOrbitPath } from './celestial-bodies/orbit-path-samples';
-import { cloudEvolutionPhase, cloudEvolutionValues } from './cloud-evolution';
+import { cloudEvolutionValues } from './cloud-evolution';
 import { CloudFadeState, isSatelliteLockedCamera, sanitiseCloudMaxOpacity } from './cloud-visibility';
 import {
   AtmosphereSettings,
@@ -67,10 +67,8 @@ import {
 } from './earth-quality-enums';
 import { buildSurfaceLighting, cameraPositionFromView, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
 import { NIGHT_AS_DAY_SUN_COSINE } from './night-as-day';
-import { PAINTED_CLOUDS_GLSL } from './painted-clouds-glsl';
 import { PoliticalMap } from './political-map';
 import { politicalMapFade } from './political-map-fade';
-import { RELIEF_NORMAL_GLSL } from './relief-shading';
 import { occluderMatrix } from './sun-three';
 /**
  * WGS84 ellipsoid for the Earth surface mesh, or a shell at a constant geodetic height above it.
@@ -86,8 +84,7 @@ const NO_OFFSET = [0, 0, 0];
 
 /** How three.js draws the surface */
 export interface EarthSurfaceScenery {
-  /** Name of a registered look. Null leaves the surface to the shader of the engine. */
-  kind: string | null;
+  kind: string;
   choices?: Readonly<Record<string, string | number | boolean>>;
   /** More numbers for the shader. The names must stay the same. */
   values?: () => Record<string, number | number[]>;
@@ -342,7 +339,7 @@ export class Earth {
   isHdrSceneTarget = false;
   /** Normalized vector pointing to the sun. */
   lightDirection = <vec3>[0, 0, 0];
-  surfaceMesh: Mesh;
+  surfaceMesh: { name: string; geometry: SphereGeometry };
   atmosphereMesh: Mesh | null = null;
   /**
    * Procedural aurora shell. Auroral emission occurs at roughly 100-300 km with
@@ -671,49 +668,7 @@ export class Earth {
 
   /** Build the surface mesh, its VAOs and the lines-cleared hook. Runs once per session. */
   private buildSurfaceMesh_(): void {
-    const earthSurfaceGeometry = this.buildEllipsoidGeometry_(0);
-    const earthSurfaceMaterial = new ShaderMaterial(this.gl_, {
-      uniforms: {
-        uIsAmbientLighting: <WebGLUniformLocation>(<unknown>null),
-        uZoomLevel: <WebGLUniformLocation>(<unknown>null),
-        uisGrayScale: <WebGLUniformLocation>(<unknown>null),
-        uCloudPosition: <WebGLUniformLocation>(<unknown>null),
-        uCloudPhase: <WebGLUniformLocation>(<unknown>null),
-        uCloudEvolution: <WebGLUniformLocation>(<unknown>null),
-        uShowGraticule: <WebGLUniformLocation>(<unknown>null),
-        uLightDirection: <WebGLUniformLocation>(<unknown>null),
-        uDayMap: <WebGLUniformLocation>(<unknown>null),
-        uNightMap: <WebGLUniformLocation>(<unknown>null),
-        uBumpMap: <WebGLUniformLocation>(<unknown>null),
-        uSpecMap: <WebGLUniformLocation>(<unknown>null),
-        uPoliticalMap: <WebGLUniformLocation>(<unknown>null),
-        uPoliticalFade: <WebGLUniformLocation>(<unknown>null),
-        uCloudsMap: <WebGLUniformLocation>(<unknown>null),
-        uCoverageMap: <WebGLUniformLocation>(<unknown>null),
-        uCoverageEnabled: <WebGLUniformLocation>(<unknown>null),
-        uCoverageOpacity: <WebGLUniformLocation>(<unknown>null),
-        uCloudOpacity: <WebGLUniformLocation>(<unknown>null),
-        uisDrawNightAsDay: <WebGLUniformLocation>(<unknown>null),
-        uNightBrightness: <WebGLUniformLocation>(<unknown>null),
-        uReliefExaggeration: <WebGLUniformLocation>(<unknown>null),
-      },
-      vertexShader: this.shaders.surfaceVert,
-      fragmentShader: this.shaders.surfaceFrag,
-      glslVersion: GLSL3,
-    });
-
-    this.surfaceMesh = new Mesh(this.gl_, earthSurfaceGeometry, earthSurfaceMaterial, {
-      name: 'earth',
-      precision: 'highp',
-      disabledUniforms: {
-        modelMatrix: true,
-        viewMatrix: true,
-        worldOffset: true,
-      },
-    });
-
-    this.initVaoSurface_();
-
+    this.surfaceMesh = { name: 'earth', geometry: this.buildEllipsoidGeometry_(0) };
     EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
       this.hideFullOrbitPath();
     });
@@ -730,6 +685,7 @@ export class Earth {
    */
   private buildEllipsoidGeometry_(heightKm: number): SphereGeometry {
     return new SphereGeometry(this.gl_, {
+      cpuOnly: heightKm === 0,
       radius: WGS84_A_KM + heightKm,
       ellipsoid: getEarthEllipsoid(heightKm),
       widthSegments: settingsManager.earthNumLatSegs,
@@ -1022,14 +978,13 @@ export class Earth {
   private drawEarthSurface_(tgtBuffer: WebGLFramebuffer | null) {
     const gl = this.gl_;
 
-    if (!this.drawSurfaceWithThree_()) {
-      this.drawSurfaceMesh_(gl, tgtBuffer);
-    }
+    this.drawSurfaceWithThree_();
     this.drawSurfaceOverlays_(gl, tgtBuffer);
     this.drawCloudLayer_(gl, tgtBuffer);
   }
 
-  private surfaceScenery_: EarthSurfaceScenery = { kind: 'earth' };
+  private readonly stockSurface_: EarthSurfaceScenery = { kind: 'earth' };
+  private surfaceScenery_ = this.stockSurface_;
 
   /** What the surface looks like with three.js. A plugin that changes the surface shader sets its own. */
   get surfaceScenery(): EarthSurfaceScenery {
@@ -1038,12 +993,13 @@ export class Earth {
 
   set surfaceScenery(scenery: EarthSurfaceScenery) {
     if (scenery !== this.surfaceScenery_) {
-      getSceneryLayer()?.remove(this.surfaceScenery_);
-      this.surfaceScenery_ = scenery;
+      if (this.surfaceScenery_ !== this.stockSurface_) {
+        getSceneryLayer()?.remove(this.surfaceScenery_);
+      }
+      this.surfaceScenery_ = scenery.kind === 'earth' && !scenery.choices && !scenery.values ? this.stockSurface_ : scenery;
     }
   }
 
-  /** False when three.js is off or not ready, or a plugin needs the shader of the engine */
   private drawSurfaceWithThree_(): boolean {
     const scenery = getSceneryLayer();
     const { kind, choices, values } = this.surfaceScenery;
@@ -1052,14 +1008,9 @@ export class Earth {
     if (!scenery || !shape) {
       return false;
     }
-    if (kind === null) {
-      scenery.flush();
-
-      return false;
-    }
     const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
 
-    return scenery.add({
+    const part = {
       owner: this.surfaceScenery,
       kind,
       options: { choices },
@@ -1067,10 +1018,15 @@ export class Earth {
       ...place,
       values: { ...place.values, ...this.surfaceValues_(), ...values?.() },
       pictures: Object.fromEntries(Object.entries(this.surfacePictures_()).map(([name, source]) => [name, { source }])),
-    });
+    };
+    if (scenery.add(part)) {
+      return true;
+    }
+    // Keep the base globe and its depth while a plugin look loads or if its shader fails.
+    return kind !== 'earth' && scenery.add({ ...part, owner: this.stockSurface_, kind: 'earth', options: {}, values: { ...place.values, ...this.surfaceValues_() } });
   }
 
-  /** The numbers of {@link setSurfaceUniforms_} for the three.js shader (three/earth-surface.ts) */
+  /** Per-frame inputs for the Earth surface look. */
   private surfaceValues_(): Record<string, SceneryValue> {
     const sm = settingsManager;
     const zoom = sm.centerBody === SolarBody.Earth ? (ServiceLocator.getMainCamera().zoomLevel() / 2) ** 0.5 : 1;
@@ -1092,24 +1048,6 @@ export class Earth {
       borderOpacity: sm.isDrawPoliticalMap ? this.politicalFade_ : 0,
       coverageOpacity: this.isDrawCoverageOverlay ? this.coverageOverlayOpacity : 0,
     };
-  }
-
-  private drawSurfaceMesh_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): void {
-    this.surfaceMesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    this.setSurfaceUniforms_(gl);
-    this.setTextures_(gl);
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(true);
-
-    gl.bindVertexArray(this.surfaceMesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.surfaceMesh.geometry.indexLength, this.surfaceMesh.geometry.indexType, 0);
-    gl.bindVertexArray(null);
-
-    gl.disable(gl.BLEND);
   }
 
   /** The cloud texture the layer hook should use, or null when it does not draw this frame (no hook, clouds or ambient lighting off, clouds unloaded, hook idle). */
@@ -1315,40 +1253,6 @@ export class Earth {
     gl.depthMask(true); // Re-enable depth writing
   }
 
-  /**
-   * This is run once per frame to set the uniforms for the earth.
-   */
-  private setSurfaceUniforms_(gl: WebGL2RenderingContext) {
-    gl.uniformMatrix4fv(this.surfaceMesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-    gl.uniformMatrix4fv(this.surfaceMesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    gl.uniformMatrix3fv(this.surfaceMesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    gl.uniform3fv(this.surfaceMesh.material.uniforms.cameraPosition, ServiceLocator.getMainCamera().getForwardVector());
-    gl.uniform1f(this.surfaceMesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uIsAmbientLighting, settingsManager.isEarthAmbientLighting ? 1.0 : 0.0);
-    const isEarthCenterBody = settingsManager.centerBody === SolarBody.Earth;
-
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uZoomLevel, isEarthCenterBody ? (ServiceLocator.getMainCamera().zoomLevel() / 2) ** (1 / 2) : 1.0);
-
-    // 0 while a plugin cloud layer owns the clouds; otherwise the shared fade times the maximum opacity (cloud-visibility.ts).
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uCloudOpacity, this.isCloudLayerReplacingPaintedClouds() ? 0.0 : this.cloudOpacity_);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uisGrayScale, settingsManager.isEarthGrayScale ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uCloudPosition, this.cloudPosition_);
-    gl.uniform4fv(this.surfaceMesh.material.uniforms.uCloudPhase, cloudEvolutionPhase(this.cloudTimeDays_));
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uCloudEvolution, settingsManager.cloudEvolutionStrength ?? 0);
-    gl.uniform3fv(this.surfaceMesh.material.uniforms.uLightDirection, this.lightDirection);
-    this.setSurfaceOptionUniforms_(gl);
-  }
-
-  private setSurfaceOptionUniforms_(gl: WebGL2RenderingContext): void {
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uisDrawNightAsDay, settingsManager.isDrawNightAsDay ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uNightBrightness, (settingsManager.earthNightBrightness ?? 1.0) * (settingsManager.themeNightLightsGain ?? 1.0));
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uReliefExaggeration, settingsManager.terrainReliefExaggeration ?? 2.5);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uShowGraticule, settingsManager.isDrawGraticule ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uCoverageEnabled, this.isDrawCoverageOverlay ? 1.0 : 0.0);
-    gl.uniform1f(this.surfaceMesh.material.uniforms.uCoverageOpacity, this.coverageOverlayOpacity);
-  }
-
   /** Let the atmosphere hook (if any) set blend state and bind its uniforms and textures for this frame. */
   private bindAtmosphereHook_(gl: WebGL2RenderingContext): void {
     const hook = this.atmosphereHook;
@@ -1518,31 +1422,6 @@ export class Earth {
   }
 
   /**
-   * This is run once per session to initialize the earth vao.
-   */
-  private initVaoSurface_() {
-    const gl = this.gl_;
-
-    this.surfaceMesh.geometry.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.surfaceMesh.geometry.vao);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.surfaceMesh.geometry.getCombinedBuffer());
-    gl.enableVertexAttribArray(this.surfaceMesh.geometry.attributes.position.location);
-    this.surfaceMesh.geometry.attributes.position.bindToArrayBuffer(gl);
-
-    gl.enableVertexAttribArray(this.surfaceMesh.geometry.attributes.normal.location);
-    this.surfaceMesh.geometry.attributes.normal.bindToArrayBuffer(gl);
-
-    gl.enableVertexAttribArray(this.surfaceMesh.geometry.attributes.uv.location);
-    this.surfaceMesh.geometry.attributes.uv.bindToArrayBuffer(gl);
-
-    // Select the vertex indicies buffer
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.surfaceMesh.geometry.getIndex());
-
-    gl.bindVertexArray(null);
-  }
-
-  /**
    * Do not run this unless atmosphereMesh is defined
    */
   private initVaoAtmosphere_() {
@@ -1599,30 +1478,6 @@ export class Earth {
     gl.bindVertexArray(null);
   }
 
-  /**
-   * This is run once per frame to set the textures for the earth.
-   */
-  private setTextures_(gl: WebGL2RenderingContext) {
-    const { uniforms } = this.surfaceMesh.material;
-    const pictures = this.surfacePictures_();
-    const samplers = [
-      [gl.TEXTURE0, uniforms.uDayMap, pictures.day],
-      [gl.TEXTURE1, uniforms.uNightMap, pictures.night],
-      [gl.TEXTURE2, uniforms.uBumpMap, pictures.relief],
-      [gl.TEXTURE3, uniforms.uSpecMap, pictures.shine],
-      [gl.TEXTURE4, uniforms.uPoliticalMap, pictures.borders],
-      [gl.TEXTURE5, uniforms.uCloudsMap, pictures.clouds],
-      [gl.TEXTURE6, uniforms.uCoverageMap, pictures.coverage],
-    ] as const;
-
-    samplers.forEach(([slot, location, picture], unit) => {
-      gl.uniform1i(location, unit);
-      gl.activeTexture(slot);
-      gl.bindTexture(gl.TEXTURE_2D, picture);
-    });
-    gl.uniform1f(uniforms.uPoliticalFade, this.politicalFade_);
-  }
-
   /** The picture each part of the surface shader reads this frame, in the order of its texture units */
   private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', WebGLTexture | null> {
     const sm = settingsManager;
@@ -1652,228 +1507,6 @@ export class Earth {
    * NOTE: Keep these at the bottom of the file to ensure proper syntax highlighting.
    */
   shaders = {
-    surfaceFrag: glsl`
-    uniform float uIsAmbientLighting;
-    uniform float uCloudPosition;
-    uniform vec4 uCloudPhase;
-    uniform float uCloudEvolution;
-    uniform vec3 uLightDirection;
-    uniform float uShowGraticule;
-    uniform float uZoomLevel;
-    uniform float uCloudOpacity;
-    uniform float uisGrayScale;
-    uniform float uisDrawNightAsDay;
-    uniform float uNightBrightness;
-    uniform float uReliefExaggeration;
-
-    in vec2 vUv;
-    in vec3 vNormal;
-    in vec3 vWorldPos;
-    in vec3 vVertToCamera;
-
-    out vec4 fragColor;
-
-    uniform sampler2D uDayMap;
-    uniform sampler2D uNightMap;
-    uniform sampler2D uBumpMap;
-    uniform sampler2D uSpecMap;
-    uniform sampler2D uPoliticalMap;
-    uniform float uPoliticalFade;
-    uniform sampler2D uCloudsMap;
-    uniform sampler2D uCoverageMap;
-    uniform float uCoverageEnabled;
-    uniform float uCoverageOpacity;
-
-    const vec3 directionalLightColor = vec3(1.0, 1.0, 1.0);
-    const vec3 ambientLightColor = vec3(0.1, 0.1, 0.1);
-
-    // Maps a normalized 0..1 coverage/dwell value to a blue -> cyan -> yellow -> red ramp.
-    vec3 coverageRamp(float t) {
-      t = clamp(t, 0.0, 1.0);
-      vec3 blue = vec3(0.0, 0.2, 1.0);
-      vec3 cyan = vec3(0.0, 0.9, 0.9);
-      vec3 yellow = vec3(1.0, 0.9, 0.0);
-      vec3 red = vec3(1.0, 0.15, 0.0);
-      if (t < 0.33) {
-        return mix(blue, cyan, t / 0.33);
-      } else if (t < 0.66) {
-        return mix(cyan, yellow, (t - 0.33) / 0.33);
-      }
-      return mix(yellow, red, (t - 0.66) / 0.34);
-    }
-
-    // Terrain relief from the bump map (0 = sea level, 1 = ~8.8 km), scaled by
-    // uReliefExaggeration (settingsManager.terrainReliefExaggeration; 0 = off).
-    const float RELIEF_HEIGHT_KM = 8.8;
-
-    ${RELIEF_NORMAL_GLSL}
-
-    ${PAINTED_CLOUDS_GLSL}
-
-    void main(void) {
-      float fragToLightAngle = dot( vNormal, uLightDirection ) * 0.5 + 0.5; //Remake -1 > 1 to 0 > 1
-      vec3 fragToCamera = normalize(vVertToCamera);
-      float NdotV = dot(fragToCamera, vNormal);
-
-      // Discard clearly backfacing fragments
-      float edgeWidth = fwidth(NdotV);
-      if (NdotV < -edgeWidth) {
-        discard;
-      }
-
-      // Smooth horizon fade — alpha blends the limb with the sky/atmosphere
-      // The wide range (0.06) creates a soft multi-pixel transition at the limb
-      float horizonAlpha = smoothstep(0.0, max(edgeWidth * 4.0, 0.06), NdotV);
-
-      // .................................................
-      // Diffuse lighting
-      float diffuse = 0.0;
-      if (uIsAmbientLighting > 0.5) {
-        diffuse = max(dot(vNormal, uLightDirection), 0.0);
-      }
-
-      //.................................................
-      // Relief shading: the sunlit surface uses the terrain normal, while the
-      // terminator, night lights and clouds keep the smooth geodetic normal so
-      // city lights and cloud shading do not flicker with the terrain.
-      float reliefDiffuse = diffuse;
-      vec3 reliefN = normalize(vNormal);
-      if (uIsAmbientLighting > 0.5) {
-        reliefN = reliefNormal(normalize(vNormal), vWorldPos, vUv, uBumpMap, RELIEF_HEIGHT_KM * uReliefExaggeration);
-        // Keep relief inside the lit hemisphere so it cannot light the night side.
-        reliefDiffuse = max(dot(reliefN, uLightDirection), 0.0) * smoothstep(0.0, 0.05, diffuse);
-      }
-
-      //................................................
-      // Specular lighting
-      vec3 specLightColor = texture(uSpecMap, vUv).rgb * diffuse * 0.03;
-
-      //................................................
-      // Final color
-      vec3 surfaceColor;
-
-      if (uisDrawNightAsDay < 0.5) {
-        vec3 dayColor = (ambientLightColor + directionalLightColor) * reliefDiffuse;
-        vec3 dayTexColor = texture(uDayMap, vUv).rgb * dayColor;
-        // uNightBrightness gains up the night (city-lights) texture on the unlit side
-        // so the dark limb is readable on dim mobile screens (1.0 = stock brightness).
-        vec3 nightColor = smoothstep(0.0, 2.0, (1.0 - uZoomLevel)) * texture(uNightMap, vUv).rgb * pow(1.0 - diffuse, 2.0) * uNightBrightness;
-        surfaceColor = dayTexColor + nightColor + specLightColor;
-      } else {
-        // Night-as-day: the real lighting is kept and a virtual Sun 45 degrees above every point's
-        // horizon lights what is dark (see night-as-day.ts). The ground takes the stronger of the two,
-        // so the lit side is unchanged and the terminator has no seam. Relief uses the virtual sun
-        // with the real sun's azimuth so the shading direction stays consistent across the terminator.
-        float reliefShade = 1.0;
-        vec3 smoothN = normalize(vNormal);
-        vec3 sunTangent = uLightDirection - smoothN * dot(smoothN, uLightDirection);
-        if (uIsAmbientLighting > 0.5 && dot(sunTangent, sunTangent) > 1.0e-6) {
-          vec3 virtualSun = normalize(smoothN + normalize(sunTangent));
-          reliefShade = clamp(dot(reliefN, virtualSun) / dot(smoothN, virtualSun), 0.0, 1.6);
-        }
-        float virtualLight = NIGHT_AS_DAY_SUN_COS * reliefShade;
-        vec3 dayColor = (ambientLightColor + directionalLightColor) * max(reliefDiffuse, virtualLight);
-        surfaceColor = texture(uDayMap, vUv).rgb * dayColor + specLightColor;
-      }
-
-      // ................................................
-      // Clouds — alpha-blend over surface (clouds occlude what's beneath)
-      // Cloud texture luminance is used as opacity: white = dense cloud, black = clear sky
-      vec2 cloudUv = vUv;
-      cloudUv.x -= uCloudPosition;
-      float cloudDensity = texture(uCloudsMap, cloudUv).r;
-      cloudDensity = cloudEvolutionCoverage(uCloudsMap, cloudDirFromUv(cloudUv), cloudDensity, uCloudPhase, uCloudEvolution);
-
-      // Clouds fade out when camera is near the surface (raw zoom 0 = close, 1 = far)
-      float cloudOpacity = paintedCloudOpacity(cloudDensity) * uCloudOpacity;
-
-      // Clouds are white when sunlit, dark on the night side
-      vec3 litCloudColor = vec3(paintedCloudLight(diffuse, uisDrawNightAsDay));
-
-      // Alpha blend: clouds replace surface proportionally to opacity
-      // This naturally masks specular under clouds without double-counting
-      fragColor = vec4(mix(surfaceColor, litCloudColor, cloudOpacity), horizonAlpha);
-
-      // Political map — drawn after clouds so boundaries are always visible.
-      // Don't multiply by diffuse so boundaries remain visible on the night
-      // side and when ambient lighting is off.
-      vec4 politicalColor = texture(uPoliticalMap, vUv);
-      // Faded out with camera altitude where the texture is too coarse (political-map-fade.ts).
-      fragColor.rgb += politicalColor.rgb * politicalColor.a * uPoliticalFade;
-
-      // ...............................................
-      // Coverage overlay (generic engine hook fed by a plugin). The red channel
-      // holds a normalized 0..1 dwell value; map it to a ramp and blend on top.
-      // Inert (zero cost visually) when uCoverageEnabled is off or dwell is 0.
-      if (uCoverageEnabled > 0.5) {
-        vec2 covSample = texture(uCoverageMap, vUv).rg;
-        float dwell = covSample.r;
-        if (dwell > 0.0039) { // ~1/255: ignore empty cells
-          vec3 covColor = coverageRamp(dwell);
-          float covAlpha = uCoverageOpacity * (0.45 + 0.55 * clamp(dwell, 0.0, 1.0));
-          fragColor.rgb = mix(fragColor.rgb, covColor, covAlpha);
-        } else if (covSample.g > 0.0039) {
-          // Optional second category (green channel): cells the feeding plugin excluded
-          // by a condition (e.g. Sun elevation). Magenta is distinct from the blue-cyan-
-          // yellow-red ramp and readable on day and night sides. R8 textures read g = 0.
-          fragColor.rgb = mix(fragColor.rgb, vec3(0.85, 0.35, 0.85), uCoverageOpacity * 0.75);
-        }
-      }
-
-      // ...............................................
-
-      // Gray scale the color
-      if (uisGrayScale > 0.5) {
-        float gray = dot(fragColor.rgb, vec3(0.299, 0.587, 0.114));
-        fragColor.rgb = vec3(gray);
-        fragColor.rgb *= 0.4;
-      }
-
-      // ...............................................
-      // Graticule (lat/lon grid lines)
-      if (uShowGraticule > 0.5) {
-        // v is linear in geodetic latitude on the WGS84 mesh, so this is geodetic latitude
-        float gLatDeg = (0.5 - vUv.y) * 180.0;
-        float gLonDeg = (vUv.x - 0.5) * 360.0;
-        float wLat = fwidth(vUv.y) * 180.0;
-        float wLon = min(fwidth(vUv.x) * 360.0, 20.0);
-
-        float gSpacing = 15.0;
-        float dLat = abs(mod(gLatDeg + gSpacing * 0.5, gSpacing) - gSpacing * 0.5);
-        float dLon = abs(mod(gLonDeg + gSpacing * 0.5, gSpacing) - gSpacing * 0.5);
-
-        float lineLat = 1.0 - smoothstep(0.0, wLat * 1.5, dLat);
-        float lineLon = 1.0 - smoothstep(0.0, wLon * 1.5, dLon);
-        float gLine = max(lineLat, lineLon);
-
-        // Emphasize equator and prime meridian
-        gLine = max(gLine, 1.0 - smoothstep(0.0, wLat * 2.5, abs(gLatDeg)));
-        gLine = max(gLine, 1.0 - smoothstep(0.0, wLon * 2.5, abs(gLonDeg)));
-
-        fragColor.rgb = mix(fragColor.rgb, vec3(1.0), gLine * 0.15);
-      }
-
-      ${DepthManager.getLogDepthFragCode()}
-    }
-    `,
-    surfaceVert: glsl`
-    out vec2 vUv;
-    out vec3 vNormal;
-    out vec3 vWorldPos;
-    out vec3 vVertToCamera;
-
-    void main(void) {
-        vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
-        vWorldPos = worldPosition.xyz;
-        vNormal = normalMatrix * normal;
-        vUv = uv;
-        vVertToCamera = normalize(vec3(cameraPosition) - worldPosition.xyz);
-
-        gl_Position = projectionMatrix * worldPosition;
-
-        ${DepthManager.getLogDepthVertCode()}
-    }
-    `,
     atmosphereVert: '', // Placeholder Only
     atmosphereFrag: '', // Placeholder Only
     auroraVert: glsl`

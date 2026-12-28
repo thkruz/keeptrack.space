@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCENERY_BLOOM_LEVELS, SceneryTarget, type SceneryTargetHook } from '../scenery-target';
 import { SCENERY_FINISH } from '../three/scenery-finish-types';
 
@@ -172,15 +172,15 @@ const makeGl = (opts: FakeOpts = {}) => {
   return { gl: gl as unknown as WebGL2RenderingContext, raw: gl as Record<string, ReturnType<typeof vi.fn>>, o };
 };
 
-const SRC_A = 'vec3 sceneryResolve(vec3 a, vec3 b, vec2 c) { return a; }';
-const SRC_B = 'vec3 sceneryResolve(vec3 a, vec3 b, vec2 c) { return b; }';
+beforeEach(() => {
+  three.effects = { get: () => ({}), run: vi.fn(() => true), remove: vi.fn(), hasFailed: () => false };
+  three.scenery = { begin: vi.fn(), prepare: () => true, hasFailed: () => false, add: vi.fn(() => true), finish: vi.fn(), remove: vi.fn() };
+});
 
 const makeHook = (over: Partial<SceneryTargetHook> = {}): SceneryTargetHook => ({
   isEnabled: () => true,
-  resolveSource: SRC_A,
-  uniformNames: ['uExtra'],
+  threeLook: { kind: 'hdr', values: () => ({}) },
   getSettings: () => ({ bloomIntensity: 1, bloomRadius: 1, bloomThreshold: 1, gamma: 2.2, sunBoost: 1 }),
-  bind: vi.fn(),
   ...over,
 });
 
@@ -218,41 +218,25 @@ describe('SceneryTarget optional passes', () => {
     expect(t.jitter).toBeNull();
     expect(t.plan).toMatchObject({ width: 200, height: 100 });
   });
-
-  it('still draws when a pass cannot be compiled', () => {
-    const { gl, raw, o } = makeGl();
-    const t = new SceneryTarget(gl);
-    const plain = makeHook();
-
-    t.begin(plain, CLEAR);
-    t.resolve(plain);
-    o.compileOk = false;
-
-    expect(t.begin(withPasses(), CLEAR)).toBe(true);
-    expect(t.jitter).toBeNull();
-    raw.drawArrays.mockClear();
-    t.resolve(plain);
-    expect(raw.drawArrays).toHaveBeenCalled();
-  });
 });
 
 describe('SceneryTarget with three.js', () => {
   const setup = ({ isEffectReady = true, isLookReady = true, hasLook = true } = {}) => {
-    const effects = { run: vi.fn((..._: unknown[]) => isEffectReady), remove: vi.fn() };
-    const scenery = { begin: vi.fn(), add: vi.fn((..._: unknown[]) => isLookReady), finish: vi.fn(), remove: vi.fn() };
+    const effects = { get: () => (isEffectReady ? {} : null), prepare: vi.fn(), hasFailed: () => false, run: vi.fn((..._: unknown[]) => true), remove: vi.fn() };
+    const scenery = { begin: vi.fn(), prepare: () => isLookReady, hasFailed: () => false, add: vi.fn((..._: unknown[]) => true), finish: vi.fn(), remove: vi.fn() };
     const { gl, raw } = makeGl({ width: 200, height: 100 });
     const target = new SceneryTarget(gl);
     const hook = makeHook({
       getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, exposureBias: 1 }),
-      ...(hasLook ? { threeLook: { kind: 'look', values: () => ({ film: 1 }) } } : {}),
+      threeLook: hasLook ? { kind: 'look', values: () => ({ film: 1 }) } : undefined,
     });
 
     Object.assign(three, { effects, scenery });
-    target.begin(hook, CLEAR);
-    raw.drawArrays.mockClear();
-    target.resolve(hook);
-
-    return { effects, scenery, target, oldDraws: raw.drawArrays.mock.calls.length };
+    const active = target.begin(hook, CLEAR);
+    if (active) {
+      target.resolve(hook);
+    }
+    return { effects, scenery, target, active, oldDraws: raw.drawArrays.mock.calls.length };
   };
 
   afterEach(() => Object.assign(three, { effects: null, scenery: null }));
@@ -276,8 +260,11 @@ describe('SceneryTarget with three.js', () => {
     expect(oldDraws).toBe(0);
   });
 
-  it.each([{ isEffectReady: false }, { isLookReady: false }, { hasLook: false }])('draws the old way when three.js cannot: %o', (state) => {
-    expect(setup(state).oldDraws).toBeGreaterThan(0);
+  it.each([{ isEffectReady: false }, { isLookReady: false }, { hasLook: false }])('stays on canvas during warmup %o', (state) => {
+    const result = setup(state);
+    expect(result.active).toBe(false);
+    expect(result.oldDraws).toBe(0);
+    expect(result.effects.run).not.toHaveBeenCalled();
   });
 });
 
@@ -291,7 +278,7 @@ describe('SceneryTarget', () => {
     expect(t.isUsable).toBe(true);
   });
 
-  it('begin allocates, compiles, clears and exposes framebuffer and plan', () => {
+  it('begin allocates, clears and exposes framebuffer and plan', () => {
     const { gl, raw } = makeGl();
     const t = new SceneryTarget(gl);
 
@@ -302,8 +289,8 @@ describe('SceneryTarget', () => {
     expect(t.plan?.bloom).toHaveLength(SCENERY_BLOOM_LEVELS);
     expect(raw.clearColor).toHaveBeenCalledWith(0.1, 0.2, 0.3, 1);
     expect(raw.clear).toHaveBeenCalledWith(CONSTS.COLOR_BUFFER_BIT | CONSTS.DEPTH_BUFFER_BIT);
-    expect(raw.createTexture).toHaveBeenCalledTimes(7);
-    expect(raw.createFramebuffer).toHaveBeenCalledTimes(6);
+    expect(raw.createTexture).toHaveBeenCalledTimes(2);
+    expect(raw.createFramebuffer).toHaveBeenCalledTimes(1);
   });
 
   it('begin does not reallocate for the same size and reuses programs', () => {
@@ -314,8 +301,8 @@ describe('SceneryTarget', () => {
     t.begin(hook, CLEAR);
     t.begin(hook, CLEAR);
 
-    expect(raw.createTexture).toHaveBeenCalledTimes(7);
-    expect(raw.createProgram).toHaveBeenCalledTimes(3);
+    expect(raw.createTexture).toHaveBeenCalledTimes(2);
+    expect(raw.createProgram).not.toHaveBeenCalled();
   });
 
   it('begin returns false when the context is lost or the size is empty', () => {
@@ -379,24 +366,14 @@ describe('SceneryTarget', () => {
     expect(raw.bindFramebuffer).toHaveBeenCalledWith(CONSTS.FRAMEBUFFER, null);
   });
 
-  it('fails as error and releases when the resolve shader does not compile', () => {
-    const t = new SceneryTarget(makeGl({ compileOk: false }).gl);
-
-    expect(t.begin(makeHook(), CLEAR)).toBe(false);
-    expect(t.status).toBe('error');
-    expect(t.failureReason).toContain('resolve shader failed: shader log');
-    expect(t.framebuffer).toBeNull();
+  it('disables a failed look before clearing the shared target', () => {
+    const { gl, raw } = makeGl();
+    const target = new SceneryTarget(gl);
+    Object.assign(three.scenery as object, { hasFailed: () => true });
+    expect(target.begin(makeHook(), CLEAR)).toBe(false);
+    expect(target.status).toBe('error');
+    expect(raw.clear).not.toHaveBeenCalled();
   });
-
-  it('reports a link failure and deletes the program', () => {
-    const { gl, raw } = makeGl({ linkOk: false });
-    const t = new SceneryTarget(gl);
-
-    expect(t.begin(makeHook(), CLEAR)).toBe(false);
-    expect(t.failureReason).toContain('link log');
-    expect(raw.deleteProgram).toHaveBeenCalled();
-  });
-
   it('rebuilds everything when the context was lost and restored', () => {
     const { gl, raw, o } = makeGl();
     const t = new SceneryTarget(gl);
@@ -406,9 +383,7 @@ describe('SceneryTarget', () => {
     (gl.canvas as EventTarget).dispatchEvent(new Event('webglcontextrestored'));
 
     expect(t.begin(hook, CLEAR)).toBe(true);
-    expect(raw.createTexture).toHaveBeenCalledTimes(14);
-    expect(raw.createProgram).toHaveBeenCalledTimes(6);
-    expect(raw.createVertexArray).toHaveBeenCalledTimes(2);
+    expect(raw.createTexture).toHaveBeenCalledTimes(4);
   });
 
   it('rebuilds only once per restore event', () => {
@@ -421,8 +396,7 @@ describe('SceneryTarget', () => {
     t.begin(hook, CLEAR);
     t.begin(hook, CLEAR);
 
-    expect(raw.createTexture).toHaveBeenCalledTimes(14);
-    expect(raw.createProgram).toHaveBeenCalledTimes(6);
+    expect(raw.createTexture).toHaveBeenCalledTimes(4);
   });
 
   it('does not probe objects with isTexture or isProgram on a steady frame', () => {
@@ -439,27 +413,6 @@ describe('SceneryTarget', () => {
 
     expect(raw.isTexture).not.toHaveBeenCalled();
     expect(raw.isProgram).not.toHaveBeenCalled();
-  });
-
-  it('recompiles the resolve program when the hook source changes', () => {
-    const { gl, raw } = makeGl();
-    const t = new SceneryTarget(gl);
-
-    t.begin(makeHook(), CLEAR);
-    const before = raw.deleteProgram.mock.calls.length;
-
-    t.begin(makeHook({ resolveSource: SRC_B }), CLEAR);
-
-    expect(raw.deleteProgram).toHaveBeenCalledTimes(before + 1);
-    expect(raw.createProgram).toHaveBeenCalledTimes(4);
-  });
-
-  it('looks up the hook uniform names on the resolve program', () => {
-    const { gl, raw } = makeGl();
-
-    new SceneryTarget(gl).begin(makeHook(), CLEAR);
-
-    expect(raw.getUniformLocation.mock.calls.map((c) => c[1])).toContain('uExtra');
   });
 
   it('reset clears the failure and releases resources', () => {
@@ -501,13 +454,13 @@ describe('SceneryTarget', () => {
       t.begin(makeHook(), CLEAR);
       t.resize();
 
-      expect(raw.createTexture).toHaveBeenCalledTimes(7);
+      expect(raw.createTexture).toHaveBeenCalledTimes(2);
 
       (gl as unknown as { drawingBufferWidth: number }).drawingBufferWidth = 128;
       t.resize();
 
       expect(t.plan?.width).toBe(128);
-      expect(raw.createTexture).toHaveBeenCalledTimes(14);
+      expect(raw.createTexture).toHaveBeenCalledTimes(4);
     });
 
     it('releases the target when the buffer becomes empty', () => {
@@ -539,40 +492,6 @@ describe('SceneryTarget', () => {
       t.resolve(makeHook());
 
       expect(raw.drawArrays).not.toHaveBeenCalled();
-    });
-
-    it('runs the bloom chain and a full-screen resolve with the hook bound', () => {
-      const { gl, raw } = makeGl();
-      const t = new SceneryTarget(gl);
-      const hook = makeHook();
-
-      t.begin(hook, CLEAR);
-      t.resolve(hook);
-
-      // 5 downsamples + 4 upsamples + 1 resolve
-      expect(raw.drawArrays).toHaveBeenCalledTimes(10);
-      expect(raw.blendFunc).toHaveBeenCalledWith(CONSTS.ONE, CONSTS.ONE);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uBloomEnabled', 1);
-      expect(raw.uniform2f).toHaveBeenCalledWith('loc:uResolution', 64, 32);
-      expect(raw.depthFunc).toHaveBeenCalledWith(CONSTS.ALWAYS);
-      expect(hook.bind).toHaveBeenCalledWith(gl, expect.objectContaining({ uExtra: 'loc:uExtra' }), { width: 64, height: 32 });
-      expect(raw.uniform2f).toHaveBeenCalledWith('loc:uSrcTexel', 1 / 64, 1 / 32);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uIsFirst', 1);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uIsFirst', 0);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uRadius', 1);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uThreshold', 1);
-    });
-
-    it('skips the bloom chain when intensity is zero', () => {
-      const { gl, raw } = makeGl();
-      const t = new SceneryTarget(gl);
-      const hook = makeHook({ getSettings: () => ({ bloomIntensity: 0, bloomRadius: 1, bloomThreshold: 1, gamma: 2.2, sunBoost: 1 }) });
-
-      t.begin(hook, CLEAR);
-      t.resolve(hook);
-
-      expect(raw.drawArrays).toHaveBeenCalledTimes(1);
-      expect(raw.uniform1f).toHaveBeenCalledWith('loc:uBloomEnabled', 0);
     });
 
     it('restores the saved GL state afterwards', () => {
@@ -635,47 +554,28 @@ describe('SceneryTarget', () => {
       expect(pnames.sort()).toEqual([CONSTS.VIEWPORT, CONSTS.ACTIVE_TEXTURE].sort());
     });
 
-    it('binds the canvas and draws nothing when the program fails to compile', () => {
-      const { gl, raw, o } = makeGl();
-      const t = new SceneryTarget(gl);
-
-      t.begin(makeHook(), CLEAR);
-      o.compileOk = false;
-      raw.drawArrays.mockClear();
-      t.resolve(makeHook({ resolveSource: SRC_B }));
-
-      expect(raw.drawArrays).not.toHaveBeenCalled();
-      expect(raw.bindFramebuffer).toHaveBeenCalledWith(CONSTS.FRAMEBUFFER, null);
-    });
-
-    it('restores state even when the hook throws', () => {
+    it('restores state if Three cannot finish', () => {
       const { gl, raw } = makeGl();
-      const t = new SceneryTarget(gl);
-      const hook = makeHook({
-        bind: () => {
-          throw new Error('hook');
-        },
-      });
-
-      t.begin(hook, CLEAR);
-
-      expect(() => t.resolve(hook)).toThrow('hook');
-      expect(raw.useProgram).toHaveBeenLastCalledWith(null);
+      const target = new SceneryTarget(gl);
+      const hook = makeHook();
+      target.begin(hook, CLEAR);
+      Object.assign(three.effects as object, { run: () => false });
+      target.resolve(hook);
+      expect(target.status).toBe('error');
+      expect(raw.bindFramebuffer).toHaveBeenLastCalledWith(CONSTS.FRAMEBUFFER, null);
     });
   });
 
   describe('dispose', () => {
-    it('frees resources, programs and the vertex array', () => {
+    it('frees the shared color and depth attachments', () => {
       const { gl, raw } = makeGl();
       const t = new SceneryTarget(gl);
 
       t.begin(makeHook(), CLEAR);
       t.dispose();
 
-      expect(raw.deleteProgram).toHaveBeenCalledTimes(3);
-      expect(raw.deleteVertexArray).toHaveBeenCalledTimes(1);
-      expect(raw.deleteTexture).toHaveBeenCalledTimes(7);
-      expect(raw.deleteFramebuffer).toHaveBeenCalledTimes(6);
+      expect(raw.deleteTexture).toHaveBeenCalledTimes(2);
+      expect(raw.deleteFramebuffer).toHaveBeenCalledTimes(1);
       expect(t.framebuffer).toBeNull();
     });
 

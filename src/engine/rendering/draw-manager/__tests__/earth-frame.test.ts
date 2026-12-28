@@ -764,7 +764,7 @@ describe('Earth atmosphere', () => {
   });
 });
 
-describe('Earth.setSurfaceUniforms_', () => {
+describe('Earth surface inputs', () => {
   afterEach(() => {
     settingsManager.centerBody = SolarBody.Earth;
     vi.restoreAllMocks();
@@ -772,40 +772,10 @@ describe('Earth.setSurfaceUniforms_', () => {
 
   it('sets every surface uniform from settings and frame state', () => {
     const earth = new Earth();
-    const rec = recordingGl();
-    const names = [
-      'projectionMatrix',
-      'modelViewMatrix',
-      'normalMatrix',
-      'cameraPosition',
-      'logDepthBufFC',
-      'uIsAmbientLighting',
-      'uZoomLevel',
-      'uCloudOpacity',
-      'uisGrayScale',
-      'uCloudPosition',
-      'uCloudPhase',
-      'uCloudEvolution',
-      'uLightDirection',
-      'uisDrawNightAsDay',
-      'uNightBrightness',
-      'uReliefExaggeration',
-      'uShowGraticule',
-      'uCoverageEnabled',
-      'uCoverageOpacity',
-    ];
-    const uniforms = Object.fromEntries(names.map((n) => [n, n]));
-    const mv = mat4.create();
-    const projection = new Float32Array(16);
-
-    earth.surfaceMesh = { material: { uniforms } } as never;
-    earth['modelViewMatrix_'] = mv;
-    earth.lightDirection = [0, 1, 0];
     earth.cloudPosition_ = 0.3;
     earth.cloudOpacity_ = 0.8;
     earth.coverageOverlayOpacity = 0.45;
     earth.isDrawCoverageOverlay = true;
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection } as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [1, 2, 3], zoomLevel: () => 0.5 } as never);
     Object.assign(settingsManager, {
       centerBody: SolarBody.Earth,
@@ -819,50 +789,11 @@ describe('Earth.setSurfaceUniforms_', () => {
       isDrawCloudsMap: false,
     });
 
-    earth['setSurfaceUniforms_'](rec.gl);
-
-    const f = Object.fromEntries(named(rec.calls, 'uniform1f').map((c) => [c[1], c[2]]));
-
-    expect(named(rec.calls, 'uniformMatrix4fv')).toEqual([
-      ['uniformMatrix4fv', 'projectionMatrix', false, projection],
-      ['uniformMatrix4fv', 'modelViewMatrix', false, mv],
-    ]);
-    expect(named(rec.calls, 'uniform3fv')).toContainEqual(['uniform3fv', 'cameraPosition', [1, 2, 3]]);
-    expect(f).toMatchObject({
-      uIsAmbientLighting: 1,
-      uZoomLevel: Math.sqrt(0.25),
-      uCloudOpacity: 0.8,
-      uisGrayScale: 1,
-      uCloudPosition: 0.3,
-      uCloudEvolution: 0.2,
-      uisDrawNightAsDay: 1,
-      uNightBrightness: 0.7,
-      uReliefExaggeration: 3,
-      uShowGraticule: 1,
-      uCoverageEnabled: 1,
-      uCoverageOpacity: 0.45,
-    });
-    expect(named(rec.calls, 'uniform4fv')[0][1]).toBe('uCloudPhase');
+    expect(earth['surfaceValues_']()).toMatchObject({ isLit: 1, isNightAsDay: 1, isGray: 1, hasGrid: 1, reliefScale: 3, cloudShift: 0.3, cloudOpacity: 0, coverageOpacity: 0.45 });
   });
 
   it('uses the defaults for unset options, zero cloud opacity under a cloud layer, and a flat zoom off Earth', () => {
     const earth = new Earth();
-    const rec = recordingGl();
-    const names = [
-      'uIsAmbientLighting',
-      'uZoomLevel',
-      'uCloudOpacity',
-      'uisGrayScale',
-      'uCloudEvolution',
-      'uisDrawNightAsDay',
-      'uNightBrightness',
-      'uReliefExaggeration',
-      'uShowGraticule',
-      'uCoverageEnabled',
-    ];
-
-    earth.surfaceMesh = { material: { uniforms: Object.fromEntries(names.map((n) => [n, n])) } } as never;
-    earth['modelViewMatrix_'] = mat4.create();
     earth.cloudOpacity_ = 0.9;
     earth.cloudLayerHook = { isActive: () => true, draw: vi.fn() };
     earth.textureClouds[EarthCloudTextureQuality.MEDIUM] = {} as WebGLTexture;
@@ -881,54 +812,19 @@ describe('Earth.setSurfaceUniforms_', () => {
       earthCloudTextureQuality: EarthCloudTextureQuality.MEDIUM,
     });
 
-    earth['setSurfaceUniforms_'](rec.gl);
-
-    const f = Object.fromEntries(named(rec.calls, 'uniform1f').map((c) => [c[1], c[2]]));
-
-    expect(f).toMatchObject({
-      uIsAmbientLighting: 1,
-      uZoomLevel: 1,
-      uCloudOpacity: 0,
-      uisGrayScale: 0,
-      uCloudEvolution: 0,
-      uisDrawNightAsDay: 0,
-      uNightBrightness: 1,
-      uReliefExaggeration: 2.5,
-      uShowGraticule: 0,
-      uCoverageEnabled: 0,
-    });
+    expect(earth['surfaceValues_']()).toMatchObject({ isGray: 0, isNightAsDay: 0, hasGrid: 0, cloudOpacity: 0, nightStrength: 0, reliefScale: 2.5 });
   });
 });
 
-describe('Earth.setTextures_', () => {
+describe('Earth surface pictures', () => {
   let earth: Earth;
-  let rec: ReturnType<typeof recordingGl>;
   const dayKey = () => settingsManager.earthTextureStyle + settingsManager.earthDayTextureQuality;
   const nightKey = () => settingsManager.earthTextureStyle + settingsManager.earthNightTextureQuality;
 
-  /** Texture bound on each unit. */
-  const run = () => {
-    earth['setTextures_'](rec.gl);
-    const bound: Record<string, unknown> = {};
-    let unit = '';
-
-    for (const c of rec.calls) {
-      if (c[0] === 'activeTexture') {
-        unit = c[1] as string;
-      } else if (c[0] === 'bindTexture') {
-        bound[unit] = c[2];
-      }
-    }
-
-    return bound;
-  };
+  const run = () => earth['surfacePictures_']();
 
   beforeEach(() => {
     earth = new Earth();
-    rec = recordingGl();
-    const names = ['uDayMap', 'uNightMap', 'uBumpMap', 'uSpecMap', 'uPoliticalMap', 'uPoliticalFade', 'uCloudsMap', 'uCoverageMap'];
-
-    earth.surfaceMesh = { material: { uniforms: Object.fromEntries(names.map((n) => [n, n])) } } as never;
     earth['placeholders_'] = {
       day: 'P_DAY',
       dayBlack: 'P_BLACK',
@@ -962,66 +858,49 @@ describe('Earth.setTextures_', () => {
     Object.assign(settingsManager, { isBlackEarth: false, isDrawNightAsDay: false, isDrawBumpMap: false, isDrawSpecMap: false, isDrawPoliticalMap: false, isDrawCloudsMap: false });
   });
 
-  it('assigns sampler units 0-6 to the uniforms and sets the political fade', () => {
-    run();
-    expect(named(rec.calls, 'uniform1i')).toEqual([
-      ['uniform1i', 'uDayMap', 0],
-      ['uniform1i', 'uNightMap', 1],
-      ['uniform1i', 'uBumpMap', 2],
-      ['uniform1i', 'uSpecMap', 3],
-      ['uniform1i', 'uPoliticalMap', 4],
-      ['uniform1i', 'uCloudsMap', 5],
-      ['uniform1i', 'uCoverageMap', 6],
-    ]);
-    expect(named(rec.calls, 'uniform1f')).toEqual([['uniform1f', 'uPoliticalFade', 0.6]]);
-  });
-
   it('falls back to the placeholders for every unit when nothing is loaded or enabled', () => {
-    expect(run()).toEqual({ TEXTURE0: 'P_DAY', TEXTURE1: 'P_NIGHT', TEXTURE2: 'P_BUMP', TEXTURE3: 'P_SPEC', TEXTURE4: 'P_POL', TEXTURE5: 'P_CLOUDS', TEXTURE6: 'P_COV' });
+    expect(run()).toEqual({ day: 'P_DAY', night: 'P_NIGHT', relief: 'P_BUMP', shine: 'P_SPEC', borders: 'P_POL', clouds: 'P_CLOUDS', coverage: 'P_COV' });
   });
 
   it('uses the gray placeholder for a day texture that failed to load', () => {
     earth['failedDayKeys_'].add(dayKey());
-    expect(run().TEXTURE0).toBe('P_DAY');
+    expect(run().day).toBe('P_DAY');
   });
 
   it('binds a loaded day texture, and the black placeholder when the earth is black', () => {
     earth.textureDay[dayKey()] = 'DAY' as never;
-    expect(run().TEXTURE0).toBe('DAY');
+    expect(run().day).toBe('DAY');
 
     settingsManager.isBlackEarth = true;
-    rec.calls.length = 0;
-    expect(run().TEXTURE0).toBe('P_BLACK');
+    expect(run().day).toBe('P_BLACK');
   });
 
   it('uses the black placeholder with no day texture loaded either', () => {
     settingsManager.isBlackEarth = true;
-    expect(run().TEXTURE0).toBe('P_BLACK');
+    expect(run().day).toBe('P_BLACK');
   });
 
   it('binds the night texture when loaded, and the day texture in its place with night-as-day', () => {
     earth.textureNight[nightKey()] = 'NIGHT' as never;
     earth.textureDay[nightKey()] = 'DAYASNIGHT' as never;
-    expect(run().TEXTURE1).toBe('NIGHT');
+    expect(run().night).toBe('NIGHT');
 
     settingsManager.isDrawNightAsDay = true;
-    rec.calls.length = 0;
-    expect(run().TEXTURE1).toBe('DAYASNIGHT');
+    expect(run().night).toBe('DAYASNIGHT');
   });
 
   it('uses the day texture as the night map when only it is loaded, and the night placeholder for a black earth', () => {
     earth.textureDay[nightKey()] = 'DAYASNIGHT' as never;
-    expect(run().TEXTURE1).toBe('DAYASNIGHT');
+    expect(run().night).toBe('DAYASNIGHT');
 
     settingsManager.isBlackEarth = true;
-    rec.calls.length = 0;
-    expect(run().TEXTURE1).toBe('P_NIGHT');
+    expect(run().night).toBe('P_NIGHT');
   });
 
   it('binds the night placeholder when night-as-day is on with only a night texture loaded', () => {
     earth.textureNight[nightKey()] = 'NIGHT' as never;
     settingsManager.isDrawNightAsDay = true;
-    expect(run()).toMatchObject({ TEXTURE1: 'P_NIGHT' });
+    expect(run()).toMatchObject({ night: 'P_NIGHT' });
   });
 
   it('binds bump, spec, political, clouds and coverage textures only when enabled and loaded', () => {
@@ -1032,19 +911,18 @@ describe('Earth.setTextures_', () => {
     vi.spyOn(earth, 'politicalTexture', 'get').mockReturnValue('POL' as never);
 
     // Enabled flags off: placeholders.
-    expect(run()).toMatchObject({ TEXTURE2: 'P_BUMP', TEXTURE3: 'P_SPEC', TEXTURE4: 'P_POL', TEXTURE5: 'P_CLOUDS', TEXTURE6: 'P_COV' });
+    expect(run()).toMatchObject({ relief: 'P_BUMP', shine: 'P_SPEC', borders: 'P_POL', clouds: 'P_CLOUDS', coverage: 'P_COV' });
 
     Object.assign(settingsManager, { isDrawBumpMap: true, isDrawSpecMap: true, isDrawPoliticalMap: true, isDrawCloudsMap: true });
     earth.isDrawCoverageOverlay = true;
-    rec.calls.length = 0;
 
-    expect(run()).toMatchObject({ TEXTURE2: 'BUMP', TEXTURE3: 'SPEC', TEXTURE4: 'POL', TEXTURE5: 'CLOUDS', TEXTURE6: 'COV' });
+    expect(run()).toMatchObject({ relief: 'BUMP', shine: 'SPEC', borders: 'POL', clouds: 'CLOUDS', coverage: 'COV' });
   });
 
   it('falls back to placeholders when enabled but not loaded', () => {
     Object.assign(settingsManager, { isDrawBumpMap: true, isDrawSpecMap: true, isDrawPoliticalMap: true, isDrawCloudsMap: true });
     earth.isDrawCoverageOverlay = true;
-    expect(run()).toMatchObject({ TEXTURE2: 'P_BUMP', TEXTURE3: 'P_SPEC', TEXTURE4: 'P_POL', TEXTURE5: 'P_CLOUDS', TEXTURE6: 'P_COV' });
+    expect(run()).toMatchObject({ relief: 'P_BUMP', shine: 'P_SPEC', borders: 'P_POL', clouds: 'P_CLOUDS', coverage: 'P_COV' });
   });
 });
 
@@ -1059,8 +937,6 @@ describe('Earth.init', () => {
     steps = {
       placeholder: vi.spyOn(earth as never, 'initPlaceholderTexture_').mockImplementation(() => undefined),
       textures: vi.spyOn(earth as never, 'initTextures_').mockImplementation(() => undefined),
-      vaoSurface: vi.spyOn(earth as never, 'initVaoSurface_').mockImplementation(() => undefined),
-      vaoOcclusion: vi.spyOn(earth as never, 'initVaoOcclusion_').mockImplementation(() => undefined),
       atmosphere: vi.spyOn(earth, 'buildAtmosphereMesh').mockImplementation(() => undefined),
       aurora: vi.spyOn(earth as never, 'buildAuroraMesh_').mockImplementation(() => undefined),
     };
@@ -1125,22 +1001,20 @@ describe('Earth.init', () => {
     expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.LOW);
   });
 
-  it('builds the surface mesh once, wires its VAOs, and builds the atmosphere and aurora on every call', () => {
+  it('builds the surface mesh once, and builds the atmosphere and aurora on every call', () => {
     const on = vi.spyOn(EventBus.getInstance(), 'on');
 
     earth.init(global.mocks.glMock);
 
     expect(warn).not.toHaveBeenCalled();
     expect(earth.surfaceMesh.name).toBe('earth');
-    expect(steps.vaoSurface).toHaveBeenCalledTimes(1);
-    expect(steps.vaoOcclusion).toHaveBeenCalledTimes(1);
+    expect(earth.surfaceMesh).not.toHaveProperty('program');
     expect(on).toHaveBeenCalledWith(EventBusEvent.onLinesCleared, expect.any(Function));
 
     const mesh = earth.surfaceMesh;
 
     earth.init(global.mocks.glMock);
     expect(earth.surfaceMesh).toBe(mesh);
-    expect(steps.vaoSurface).toHaveBeenCalledTimes(1);
     expect(steps.atmosphere).toHaveBeenCalledTimes(2);
     expect(steps.aurora).toHaveBeenCalledTimes(2);
     expect(steps.placeholder).toHaveBeenCalledTimes(2);
@@ -1236,12 +1110,12 @@ describe('Earth with three.js', () => {
     expect(parts()[0]).toMatchObject({ owner: earth.surfaceScenery, kind: 'mine', options: { choices: { isSoft: true } }, values: { extra: 4, camera: [0, 0, 9000] } });
   });
 
-  it('leaves the surface to the shader of a plugin that has no look, on top of what waits', () => {
-    earth.surfaceScenery = { kind: null };
-
-    expect(earth['drawSurfaceWithThree_']()).toBe(false);
-    expect(layer.flush).toHaveBeenCalledTimes(1);
-    expect(layer.add).not.toHaveBeenCalled();
+  it('draws stock Earth when the custom look is unavailable', () => {
+    earth.surfaceScenery = { kind: 'loading' };
+    layer.add.mockReturnValueOnce(false);
+    expect(earth['drawSurfaceWithThree_']()).toBe(true);
+    expect(parts().map((p) => p.kind)).toEqual(['loading', 'earth']);
+    expect(parts()[1].shape).toBe(parts()[0].shape);
   });
 
   it('gives back the old look of the surface once', () => {

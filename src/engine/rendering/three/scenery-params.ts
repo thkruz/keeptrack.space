@@ -13,7 +13,7 @@ export type Vec4 = THREE.Node<'vec4'>;
 export interface PictureNode {
   value: THREE.Texture;
   sample(uv: Vec2): PictureNode & Vec4;
-  bias(amount: number): PictureNode & Vec4;
+  bias(amount: number | THREE.Node<'float'>): PictureNode & Vec4;
   grad(dx: Vec2, dy: Vec2): PictureNode & Vec4;
   depth(layer: THREE.Node<'int'>): PictureNode & Vec4;
   level(level: number | Float): PictureNode & Vec4;

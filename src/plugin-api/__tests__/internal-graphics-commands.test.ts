@@ -29,7 +29,7 @@ const makeEarth = () => ({
   cloudLayerHook: null as unknown,
   auroraHook: null as unknown,
   atmosphereMesh: null as unknown,
-  shaders: { atmosphereVert: '', atmosphereFrag: '', surfaceVert: 'sv', surfaceFrag: 'sf' },
+  shaders: { atmosphereVert: '', atmosphereFrag: '' },
   surfaceMesh: { id: 'stock' } as unknown,
   textureDay: { high: {} } as Record<string, unknown>,
   textureNight: {} as Record<string, unknown>,
@@ -146,13 +146,12 @@ describe('first-party graphics commands', () => {
     expect(earth.isCloudAltitudeFade).toBe(true);
   });
 
-  it('getEarthSurface reads the shaders and swaps the surface mesh on the earth', () => {
+  it('getEarthSurface exposes readiness and the active Three.js look', () => {
     const surface = getEarthSurface();
 
-    expect(surface?.shaders.surfaceVert).toBe('sv');
-    expect(surface?.surfaceMesh).toEqual({ id: 'stock' });
-    surface!.surfaceMesh = { id: 'hq' } as never;
-    expect(earth.surfaceMesh).toEqual({ id: 'hq' });
+    expect(surface?.isReady).toBe(true);
+    surface!.surfaceScenery = { kind: 'hq' };
+    expect(surface?.surfaceScenery.kind).toBe('hq');
     expect(getEarthSurface()).toBe(surface);
   });
 

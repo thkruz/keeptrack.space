@@ -13,7 +13,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
  * overlay receives the lighting inputs as values and reproduces whatever part of the blend it needs.
  */
 
-/** Lighting inputs the Earth surface shader uses this frame (see `Earth.setSurfaceUniforms_`). */
+/** Lighting inputs the Earth surface shader uses this frame (see `Earth.surfaceValues_`). */
 export interface EarthSurfaceLighting {
   /** Unit vector toward the Sun in world (ECI) space; the surface normals are rotated into the same space. */
   readonly lightDirection: readonly [number, number, number];
@@ -189,7 +189,7 @@ export interface SurfaceZoom {
   readonly isCloudsVisible: boolean;
 }
 
-/** Same defaults as `Earth.setSurfaceUniforms_`. */
+/** Same defaults as `Earth.surfaceValues_`. */
 export const buildSurfaceLighting = (settings: SurfaceLightingSettings, lightDirection: ArrayLike<number>, zoom: SurfaceZoom): EarthSurfaceLighting => ({
   lightDirection: [lightDirection[0], lightDirection[1], lightDirection[2]],
   isAmbientLighting: settings.isEarthAmbientLighting === true,

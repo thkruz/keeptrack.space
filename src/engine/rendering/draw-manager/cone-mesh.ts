@@ -3,13 +3,11 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { glsl } from '@app/engine/utils/development/formatter';
 import { BaseObject, Degrees, ellipsoidRadiusAlong, RADIUS_OF_EARTH } from '@ootk/src/main';
-import { mat4, vec3 } from 'gl-matrix';
-import { DepthManager } from '../depth-manager';
-import { WGS84_GLSL } from '../shaders/wgs84-glsl';
-import { CustomMesh } from './custom-mesh';
+import { vec3 } from 'gl-matrix';
+import type { SurfaceLayer } from '../three/surface-layer';
 import { flatMapReferenceX, writeFlatMapVertices } from './flat-map-vertices';
+import { SurfaceMesh } from './surface-mesh';
 export interface ConeSettings {
   /** The field of view of the cone in degrees, default is 3 */
   fieldOfView: Degrees;
@@ -19,21 +17,9 @@ export interface ConeSettings {
   targetObj?: BaseObject;
 }
 
-export class ConeMesh extends CustomMesh {
+export class ConeMesh extends SurfaceMesh {
   private static readonly N_PHI_ = 100;
 
-  uniforms_ = {
-    u_pMatrix: null as unknown as WebGLUniformLocation,
-    u_camMatrix: null as unknown as WebGLUniformLocation,
-    u_mvMatrix: null as unknown as WebGLUniformLocation,
-    u_color: null as unknown as WebGLUniformLocation,
-    logDepthBufFC: null as unknown as WebGLUniformLocation,
-    u_flatMapMode: null as unknown as WebGLUniformLocation,
-    u_gmst: null as unknown as WebGLUniformLocation,
-    u_earthRadius: null as unknown as WebGLUniformLocation,
-    u_meshRefFlatX: null as unknown as WebGLUniformLocation,
-  };
-  private static readonly IDENTITY_MATRIX_ = mat4.create();
   /** The angle of the cone mesh. Tied to the object's FOV */
   fieldOfView: number;
   color: [number, number, number, number] = [0.2, 1.0, 1.0, 1.0];
@@ -74,7 +60,7 @@ export class ConeMesh extends CustomMesh {
 
   /**
    * Computes cone vertex positions directly in world-shifted coordinates using
-   * float64 JS math, then uploads to the GPU. This avoids the accumulated float32
+   * float64 JS math before batching the triangles. This avoids the accumulated float32
    * precision loss that occurs when using a translate*rotate*scale mvMatrix chain —
    * which caused visible jitter in FIXED_TO_SAT mode, especially for distant satellites
    * where the scale factor (coneHeight) is very large.
@@ -95,8 +81,6 @@ export class ConeMesh extends CustomMesh {
     } else {
       this.updateEarthCenter_();
     }
-
-    this.uploadVertices_();
   }
 
   /**
@@ -251,64 +235,14 @@ export class ConeMesh extends CustomMesh {
     }
   }
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer) {
+  draw(surfaces: SurfaceLayer) {
     if (!this.isLoaded_) {
       return;
     }
 
     const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
 
-    if (this.surfaces_) {
-      this.surfaces_.fill(isFlatMap ? this.toFlatMap_() : this.vertices_, this.indices_, this.color, { isPulled: true });
-
-      return;
-    }
-
-    const { gl } = ServiceLocator.getRenderer();
-
-    gl.useProgram(this.program_);
-    if (tgtBuffer) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    }
-
-    // Set the uniforms — u_mvMatrix is identity because vertex positions are
-    // pre-computed in world-shifted coordinates on the CPU (see update())
-    gl.uniformMatrix4fv(this.uniforms_.u_mvMatrix, false, ConeMesh.IDENTITY_MATRIX_);
-    gl.uniformMatrix4fv(this.uniforms_.u_pMatrix, false, pMatrix);
-    gl.uniformMatrix4fv(this.uniforms_.u_camMatrix, false, camMatrix);
-    gl.uniform4fv(this.uniforms_.u_color, this.color);
-
-    gl.uniform1i(this.uniforms_.u_flatMapMode, isFlatMap ? 1 : 0);
-    if (isFlatMap) {
-      const gmst = ServiceLocator.getTimeManager().gmst;
-
-      gl.uniform1f(this.uniforms_.u_meshRefFlatX, flatMapReferenceX(this.pos[0], this.pos[1], gmst));
-      gl.uniform1f(this.uniforms_.u_gmst, gmst);
-      gl.uniform1f(this.uniforms_.u_earthRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(this.uniforms_.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(this.uniforms_.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(false); // Disable depth writing
-
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(-1.0, -1.0);
-
-    gl.bindVertexArray(this.vao_);
-
-    gl.drawElements(gl.TRIANGLES, this.buffers_.vertCount, gl.UNSIGNED_SHORT, 0);
-
-    gl.bindVertexArray(null);
-
-    gl.depthMask(true); // Re-enable depth writing
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
+    surfaces.fill(isFlatMap ? this.toFlatMap_() : this.vertices_, this.indices_, this.color, { isPulled: true });
   }
 
   private toFlatMap_(): Float32Array {
@@ -335,72 +269,4 @@ export class ConeMesh extends CustomMesh {
 
     this.indices_ = new Uint16Array(indices);
   }
-
-  protected initBuffers_() {
-    const gl = this.gl_;
-
-    this.buffers_.vertCount = this.indices_.length;
-
-    // DYNAMIC_DRAW because vertex positions are updated every frame
-    this.buffers_.vertPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.vertices_, gl.DYNAMIC_DRAW);
-
-    this.buffers_.vertIndexBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers_.vertIndexBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.indices_, gl.STATIC_DRAW);
-  }
-
-  shaders_ = {
-    frag: glsl`#version 300 es
-      precision highp float;
-
-      uniform vec4 u_color;
-
-      out vec4 fragColor;
-
-      void main(void) {
-        fragColor = vec4(u_color.rgba);
-      }
-    `,
-    vert: glsl`#version 300 es
-      uniform mat4 u_pMatrix;
-      uniform mat4 u_camMatrix;
-      uniform mat4 u_mvMatrix;
-      uniform float logDepthBufFC;
-      uniform bool u_flatMapMode;
-      uniform float u_gmst;
-      uniform float u_earthRadius;
-      uniform float u_meshRefFlatX;
-
-      ${WGS84_GLSL}
-
-      in vec3 a_position;
-
-      void main(void) {
-        vec4 worldPosition = u_mvMatrix * vec4(a_position, 1.0);
-
-        if (u_flatMapMode) {
-          float PI = 3.14159265359;
-          vec3 eciPos = worldPosition.xyz;
-          float eciDist = length(eciPos);
-          float lon = atan(eciPos.y, eciPos.x) - u_gmst;
-          float lat = geodeticLatitude(eciPos);
-          float alt = eciDist - u_earthRadius;
-
-          // Wrap X relative to mesh center to keep all mesh vertices contiguous
-          float mapW = 2.0 * PI * u_earthRadius;
-          float flatX = lon * u_earthRadius;
-          flatX = u_meshRefFlatX + mod(flatX - u_meshRefFlatX + mapW * 0.5, mapW) - mapW * 0.5;
-
-          vec3 flatPos = vec3(flatX, lat * u_earthRadius, alt * 0.001);
-          gl_Position = u_pMatrix * u_camMatrix * vec4(flatPos, 1.0);
-        } else {
-          gl_Position = u_pMatrix * u_camMatrix * worldPosition;
-        }
-
-        ${DepthManager.getLogDepthVertCode()}
-      }
-    `,
-  };
 }

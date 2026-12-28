@@ -591,14 +591,17 @@ export class Scene {
     this.renderTransparent(renderer, camera);
     profiler.endGpu(GpuStage.transparent);
 
-    profiler.beginGpu(GpuStage.fov);
-    this.sensorFovFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.coneFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.frustumFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.swathFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    profiler.endGpu(GpuStage.fov);
+    const host = renderer.threeHost;
+    if (host) {
+      profiler.beginGpu(GpuStage.fov);
+      this.sensorFovFactory.drawAll(host.surfaces);
+      this.coneFactory.drawAll(host.surfaces);
+      this.frustumFactory.drawAll(host.surfaces);
+      this.swathFactory.drawAll(host.surfaces);
+      profiler.endGpu(GpuStage.fov);
 
-    renderer.threeHost?.renderSurfaces(Scene.threeView_(camera, GpuStage.surfaces));
+      host.renderSurfaces(this.sceneryView_(camera, GpuStage.surfaces));
+    }
   }
 
   private static threeView_(camera: Camera, stage: string): ThreeView {

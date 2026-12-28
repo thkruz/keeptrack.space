@@ -3,7 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { crossTrackEdgesInto, DEG2RAD, geodeticLatitudeRad, lookHalfAngleForSwathWidth, Sgp4, Sun, splitRuns, WGS84_A_KM } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
+import type { SurfaceLayer } from '../three/surface-layer';
 import { CustomMeshFactory } from './custom-mesh-factory';
 import { SwathFanMesh } from './swath-fan-mesh';
 import { liftSurfacePoint, SwathColors, SwathDrawRange, SwathMesh, SwathStripKind } from './swath-mesh';
@@ -161,14 +161,14 @@ export class SwathMeshFactory extends CustomMeshFactory<SwathMesh> {
     }
   }
 
-  drawAll(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer): void {
+  drawAll(surfaces: SurfaceLayer): void {
     if (!settingsManager.isDrawSwath || this.targetId < 0) {
       return;
     }
     for (const mesh of this.meshes) {
-      mesh.draw(pMatrix, camMatrix, tgtBuffer);
+      mesh.draw(surfaces);
     }
-    this.fan?.draw(pMatrix, camMatrix, tgtBuffer);
+    this.fan?.draw(surfaces);
   }
 
   checkCacheForMesh_(): SwathMesh | undefined {
@@ -189,8 +189,7 @@ export class SwathMeshFactory extends CustomMeshFactory<SwathMesh> {
 
   private clearGeometry_(): void {
     for (const mesh of this.meshes) {
-      mesh.vertexCount = 0;
-      mesh.ranges = [];
+      mesh.clearGeometry();
     }
     this.sampleCount_ = 0;
     this.lastJd0_ = Number.NaN;
@@ -209,7 +208,7 @@ export class SwathMeshFactory extends CustomMeshFactory<SwathMesh> {
 
     if (!this.fan) {
       this.fan = new SwathFanMesh(this.targetId, half, settingsManager.swathLiftKm, this.colors.fan);
-      this.fan.init(ServiceLocator.getRenderer().gl);
+      this.fan.init();
     }
     this.fan.objId = this.targetId;
     this.fan.halfAngleRad = half;
@@ -409,8 +408,7 @@ export class SwathMeshFactory extends CustomMeshFactory<SwathMesh> {
       if (chunk && chunk.count > 0) {
         this.meshes[i].setGeometry(chunk.verts, chunk.count, chunk.ranges);
       } else {
-        this.meshes[i].vertexCount = 0;
-        this.meshes[i].ranges = [];
+        this.meshes[i].clearGeometry();
       }
     }
   }

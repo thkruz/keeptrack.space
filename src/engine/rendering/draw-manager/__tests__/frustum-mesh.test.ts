@@ -2,8 +2,8 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { FrustumMesh } from '@app/engine/rendering/draw-manager/frustum-mesh';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
+import type { SurfaceLayer } from '../../three/surface-layer';
 
 describe('FrustumMesh', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,7 +20,7 @@ describe('FrustumMesh', () => {
   const build = (over: Record<string, unknown> = {}, id = 0) => {
     const mesh = new FrustumMesh({ id } as never, settings(over) as never);
 
-    mesh.init(gl());
+    mesh.init();
 
     return mesh;
   };
@@ -42,7 +42,7 @@ describe('FrustumMesh', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('init compiles the program and builds 8 vertices / 36 indices', () => {
+  it('init builds 8 vertices / 36 indices', () => {
     const mesh = build();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const m = mesh as any;
@@ -53,13 +53,13 @@ describe('FrustumMesh', () => {
   });
 
   describe('update', () => {
-    it('earth-center mode computes frustum corners and uploads them', () => {
+    it('earth-center mode computes frustum corners without GPU writes', () => {
       const mesh = build();
       const subSpy = vi.spyOn(gl(), 'bufferSubData');
 
       mesh.update();
 
-      expect(subSpy).toHaveBeenCalled();
+      expect(subSpy).not.toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect((mesh as any).vertices_.some((v: number) => v !== 0)).toBe(true);
     });
@@ -133,48 +133,30 @@ describe('FrustumMesh', () => {
   });
 
   describe('draw', () => {
-    it('runs the GL pipeline and draws the indexed frustum', () => {
+    it.each([CameraType.DEFAULT, CameraType.FLAT_MAP])('queues indexed triangles for camera %s', (mode) => {
       const mesh = build();
-
+      const camera = ServiceLocator.getMainCamera();
+      camera.cameraType = mode;
+      camera.flatMapPanX = 0;
       mesh.update();
-      const drawSpy = vi.spyOn(gl(), 'drawElements');
+      const fill = vi.fn();
+      mesh.draw({ fill } as unknown as SurfaceLayer);
 
-      mesh.draw(mat4.create(), mat4.create());
-
-      expect(drawSpy).toHaveBeenCalledWith(gl().TRIANGLES, 36, gl().UNSIGNED_SHORT, 0);
-    });
-
-    it('takes the flat-map uniform branch when the camera is in flat-map mode', () => {
-      const mesh = build();
-
-      mesh.update();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cam = ServiceLocator.getMainCamera() as any;
-
-      cam.cameraType = CameraType.FLAT_MAP;
-      cam.flatMapPanX = 0;
-
-      expect(() => mesh.draw(mat4.create(), mat4.create())).not.toThrow();
-    });
-
-    it('binds the target framebuffer when one is provided', () => {
-      const mesh = build();
-
-      mesh.update();
-      const fbSpy = vi.spyOn(gl(), 'bindFramebuffer');
-
-      mesh.draw(mat4.create(), mat4.create(), {} as WebGLFramebuffer);
-
-      expect(fbSpy).toHaveBeenCalled();
+      expect(fill).toHaveBeenCalledOnce();
+      const [vertices, indices, color, options] = fill.mock.calls[0];
+      expect(vertices).toHaveLength(24);
+      expect(vertices.every(Number.isFinite)).toBe(true);
+      expect(vertices === mesh['vertices_']).toBe(mode !== CameraType.FLAT_MAP);
+      expect(indices).toHaveLength(36);
+      expect(color).toEqual(mesh.color);
+      expect(options).toEqual({ isPulled: true });
     });
 
     it('is a no-op before init', () => {
       const mesh = new FrustumMesh({ id: 0 } as never, settings() as never);
-      const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-      mesh.draw(mat4.create(), mat4.create());
-
-      expect(drawSpy).not.toHaveBeenCalled();
+      const fill = vi.fn();
+      mesh.draw({ fill } as unknown as SurfaceLayer);
+      expect(fill).not.toHaveBeenCalled();
     });
   });
 

@@ -53,7 +53,45 @@ describe('walking over drawn ground', () => {
     expect(walk.update(camera, 16, 600)).toBe(false);
   });
 
-  it('looks around with a drag and stops with it', () => {
+  it('looks where the mouse goes after a click, without a button, until it is given back', () => {
+    const walk = new GroundWalk();
+    const camera = cameraAt(1);
+    const { roll, pitch } = camera.state.localRotateCurrent;
+    const canvas = document.createElement('canvas');
+    let owner: Element | null = null;
+    const move = (movementX: number, movementY: number) => {
+      document.dispatchEvent(Object.defineProperties(new MouseEvent('mousemove'), { movementX: { value: movementX }, movementY: { value: movementY } }));
+      walk.update(camera, 16, 600);
+    };
+
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => owner });
+    document.exitPointerLock = vi.fn(() => {
+      owner = null;
+    });
+    canvas.requestPointerLock = vi.fn(() => {
+      owner = canvas;
+
+      return Promise.resolve();
+    });
+    walk.takeMouse(canvas);
+    expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+    walk.update(camera, 16, 600);
+    walk.takeMouse(canvas);
+    move(40, -20);
+    // Right turns to the right, up looks up.
+    expect(camera.state.localRotateCurrent.roll).toBeCloseTo(roll + 0.06, 9);
+    expect(camera.state.localRotateCurrent.pitch).toBeCloseTo(pitch + 0.03, 9);
+    camera.ground!.height = 4;
+    move(40, 0);
+    expect(document.exitPointerLock).toHaveBeenCalled();
+    expect(walk.hasMouse).toBe(false);
+    camera.ground!.height = 1;
+    move(40, 0);
+    expect(camera.state.localRotateCurrent.roll).toBeCloseTo(roll + 0.06, 9);
+    Reflect.deleteProperty(document, 'pointerLockElement');
+  });
+
+  it('looks the same way with a held button, and a finger drags the view', () => {
     const walk = new GroundWalk();
     const camera = cameraAt(1);
     const { state } = camera;
@@ -63,11 +101,15 @@ describe('walking over drawn ground', () => {
     state.mouseX += 50;
     state.mouseY += 20;
     walk.update(camera, 16, 600);
-    expect(state.localRotateCurrent.roll).toBeCloseTo(-0.05, 9);
-    expect(state.localRotateCurrent.pitch).toBeCloseTo(1.32, 9);
+    expect(state.localRotateCurrent.roll).toBeCloseTo(0.075, 9);
+    expect(state.localRotateCurrent.pitch).toBeCloseTo(1.27, 9);
+    walk.isTouch = true;
+    state.mouseX += 50;
+    walk.update(camera, 16, 600);
+    expect(state.localRotateCurrent.roll).toBeCloseTo(0.025, 9);
     state.isDragging = false;
     walk.update(camera, 16, 600);
-    expect(state.localRotateCurrent.roll).toBeCloseTo(-0.05, 9);
+    expect(state.localRotateCurrent.roll).toBeCloseTo(0.025, 9);
     expect([state.camPitch, state.camYaw, state.camPitchSpeed, state.camYawSpeed]).toEqual([0.5, 1, 0, 0]);
   });
 

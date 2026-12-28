@@ -57,6 +57,7 @@ export class CameraInputHandler {
     state.dragStartYaw = state.camYaw;
 
     if (evt.button === 0) {
+      camera.walk.isTouch = false;
       state.isDragging = true;
     }
 
@@ -68,6 +69,7 @@ export class CameraInputHandler {
   }
 
   touchStart_() {
+    this.camera.walk.isTouch = true;
     settingsManager.cameraMovementSpeed = Math.max(settingsManager.touchCameraMovementSpeed * this.state.zoomLevel, settingsManager.cameraMovementSpeedMin);
     this.state.screenDragPoint = [this.state.mouseX, this.state.mouseY];
     this.state.dragStartPitch = this.state.camPitch;

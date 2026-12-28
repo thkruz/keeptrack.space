@@ -97,6 +97,8 @@ const RUN_FACTOR = 4;
 const SPEED_UP_MS = 90;
 /** Zoom that Q and E add each millisecond, as a part of the zoom */
 const CLIMB = 4e-4;
+/** Turn of the view for each pixel of the mouse, as a part of what a pixel of the picture covers */
+const MOUSE_SPEED = 1.5;
 /** Straight down is 0, and a quarter turn is the horizon. */
 const HIGHEST_LOOK = 2.6;
 
@@ -116,8 +118,9 @@ const WALK_KEYS: Readonly<Record<string, readonly [WalkAxis, 1 | -1]>> = {
 };
 
 /**
- * Moves the camera close to drawn ground. A drag looks around and holds the point under the pointer, without coasting.
- * W A S D and the arrow keys move over the ground relative to the view, E and Q go up and down, and the middle button drags the ground.
+ * Moves the camera close to drawn ground, as in a first-person game. A click gives the mouse to the view: moving it looks around,
+ * without a button, until Escape. Where the browser keeps the pointer, the mouse looks the same way while the button is down.
+ * W A S D and the arrow keys move over the ground relative to the view, and E and Q go up and down. A finger drags the view.
  */
 export class GroundWalk {
   isOn = false;
@@ -125,6 +128,39 @@ export class GroundWalk {
   private ahead_ = 0;
   private aside_ = 0;
   private pointer_: [number, number] | null = null;
+  private canvas_: HTMLCanvasElement | null = null;
+  private moved_: [number, number] = [0, 0];
+  /** A finger drags the view itself, so it goes the other way. */
+  isTouch = false;
+
+  /** The mouse looks around, and there is no pointer on the page. */
+  get hasMouse(): boolean {
+    return this.canvas_ !== null && document.pointerLockElement === this.canvas_;
+  }
+
+  /** Asks for the mouse. The browser can say no, for example just after Escape. */
+  takeMouse(canvas: HTMLCanvasElement): void {
+    if (!this.isOn || this.hasMouse) {
+      return;
+    }
+    if (!this.canvas_) {
+      document.addEventListener('mousemove', (evt) => this.look_(evt));
+    }
+    this.canvas_ = canvas;
+    this.moved_ = [0, 0];
+    // Older browsers return nothing.
+    (canvas.requestPointerLock?.() as Promise<void> | undefined)?.catch(() => {
+      // The drag still looks around.
+    });
+  }
+
+  private look_({ movementX, movementY }: MouseEvent): void {
+    // Some browsers report one very large step when they move the hidden pointer back to the middle.
+    if (this.hasMouse && Math.hypot(movementX, movementY) < globalThis.innerHeight / 2) {
+      this.moved_[0] += movementX;
+      this.moved_[1] += movementY;
+    }
+  }
 
   /** True when the key now belongs to this. */
   press(key: string): boolean {
@@ -150,32 +186,31 @@ export class GroundWalk {
       this.ahead_ = 0;
       this.aside_ = 0;
       this.pointer_ = null;
+      if (this.hasMouse) {
+        document.exitPointerLock();
+      }
 
       return false;
     }
     state.camPitchSpeed = 0;
     state.camYawSpeed = 0;
-    const angle = camera.fov / viewHeight;
-    const height = Math.max(ground.height, SLOWEST_WALK);
-    const [x, y] = this.dragged_(camera);
+    const dragged = this.dragged_(camera);
+    const [x, y] = this.hasMouse ? this.moved_ : dragged;
+    const angle = (camera.fov / viewHeight) * (this.isTouch ? -1 : MOUSE_SPEED);
 
-    if (state.isDragging) {
-      (state.localRotateCurrent.roll as number) -= x * angle;
-      (state.localRotateCurrent.pitch as number) = Math.min(HIGHEST_LOOK, Math.max(0, state.localRotateCurrent.pitch + y * angle));
-    } else if (x !== 0 || y !== 0) {
-      moveOverGround(camera, y * angle * height * 2, -x * angle * height * 2, ground.radius);
-    }
-    this.useKeys_(camera, dt, height, ground.radius);
+    this.moved_ = [0, 0];
+    (state.localRotateCurrent.roll as number) += x * angle;
+    (state.localRotateCurrent.pitch as number) = Math.min(HIGHEST_LOOK, Math.max(0, state.localRotateCurrent.pitch - y * angle));
+    this.useKeys_(camera, dt, Math.max(ground.height, SLOWEST_WALK), ground.radius);
 
     return true;
   }
 
-  /** Pixels since the last frame while a button is held */
+  /** Pixels since the last frame while the left button or a finger is down */
   private dragged_({ state }: Camera): [number, number] {
-    const isHeld = state.isDragging || state.isLocalRotateRoll || state.isLocalRotateYaw;
-    const last = isHeld ? this.pointer_ : null;
+    const last = state.isDragging ? this.pointer_ : null;
 
-    this.pointer_ = isHeld ? [state.mouseX, state.mouseY] : null;
+    this.pointer_ = state.isDragging ? [state.mouseX, state.mouseY] : null;
     if (state.isDragging) {
       // An orbit that takes over in the middle of the drag starts from here.
       state.screenDragPoint = [state.mouseX, state.mouseY];

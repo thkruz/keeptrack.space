@@ -102,19 +102,6 @@ export const groundDragScale = (ground: GroundUnderCamera | null, speed: number)
 /** Close to the ground, looking around turns the camera about the vertical, so that the horizon stays level. */
 export const isNearGround = (ground: GroundUnderCamera | null): boolean => ground !== null && ground.height < ground.radius * NEAR_GROUND;
 
-/** True where the ground is in the picture and not the sky. `x` and `y`: from -1 to 1, up is positive. */
-export const isGroundAt = ({ ground, state, projectionMatrix }: Camera, x: number, y: number): boolean => {
-  if (!ground) {
-    return false;
-  }
-  const [right, up, tilt] = [x / projectionMatrix[0], y / projectionMatrix[5], state.localRotateCurrent.pitch];
-  // Between this place in the picture and straight down
-  const down = (Math.cos(tilt) - up * Math.sin(tilt)) / Math.hypot(right, up, 1);
-  const sine = ground.radius / (ground.radius + Math.max(0, ground.height));
-
-  return down > Math.sqrt(1 - sine * sine);
-};
-
 /**
  * Moves the closest distance of the zoom. `isDistanceKept`: the camera stays where it is. Otherwise it keeps its height above
  * the closest distance, and so goes up and down with the ground.

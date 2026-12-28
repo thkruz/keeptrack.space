@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Camera } from '../camera';
-import { GroundWalk, groundDragScale, isBehindBody, isGroundAt, isNearGround, moveOverGround } from '../camera-ground';
+import { GroundWalk, groundDragScale, isBehindBody, isNearGround, moveOverGround } from '../camera-ground';
 import { CameraType } from '../camera-type';
 
 describe('camera near drawn ground', () => {
@@ -165,20 +165,6 @@ describe('walking over drawn ground', () => {
     moveOverGround(camera, RADIUS * 0.001, 0, RADIUS);
     expect(camera.state.camPitch).toBeCloseTo(0.501, 9);
     expect(camera.state.camYaw).toBeCloseTo(1 + 0.001 / Math.cos(0.501), 9);
-  });
-
-  it('knows where the ground hides the sky', () => {
-    const camera = { ...cameraAt(1), projectionMatrix: Array.from({ length: 16 }, (_, i) => (i === 0 ? 1.8 : 3.2)) } as unknown as Camera;
-
-    camera.state.localRotateCurrent.pitch = (Math.PI / 2) as never;
-    expect(isGroundAt(camera, 0, 0.1)).toBe(false);
-    // The horizon is 0.034 below level at 1 km.
-    expect(isGroundAt(camera, 0, -0.09)).toBe(false);
-    expect(isGroundAt(camera, 0, -0.12)).toBe(true);
-    camera.state.localRotateCurrent.pitch = 0 as never;
-    expect(isGroundAt(camera, 0.9, 0.9)).toBe(true);
-    camera.ground = null;
-    expect(isGroundAt(camera, 0, 0)).toBe(false);
   });
 
   it('takes the keys only near the ground', () => {

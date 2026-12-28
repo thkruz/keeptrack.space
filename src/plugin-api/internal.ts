@@ -114,17 +114,6 @@ export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-pass
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export { type BodyGround, registerBodyGround } from '@app/engine/rendering/three/body-ground';
-export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
-export { registerDotExtension } from '@app/engine/rendering/three/dots';
-export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
-export { getEffectLayer, registerThreeEffect } from '@app/engine/rendering/three/effects';
-export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/effect';
-export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
-export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scenery-finish';
-export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
-export type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
-export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
-export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';

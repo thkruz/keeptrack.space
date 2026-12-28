@@ -6,10 +6,10 @@ import { Scene } from '@app/engine/core/scene';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import type { Viewport } from '@app/engine/rendering/viewport';
-import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection, SpaceObjectType } from '@ootk/src/main';
+import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
-import { isBehindBody, isGroundAt } from '../camera/camera-ground';
+import { isBehindBody } from '../camera/camera-ground';
 import { CameraType } from '../camera/camera-type';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
@@ -812,11 +812,6 @@ export class InputManager {
 
     let candidates: PickCandidate[] = Array.from(found, ([id, pixelDistance2]) => ({ id, pixelDistance2 }));
 
-    if (candidates.length > 0 && this.isGroundAtPixel_(cx, cy)) {
-      // Ground that a plugin draws is not in the picking buffer, and hides the stars behind it.
-      candidates = candidates.filter(({ id }) => catalogManagerInstance.getObject(id)?.type !== SpaceObjectType.STAR);
-    }
-
     /*
      * Pick squares are much larger than the visible dot, so in a dense belt the id under the
      * cursor pixel is whichever square won the depth test. Resolve overlaps by dot centre.
@@ -854,28 +849,15 @@ export class InputManager {
     // From the middle of the body
     const eye = [0, 1, 2].map((i) => position[i] - body.position[i] - shift[i]);
     const shape = camera.ground ?? { radius: body.RADIUS as number };
-    const catalog = ServiceLocator.getCatalogManager();
 
     return (id) => {
-      // The dots of stars are directions, not places. isGroundAtPixel_ is for those.
-      if (id * 3 + 3 > positionData.length || catalog.getObject(id)?.type === SpaceObjectType.STAR) {
+      if (id * 3 + 3 > positionData.length) {
         return false;
       }
       const dot = [0, 1, 2].map((i) => positionData[id * 3 + i] - body.position[i]);
 
       return isBehindBody(eye, dot, shape);
     };
-  }
-
-  private isGroundAtPixel_(cx: number, cy: number): boolean {
-    const camera = ServiceLocator.getMainCamera();
-
-    if (!camera?.ground) {
-      return false;
-    }
-    const { gl } = ServiceLocator.getRenderer();
-
-    return isGroundAt(camera, (cx / gl.drawingBufferWidth) * 2 - 1, (cy / gl.drawingBufferHeight) * 2 - 1);
   }
 
   /** Dot centre of a catalog id in drawing-buffer pixels (y from the bottom), or null when it cannot be projected. */

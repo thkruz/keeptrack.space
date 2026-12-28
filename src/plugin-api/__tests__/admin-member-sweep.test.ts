@@ -42,6 +42,8 @@ const ALLOWED: Record<string, string> = {
   'PluginWorker.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
   'ScenarioStateCapability.restore': "Restore half of a plugin's own capture/restore pair, called by the host with that plugin's state.",
   'TopMenuPlugin.destroy': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
+  'SceneryFinish.dispose': 'Lifecycle of an instance the plugin created or owns (its own scope, picker, worker, capture or registration), never a shared host object.',
+  'SceneryLayer.flush': 'Draws the collected parts now, in their order; it drops nothing.',
   'WatchlistDelegate.clear': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
   'WatchlistDelegate.restore': "Scoped to the caller: clears or resets the plugin's own list, storage namespace, preview, profiler or colour flags.",
   'WorkspaceCapability.restoreWorkspace': "Restore half of a plugin's own capture/restore pair, called by the host with that plugin's state.",
@@ -49,13 +51,16 @@ const ALLOWED: Record<string, string> = {
 
 const SNAPSHOT = resolve(__dirname, 'api-signatures.snapshot.txt');
 
+/** A library that knows nothing of the app: a plugin makes every instance itself, so no host object can be cleared. */
+const LIBRARY_ENTRY = '@keeptrack/plugin-api/three-fx ';
+
 const adminMembers = (): string[] => {
   const found = new Set<string>();
 
   for (const line of readFileSync(SNAPSHOT, 'utf8').split('\n')) {
     const m = /^\S+ ([A-Z]\w*)\.(\w+) ::/u.exec(line);
 
-    if (m && ADMIN_NAME.test(m[2])) {
+    if (m && !line.startsWith(LIBRARY_ENTRY) && ADMIN_NAME.test(m[2])) {
       found.add(`${m[1]}.${m[2]}`);
     }
   }

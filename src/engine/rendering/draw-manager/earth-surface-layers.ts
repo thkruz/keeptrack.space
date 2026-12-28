@@ -13,6 +13,15 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
  * overlay receives the lighting inputs as values and reproduces whatever part of the blend it needs.
  */
 
+/**
+ * The Sun and the Moon for the shadow of the Moon: centers from the middle of the Earth in world axes (km), and their
+ * radii (km) in w. The radius of the Moon is 0 while its shadow misses the Earth.
+ */
+export interface EarthEclipse {
+  readonly sun: readonly [number, number, number, number];
+  readonly moon: readonly [number, number, number, number];
+}
+
 /** Lighting inputs the Earth surface shader uses this frame (see `Earth.setSurfaceUniforms_`). */
 export interface EarthSurfaceLighting {
   /** Unit vector toward the Sun in world (ECI) space; the surface normals are rotated into the same space. */
@@ -45,6 +54,10 @@ export interface EarthSurfaceLighting {
   readonly politicalTexture?: WebGLTexture | null;
   /** Border overlay strength 0..1 at this camera altitude (political-map-fade.ts); multiply its alpha by it. */
   readonly politicalFade?: number;
+  /**
+   * The shadow of the Moon. Shade with `ECLIPSE_GLSL` (eclipse-glsl.ts) or `eclipseSunlight` (three/fx/eclipse).
+   */
+  readonly eclipse?: EarthEclipse;
 }
 
 /** Everything an overlay needs to draw on the surface in step with the base mesh. */

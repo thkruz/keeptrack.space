@@ -24,7 +24,7 @@ import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
 import { ExclusiveViewSlot } from './exclusive-view';
-import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
+import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { failGraphicsTrial, hasGraphicsTrialFailed } from './graphics-trial';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
@@ -237,7 +237,7 @@ export class WebGLRenderer {
     notice.textContent = t7e('errorMsgs.Rendering.contextLostRefresh');
     button.type = 'button';
     // With the high resolution Earth on, a plain reload already comes back with the low resolution maps. Try that first.
-    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics && !isHighResEarthActive()) {
+    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics && !(isHighResEarthActive() && isHighResEarthFailureSaved())) {
       button.textContent = t7e('errorMsgs.Rendering.restartLowGraphics');
       button.addEventListener('click', () => {
         rememberLowGraphics(true);

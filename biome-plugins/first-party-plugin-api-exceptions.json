@@ -332,6 +332,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-distance.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file hands the cloud distances from the three.js clouds to the three.js air. It is loaded only while three.js draws the Earth.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/graphics/cloud-volume/cloud-three.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file connects the three.js clouds. It is loaded only while three.js draws the Earth.",

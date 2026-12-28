@@ -1,33 +1,12 @@
 /* eslint-disable require-jsdoc */
 
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { getTextureStatuses, resetTextureLoadRegistry } from '@app/engine/rendering/texture-load-registry';
+import { EngineTextures } from '@app/engine/rendering/three/model-textures';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fakeGl = {
-  createTexture: () => ({}) as WebGLTexture,
-  bindTexture: vi.fn(),
-  texImage2D: vi.fn(),
-  pixelStorei: vi.fn(),
-  texParameteri: vi.fn(),
-  texParameterf: vi.fn(),
-  generateMipmap: vi.fn(),
-  getExtension: () => null,
-  TEXTURE_2D: 0x0de1,
-  RGBA: 0x1908,
-  UNSIGNED_BYTE: 0x1401,
-  UNPACK_PREMULTIPLY_ALPHA_WEBGL: 0x9241,
-  UNPACK_FLIP_Y_WEBGL: 0x9240,
-  UNPACK_ALIGNMENT: 0x0cf5,
-  LINEAR_MIPMAP_LINEAR: 0x2703,
-  LINEAR: 0x2601,
-  REPEAT: 0x2901,
-  TEXTURE_WRAP_S: 0x2802,
-  TEXTURE_WRAP_T: 0x2803,
-  TEXTURE_MIN_FILTER: 0x2801,
-  TEXTURE_MAG_FILTER: 0x2800,
-  CLAMP_TO_EDGE: 0x812f,
-} as unknown as WebGL2RenderingContext;
+const fakeGl = { isContextLost: () => false } as WebGL2RenderingContext;
+const renderer = { initTexture: vi.fn(), resetState: vi.fn(), backend: { get: vi.fn() }, getMaxAnisotropy: () => 8 };
 
 function makeResponse(status: number, headers: Record<string, string> = {}): Response {
   return new Response('', { status, headers });
@@ -88,8 +67,22 @@ function makeBodyFailureResponse(): Response {
   } as unknown as Response;
 }
 
-describe('GlUtils.initTexture retry policy', () => {
+describe('StaticImages.load retry policy', () => {
+  it.each([true, false])('reuses the native image and a stable diagnostic handle on WebGPU=%s', async (gpu) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse()));
+    const raw = { width: 3, height: 5, mipLevelCount: 1 };
+    renderer.backend.get.mockReturnValue({ texture: raw, textureGPU: raw });
+    StaticImages.attach(fakeGl, renderer as never, gpu ? ({} as GPUDevice) : undefined);
+    const texture = await StaticImages.load(fakeGl, 'map.png');
+    expect(new EngineTextures(gpu).get(texture)).toBe(texture);
+    const handle = StaticImages.reference(fakeGl, texture);
+    expect(gpu ? (handle as { gpu: unknown }).gpu : handle).toBe(raw);
+    expect(StaticImages.reference(fakeGl, texture)).toBe(handle);
+  });
+
   beforeEach(() => {
+    renderer.initTexture.mockReset();
+    StaticImages.attach(fakeGl, renderer as never);
     resetTextureLoadRegistry();
     vi.useFakeTimers();
     // Override the global 1x1 createImageBitmap mock so initTexture takes the non-POT branch.
@@ -112,12 +105,53 @@ describe('GlUtils.initTexture retry policy', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    [512, 256, true],
+    [4000, 2000, false],
+  ] as const)('uploads %i x %i without flipping and closes the decoded image', async (width, height, pot) => {
+    const bitmap = { width, height, close: vi.fn() };
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => bitmap)
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => makeOkResponse())
+    );
+    renderer.initTexture.mockImplementationOnce((texture) => {
+      expect(texture.image).toBe(bitmap);
+      expect(bitmap.close).not.toHaveBeenCalled();
+    });
+    const t = await StaticImages.load(fakeGl, 'test.png');
+    expect(renderer.initTexture).toHaveBeenCalledExactlyOnceWith(t);
+    expect(t.isTexture).toBe(true);
+    expect(t.flipY).toBe(false);
+    expect(t.generateMipmaps).toBe(pot);
+    expect(t.anisotropy).toBe(pot ? 8 : 1);
+    expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it('disposes a failed WebGPU cloud upgrade and closes its memory error scope', async () => {
+    const device = { pushErrorScope: vi.fn(), popErrorScope: vi.fn(async () => ({ message: 'no memory' })) };
+    StaticImages.attach(fakeGl, renderer as never, device as never);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => makeOkResponse())
+    );
+    const release = vi.fn();
+    renderer.initTexture.mockImplementationOnce((texture) => texture.addEventListener('dispose', release));
+    await expect(StaticImages.load(fakeGl, 'upgrade.png', { isMemoryChecked: true })).rejects.toThrow('out of graphics memory');
+    expect(device.pushErrorScope).toHaveBeenCalledWith('out-of-memory');
+    expect(device.popErrorScope).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('resolves on first attempt when fetch is OK', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(makeOkResponse());
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/happy.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/happy.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -133,17 +167,20 @@ describe('GlUtils.initTexture retry policy', () => {
     [0x0505, true],
     [0, false],
   ])('with a memory check, GL error %s fails the load: %s', async (error, isFailed) => {
-    const gl = Object.assign(Object.create(fakeGl), { OUT_OF_MEMORY: 0x0505, getError: vi.fn(() => error), deleteTexture: vi.fn() });
+    const gl = Object.assign(Object.create(fakeGl), { OUT_OF_MEMORY: 0x0505, getError: vi.fn(() => error), isContextLost: () => false });
 
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(makeOkResponse()));
-    const result = GlUtils.initTexture(gl, `http://example.test/textures/oom-${error}.png`, { isMemoryChecked: true }).then(
+    StaticImages.attach(gl, renderer as never);
+    const dispose = vi.fn();
+    renderer.initTexture.mockImplementationOnce((texture) => texture.addEventListener('dispose', dispose));
+    const result = StaticImages.load(gl, `http://example.test/textures/oom-${error}.png`, { isMemoryChecked: true }).then(
       () => false,
       () => true
     );
 
     await vi.runAllTimersAsync();
     expect(await result).toBe(isFailed);
-    expect(gl.deleteTexture).toHaveBeenCalledTimes(isFailed ? 1 : 0);
+    expect(dispose).toHaveBeenCalledTimes(isFailed ? 1 : 0);
   });
 
   it('retries 5xx responses up to 2 times then fails', async () => {
@@ -151,7 +188,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/hard-503.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/hard-503.png');
 
     promise.catch(() => {
       /* expected */
@@ -171,7 +208,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/transient.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/transient.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -188,7 +225,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/missing.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/missing.png');
 
     promise.catch(() => {
       /* expected */
@@ -208,7 +245,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/flaky.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/flaky.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -221,7 +258,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/truncated.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/truncated.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -241,7 +278,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/always-truncated.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/always-truncated.png');
 
     promise.catch(() => {
       /* expected */
@@ -257,7 +294,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/poisoned.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/poisoned.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -274,7 +311,7 @@ describe('GlUtils.initTexture retry policy', () => {
     vi.stubGlobal('fetch', fetchMock);
     stubImageElement('load');
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/huge.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/huge.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -291,7 +328,7 @@ describe('GlUtils.initTexture retry policy', () => {
     vi.stubGlobal('fetch', fetchMock);
     stubImageElement('error');
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/hopeless.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/hopeless.png');
 
     promise.catch(() => {
       /* expected */
@@ -309,7 +346,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, `http://example.test/textures/limited-${status}.png`);
+    const promise = StaticImages.load(fakeGl, `http://example.test/textures/limited-${status}.png`);
 
     promise.catch(() => {
       /* asserted below */
@@ -328,7 +365,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/aborted.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/aborted.png');
 
     promise.catch(() => {
       /* expected */
@@ -347,7 +384,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/retry-after.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/retry-after.png');
 
     // Advance just under the Retry-After delay (2000ms) — fetch should not have been retried yet
     await vi.advanceTimersByTimeAsync(1500);
@@ -368,7 +405,7 @@ describe('GlUtils.initTexture retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = GlUtils.initTexture(fakeGl, 'http://example.test/textures/long-retry.png');
+    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/long-retry.png');
 
     // After 6s the cap (5s) is exceeded — retry should have fired
     await vi.advanceTimersByTimeAsync(6000);

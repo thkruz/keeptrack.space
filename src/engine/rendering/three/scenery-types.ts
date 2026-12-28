@@ -5,7 +5,7 @@ export type SceneryValue = number | ArrayLike<number>;
 
 export interface SceneryPicture {
   /** Null while it is not loaded: the shader then reads white. */
-  source: WebGLTexture | null;
+  source: WebGLTexture | Texture | null;
   /** Static canvas owned by this material. Leave source null for these pictures. */
   canvas?: HTMLCanvasElement | OffscreenCanvas;
   premultiplyAlpha?: boolean;

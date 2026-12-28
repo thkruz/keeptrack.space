@@ -1,7 +1,7 @@
 import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import flagAtlas from '../../../../public/img/flag-atlas/atlas.json';
@@ -67,7 +67,7 @@ describe('MeshManager', () => {
     });
 
     it('returns null when the setting is off, without loading the atlas', () => {
-      const loadSpy = vi.spyOn(GlUtils, 'initTexture');
+      const loadSpy = vi.spyOn(StaticImages, 'load');
 
       internals().setFlag_({ country: 'US' }, 7);
       settingsManager.isDrawFlagDecals = false;
@@ -78,7 +78,7 @@ describe('MeshManager', () => {
 
     it('loads the atlas once, then returns it and writes the basis', async () => {
       const texture = { tex: 1 };
-      const loadSpy = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue(texture as never);
+      const loadSpy = vi.spyOn(StaticImages, 'load').mockResolvedValue(texture as never);
 
       internals().gl_ = {};
       internals().setFlag_({ country: 'US' }, 7);

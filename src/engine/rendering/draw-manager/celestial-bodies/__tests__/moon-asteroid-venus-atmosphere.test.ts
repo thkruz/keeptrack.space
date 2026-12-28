@@ -4,8 +4,8 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import type { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -168,7 +168,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
   });
 
   it('does not draw or fetch the texture while planets or the atmosphere are disabled', () => {
-    const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     settingsManager.isDrawAtmosphere = false;
     atmosphere.draw(vec3.create(), null);
@@ -184,7 +184,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
   });
 
   it('requests the cloud texture once and skips drawing until it arrives', () => {
-    const init = vi.spyOn(GlUtils, 'initTexture').mockReturnValue(new Promise(() => undefined));
+    const init = vi.spyOn(StaticImages, 'load').mockReturnValue(new Promise(() => undefined));
 
     atmosphere.draw(vec3.create(), null);
     atmosphere.draw(vec3.create(), null);
@@ -195,7 +195,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
   });
 
   it('stores the texture when the fetch resolves, then submits the cloud shell to Three.js', async () => {
-    vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     atmosphere.draw(vec3.create(), null);
     await Promise.resolve();
@@ -211,7 +211,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
   });
 
   it('does not draw when the model view matrix has not been built yet', () => {
-    vi.spyOn(GlUtils, 'initTexture').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(StaticImages, 'load').mockReturnValue(new Promise(() => undefined));
     atmosphere['map_'] = 'TEX' as never;
     atmosphere['modelViewMatrix_'] = null as never;
     atmosphere.draw(vec3.create(), null);
@@ -221,7 +221,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
 
   it('retries a failed fetch up to three attempts and warns each time', async () => {
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
-    const init = vi.spyOn(GlUtils, 'initTexture').mockRejectedValue(new Error('net'));
+    const init = vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('net'));
 
     for (let i = 0; i < 5; i++) {
       atmosphere.draw(vec3.create(), null);

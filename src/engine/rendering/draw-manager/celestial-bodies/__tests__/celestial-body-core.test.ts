@@ -5,7 +5,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Kilometers, SpaceObjectType } from '@ootk/src/main';
 import { mat4, vec3 } from 'gl-matrix';
@@ -82,7 +82,7 @@ describe('CelestialBody.init', () => {
     const body = new TestBody();
 
     vi.spyOn(body as never, 'createGeometry_').mockReturnValue({} as never);
-    vi.spyOn(GlUtils, 'initTexture').mockRejectedValue(new Error('no tex'));
+    vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('no tex'));
     await body.init({} as WebGL2RenderingContext);
 
     expect(warn).toHaveBeenCalledTimes(1);

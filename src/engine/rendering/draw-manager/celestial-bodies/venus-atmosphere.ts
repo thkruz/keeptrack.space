@@ -22,10 +22,10 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-import { GlUtils } from '../../gl-utils';
 import { CelestialBody } from './celestial-body';
 // Type-only: venus.ts imports this module for a value, so a value import back would be a cycle.
 import type { Venus } from './venus';
@@ -91,7 +91,7 @@ export class VenusAtmosphere extends CelestialBody {
   tintColor: [number, number, number] = [1.0, 0.94, 0.82];
 
   /**
-   * Outer attempts at the cloud texture, on top of the retries `GlUtils.initTexture` already
+   * Outer attempts at the cloud texture, on top of the retries `StaticImages.load` already
    * does internally. Bounded so a genuinely missing asset doesn't re-fetch every frame.
    */
   private static readonly MAX_TEXTURE_ATTEMPTS_ = 3;
@@ -148,7 +148,7 @@ export class VenusAtmosphere extends CelestialBody {
     this.isTextureRequested_ = true;
     this.textureAttempts_ += 1;
 
-    GlUtils.initTexture(this.gl_, this.getTexturePath())
+    StaticImages.load(this.gl_, this.getTexturePath())
       .then((texture) => {
         this.map_ = texture;
       })

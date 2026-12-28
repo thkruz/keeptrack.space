@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 
 describe('Sun.init', () => {
   let Sun: typeof import('../sun').Sun;
-  let GlUtils: typeof import('@app/engine/rendering/gl-utils').GlUtils;
+  let StaticImages: typeof import('@app/engine/rendering/three/static-images').StaticImages;
   let EventBus: typeof import('@app/engine/events/event-bus').EventBus;
   let EventBusEvent: typeof import('@app/engine/events/event-bus-events').EventBusEvent;
 
@@ -13,7 +13,7 @@ describe('Sun.init', () => {
     // Load order: the plugin chain must initialise before the engine modules, now that engine files no longer import SelectSatManager.
     await import('@app/plugins/select-sat-manager/select-sat-manager');
     ({ Sun } = await import('../sun'));
-    ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));
+    ({ StaticImages } = await import('@app/engine/rendering/three/static-images'));
     ({ EventBus } = await import('@app/engine/events/event-bus'));
     ({ EventBusEvent } = await import('@app/engine/events/event-bus-events'));
     await bindFreshEngineSettings();
@@ -26,7 +26,7 @@ describe('Sun.init', () => {
 
   it('builds the sphere, loads the texture for the chosen quality and marks the sun loaded', async () => {
     const sun = new Sun();
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     settingsManager.isDrawSun = true;
     settingsManager.sunTextureQuality = '2k' as never;
@@ -41,7 +41,7 @@ describe('Sun.init', () => {
 
   it('defers the texture until the Sun is enabled and starts just one fetch', async () => {
     const sun = new Sun();
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('DEFERRED' as never);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('DEFERRED' as never);
 
     settingsManager.isDrawSun = false;
     await sun.init({} as WebGL2RenderingContext);
@@ -61,7 +61,7 @@ describe('Sun.init', () => {
     const sun = new Sun();
     let handler: () => void = () => undefined;
 
-    vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
     vi.spyOn(EventBus.getInstance(), 'on').mockImplementation(((evt: unknown, cb: () => void) => {
       if (evt === EventBusEvent.staticOffsetChange) {
         handler = cb;

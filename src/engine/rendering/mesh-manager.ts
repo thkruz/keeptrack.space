@@ -3,8 +3,10 @@ import { EciArr3 } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
+import type { Texture } from 'three/webgpu';
 import type { Mesh } from 'webgl-obj-loader';
 import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
@@ -15,7 +17,6 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
 import type { SunOccluder } from './draw-manager/sun';
-import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
 import { applyEarthPointingAttitude } from './mesh/earth-pointing-attitude';
@@ -108,7 +109,7 @@ export class MeshManager {
   private static readonly ECI_TO_GL_VIEW_ = mat4.fromValues(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
   /** ECI_TO_GL_VIEW_ * camMatrix * mvMatrix_ for the frame being drawn. */
   private readonly decalModelView_ = mat4.create();
-  private flagAtlasTexture_: WebGLTexture | null = null;
+  private flagAtlasTexture_: Texture | null = null;
   private flagAtlasState_: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 
   mvMatrix_: mat4;
@@ -519,7 +520,7 @@ export class MeshManager {
    * frame (setting on, object has a flag, model has bounds, atlas loaded) after writing
    * {@link decalBasis}; otherwise null. The atlas loads lazily on the first frame that wants it.
    */
-  prepareFlagDecal(camMatrix: mat4): WebGLTexture | null {
+  prepareFlagDecal(camMatrix: mat4): Texture | null {
     const flag = this.currentMeshObject.flag;
     const bounds = this.currentMeshObject.model?.bounds;
 
@@ -548,7 +549,7 @@ export class MeshManager {
       return;
     }
     this.flagAtlasState_ = 'loading';
-    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
+    StaticImages.load(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
       .then((texture) => {
         this.flagAtlasTexture_ = texture;
         this.flagAtlasState_ = 'ready';

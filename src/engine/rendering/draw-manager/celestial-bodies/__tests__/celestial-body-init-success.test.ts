@@ -6,7 +6,7 @@ const calls = vi.hoisted(() => ({ material: vi.fn(), meshOpts: vi.fn(), initVao:
 
 describe('CelestialBody.init success path', () => {
   let Base: typeof import('../celestial-body').CelestialBody;
-  let GlUtils: typeof import('@app/engine/rendering/gl-utils').GlUtils;
+  let StaticImages: typeof import('@app/engine/rendering/three/static-images').StaticImages;
   let ServiceLocator: typeof import('@app/engine/core/service-locator').ServiceLocator;
   let EventBus: typeof import('@app/engine/events/event-bus').EventBus;
   let EventBusEvent: typeof import('@app/engine/events/event-bus-events').EventBusEvent;
@@ -62,7 +62,7 @@ describe('CelestialBody.init success path', () => {
     await import('@app/plugins/select-sat-manager/select-sat-manager');
     await import('@app/engine/core/scene');
     ({ CelestialBody: Base } = await import('../celestial-body'));
-    ({ GlUtils } = await import('@app/engine/rendering/gl-utils'));
+    ({ StaticImages } = await import('@app/engine/rendering/three/static-images'));
     ({ ServiceLocator } = await import('@app/engine/core/service-locator'));
     ({ EventBus } = await import('@app/engine/events/event-bus'));
     ({ EventBusEvent } = await import('@app/engine/events/event-bus-events'));
@@ -82,7 +82,7 @@ describe('CelestialBody.init success path', () => {
 
   it('loads the surface texture without creating a legacy mesh or VAO', async () => {
     const body = makeBody(null);
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
     const gl = {} as WebGL2RenderingContext;
 
     await body.init(gl);
@@ -99,7 +99,7 @@ describe('CelestialBody.init success path', () => {
 
   it('defers relief until approach and starts only one request across draws', async () => {
     const body = makeBody('bump.jpg');
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockImplementation((async (_gl: unknown, path: string) => (path === 'bump.jpg' ? 'BUMP' : 'TEX')) as never);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockImplementation((async (_gl: unknown, path: string) => (path === 'bump.jpg' ? 'BUMP' : 'TEX')) as never);
 
     await body.init({} as WebGL2RenderingContext);
     let distance = 1e6;
@@ -119,7 +119,7 @@ describe('CelestialBody.init success path', () => {
 
   it('does not fetch a relief map for a body without one', async () => {
     const body = makeBody(null);
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     await body.init({} as WebGL2RenderingContext);
     await flush();
@@ -131,7 +131,7 @@ describe('CelestialBody.init success path', () => {
   it('keeps the body loaded when only the relief map fails to load', async () => {
     const body = makeBody('bump.jpg');
 
-    vi.spyOn(GlUtils, 'initTexture').mockImplementation((async (_gl: unknown, path: string) => {
+    vi.spyOn(StaticImages, 'load').mockImplementation((async (_gl: unknown, path: string) => {
       if (path === 'bump.jpg') {
         throw new Error('404');
       }
@@ -145,7 +145,7 @@ describe('CelestialBody.init success path', () => {
     body.draw([1, 0, 0]);
     await flush();
     body.draw([1, 0, 0]);
-    expect(GlUtils.initTexture).toHaveBeenCalledTimes(2);
+    expect(StaticImages.load).toHaveBeenCalledTimes(2);
 
     expect(body['isLoaded_']).toBe(true);
     expect(body['bumpTexture_']).toBeNull();
@@ -155,7 +155,7 @@ describe('CelestialBody.init success path', () => {
     const body = makeBody(null);
     let onCleared: () => void = () => undefined;
 
-    vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
     vi.spyOn(EventBus.getInstance(), 'on').mockImplementation(((evt: unknown, cb: () => void) => {
       if (evt === EventBusEvent.onLinesCleared) {
         onCleared = cb;

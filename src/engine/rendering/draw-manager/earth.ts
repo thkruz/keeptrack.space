@@ -32,17 +32,18 @@ import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { SphereEllipsoidRadii, SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { bodyPlace, getSceneryLayer } from '@app/engine/rendering/three/scenery';
 import type { SceneryValue } from '@app/engine/rendering/three/scenery-types';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
 import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, Sun, TEME, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
+import { DataTexture, type Texture } from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { PersistenceManager, StorageKey } from '../../utils/persistence-manager';
 import { DepthManager } from '../depth-manager';
@@ -155,7 +156,9 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
   /** Camera height above the WGS84 surface directly below it (km). */
   cameraAltitudeKm: number;
   /** The coverage texture the painted clouds use (red channel, equirectangular, repeats in u). */
-  cloudTexture: WebGLTexture;
+  cloudTexture: Texture;
+  /** Borrow the upload only for the developer reference renderer. */
+  referenceCloudTexture?: () => WebGLTexture;
   /** The painted clouds' drift: subtract from u. Derived from simulation time. */
   cloudPosition: number;
   /** Simulation time in days since the Unix epoch (input of the cloud evolution function). */
@@ -244,52 +247,52 @@ export class Earth {
   private glowDirection_ = 1;
   private glowNumber_ = 0;
   private modelViewMatrix_: mat4;
-  textureDay: Record<string, WebGLTexture> = {
-    [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthDayTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthDayTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthDayTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthDayTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
+  textureDay: Record<string, Texture | null> = {
+    [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: null,
+    [settingsManager.earthTextureStyle + EarthDayTextureQuality.LOW]: null,
+    [settingsManager.earthTextureStyle + EarthDayTextureQuality.MEDIUM]: null,
+    [settingsManager.earthTextureStyle + EarthDayTextureQuality.HIGH]: null,
+    [settingsManager.earthTextureStyle + EarthDayTextureQuality.ULTRA]: null,
   };
-  textureNight: Record<string, WebGLTexture> = {
-    [settingsManager.earthTextureStyle + EarthNightTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthNightTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthNightTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthNightTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
-    [settingsManager.earthTextureStyle + EarthNightTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
+  textureNight: Record<string, Texture | null> = {
+    [settingsManager.earthTextureStyle + EarthNightTextureQuality.POTATO]: null,
+    [settingsManager.earthTextureStyle + EarthNightTextureQuality.LOW]: null,
+    [settingsManager.earthTextureStyle + EarthNightTextureQuality.MEDIUM]: null,
+    [settingsManager.earthTextureStyle + EarthNightTextureQuality.HIGH]: null,
+    [settingsManager.earthTextureStyle + EarthNightTextureQuality.ULTRA]: null,
   };
-  textureSpec: Record<EarthSpecTextureQuality, WebGLTexture> = {
-    [EarthSpecTextureQuality.OFF]: <WebGLTexture>(<unknown>null),
-    [EarthSpecTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
-    [EarthSpecTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [EarthSpecTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [EarthSpecTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
-    [EarthSpecTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
+  textureSpec: Record<EarthSpecTextureQuality, Texture | null> = {
+    [EarthSpecTextureQuality.OFF]: null,
+    [EarthSpecTextureQuality.POTATO]: null,
+    [EarthSpecTextureQuality.LOW]: null,
+    [EarthSpecTextureQuality.MEDIUM]: null,
+    [EarthSpecTextureQuality.HIGH]: null,
+    [EarthSpecTextureQuality.ULTRA]: null,
   };
-  textureBump: Record<EarthBumpTextureQuality, WebGLTexture> = {
-    [EarthBumpTextureQuality.OFF]: <WebGLTexture>(<unknown>null),
-    [EarthBumpTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [EarthBumpTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [EarthBumpTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
+  textureBump: Record<EarthBumpTextureQuality, Texture | null> = {
+    [EarthBumpTextureQuality.OFF]: null,
+    [EarthBumpTextureQuality.LOW]: null,
+    [EarthBumpTextureQuality.MEDIUM]: null,
+    [EarthBumpTextureQuality.HIGH]: null,
   };
   /** Vector-rasterized country borders (Natural Earth GeoJSON, auto-LOD). Null until first rasterization. */
   get politicalTexture(): WebGLTexture | null {
     return PoliticalMap.getInstance().texture;
   }
-  textureClouds: Record<EarthCloudTextureQuality, WebGLTexture> = {
-    [EarthCloudTextureQuality.OFF]: <WebGLTexture>(<unknown>null),
-    [EarthCloudTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
-    [EarthCloudTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [EarthCloudTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [EarthCloudTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
-    [EarthCloudTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
+  textureClouds: Record<EarthCloudTextureQuality, Texture | null> = {
+    [EarthCloudTextureQuality.OFF]: null,
+    [EarthCloudTextureQuality.POTATO]: null,
+    [EarthCloudTextureQuality.LOW]: null,
+    [EarthCloudTextureQuality.MEDIUM]: null,
+    [EarthCloudTextureQuality.HIGH]: null,
+    [EarthCloudTextureQuality.ULTRA]: null,
   };
   /**
    * 1x1 placeholder textures, one per surface-shader sampler. Bound when the real texture
    * is missing (feature disabled or load failed). Day uses gray so failure is visible;
    * other channels use transparent so the shader produces a shader-correct "no effect".
    */
-  private placeholders_: Record<'day' | 'dayBlack' | 'night' | 'bump' | 'spec' | 'political' | 'clouds' | 'coverage', WebGLTexture | null> = {
+  private placeholders_: Record<'day' | 'dayBlack' | 'night' | 'bump' | 'spec' | 'political' | 'clouds' | 'coverage', Texture | null> = {
     day: null,
     dayBlack: null,
     night: null,
@@ -885,7 +888,7 @@ export class Earth {
   }
 
   /** The cloud texture the layer hook should use, or null when it does not draw this frame (no hook, clouds or ambient lighting off, clouds unloaded, hook idle). */
-  private activeCloudLayerTexture_(): WebGLTexture | null {
+  private activeCloudLayerTexture_(): Texture | null {
     const hook = this.cloudLayerHook;
 
     // Without ambient lighting the ground is unlit, and a separately lit cloud layer would shine white over a black Earth.
@@ -914,6 +917,7 @@ export class Earth {
         ...this.layerContext_(gl, tgtBuffer),
         cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
         cloudTexture: texture,
+        referenceCloudTexture: () => StaticImages.reference(gl, texture),
         cloudPosition: this.cloudPosition_,
         cloudTimeDays: this.cloudTimeDays_,
         cloudEvolutionStrength: settingsManager.cloudEvolutionStrength ?? 0,
@@ -1080,15 +1084,10 @@ export class Earth {
     if (this.placeholders_.day) {
       return;
     }
-    const gl = this.gl_;
-    const makePixel = (rgba: [number, number, number, number]): WebGLTexture => {
-      const tex = gl.createTexture()!;
-
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
-      gl.bindTexture(gl.TEXTURE_2D, null);
-
-      return tex;
+    const makePixel = (rgba: [number, number, number, number]): Texture => {
+      const pixel = new DataTexture(new Uint8Array(rgba), 1, 1);
+      pixel.needsUpdate = true;
+      return pixel;
     };
     const transparent: [number, number, number, number] = [0, 0, 0, 0];
 
@@ -1104,9 +1103,15 @@ export class Earth {
     this.placeholders_.coverage = makePixel(transparent);
   }
 
-  private loadChannel_(label: string, store: Record<string, WebGLTexture>, key: string, url: string, onSuccess?: () => void, onFail?: () => void): void {
-    store[key] = this.gl_.createTexture();
-    GlUtils.initTexture(this.gl_, url)
+  private readonly pendingImages_ = new Set<string>();
+
+  private loadChannel_(label: string, store: Record<string, Texture | null>, key: string, url: string, onSuccess?: () => void, onFail?: () => void): void {
+    const request = label + '/' + key;
+    if (this.pendingImages_.has(request)) {
+      return;
+    }
+    this.pendingImages_.add(request);
+    StaticImages.load(this.gl_, url)
       .then((texture) => {
         store[key] = texture;
         onSuccess?.();
@@ -1115,6 +1120,9 @@ export class Earth {
         delete store[key];
         onFail?.();
         errorManagerInstance.warn(t7e('errorMsgs.Rendering.textureLoadFailed').replace('{url}', `${label}: ${url}`), err);
+      })
+      .finally(() => {
+        this.pendingImages_.delete(request);
       });
   }
 
@@ -1134,7 +1142,7 @@ export class Earth {
       return;
     }
     try {
-      this.textureClouds[quality] = await GlUtils.initTexture(this.gl_, this.getSrc_(this.CLOUDS_SRC_BASE, quality), { maxImageSize: 4096, isMemoryChecked: true });
+      this.textureClouds[quality] = await StaticImages.load(this.gl_, this.getSrc_(this.CLOUDS_SRC_BASE, quality), { maxImageSize: 4096, isMemoryChecked: true });
       settingsManager.earthCloudTextureQuality = quality;
     } catch (err) {
       errorManagerInstance.debug(`Keeping the low resolution clouds: ${String(err)}`);
@@ -1180,7 +1188,7 @@ export class Earth {
   }
 
   /** The picture each part of the surface shader reads this frame, in the order of its texture units */
-  private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', WebGLTexture | null> {
+  private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', Texture | WebGLTexture | null> {
     const sm = settingsManager;
     const none = this.placeholders_;
     const nightKey = sm.earthTextureStyle + sm.earthNightTextureQuality;

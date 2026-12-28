@@ -26,11 +26,12 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { Body, RotationAxis as rotationAxis } from 'astronomy-engine';
 import { mat4, vec2, vec3 } from 'gl-matrix';
+import type { Texture } from 'three/webgpu';
 import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
 import type { ThreeView } from '../three/three-host';
 import { skySphere } from './sky-sphere';
@@ -63,7 +64,7 @@ export interface SunSurface {
   shape: SunShape;
   matrix: ArrayLike<number>;
   size: number;
-  picture: WebGLTexture;
+  picture: Texture;
   lightDirection: ArrayLike<number>;
   textureBlend: number;
   time: number;
@@ -101,7 +102,7 @@ export class Sun {
   /** The position of the sun in TEME ECI coordinates. */
   eci: TemeVec3 = { x: 0 as Kilometers, y: 0 as Kilometers, z: 0 as Kilometers };
   private pictureRequested_ = false;
-  private picture_: WebGLTexture | null = null;
+  private picture_: Texture | null = null;
   /** The position of the sun in WebGL coordinates accounting for worldShift
    * from earth. This is NOT the same as the eci parameter */
   position = [0, 0, 0] as vec3;
@@ -156,11 +157,12 @@ export class Sun {
   private async loadPicture_(): Promise<void> {
     this.pictureRequested_ = true;
     const quality = settingsManager.sunTextureQuality ?? SunTextureQuality.POTATO;
-    this.picture_ = await GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}textures/sun${quality}.jpg`);
+    this.picture_ = await StaticImages.load(this.gl_, `${settingsManager.installDirectory}textures/sun${quality}.jpg`);
   }
 
   async init(gl: WebGL2RenderingContext): Promise<void> {
     this.gl_ = gl;
+    this.picture_?.dispose?.();
     this.picture_ = null;
     this.pictureRequested_ = false;
     if (settingsManager.isDrawSun) await this.loadPicture_();

@@ -15,6 +15,7 @@ import { checkShaders } from './shader-errors';
 import { resetThreeState, restoreEngineGlState } from './share-webgl';
 import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
+import { StaticImages } from './static-images';
 import { SurfaceLayer } from './surface-layer';
 import type { CheckRow } from './three-check';
 
@@ -94,6 +95,7 @@ export class ThreeHost {
     private readonly onFailure_: () => void
   ) {
     this.layer_ = asWebGpu(gl_);
+    StaticImages.attach(gl_, renderer, this.layer_?.device);
     this.isWebGpu = this.layer_ !== null;
     this.textures = new EngineTextures(this.isWebGpu);
     this.targets_ = new EngineTargets(renderer, this.isWebGpu);

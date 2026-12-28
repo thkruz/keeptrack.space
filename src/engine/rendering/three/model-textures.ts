@@ -59,7 +59,10 @@ export class EngineTextures {
   constructor(private readonly isWebGpu_: boolean) {}
 
   /** Black while the texture has no picture: it is still loading, or it did not load. */
-  get(source: WebGLTexture, kind: 'image' | 'layers' | 'depth' = 'image'): THREE.Texture {
+  get(source: WebGLTexture | THREE.Texture, kind: 'image' | 'layers' | 'depth' = 'image'): THREE.Texture {
+    if (source instanceof THREE.Texture) {
+      return source;
+    }
     // The engine can give a texture new storage. three.js needs a new wrapper then.
     const held = this.isWebGpu_ ? (source as unknown as GlTexture).gpu : source;
 

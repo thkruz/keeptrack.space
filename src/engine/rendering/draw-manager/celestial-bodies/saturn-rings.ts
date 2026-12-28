@@ -22,10 +22,11 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-import { GlUtils } from '../../gl-utils';
+import type { Texture } from 'three/webgpu';
 import { RingGeometry } from '../../ring-geometry';
 import { CelestialBody } from './celestial-body';
 import { Saturn } from './saturn';
@@ -45,7 +46,7 @@ export class SaturnRings extends CelestialBody {
   protected readonly NUM_HEIGHT_SEGS = 8;
   protected readonly NUM_WIDTH_SEGS = 512;
   private readonly saturn_: Saturn;
-  private alpha_: WebGLTexture | null = null;
+  private alpha_: Texture | null = null;
   eci: TemeVec3;
 
   constructor(saturn_: Saturn) {
@@ -66,8 +67,13 @@ export class SaturnRings extends CelestialBody {
         thetaLength: Math.PI * 2,
         isSkipTexture: false,
       });
-      const texture = await GlUtils.initTexture(gl, this.getTexturePath());
-      const alphaTexture = await GlUtils.initTexture(gl, this.getAlphaPath());
+      const texture = await StaticImages.load(gl, this.getTexturePath());
+      const alphaTexture = await StaticImages.load(gl, this.getAlphaPath()).catch((error) => {
+        texture.dispose();
+        throw error;
+      });
+      this.map_?.dispose();
+      this.alpha_?.dispose();
       this.geometry_ = geometry;
       this.map_ = texture;
       this.alpha_ = alphaTexture;
@@ -94,7 +100,7 @@ export class SaturnRings extends CelestialBody {
   }
 
   /** Ring opacity by radius, for the shadow on the planet. Null until loaded. */
-  get alphaTexture(): WebGLTexture | null {
+  get alphaTexture(): Texture | null {
     return this.isLoaded_ ? this.alpha_ : null;
   }
 

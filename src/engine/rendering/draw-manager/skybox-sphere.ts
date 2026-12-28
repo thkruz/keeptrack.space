@@ -2,8 +2,9 @@ import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import type { Texture } from 'three/webgpu';
 import { getSceneryLayer } from '../three/scenery';
 import { skySphere } from './sky-sphere';
 /* eslint-disable no-useless-escape */
@@ -44,16 +45,16 @@ export class SkyBoxSphere {
   private gl_: WebGL2RenderingContext;
   private isTexturesReady_: boolean;
   private settings_: EngineSettings;
-  private textureGraySkybox_: WebGLTexture;
+  private textureGraySkybox_: Texture;
   private isLoaded_ = false;
   DEFAULT_RESOLUTION = MilkyWayTextureQuality.MEDIUM;
   MILKYWAY_SRC_BASE = 'skybox';
-  textureMilkyWay: Record<MilkyWayTextureQuality, WebGLTexture> = {
-    [MilkyWayTextureQuality.OFF]: <WebGLTexture>(<unknown>null),
-    [MilkyWayTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
-    [MilkyWayTextureQuality.MEDIUM]: <WebGLTexture>(<unknown>null),
-    [MilkyWayTextureQuality.HIGH]: <WebGLTexture>(<unknown>null),
-    [MilkyWayTextureQuality.ULTRA]: <WebGLTexture>(<unknown>null),
+  textureMilkyWay: Record<MilkyWayTextureQuality, Texture> = {
+    [MilkyWayTextureQuality.OFF]: <Texture>(<unknown>null),
+    [MilkyWayTextureQuality.LOW]: <Texture>(<unknown>null),
+    [MilkyWayTextureQuality.MEDIUM]: <Texture>(<unknown>null),
+    [MilkyWayTextureQuality.HIGH]: <Texture>(<unknown>null),
+    [MilkyWayTextureQuality.ULTRA]: <Texture>(<unknown>null),
   };
 
   static getSrcGraySkybox(settings: EngineSettings): string {
@@ -145,7 +146,7 @@ export class SkyBoxSphere {
     if (sm.isDrawMilkyWay && !this.textureMilkyWay[picture] && picture !== MilkyWayTextureQuality.OFF) {
       const milkyWayUrl = `${this.getSrc_(this.MILKYWAY_SRC_BASE, picture, 'jpg')}`;
 
-      GlUtils.initTexture(this.gl_, milkyWayUrl)
+      StaticImages.load(this.gl_, milkyWayUrl)
         .then((texture) => {
           this.textureMilkyWay[picture] = texture;
           this.isTexturesReady_ = true;
@@ -157,7 +158,7 @@ export class SkyBoxSphere {
     if (sm.isGraySkybox && !this.textureGraySkybox_) {
       const graySkyboxUrl = SkyBoxSphere.getSrcGraySkybox(sm);
 
-      GlUtils.initTexture(this.gl_, graySkyboxUrl)
+      StaticImages.load(this.gl_, graySkyboxUrl)
         .then((texture) => {
           this.textureGraySkybox_ = texture;
           this.isTexturesReady_ = true;

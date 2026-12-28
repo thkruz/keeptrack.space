@@ -15,9 +15,9 @@ import {
   EarthSpecTextureQuality,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4 } from 'gl-matrix';
@@ -706,7 +706,7 @@ describe('Earth cloud map upgrade on phones', () => {
     earth.textureClouds[EarthCloudTextureQuality.LOW] = small;
     settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.LOW;
     vi.spyOn(GraphicsStartup, 'forContext').mockReturnValue({ cloudUpgrade } as never);
-    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockImplementation(load);
+    const initTexture = vi.spyOn(StaticImages, 'load').mockImplementation(load);
 
     await earth['upgradeClouds_']();
 

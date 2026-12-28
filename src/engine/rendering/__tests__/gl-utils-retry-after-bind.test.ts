@@ -1,9 +1,10 @@
 import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const parse = (resp: Response | null) => (GlUtils as unknown as { parseRetryAfterMs_: (r: Response | null) => number | null }).parseRetryAfterMs_(resp);
+const parse = (resp: Response | null) => (StaticImages as unknown as { parseRetryAfterMs_: (r: Response | null) => number | null }).parseRetryAfterMs_(resp);
 
-describe('GlUtils.parseRetryAfterMs_', () => {
+describe('StaticImages.parseRetryAfterMs_', () => {
   afterEach(() => {
     vi.useRealTimers();
   });

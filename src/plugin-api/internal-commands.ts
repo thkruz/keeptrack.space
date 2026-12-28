@@ -540,9 +540,9 @@ export function renderHostFrame(): void {
 /** The earth textures and light direction the earth draws with this frame, for first-party map views. */
 export interface EarthMapTextures {
   /** Day texture for the current style and quality, or null while it loads. */
-  readonly day: WebGLTexture | null;
+  readonly day: import('three/webgpu').Texture | null;
   /** Night texture for the current style and quality, or null while it loads. */
-  readonly night: WebGLTexture | null;
+  readonly night: import('three/webgpu').Texture | null;
   /** Political boundaries texture, or null when off. */
   readonly political: WebGLTexture | null;
   /** Direction to the sun. Live typed-readonly reference, updated each frame. */

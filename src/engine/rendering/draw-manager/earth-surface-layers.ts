@@ -34,7 +34,7 @@ export interface EarthSurfaceLighting {
   /** Painted cloud opacity multiplier: the zoom and satellite-lock fade times the maximum opacity (cloud-visibility.ts). */
   readonly cloudOpacity: number;
   /** The painted-cloud coverage texture (red channel), when loaded; overlays that shade by cloud cover sample it. */
-  readonly cloudTexture?: WebGLTexture | null;
+  readonly cloudTexture?: import('three/webgpu').Texture | null;
   /** The painted clouds' drift (subtract from u). */
   readonly cloudPosition?: number;
   /** Simulation time in days since the Unix epoch; the input of `CLOUD_EVOLUTION_GLSL` (painted-clouds-glsl.ts). */

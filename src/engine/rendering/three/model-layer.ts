@@ -296,7 +296,7 @@ export class ModelLayer {
     u.isSceneReferred.value = pass === 'scenery' ? 1 : 0;
 
     u.isFlagOn.value = flag ? 1 : 0;
-    materials.flag.value = flag ? this.textures_.get(flag.atlas) : NO_TEXTURE;
+    materials.flag.value = flag?.atlas ?? NO_TEXTURE;
     if (flag) {
       u.flagCell.value.fromArray(flag.cell as number[]);
       u.flagCenter.value.fromArray(flag.center as number[]);

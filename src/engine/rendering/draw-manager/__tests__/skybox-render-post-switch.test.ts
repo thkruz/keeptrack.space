@@ -1,6 +1,6 @@
 /* eslint-disable dot-notation */
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { vi } from 'vitest';
 import { PostProcessingManager } from '../post-processing';
@@ -185,7 +185,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('loads the milky way texture for the chosen quality and marks textures ready', async () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: true, isGraySkybox: false, milkyWayTextureQuality: MilkyWayTextureQuality.HIGH } as never;
@@ -200,7 +200,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('defaults the quality, and does not refetch a texture it already has', () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
       const settings = { isDrawMilkyWay: true, isGraySkybox: false } as { milkyWayTextureQuality?: MilkyWayTextureQuality };
 
       sky['settings_'] = settings as never;
@@ -211,7 +211,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('does not load the milky way when it is off', () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
       sky['settings_'] = { isDrawMilkyWay: true, isGraySkybox: false, milkyWayTextureQuality: MilkyWayTextureQuality.OFF } as never;
       sky['initTextures_']();
@@ -220,7 +220,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('loads the gray skybox once', async () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('GRAY' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('GRAY' as never);
 
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: false, isGraySkybox: true, installDirectory: '/app/' } as never;
@@ -237,7 +237,7 @@ describe('SkyBoxSphere', () => {
     it('warns instead of throwing when a texture fails to load', async () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
-      vi.spyOn(GlUtils, 'initTexture').mockRejectedValue(new Error('net'));
+      vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('net'));
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: false, isGraySkybox: true, installDirectory: '/app/' } as never;
       sky['initTextures_']();

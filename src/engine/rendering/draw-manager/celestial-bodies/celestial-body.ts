@@ -14,12 +14,13 @@ import { SatMath } from '@app/engine/math/sat-math';
 import { Planet } from '@app/engine/objects/planet';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TEME, TemeVec3, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
+import type { Texture } from 'three/webgpu';
 import { DOT_HIDE_BODY_RADII } from '../../body-glyph';
-import { GlUtils } from '../../gl-utils';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
@@ -136,7 +137,7 @@ export abstract class CelestialBody {
     return this.modelViewMatrix_;
   }
   protected geometry_: BufferGeometry;
-  protected map_: WebGLTexture | null = null;
+  protected map_: Texture | null = null;
   type: SpaceObjectType = SpaceObjectType.TERRESTRIAL_PLANET;
   planetObject: Planet | null = null;
   relativeSatPos: TemeVec3 = { x: 0 as Kilometers, y: 0 as Kilometers, z: 0 as Kilometers };
@@ -175,7 +176,7 @@ export abstract class CelestialBody {
   }
   private pendingReliefPath_: string | null = null;
   /** Loaded on approach. Relief shading stays off until the texture arrives. */
-  protected bumpTexture_: WebGLTexture | null = null;
+  protected bumpTexture_: Texture | null = null;
 
   typeToString(): string {
     switch (this.type) {
@@ -231,7 +232,7 @@ export abstract class CelestialBody {
   async init(gl: WebGL2RenderingContext): Promise<void> {
     try {
       this.gl_ = gl;
-      const [geometry, texture] = await Promise.all([this.createGeometry_(gl), GlUtils.initTexture(gl, this.getTexturePath())]);
+      const [geometry, texture] = await Promise.all([this.createGeometry_(gl), StaticImages.load(gl, this.getTexturePath())]);
       this.geometry_ = geometry;
       this.map_ = texture;
 
@@ -253,8 +254,9 @@ export abstract class CelestialBody {
   loadTexture(): void {
     const gl = this.gl_;
 
-    GlUtils.initTexture(gl, this.getTexturePath())
+    StaticImages.load(gl, this.getTexturePath())
       .then((texture) => {
+        this.map_?.dispose?.();
         this.map_ = texture;
       })
       .catch((e) => {
@@ -265,7 +267,7 @@ export abstract class CelestialBody {
   /** Non-blocking: the body draws without relief until the height map arrives. */
   private loadBumpTexture_(gl: WebGL2RenderingContext, bumpPath: string): void {
     this.pendingReliefPath_ = null;
-    GlUtils.initTexture(gl, bumpPath)
+    StaticImages.load(gl, bumpPath)
       .then((texture) => {
         this.bumpTexture_ = texture;
       })
@@ -399,7 +401,7 @@ export abstract class CelestialBody {
     kind?: string;
     rings?: readonly (readonly [number, number, number])[];
     values?: Record<string, number | number[]>;
-    pictures?: Record<string, { source: WebGLTexture | null }>;
+    pictures?: Record<string, SceneryPicture>;
   } {
     return {};
   }

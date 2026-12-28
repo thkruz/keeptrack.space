@@ -144,7 +144,7 @@ const copyToPane = (host: ThreeHost, target: THREE.RenderTarget): (() => void) =
 
 type CheckedView = 'perspective' | 'flat' | 'HDR target';
 
-const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: CheckedView): Promise<CheckRow[]> => {
+const checkView = async (host: ThreeHost, kind: CheckedView): Promise<CheckRow[]> => {
   const isOrthographic = kind === 'flat';
   const projection = mat4.create();
   const spread = (distance: number) => (isOrthographic ? 1000 : distance);
@@ -174,21 +174,11 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
 
   try {
     // No await from here to the read: the app draws its own frames in between.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clearColor(...GRAY, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
-    gl.scissor(PANE.x, PANE.y, SIZE, SIZE);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.clearColor(...BLACK, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.disable(gl.BLEND);
+    host.clearCanvas(null, [...GRAY, 1]);
+    host.clearCanvas(PANE, [...BLACK, 1]);
     const pane = target ? null : PANE;
 
     if (target) {
-      gl.disable(gl.SCISSOR_TEST);
       host.use('three-check', () => {
         host.renderer.setRenderTarget(target);
         host.renderer.clear();
@@ -200,11 +190,8 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
     if (target) {
       releaseCopy = copyToPane(host, target);
     }
-    const box = gl.getParameter(gl.SCISSOR_BOX) as Int32Array;
-    const isPaneKept = [...box].join() === [PANE.x, PANE.y, SIZE, SIZE].join();
-
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    const isPaneKept = host.hasCanvasPane(PANE);
+    host.setPane(null);
     const full = SIZE + PANE.x;
     const pixels = await readPixels(host, 0, PANE.y, full, SIZE);
     const cell = SIZE / COUNT;
@@ -253,21 +240,20 @@ const checkRenderTarget = async (host: ThreeHost): Promise<CheckRow> => {
 
   host.render(scene, { projection, view: mat4.create(), pane: PANE, stage: 'three-check' });
   try {
-    if (!host.isWebGpu) {
-      renderer.resetState();
+    let read: Promise<Uint8Array> | undefined;
+    host.use('three-check', () => {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      read = renderer.readRenderTargetPixelsAsync(target, 4, 4, 1, 1) as Promise<Uint8Array>;
+    });
+    if (!read) {
+      throw new Error('Render target readback unavailable');
     }
-    renderer.setRenderTarget(target);
-    renderer.clear();
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    host.restoreEngineState(null);
-    const pixels = (await renderer.readRenderTargetPixelsAsync(target, 4, 4, 1, 1)) as Uint8Array;
-
-    host.restoreEngineState(null);
+    const pixels = await read;
 
     return compare('front-sided shape is drawn in a render target too', MIXED, pixels, 0);
   } finally {
-    renderer.setRenderTarget(null);
     target.dispose();
     geometry.dispose();
     material.dispose();
@@ -275,7 +261,7 @@ const checkRenderTarget = async (host: ThreeHost): Promise<CheckRow> => {
 };
 
 /** three.js must read a depth picture that the engine made, also the first time it meets it. */
-const checkTargetDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => {
+const checkTargetDepth = async (host: ThreeHost): Promise<CheckRow[]> => {
   const target = makeTarget(host, 2);
   const geometry = new THREE.BufferGeometry();
   const material = new THREE.NodeMaterial();
@@ -297,7 +283,7 @@ const checkTargetDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Pr
     host.scenery.begin({ projection: mat4.create(), view: mat4.create(), nativeTarget: target, pane: null, stage: 'three-check' });
     const sample = host.scenery.readPixels(Int32Array.of(0, 0, 2, 2), true);
     host.scenery.finish();
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    host.clearCanvas(PANE, [...BLACK, 1]);
     const depth = depthTexture(target.depthTexture!).load(ivec2(1, 1));
 
     geometry.setAttribute('position', new THREE.BufferAttribute(corners(4, 1000, 1000), 3));
@@ -311,7 +297,7 @@ const checkTargetDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Pr
     const { near, far } = DepthManager.getConfig();
 
     host.render(scene, { projection: mat4.perspective(mat4.create(), Math.PI / 2, 1, near, far), view: mat4.create(), pane: PANE, stage: 'three-check' });
-    gl.disable(gl.SCISSOR_TEST);
+    host.setPane(null);
     const pixels = await readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1);
 
     const expected = [2, 0.5, 0.25, 1];
@@ -376,7 +362,7 @@ class CheckEffect implements ThreeEffect<number> {
 }
 
 /** An effect draws two pictures and depth, and a part of the scenery shows them the right way up. */
-const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => {
+const checkEffect = async (host: ThreeHost): Promise<CheckRow[]> => {
   const owner = {};
   const kinds = [
     registerThreeEffect(EFFECT_KIND, () => Promise.resolve(() => new CheckEffect())),
@@ -400,9 +386,7 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
   const part = { owner, kind: EFFECT_KIND, shape: null, values: {} };
   const draw = (): boolean => {
     // Nothing but the engine draws on the canvas between the clear and the effect.
-    gl.disable(gl.SCISSOR_TEST);
-    gl.clearColor(...GRAY, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    host.clearCanvas(null, [...GRAY, 1]);
     if (!host.effects.run(EFFECT_KIND, owner, 0.75, 'three-check')) {
       return false;
     }
@@ -421,7 +405,7 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
       await new Promise((resolve) => setTimeout(resolve, 50));
       isDrawn = draw();
     }
-    gl.disable(gl.SCISSOR_TEST);
+    host.setPane(null);
     const read = (up: number) => readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE * up, 1, 1);
     const high = read(0.75);
     const low = read(0.25);
@@ -432,8 +416,7 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
       compare('effect: what the engine drew before it stays', GRAY, await outside, 0),
     ];
 
-    gl.clearColor(...GRAY, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    host.clearCanvas(null, [...GRAY, 1]);
     host.effects.run(EFFECT_KIND, owner, 0.5, 'three-check');
     rows.push(compare('effect: the canvas is shown when an effect comes last', GRAY, await readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1), 0));
 
@@ -445,11 +428,11 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
   }
 };
 
-export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
-  ...(await checkView(host, gl, 'perspective')),
-  ...(await checkView(host, gl, 'flat')),
-  ...(await checkView(host, gl, 'HDR target')),
+export const checkThree = async (host: ThreeHost): Promise<CheckRow[]> => [
+  ...(await checkView(host, 'perspective')),
+  ...(await checkView(host, 'flat')),
+  ...(await checkView(host, 'HDR target')),
   await checkRenderTarget(host),
-  ...(await checkTargetDepth(host, gl)),
-  ...(await checkEffect(host, gl)),
+  ...(await checkTargetDepth(host)),
+  ...(await checkEffect(host)),
 ];

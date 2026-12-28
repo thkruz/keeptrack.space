@@ -139,8 +139,9 @@ describe('graphics start that goes wrong', () => {
 
   it('starts Three.js before requesting the compatibility context and reuses both on repeated init', async () => {
     const session = makeWebGpu();
-    const bridge = global.mocks.glMock;
-    const host = { attachCompatibility: vi.fn() };
+    const bridge = { device: session.device, attachCanvas: vi.fn(), flush: vi.fn(), flushCanvas: vi.fn(), releaseCanvas: vi.fn() };
+    const owner = { attachments: vi.fn(), requestPresent: vi.fn() };
+    const host = { connectCanvas: vi.fn((_device: unknown, _commands: Pick<typeof bridge, 'flush' | 'flushCanvas' | 'releaseCanvas'>) => owner) };
     const createCompatibilityContext = vi.fn(async () => bridge);
     vi.doMock('@app/engine/rendering/webgpu/webgpu-gl-context', () => ({ createCompatibilityContext }));
     try {
@@ -149,7 +150,17 @@ describe('graphics start that goes wrong', () => {
       await glInit();
       expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
       expect(three).toHaveBeenCalledBefore(createCompatibilityContext);
-      expect(host.attachCompatibility).toHaveBeenCalledExactlyOnceWith(bridge);
+      expect(host.connectCanvas).toHaveBeenCalledExactlyOnceWith(session.device, expect.any(Object));
+      expect(bridge.attachCanvas).toHaveBeenCalledExactlyOnceWith(owner);
+      const commands = host.connectCanvas.mock.calls[0][1];
+      expect(Object.keys(commands).sort()).toEqual(['flush', 'flushCanvas', 'releaseCanvas']);
+      commands.flush();
+      commands.flushCanvas(false);
+      commands.flushCanvas(true);
+      commands.releaseCanvas();
+      expect(bridge.flush).toHaveBeenCalledOnce();
+      expect(bridge.flushCanvas.mock.calls).toEqual([[false], [true]]);
+      expect(bridge.releaseCanvas).toHaveBeenCalledOnce();
     } finally {
       vi.doUnmock('@app/engine/rendering/webgpu/webgpu-gl-context');
     }

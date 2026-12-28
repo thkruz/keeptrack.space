@@ -298,7 +298,13 @@ export class WebGLRenderer {
           }
           const { createCompatibilityContext } = await import('./webgpu/webgpu-gl-context');
           const bridge = await createCompatibilityContext(session, settingsManager.installDirectory);
-          host.attachCompatibility(bridge);
+          bridge.attachCanvas(
+            host.connectCanvas(bridge.device, {
+              flush: () => bridge.flush(),
+              flushCanvas: (resolve) => bridge.flushCanvas(resolve),
+              releaseCanvas: () => bridge.releaseCanvas(),
+            })
+          );
           this.threeHost = host;
           await this.setUpContext_(bridge as unknown as WebGL2RenderingContext);
           if (session.isContextLost()) {

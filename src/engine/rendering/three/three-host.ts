@@ -2,7 +2,6 @@ import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
 import { type GraphicsDevice, graphicsFor } from '../graphics-device';
-import type { WebGpuGlContext } from '../webgpu/webgpu-gl-context';
 import type { WebGpuSession } from '../webgpu/webgpu-session';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { DotLayer } from './dot-layer';
@@ -30,6 +29,12 @@ export interface PaneRect {
   y: number;
   width: number;
   height: number;
+}
+
+interface CanvasCommands {
+  flush(): void;
+  flushCanvas(resolve: boolean): void;
+  releaseCanvas(): void;
 }
 
 export interface ThreeView {
@@ -82,26 +87,18 @@ export class ThreeHost {
   readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
   private readonly session_: WebGpuSession | null;
-  private bridge_: WebGpuGlContext | null = null;
-  private get gl_(): WebGL2RenderingContext {
-    if (!('nativeGpu' in this.context_)) {
-      return this.context_;
-    }
-    if (!this.bridge_) {
-      throw new Error('Compatibility context is not attached');
-    }
-    return this.bridge_ as unknown as WebGL2RenderingContext;
-  }
+  private commands_?: CanvasCommands;
 
-  attachCompatibility(bridge: WebGpuGlContext): void {
-    if (!this.session_ || this.session_.device !== bridge.device) {
+  /** Share attachments and submission order with external draws on the same WebGPU device. */
+  connectCanvas(device: GPUDevice, commands: CanvasCommands) {
+    if (!this.session_ || this.session_.device !== device) {
       throw new Error('Mismatched WebGPU device');
     }
-    this.bridge_ = bridge;
-    bridge.attachCanvas({
-      attachments: (width, height) => this.canvas_.attachments(width, height),
+    this.commands_ = commands;
+    return {
+      attachments: (width: number, height: number) => this.canvas_.attachments(width, height),
       requestPresent: () => this.requestPresent_(),
-    });
+    };
   }
   private readonly canvas_: ThreeCanvas;
   private presentPending_ = false;
@@ -273,7 +270,7 @@ export class ThreeHost {
       resetThreeState(renderer);
       draw();
     } finally {
-      restoreEngineGlState(this.gl_, view.pane);
+      this.restoreEngineState_(view.pane);
       profiler.endGpu(view.stage);
     }
   }
@@ -302,7 +299,7 @@ export class ThreeHost {
     this.syncSize_();
     if (layer) {
       // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so no canvas resolve is needed.
-      this.bridge_?.flush();
+      this.commands_?.flush();
       this.timed_(stage, run);
 
       return true;
@@ -322,10 +319,7 @@ export class ThreeHost {
   }
 
   private restoreSceneryState_(): void {
-    if (!this.isWebGpu) {
-      const view = this.scenery.activeView;
-      restoreEngineGlState(this.gl_, view?.pane ?? null);
-    }
+    this.restoreEngineState_(this.scenery.activeView?.pane ?? null);
   }
 
   /** Like {@link compile}, for a pass of an effect that has its own camera and render target. */
@@ -359,7 +353,7 @@ export class ThreeHost {
     }
     let pending: Promise<Uint8Array> | undefined;
     try {
-      this.bridge_?.flushCanvas(true);
+      this.commands_?.flushCanvas(true);
       this.use('Canvas readback', () => {
         if (copy) {
           this.renderer.initTexture(copy);
@@ -455,7 +449,7 @@ export class ThreeHost {
       pixels = draw();
     } finally {
       // Now, not after the wait: the engine draws in the meantime.
-      this.restoreEngineState(null);
+      this.restoreEngineState_(null);
     }
 
     return pixels;
@@ -469,7 +463,7 @@ export class ThreeHost {
     const { session_: layer, renderer } = this;
 
     this.syncSize_();
-    this.bridge_?.flush();
+    this.commands_?.flush();
     this.setCamera_(view);
     try {
       if (!layer) {
@@ -480,9 +474,7 @@ export class ThreeHost {
       return checkShaders(renderer.compileAsync(object, this.camera_));
     } finally {
       renderer.setRenderTarget(null);
-      if (!layer) {
-        restoreEngineGlState(this.gl_, view.pane);
-      }
+      this.restoreEngineState_(view.pane);
     }
   }
 
@@ -526,25 +518,36 @@ export class ThreeHost {
   }
 
   /** Sets the state that engine code expects, after direct use of {@link renderer}. {@link render} does this itself. */
-  restoreEngineState(pane: PaneRect | null): void {
-    if (!this.isWebGpu) {
-      restoreEngineGlState(this.gl_, pane);
+  private restoreEngineState_(pane: PaneRect | null): void {
+    if (!('nativeGpu' in this.context_)) {
+      restoreEngineGlState(this.context_, pane);
     }
+  }
+
+  /** Inspect actual backend state before the next draw or readback changes it. */
+  hasCanvasPane(pane: PaneRect): boolean {
+    const target = this.canvas_.target;
+    if ('nativeGpu' in this.context_) {
+      return !!target?.scissorTest && target.scissor.equals(target.viewport) && target.scissor.equals(new THREE.Vector4(pane.x, pane.y, pane.width, pane.height));
+    }
+    const gl = this.context_;
+    const matches = (box: Int32Array) => box[0] === pane.x && box[1] === pane.y && box[2] === pane.width && box[3] === pane.height;
+    return gl.isEnabled(gl.SCISSOR_TEST) && matches(gl.getParameter(gl.SCISSOR_BOX)) && matches(gl.getParameter(gl.VIEWPORT));
   }
 
   /** Draws test shapes over the current frame and compares the pixels. For the browser test. */
   async check(): Promise<CheckRow[]> {
     const { checkThree } = await import('./three-check');
 
-    return checkThree(this, this.gl_);
+    return checkThree(this);
   }
 
   /** Hands over what the engine has drawn so far. */
   private share_({ nativeTarget }: ThreeView): void {
     if (nativeTarget) {
-      this.bridge_?.flush();
+      this.commands_?.flush();
     } else {
-      this.bridge_?.flushCanvas(false);
+      this.commands_?.flushCanvas(false);
       this.requestPresent_();
     }
     this.syncSize_();
@@ -562,7 +565,7 @@ export class ThreeHost {
     this.renderer.setSize(width, height, false);
     const target = this.canvas_.target;
     if (target && (target.width !== width || target.height !== height)) {
-      this.bridge_?.releaseCanvas();
+      this.commands_?.releaseCanvas();
       target.setSize(width, height);
     }
   }
@@ -595,7 +598,7 @@ export class ThreeHost {
       return;
     }
     this.syncSize_();
-    this.bridge_?.flushCanvas(true);
+    this.commands_?.flushCanvas(true);
     this.canvas_.present();
   }
 
@@ -619,9 +622,7 @@ export class ThreeHost {
   setPane(pane: PaneRect | null): void {
     this.syncSize_();
     this.canvas_.pane(pane, this.width_, this.height_);
-    if (!this.session_) {
-      restoreEngineGlState(this.gl_, pane);
-    }
+    this.restoreEngineState_(pane);
   }
 
   clearCanvas(pane: PaneRect | null, color: readonly number[] = [0, 0, 0, 1]): void {
@@ -630,7 +631,7 @@ export class ThreeHost {
     }
     this.syncSize_();
     if (this.session_) {
-      this.bridge_?.flushCanvas(false);
+      this.commands_?.flushCanvas(false);
       this.requestPresent_();
     } else {
       resetThreeState(this.renderer);
@@ -639,7 +640,7 @@ export class ThreeHost {
     try {
       this.canvas_.clear(color, pane);
     } finally {
-      this.restoreEngineState(pane);
+      this.restoreEngineState_(pane);
     }
   }
 

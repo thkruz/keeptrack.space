@@ -23,7 +23,7 @@ type AppWindow = {
 /** Aims at dots in front of and behind the Earth in every pane. Runs in the page. */
 const pickDots = async () => {
   const { api } = (window as unknown as AppWindow).keepTrack;
-  const { drawingBufferWidth, drawingBufferHeight } = api.getRenderer().gl;
+  const { drawingBufferWidth, drawingBufferHeight } = api.getRenderer().graphics!;
   const positions = api.getDotsManager().positionData;
   const shift = api.getScene().worldShift;
   const pick = (x: number, y: number) =>
@@ -110,13 +110,13 @@ test.describe('three.js beside the engine', () => {
       await waitForAppReady(page, { query: `three=1&renderer=${backend}&rate=0` });
 
       const result = await page.evaluate(async () => {
-        const { gl, threeHost } = (window as unknown as AppWindow).keepTrack.api.getRenderer();
+        const { graphics, threeHost } = (window as unknown as AppWindow).keepTrack.api.getRenderer();
 
-        return { isWebGpu: !(gl instanceof WebGL2RenderingContext), isHostWebGpu: threeHost?.isWebGpu, rows: await threeHost?.check() };
+        return { backend: graphics?.profile().contextType, isHostWebGpu: threeHost?.isWebGpu, rows: await threeHost?.check() };
       });
 
-      expect(result.isWebGpu, `the engine runs on ${backend}`).toBe(backend === 'webgpu');
-      expect(result.isHostWebGpu, 'three.js runs on the same graphics API').toBe(result.isWebGpu);
+      expect(result.backend).toBe(backend);
+      expect(result.isHostWebGpu, 'three.js runs on the same graphics API').toBe(backend === 'webgpu');
       expect(result.rows?.length).toBe(40);
       expect(result.rows?.filter((row) => !row.isOk)).toEqual([]);
       expectCleanBoot(page);

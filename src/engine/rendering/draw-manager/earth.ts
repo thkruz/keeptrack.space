@@ -1478,7 +1478,9 @@ export class Earth {
     gl.uniform3fv(this.surfaceMesh.material.uniforms.uLightDirection, this.lightDirection);
     // The shader measures from the origin of the scene, not from the middle of the Earth.
     const { sun, moon } = this.moonShadow_;
-    const [x, y, z] = [12, 13, 14].map((i) => this.modelViewMatrix_[i]);
+    const x = this.modelViewMatrix_[12];
+    const y = this.modelViewMatrix_[13];
+    const z = this.modelViewMatrix_[14];
 
     gl.uniform4f(this.surfaceMesh.material.uniforms.uEclipseSun, sun[0] + x, sun[1] + y, sun[2] + z, sun[3]);
     gl.uniform4f(this.surfaceMesh.material.uniforms.uEclipseMoon, moon[0] + x, moon[1] + y, moon[2] + z, moon[3]);

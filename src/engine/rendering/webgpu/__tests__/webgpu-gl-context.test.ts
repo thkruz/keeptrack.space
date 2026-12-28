@@ -1,17 +1,13 @@
 import { GL } from '@app/engine/rendering/webgpu/gl-objects';
-import { WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import { translateProgram } from '@app/engine/rendering/webgpu/glsl-translator';
+import { createCompatibilityContext, WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import { WebGpuSession } from '../webgpu-session';
 import { createFakeGpu, settle, stubGpuConstants } from './fixtures/fake-gpu';
 
 const setup = () => {
   const fake = createFakeGpu();
-  const gl = new WebGpuGlContext({
-    canvas: fake.canvas,
-    device: fake.device,
-    context: fake.context,
-    compile: () => '',
-    adapterInfo: null,
-    samples: 4,
-  });
+  const session = new WebGpuSession(fake.canvas, fake.context, fake.device, null);
+  const gl = new WebGpuGlContext(session);
 
   const texture = () => fake.device.createTexture({ format: 'rgba8unorm', size: [8, 8], usage: GPUTextureUsage.RENDER_ATTACHMENT });
   const owner = { attachments: vi.fn(() => ({ color: texture(), multisampled: texture(), depth: texture() })), requestPresent: vi.fn() };
@@ -21,6 +17,22 @@ const setup = () => {
 
 beforeEach(stubGpuConstants);
 afterEach(() => vi.unstubAllGlobals());
+
+it('attaches KeepTrack compatibility without loading GLSL or allocating legacy draw resources', async () => {
+  vi.stubGlobal('__EDITION__', 'pro');
+  const { canvas, context, device } = createFakeGpu();
+  const session = new WebGpuSession(canvas, context, device, null);
+  const buffers = vi.spyOn(device, 'createBuffer');
+  const modules = vi.spyOn(device, 'createShaderModule');
+  const gl = await createCompatibilityContext(session, '/');
+  const program = gl.createProgram();
+
+  gl.linkProgram(program);
+  expect(program.isLinked).toBe(false);
+  expect(program.log).toContain('Legacy GLSL compilation is disabled');
+  expect(buffers).not.toHaveBeenCalled();
+  expect(modules).not.toHaveBeenCalled();
+});
 
 describe('WebGpuGlContext.readPixels', () => {
   const read = (gl: WebGpuGlContext, x: number, y: number, width = 2, height = 2): number[] => {
@@ -201,9 +213,11 @@ describe('WebGpuGlContext canvas compatibility', () => {
   });
   it('reacquires the attachments after a capture restores the same dimensions', () => {
     const { gl, owner } = setup();
-    const before = gl.gpu.target();
+    gl.clear(GL.COLOR_BUFFER_BIT);
+    const before = owner.attachments.mock.results[0].value;
     gl.releaseCanvas();
-    const after = gl.gpu.target();
+    gl.clear(GL.COLOR_BUFFER_BIT);
+    const after = owner.attachments.mock.results[1].value;
     expect(owner.attachments).toHaveBeenCalledTimes(2);
     expect(after.color).not.toBe(before.color);
     expect(after.depth).not.toBe(before.depth);
@@ -287,7 +301,9 @@ describe('WebGpuGlContext state getters', () => {
 
 describe('WebGpuGlContext.getActiveUniform', () => {
   const link = () => {
-    const { gl } = setup();
+    const { canvas, context, device } = createFakeGpu();
+    const session = new WebGpuSession(canvas, context, device, null);
+    const gl = new WebGpuGlContext(session, (vertex, fragment, bound) => translateProgram(vertex, fragment, () => '', bound));
     const program = gl.createProgram();
     const add = (type: number, source: string) => {
       const shader = gl.createShader(type);

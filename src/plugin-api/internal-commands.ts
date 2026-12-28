@@ -16,7 +16,7 @@ import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-qual
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
-import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 import { settingsManager } from '@app/settings/settings';
 import { type mat4, vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';

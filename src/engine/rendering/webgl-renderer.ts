@@ -28,8 +28,8 @@ import { showFatalError } from './show-fatal-error';
 import { createThreeHost } from './three/three-backend';
 import type { ThreeHost } from './three/three-host';
 import { ViewportManager } from './viewport-manager';
-import { createWebGpuContext, isWebGpuWanted, rememberWebGpuFailed } from './webgpu/webgpu-backend';
-import { asWebGpu } from './webgpu/webgpu-gl-context';
+import { createWebGpuSession, isWebGpuWanted, rememberWebGpuFailed } from './webgpu/webgpu-backend';
+import type { WebGpuSession } from './webgpu/webgpu-session';
 
 /** Marks in the tab that three.js broke while it drew. */
 
@@ -70,6 +70,7 @@ export class WebGLRenderer {
    * Main source of glContext for rest of the application
    */
   gl: WebGL2RenderingContext;
+  private session_: WebGpuSession | null = null;
   isDrawOrbitsAbove: boolean;
   isPostProcessingResizeNeeded: boolean;
   isUpdateTimeThrottle: boolean;
@@ -271,38 +272,42 @@ export class WebGLRenderer {
 
     // Later calls reuse the context and must not wait for anything.
     const isFirstCall = !this.gl;
-    let webGpu = asWebGpu(this.gl) ? this.gl : null;
-
+    if (!isFirstCall && this.session_) {
+      await this.setUpContext_(this.gl);
+      return this.gl;
+    }
     if (isFirstCall && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
-      webGpu = await createWebGpuContext(this.domElement, settingsManager.installDirectory, () => this.replaceCanvas_());
-      if (webGpu?.isContextLost()) {
-        this.replaceCanvas_();
-        webGpu = null;
-      }
-    }
-    if (webGpu && !isFirstCall) {
-      await this.setUpContext_(webGpu);
-
-      return webGpu;
-    }
-    if (webGpu) {
-      try {
-        await this.setUpContext_(webGpu);
-        if (!webGpu.isContextLost()) {
-          return webGpu;
+      const session = await createWebGpuSession(this.domElement, () => this.replaceCanvas_());
+      if (session) {
+        try {
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during startup');
+          }
+          this.session_ = session;
+          // Three.js starts directly on the claimed device. Older hooks receive a separate view afterwards.
+          const host = await createThreeHost(session, () => this.hostFailed_());
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during setup');
+          }
+          const { createCompatibilityContext } = await import('./webgpu/webgpu-gl-context');
+          const bridge = await createCompatibilityContext(session, settingsManager.installDirectory);
+          host.attachCompatibility(bridge);
+          this.threeHost = host;
+          await this.setUpContext_(bridge as unknown as WebGL2RenderingContext);
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during setup');
+          }
+          return this.gl;
+        } catch (error) {
+          console.warn('WebGPU could not be set up; using WebGL2', error);
+          rememberWebGpuFailed();
+          this.session_ = null;
+          session.device.destroy();
+          this.forgetContextLoss_();
+          this.replaceCanvas_();
+          this.threeHost = null;
         }
-        // eslint-disable-next-line no-console
-        console.warn('The WebGPU device was lost during the setup; using WebGL2');
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.warn('WebGPU could not be set up; using WebGL2', error);
       }
-      // Nothing else uses the device yet, so the start can go on with WebGL2.
-      rememberWebGpuFailed();
-      asWebGpu(webGpu)?.device.destroy();
-      this.forgetContextLoss_();
-      this.replaceCanvas_();
-      this.threeHost = null;
     }
     const gl = isThisNode() ? (global.mocks.glMock as WebGL2RenderingContext) : this.createWebGl2_();
 
@@ -375,15 +380,16 @@ export class WebGLRenderer {
     this.updatePMatrix();
 
     if (!this.threeHost && !isThisNode()) {
-      this.threeHost = await createThreeHost(gl, () => {
-        // Keep the failed host attached until reload so callers cannot switch to a partial scene.
-        this.isContextLost = true;
-        if (asWebGpu(gl)) {
-          rememberWebGpuFailed();
-        }
-        this.showReloadPrompt_();
-      });
+      this.threeHost = await createThreeHost(gl, () => this.hostFailed_());
     }
+  }
+
+  private hostFailed_(): void {
+    this.isContextLost = true;
+    if (this.session_) {
+      rememberWebGpuFailed();
+    }
+    this.showReloadPrompt_();
   }
 
   /** For events that do not belong to one canvas */

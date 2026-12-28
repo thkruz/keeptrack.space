@@ -1,8 +1,7 @@
 /**
  * The part of the WebGL2 API that the engine and its plugins use, drawn with WebGPU.
  *
- * Every draw call site keeps working unchanged, and code that wants what only WebGPU offers (compute, storage textures)
- * reaches the device through `gpu`. Shaders are translated once, at link time (see glsl-translator.ts).
+ * ThreeHost exposes native device access independently. Only legacy game draws need the GLSL compiler.
  *
  * Differences from a real WebGL2 context, all of them inherent to WebGPU:
  * - The GPU cannot be read synchronously. `readPixels` into memory returns the newest finished read of the same area and
@@ -29,7 +28,9 @@ import {
   topologyOf,
   VertexAttribute,
 } from './gl-objects';
-import { SamplerDimension, SamplerInfo, StageCompiler, translateProgram, VIEWPORT_UNIFORM } from './glsl-translator';
+import type { SamplerDimension, SamplerInfo } from './glsl-translator';
+import type { ProgramCompiler } from './legacy-compiler';
+import { VIEWPORT_UNIFORM } from './legacy-uniforms';
 import { UTILITY_WGSL } from './utility-shaders';
 
 const RING_SIZE = 4 * 1024 * 1024;
@@ -71,27 +72,7 @@ interface CanvasOwner {
   requestPresent(): void;
 }
 
-export interface WebGpuContextOptions {
-  canvas: HTMLCanvasElement;
-  device: GPUDevice;
-  adapterInfo: GPUAdapterInfo | null;
-  context: GPUCanvasContext;
-  compile: StageCompiler;
-  /** 1 or 4. */
-  samples: number;
-}
-
-/** What a plugin gets to draw or compute with WebGPU directly. */
-export interface NativeGpu {
-  readonly device: GPUDevice;
-  readonly queue: GPUQueue;
-  /** The encoder of the current frame, with no pass open. Do not finish it. */
-  encoder: () => GPUCommandEncoder;
-  /** The GPU texture behind a WebGL texture, marked as used in this frame. */
-  texture: (texture: WebGLTexture) => GPUTexture | null;
-  /** The textures behind the bound framebuffer. For the canvas the color is resolved first when it is multisampled. */
-  target: () => { color: GPUTexture | null; depth: GPUTexture | null; width: number; height: number; samples: number };
-}
+import type { WebGpuSession } from './webgpu-session';
 
 const mipCount = (width: number, height: number): number => 1 + Math.floor(Math.log2(Math.max(width, height, 1)));
 const isMipFilter = (filter: number): boolean => filter >= GL.NEAREST_MIPMAP_NEAREST;
@@ -158,28 +139,14 @@ const MOST_KEPT_READS = 32;
 /** The picture has moved on after this long: a direct readPixels then starts over. */
 const OLDEST_READ_MS = 2000;
 
-let isLeaving = false;
-
-/** The browser destroys the device of a page that is closed or left. That is no failure. */
-export const isPageLeaving = (): boolean => isLeaving;
-
-globalThis.addEventListener?.('pagehide', () => {
-  isLeaving = true;
-});
-globalThis.addEventListener?.('pageshow', () => {
-  isLeaving = false;
-});
-
 export class WebGpuGlContext {
   readonly isWebGpu = true;
   readonly canvas: HTMLCanvasElement;
   readonly device: GPUDevice;
-  readonly gpu: NativeGpu;
   drawingBufferColorSpace = 'srgb';
 
-  readonly context: GPUCanvasContext;
   private readonly adapterInfo_: GPUAdapterInfo | null;
-  private readonly compile_: StageCompiler;
+
   private readonly samples_: number;
   private readonly canFilterFloat32_: boolean;
   private readonly canBlendFloat32_: boolean;
@@ -192,8 +159,14 @@ export class WebGpuGlContext {
   private isPassStateStale_ = true;
   private afterSubmit_: (() => void)[] = [];
 
-  private readonly ring_: GPUBuffer;
-  private readonly ringData_ = new Uint8Array(RING_SIZE);
+  private uniforms_: GPUBuffer | null = null;
+  private staging_: Uint8Array<ArrayBuffer> | null = null;
+  private get ring_(): GPUBuffer {
+    return (this.uniforms_ ??= this.device.createBuffer({ label: 'uniforms', size: RING_SIZE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+  }
+  private get ringData_(): Uint8Array<ArrayBuffer> {
+    return (this.staging_ ??= new Uint8Array(RING_SIZE));
+  }
   private ringUsed_ = 0;
 
   /** The framebuffer drawn to when none is bound. Its color texture survives frames, like preserveDrawingBuffer. */
@@ -241,7 +214,10 @@ export class WebGpuGlContext {
   private readonly samplers_ = new Map<string, GPUSampler>();
   private readonly dummies_ = new Map<string, GlTexture>();
   private zeroBuffer_: GPUBuffer | null = null;
-  private readonly utilityModule_: GPUShaderModule;
+  private utility_: GPUShaderModule | null = null;
+  private get utilityModule_(): GPUShaderModule {
+    return (this.utility_ ??= this.device.createShaderModule({ label: 'utility', code: UTILITY_WGSL }));
+  }
   private readonly utilityPipelines_ = new Map<string, GPURenderPipeline>();
   private canvasOwner_: CanvasOwner | null = null;
 
@@ -249,66 +225,18 @@ export class WebGpuGlContext {
     this.canvasOwner_ = owner;
   }
   private readonly reads_ = new Map<string, { bytes: Uint8Array | null; at: number; isPending: boolean }>();
-  private isLost_ = false;
-  private reported_ = new Set<string>();
-
-  constructor(options: WebGpuContextOptions) {
-    this.canvas = options.canvas;
-    this.device = options.device;
-    this.context = options.context;
-    this.adapterInfo_ = options.adapterInfo;
-    this.compile_ = options.compile;
-    this.samples_ = options.samples;
-    this.canFilterFloat32_ = options.device.features.has('float32-filterable');
-    this.canBlendFloat32_ = options.device.features.has('float32-blendable');
-    this.ring_ = this.device.createBuffer({ label: 'uniforms', size: RING_SIZE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.utilityModule_ = this.device.createShaderModule({ label: 'utility', code: UTILITY_WGSL });
+  constructor(
+    private readonly session_: WebGpuSession,
+    private readonly compile_?: ProgramCompiler
+  ) {
+    this.canvas = session_.canvas;
+    this.device = session_.device;
+    this.adapterInfo_ = session_.adapterInfo;
+    this.samples_ = session_.samples;
+    this.canFilterFloat32_ = this.device.features.has('float32-filterable');
+    this.canBlendFloat32_ = this.device.features.has('float32-blendable');
     this.viewport_ = [0, 0, this.canvas.width, this.canvas.height];
     this.scissorBox_ = [0, 0, this.canvas.width, this.canvas.height];
-
-    // Whatever the reason, nothing can be drawn any more, and the user must hear about it.
-    void this.device.lost.then(() => {
-      this.isLost_ = true;
-      const report = () => this.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-
-      if (isLeaving) {
-        // Only a page that comes back from the back/forward cache gets this event.
-        window.addEventListener('pageshow', report, { once: true });
-      } else {
-        report();
-      }
-    });
-    this.device.addEventListener('uncapturederror', (event) => this.report_((event as GPUUncapturedErrorEvent).error.message));
-
-    this.gpu = {
-      device: this.device,
-      queue: this.device.queue,
-      encoder: () => {
-        this.settleClears_(this.target_);
-        this.endPass_();
-        this.canvasOwner_?.requestPresent();
-
-        return this.ensureEncoder_();
-      },
-      texture: (texture) => {
-        const t = texture as unknown as GlTexture;
-
-        t.usedIn = this.encoderId_;
-
-        return t.gpu;
-      },
-      target: () => this.nativeTarget_(),
-    };
-  }
-
-  private report_(message: string): void {
-    // One bad draw repeats every frame; say it once.
-    if (this.reported_.has(message) || this.reported_.size > 50) {
-      return;
-    }
-    this.reported_.add(message);
-    // The only place GPU validation errors can surface
-    console.error(`[WebGPU] ${message}`);
   }
 
   /* ------------------------------------------------------------------ frame */
@@ -354,7 +282,7 @@ export class WebGpuGlContext {
   }
 
   isContextLost(): boolean {
-    return this.isLost_;
+    return this.session_.isContextLost();
   }
 
   /* ------------------------------------------------------------ framebuffers */
@@ -424,34 +352,6 @@ export class WebGpuGlContext {
         colorAttachments: [{ view: this.canvasMultisampled_.createView(), resolveTarget: this.canvasColor_?.view as GPUTextureView, loadOp: 'load', storeOp: 'store' }],
       })
       .end();
-  }
-
-  private nativeTarget_(): ReturnType<NativeGpu['target']> {
-    if (!this.drawTarget_) {
-      this.ensureCanvasTarget_();
-      this.settleClears_(this.canvasTarget_);
-      this.resolveCanvas_();
-      this.endPass_();
-
-      return { color: this.canvasColor_?.gpu ?? null, depth: this.canvasDepth_, width: this.canvasWidth_, height: this.canvasHeight_, samples: this.samples_ };
-    }
-    this.settleClears_(this.drawTarget_);
-    this.endPass_();
-    const color = this.drawTarget_.colors[0]?.texture ?? null;
-    const depth = this.drawTarget_.depth?.texture ?? null;
-
-    for (const texture of [color, depth]) {
-      if (texture) {
-        texture.usedIn = this.encoderId_;
-      }
-    }
-
-    return { color: color?.gpu ?? null, depth: depth?.gpu ?? null, width: (color ?? depth)?.width ?? 0, height: (color ?? depth)?.height ?? 0, samples: 1 };
-  }
-
-  /** Samples per pixel of the canvas. */
-  get samples(): number {
-    return this.samples_;
   }
 
   /** Only legacy plugin work can leave deferred clears or an unresolved attachment. */
@@ -1154,7 +1054,7 @@ export class WebGpuGlContext {
     } else if (byteOffset % 4 === 0 && bytes.byteLength % 4 === 0) {
       this.device.queue.writeBuffer(buffer.gpu, byteOffset, bytes as Uint8Array<ArrayBuffer>);
     } else {
-      this.report_(`bufferSubData: a write of ${bytes.byteLength} bytes at ${byteOffset} is not aligned`);
+      this.session_.report(`bufferSubData: a write of ${bytes.byteLength} bytes at ${byteOffset} is not aligned`);
     }
   }
 
@@ -1294,7 +1194,7 @@ export class WebGpuGlContext {
     const format: GPUVertexFormat = a.type === GL.UNSIGNED_BYTE && a.isNormalized ? 'unorm8x4' : VERTEX_FORMATS[a.size - 1];
 
     if (a.type !== GL.FLOAT && a.type !== GL.UNSIGNED_BYTE) {
-      this.report_(`vertexAttribPointer: type 0x${a.type.toString(16)} is not supported`);
+      this.session_.report(`vertexAttribPointer: type 0x${a.type.toString(16)} is not supported`);
     }
     for (const slot of slots) {
       const relative = offset - slot.offset;
@@ -1749,7 +1649,7 @@ export class WebGpuGlContext {
       return;
     }
     if (source.texture.info?.format !== texture.info?.format) {
-      this.report_(`copyTexSubImage2D: ${source.texture.info?.format} does not match ${texture.info?.format}`);
+      this.session_.report(`copyTexSubImage2D: ${source.texture.info?.format} does not match ${texture.info?.format}`);
 
       return;
     }
@@ -1870,7 +1770,10 @@ export class WebGpuGlContext {
     program.isLinked = false;
     program.log = '';
     try {
-      const t = translateProgram(program.vertex?.source ?? '', program.fragment?.source ?? '', this.compile_, program.bound);
+      if (!this.compile_) {
+        throw new Error('This edition uses Three.js materials. Legacy GLSL compilation is disabled.');
+      }
+      const t = this.compile_(program.vertex?.source ?? '', program.fragment?.source ?? '', program.bound);
 
       program.translated = t;
       program.data = new ArrayBuffer(t.uniformSize);
@@ -1890,7 +1793,7 @@ export class WebGpuGlContext {
       program.isLinked = true;
     } catch (error) {
       program.log = error instanceof Error ? error.message : String(error);
-      this.report_(program.log);
+      this.session_.report(program.log);
     }
   }
 
@@ -2318,7 +2221,7 @@ export class WebGpuGlContext {
   private draw_(mode: number, first: number, count: number, instances: number, indexType: number | null): void {
     const program = this.program_;
 
-    if (!program?.isLinked || count < 1 || instances < 1 || topologyOf(mode) === null || this.isLost_) {
+    if (!program?.isLinked || count < 1 || instances < 1 || topologyOf(mode) === null || this.session_.isContextLost()) {
       return;
     }
     const isPoints = mode === GL.POINTS;
@@ -2419,7 +2322,7 @@ export class WebGpuGlContext {
     const isFloat = type === GL.FLOAT;
     const isSupported = info?.format === 'rgba8unorm' || info?.format === 'rgba16float' || info?.format === 'rgba32float';
 
-    if (!source?.texture.gpu || !info || !isSupported || this.isLost_) {
+    if (!source?.texture.gpu || !info || !isSupported || this.session_.isContextLost()) {
       return null;
     }
     const left = Math.max(0, x);
@@ -2566,6 +2469,8 @@ const defineConstants = (): void => {
 
 defineConstants();
 
-/** The WebGPU context behind `gl`, or null when the page runs on WebGL2. */
-export const asWebGpu = (gl: WebGL2RenderingContext | null | undefined): WebGpuGlContext | null =>
-  (gl as unknown as WebGpuGlContext | undefined)?.isWebGpu === true ? (gl as unknown as WebGpuGlContext) : null;
+/** Build the WebGL-shaped surface still used by texture and plugin hooks. */
+export async function createCompatibilityContext(session: WebGpuSession, installDirectory: string): Promise<WebGpuGlContext> {
+  const compile = __EDITION__ === 'kruczek-space' ? await (await import('./legacy-compiler')).loadCompiler(installDirectory) : undefined;
+  return new WebGpuGlContext(session, compile);
+}

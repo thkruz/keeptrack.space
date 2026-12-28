@@ -6,9 +6,9 @@ const FAILED_KEY = 'kt-webgpu-failed';
 
 type Host = { isContextLost?: () => boolean };
 
-/** A browser that has WebGPU and WebGL2. `webGpu` replaces createWebGpuContext, `three` createThreeHost. */
+/** A browser that has WebGPU and WebGL2. `webGpu` replaces createWebGpuSession, `three` createThreeHost. */
 const setup = async (options: {
-  webGpu?: (canvas: HTMLCanvasElement, directory: string, replaceCanvas: () => void) => Promise<unknown>;
+  webGpu?: (canvas: HTMLCanvasElement, replaceCanvas: () => void) => Promise<unknown>;
   webGl2?: unknown;
   three?: (gl: Host, onFailure: () => void) => Promise<unknown>;
 }) => {
@@ -34,7 +34,7 @@ const setup = async (options: {
   vi.doMock('@app/engine/rendering/webgpu/webgpu-backend', async (original) => ({
     ...(await original<object>()),
     isWebGpuWanted: () => Boolean(options.webGpu),
-    createWebGpuContext: options.webGpu,
+    createWebGpuSession: options.webGpu,
   }));
   await bindFreshEngineSettings();
   const { WebGLRenderer } = await import('@app/engine/rendering/webgl-renderer');
@@ -54,7 +54,7 @@ const setup = async (options: {
 };
 
 const lose = (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-const makeWebGpu = () => ({ ...(global.mocks.glMock as object), isWebGpu: true, isContextLost: vi.fn(() => false), device: { destroy: vi.fn() } });
+const makeWebGpu = () => ({ nativeGpu: {}, isContextLost: vi.fn(() => false), device: { destroy: vi.fn() } });
 
 describe('graphics start that goes wrong', () => {
   beforeEach(() => {
@@ -106,7 +106,7 @@ describe('graphics start that goes wrong', () => {
 
   it('goes on with WebGL2 on a new canvas when WebGPU fails after it claimed the old one', async () => {
     const { glInit, renderer, first, now, fatal } = await setup({
-      webGpu: (_canvas, _directory, replaceCanvas) => {
+      webGpu: (_canvas, replaceCanvas) => {
         replaceCanvas();
 
         return Promise.resolve(null);
@@ -135,6 +135,24 @@ describe('graphics start that goes wrong', () => {
     await glInit();
     lose(now());
     expect(info).toHaveBeenCalledOnce();
+  });
+
+  it('starts Three.js before requesting the compatibility context and reuses both on repeated init', async () => {
+    const session = makeWebGpu();
+    const bridge = global.mocks.glMock;
+    const host = { attachCompatibility: vi.fn() };
+    const createCompatibilityContext = vi.fn(async () => bridge);
+    vi.doMock('@app/engine/rendering/webgpu/webgpu-gl-context', () => ({ createCompatibilityContext }));
+    try {
+      const { glInit, three } = await setup({ webGpu: async () => session, three: async () => host });
+      await expect(glInit()).resolves.toBe(bridge);
+      await glInit();
+      expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
+      expect(three).toHaveBeenCalledBefore(createCompatibilityContext);
+      expect(host.attachCompatibility).toHaveBeenCalledExactlyOnceWith(bridge);
+    } finally {
+      vi.doUnmock('@app/engine/rendering/webgpu/webgpu-gl-context');
+    }
   });
 
   it('goes on with WebGL2 when the WebGPU device is lost during the setup', async () => {

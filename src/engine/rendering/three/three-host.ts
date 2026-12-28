@@ -1,7 +1,8 @@
-import { asWebGpu, type WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
+import type { WebGpuGlContext } from '../webgpu/webgpu-gl-context';
+import type { WebGpuSession } from '../webgpu/webgpu-session';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { DotLayer } from './dot-layer';
 import { DrawOrder } from './draw-order';
@@ -79,7 +80,29 @@ export class ThreeHost {
   /** Lets a scene that belongs to a feature show textures that the engine loaded */
   readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
-  private readonly layer_: WebGpuGlContext | null;
+  private readonly session_: WebGpuSession | null;
+  private bridge_: WebGpuGlContext | null = null;
+  private get gl_(): WebGL2RenderingContext {
+    if (!('nativeGpu' in this.context_)) {
+      return this.context_;
+    }
+    if (!this.bridge_) {
+      throw new Error('Compatibility context is not attached');
+    }
+    return this.bridge_ as unknown as WebGL2RenderingContext;
+  }
+
+  attachCompatibility(bridge: WebGpuGlContext): void {
+    if (!this.session_ || this.session_.device !== bridge.device) {
+      throw new Error('Mismatched WebGPU device');
+    }
+    this.bridge_ = bridge;
+    StaticImages.attach(this.gl_, this.renderer, this.session_.device);
+    bridge.attachCanvas({
+      attachments: (width, height) => this.canvas_.attachments(width, height),
+      requestPresent: () => this.requestPresent_(),
+    });
+  }
   private readonly canvas_: ThreeCanvas;
   private presentPending_ = false;
   private readonly camera_ = new THREE.Camera();
@@ -89,18 +112,16 @@ export class ThreeHost {
   private hasFailed_ = false;
 
   private constructor(
-    private readonly gl_: WebGL2RenderingContext,
+    private readonly context_: WebGL2RenderingContext | WebGpuSession,
     readonly renderer: THREE.WebGPURenderer,
     private readonly onFailure_: () => void
   ) {
-    this.layer_ = asWebGpu(gl_);
-    StaticImages.attach(gl_, renderer, this.layer_?.device);
-    this.isWebGpu = this.layer_ !== null;
-    this.canvas_ = new ThreeCanvas(renderer, this.layer_?.samples ?? 0);
-    this.layer_?.attachCanvas({
-      attachments: (width, height) => this.canvas_.attachments(width, height),
-      requestPresent: () => this.requestPresent_(),
-    });
+    this.session_ = 'nativeGpu' in context_ ? context_ : null;
+    if (!this.session_) {
+      StaticImages.attach(this.gl_, renderer);
+    }
+    this.isWebGpu = !!this.session_;
+    this.canvas_ = new ThreeCanvas(renderer, this.session_?.samples ?? 0);
     this.textures = new EngineTextures(this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
@@ -120,26 +141,26 @@ export class ThreeHost {
   }
 
   /** @param onFailure called once when three.js breaks while it draws. The host then draws nothing any more. */
-  static async create(gl: WebGL2RenderingContext, onFailure: () => void): Promise<ThreeHost> {
+  static async create(gl: WebGL2RenderingContext | WebGpuSession, onFailure: () => void): Promise<ThreeHost> {
     try {
       return await ThreeHost.start_(gl, onFailure);
     } catch (error) {
       // Restore state before propagating the startup failure.
-      if (!asWebGpu(gl) && !gl.isContextLost()) {
+      if (!('nativeGpu' in gl) && !gl.isContextLost()) {
         restoreEngineGlState(gl, null);
       }
       throw error;
     }
   }
 
-  private static async start_(gl: WebGL2RenderingContext, onFailure: () => void): Promise<ThreeHost> {
+  private static async start_(gl: WebGL2RenderingContext | WebGpuSession, onFailure: () => void): Promise<ThreeHost> {
     if (THREE.REVISION !== SUPPORTED_THREE_REVISION) {
       throw new Error(`three.js r${THREE.REVISION} is installed, r${SUPPORTED_THREE_REVISION} is needed`);
     }
     // The engine's colors are ready for the screen. Without this, THREE.Color would convert hex values.
     THREE.ColorManagement.enabled = false;
 
-    const layer = asWebGpu(gl);
+    const layer = 'nativeGpu' in gl ? gl : null;
     // three.js sets the size of its canvas, and that would clear ours.
     const canvas = Object.assign(new EventTarget(), { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, style: {}, setAttribute: () => undefined });
     const shared = { canvas: canvas as unknown as HTMLCanvasElement, antialias: true, depth: true, stencil: false, alpha: false };
@@ -161,7 +182,7 @@ export class ThreeHost {
       configureWebGpu(renderer);
       // Our layer already reports GPU errors, once each.
       renderer.onError = () => undefined;
-    } else {
+    } else if (!('nativeGpu' in gl)) {
       restoreEngineGlState(gl, null);
     }
 
@@ -200,7 +221,7 @@ export class ThreeHost {
 
   /** Draws the scene on top of what the engine has drawn so far. Does nothing after a failure or a lost context. */
   render(scene: THREE.Scene, view: ThreeView): void {
-    if (this.hasFailed_ || this.gl_.isContextLost()) {
+    if (this.hasFailed_ || this.context_.isContextLost()) {
       return;
     }
     try {
@@ -212,7 +233,7 @@ export class ThreeHost {
 
   /** A required shader or extension failed. Stop the scene and offer backend recovery once. */
   fail(error: unknown): void {
-    if (!this.hasFailed_ && !this.gl_.isContextLost()) {
+    if (!this.hasFailed_ && !this.context_.isContextLost()) {
       this.hasFailed_ = true;
       // eslint-disable-next-line no-console
       console.warn('Three.js stopped working. Reload to restart rendering.', error);
@@ -221,7 +242,7 @@ export class ThreeHost {
   }
 
   private draw_(scene: THREE.Scene, view: ThreeView): void {
-    const { layer_: layer, renderer } = this;
+    const { session_: layer, renderer } = this;
     const target = view.nativeTarget ?? null;
 
     this.share_(view);
@@ -261,10 +282,10 @@ export class ThreeHost {
    * @returns false after the device or context was lost
    */
   use(stage: string, draw: () => void): boolean {
-    if (this.hasFailed_ || this.gl_.isContextLost()) {
+    if (this.hasFailed_ || this.context_.isContextLost()) {
       return false;
     }
-    const { layer_: layer, renderer } = this;
+    const { session_: layer, renderer } = this;
     const run = () => {
       renderer.setRenderTarget(null);
       renderer.autoClear = true;
@@ -280,7 +301,7 @@ export class ThreeHost {
     this.syncSize_();
     if (layer) {
       // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so no canvas resolve is needed.
-      layer.flush();
+      this.bridge_?.flush();
       this.timed_(stage, run);
 
       return true;
@@ -330,7 +351,7 @@ export class ThreeHost {
     this.validateRead_({ x, y, width, height }, this.canvasRect);
     this.syncSize_();
     // Opaque WebGL canvases cannot be copied into RGBA with copyTexSubImage2D.
-    const copy = this.layer_ ? null : new THREE.CanvasTexture(this.gl_.canvas);
+    const copy = this.session_ ? null : new THREE.CanvasTexture(this.context_.canvas);
     const target = this.canvas_.target ?? new THREE.RenderTarget(this.width_, this.height_, { depthBuffer: false });
     if (copy) {
       copy.generateMipmaps = false;
@@ -339,7 +360,7 @@ export class ThreeHost {
     }
     let pending: Promise<Uint8Array> | undefined;
     try {
-      this.layer_?.flushCanvas(true);
+      this.bridge_?.flushCanvas(true);
       this.use('Canvas readback', () => {
         if (copy) {
           this.renderer.initTexture(copy);
@@ -393,7 +414,7 @@ export class ThreeHost {
   }
 
   get canvasRect(): PaneRect {
-    return { x: 0, y: 0, width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
+    return { x: 0, y: 0, width: this.context_.drawingBufferWidth, height: this.context_.drawingBufferHeight };
   }
 
   /**
@@ -401,7 +422,7 @@ export class ThreeHost {
    * @returns four bytes per pixel, or null after the device or context was lost. The first row is the top on WebGPU and the bottom on WebGL2.
    */
   async renderAndRead(scene: THREE.Scene, target: THREE.RenderTarget, stage: string): Promise<Uint8Array | null> {
-    if (this.gl_.isContextLost()) {
+    if (this.context_.isContextLost()) {
       return null;
     }
     const { renderer } = this;
@@ -440,10 +461,10 @@ export class ThreeHost {
    * @param target for {@link renderAndRead}; by default the target of the view
    */
   compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? null): Promise<void> {
-    const { layer_: layer, renderer } = this;
+    const { session_: layer, renderer } = this;
 
     this.syncSize_();
-    this.layer_?.flush();
+    this.bridge_?.flush();
     this.setCamera_(view);
     try {
       if (!layer) {
@@ -516,9 +537,9 @@ export class ThreeHost {
   /** Hands over what the engine has drawn so far. */
   private share_({ nativeTarget }: ThreeView): void {
     if (nativeTarget) {
-      this.layer_?.flush();
+      this.bridge_?.flush();
     } else {
-      this.layer_?.flushCanvas(false);
+      this.bridge_?.flushCanvas(false);
       this.requestPresent_();
     }
     this.syncSize_();
@@ -526,7 +547,7 @@ export class ThreeHost {
 
   /** The engine resizes the canvas for windows, pixel ratio and screenshots. Follow it, whatever the reason. */
   private syncSize_(): void {
-    const { drawingBufferWidth: width, drawingBufferHeight: height } = this.gl_;
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = this.context_;
 
     if (width === this.width_ && height === this.height_) {
       return;
@@ -536,7 +557,7 @@ export class ThreeHost {
     this.renderer.setSize(width, height, false);
     const target = this.canvas_.target;
     if (target && (target.width !== width || target.height !== height)) {
-      this.layer_?.releaseCanvas();
+      this.bridge_?.releaseCanvas();
       target.setSize(width, height);
     }
   }
@@ -565,17 +586,17 @@ export class ThreeHost {
   /** Flush pending plugin commands and show the retained picture before a snapshot. */
   present(): void {
     this.presentPending_ = false;
-    if (!this.layer_ || this.hasFailed_ || this.gl_.isContextLost() || !this.gl_.drawingBufferWidth || !this.gl_.drawingBufferHeight) {
+    if (!this.session_ || this.hasFailed_ || this.context_.isContextLost() || !this.context_.drawingBufferWidth || !this.context_.drawingBufferHeight) {
       return;
     }
     this.syncSize_();
-    this.layer_.flushCanvas(true);
+    this.bridge_?.flushCanvas(true);
     this.canvas_.present();
   }
 
   /** Coalesce all pane draws, including plugin-only frames. A capture can present early. */
   private requestPresent_(): void {
-    if (!this.layer_ || this.presentPending_) {
+    if (!this.session_ || this.presentPending_) {
       return;
     }
     this.presentPending_ = true;
@@ -587,24 +608,24 @@ export class ThreeHost {
   }
 
   get nativeGpu() {
-    return this.layer_?.gpu ?? null;
+    return this.session_?.nativeGpu ?? null;
   }
 
   setPane(pane: PaneRect | null): void {
     this.syncSize_();
     this.canvas_.pane(pane, this.width_, this.height_);
-    if (!this.layer_) {
+    if (!this.session_) {
       restoreEngineGlState(this.gl_, pane);
     }
   }
 
   clearCanvas(pane: PaneRect | null, color: readonly number[] = [0, 0, 0, 1]): void {
-    if (this.hasFailed_ || this.gl_.isContextLost()) {
+    if (this.hasFailed_ || this.context_.isContextLost()) {
       return;
     }
     this.syncSize_();
-    if (this.layer_) {
-      this.layer_.flushCanvas(false);
+    if (this.session_) {
+      this.bridge_?.flushCanvas(false);
       this.requestPresent_();
     } else {
       resetThreeState(this.renderer);

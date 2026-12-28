@@ -123,7 +123,7 @@ export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
-export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**

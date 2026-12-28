@@ -11,6 +11,8 @@
  * the screen flips the picture once.
  */
 
+import { VIEWPORT_UNIFORM } from './legacy-uniforms';
+
 /** Translates one stage of Vulkan-style GLSL to WGSL. Throws with a readable message when the source is not valid. */
 export type StageCompiler = (source: string, stage: 'vertex' | 'fragment') => string;
 
@@ -61,8 +63,7 @@ export interface TranslatedProgram extends ProgramLayout {
   fragment: string;
 }
 
-/** Uniform the point variant needs, filled by the context: drawing size in pixels. */
-export const VIEWPORT_UNIFORM = 'kt_Viewport';
+export { VIEWPORT_UNIFORM };
 
 interface Declaration {
   type: string;

@@ -27,7 +27,7 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
-interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu'> {
+interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu' | 'measurePass'> {
   readonly renderer: Pick<THREE.WebGPURenderer, 'getMaxAnisotropy' | 'initTexture' | 'resetState' | 'backend' | 'getContext'>;
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
   readonly effects?: Pick<EffectLayer, 'get'>;
@@ -85,6 +85,10 @@ export class SceneryLayer {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
     }
+  }
+
+  measurePass<T>(draw: () => T, onTime: (ms: number) => void): T {
+    return this.host_.measurePass(draw, onTime);
   }
 
   /** Eager uploads let the caller close decoded bitmaps immediately. Scope memory checks to one batch. */

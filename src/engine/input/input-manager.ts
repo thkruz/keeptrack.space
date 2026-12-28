@@ -4,6 +4,7 @@ import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import type { Viewport } from '@app/engine/rendering/viewport';
 import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
@@ -415,7 +416,7 @@ export class InputManager {
   private startThreeHoverPick_(x: number, y: number): void {
     const { gl } = ServiceLocator.getRenderer();
     const box = ServiceLocator.getDotsManager().getPickBox(gl, x, y);
-    const { drawingBufferWidth, drawingBufferHeight } = gl;
+    const { drawingBufferWidth, drawingBufferHeight } = surfaceFor(gl);
 
     const started = this.hoverFrame_;
     const stats = this.asyncHoverPickStats;
@@ -424,7 +425,7 @@ export class InputManager {
     stats.started++;
     this.pickWithThree_(box)
       .then((bytes) => {
-        const isSameSize = gl.drawingBufferWidth === drawingBufferWidth && gl.drawingBufferHeight === drawingBufferHeight;
+        const isSameSize = surfaceFor(gl).drawingBufferWidth === drawingBufferWidth && surfaceFor(gl).drawingBufferHeight === drawingBufferHeight;
         const camera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
 
         if (!isSameSize || !this.canDeliverHoverPick_() || this.rotationSkipped_.has(camera)) {
@@ -491,7 +492,7 @@ export class InputManager {
     const viewports = ServiceLocator.getViewportManager();
     const { gl } = ServiceLocator.getRenderer();
     // Each pane has its own camera, so dots must be placed as the pane under the cursor shows them.
-    const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, gl.drawingBufferHeight - 1 - cy, gl) : null;
+    const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, surfaceFor(gl).drawingBufferHeight - 1 - cy, gl) : null;
 
     return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id, pane));
   }
@@ -508,7 +509,7 @@ export class InputManager {
     }
     const { gl } = ServiceLocator.getRenderer();
 
-    return this.projectPickCentre_(id, { x: 0, y: 0, width: gl?.drawingBufferWidth, height: gl?.drawingBufferHeight });
+    return this.projectPickCentre_(id, { x: 0, y: 0, width: surfaceFor(gl)?.drawingBufferWidth, height: surfaceFor(gl)?.drawingBufferHeight });
   }
 
   private projectPickCentre_(id: number, rect: Viewport['rect']): { x: number; y: number } | null {

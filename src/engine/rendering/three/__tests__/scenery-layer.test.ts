@@ -35,6 +35,7 @@ const setup = (compile: () => Promise<void> = () => Promise.resolve()) => {
       resetState: vi.fn(),
       backend: {} as THREE.WebGPURenderer['backend'],
     },
+    measurePass: <T>(draw: () => T) => draw(),
     readScenery: vi.fn(),
     canvasRect: { width: 100, height: 50 },
     compile: vi.fn(compile),

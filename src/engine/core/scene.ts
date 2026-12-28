@@ -3,6 +3,7 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { RADIUS_OF_EARTH, RADIUS_OF_SUN } from '@app/engine/utils/constants';
 import { Milliseconds } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
@@ -449,7 +450,7 @@ export class Scene {
   get scenerySize(): { width: number; height: number } {
     const plan = this.isSceneryTargetActive_ ? this.sceneryTarget?.plan : null;
 
-    return plan ? { width: plan.width, height: plan.height } : { width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
+    return plan ? { width: plan.width, height: plan.height } : { width: surfaceFor(this.gl_).drawingBufferWidth, height: surfaceFor(this.gl_).drawingBufferHeight };
   }
 
   /**
@@ -1175,8 +1176,8 @@ export class Scene {
   async loadScene(): Promise<void> {
     try {
       this.earth.init(this.gl_);
-      this.worldMarkers.init(this.gl_);
-      this.countryLabels.init(this.gl_);
+      this.worldMarkers.init(surfaceFor(this.gl_));
+      this.countryLabels.init(surfaceFor(this.gl_));
       EventBus.getInstance().emit(EventBusEvent.drawManagerLoadScene);
       await this.sun.init(this.gl_);
 

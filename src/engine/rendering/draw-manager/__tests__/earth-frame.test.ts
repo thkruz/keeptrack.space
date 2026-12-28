@@ -309,7 +309,6 @@ describe('Earth cloud layer', () => {
       const ctx = hook.draw.mock.calls[0][0] as EarthCloudLayerContext;
 
       expect(ctx).toMatchObject({
-        gl: rec.gl,
         viewport: Int32Array.of(123, 45, 560, 350),
         projectionMatrix: projection,
         lightDirection: [0, 1, 0],
@@ -387,7 +386,7 @@ describe('Earth aurora hook', () => {
 
     const ctx = hook.draw.mock.calls[0][0];
 
-    expect(ctx).toMatchObject({ gl: rec.gl, viewport: expect.any(Int32Array), projectionMatrix: projection, lightDirection: [0, 1, 0] });
+    expect(ctx).toMatchObject({ viewport: expect.any(Int32Array), projectionMatrix: projection, lightDirection: [0, 1, 0] });
     expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
     expect(shell).not.toHaveBeenCalled();
     expect(named(rec.calls, 'bindFramebuffer')).toEqual([]);
@@ -795,12 +794,11 @@ describe('Earth with three.js', () => {
   });
 
   it('draws what is behind the atmosphere before a plugin copies the picture', () => {
-    const target = {} as WebGLFramebuffer;
     const scene = {} as WebGLTexture;
     const prepare = vi.fn(() => ({ values: { haze: 2 }, pictures: { scene } }));
 
     earth.atmosphereScenery = { kind: 'air', prepare };
-    expect(earth['drawAtmosphereWithThree_'](rec.gl, target, false)).toBe(true);
+    expect(earth['drawAtmosphereWithThree_'](false)).toBe(true);
     expect(named(rec.calls, 'bindFramebuffer')).toEqual([]);
     expect(layer.flush.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[0]);
     expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(layer.add.mock.invocationCallOrder[0]);
@@ -814,7 +812,7 @@ describe('Earth with three.js', () => {
     try {
       settingsManager.isDrawNightAsDay = true;
       earth['drawEarthAtmosphere_'](null);
-      expect(prepare).toHaveBeenCalledWith(rec.gl, expect.objectContaining({ minSunCosine: NIGHT_AS_DAY_SUN_COSINE, equatorialRadiusKm: WGS84_A_KM, polarRadiusKm: WGS84_B_KM }));
+      expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ minSunCosine: NIGHT_AS_DAY_SUN_COSINE, equatorialRadiusKm: WGS84_A_KM, polarRadiusKm: WGS84_B_KM }));
       expect(parts()[0].options?.choices?.isDepthTested).toBe(false);
       settingsManager.isDrawNightAsDay = false;
       vi.spyOn(ServiceLocator.getMainCamera(), 'calcDistanceBasedOnZoom').mockReturnValue(200000);
@@ -828,8 +826,8 @@ describe('Earth with three.js', () => {
 
   it('uses one part with the depth test and one without, and gives both back', () => {
     earth.atmosphereScenery = { kind: 'air' };
-    earth['drawAtmosphereWithThree_'](rec.gl, null, false);
-    earth['drawAtmosphereWithThree_'](rec.gl, null, true);
+    earth['drawAtmosphereWithThree_'](false);
+    earth['drawAtmosphereWithThree_'](true);
     const owners = parts().map((part) => part.owner);
 
     expect(owners[0]).not.toBe(owners[1]);
@@ -839,7 +837,7 @@ describe('Earth with three.js', () => {
     const removed = (layer.remove.mock.calls as unknown as [object][]).map(([owner]) => owner);
 
     expect(owners.every((owner) => removed.includes(owner))).toBe(true);
-    expect(earth['drawAtmosphereWithThree_'](rec.gl, null, false)).toBe(false);
+    expect(earth['drawAtmosphereWithThree_'](false)).toBe(false);
     expect(layer.flush).toHaveBeenCalledTimes(1);
   });
 });

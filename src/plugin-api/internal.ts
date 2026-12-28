@@ -235,6 +235,7 @@ export {
   getHostColorData,
   getMainCanvas,
   getMainGlContext,
+  getMainGraphics,
   getMainPostProcessingBuffer,
   getNativeGpu,
   getSwathTargetId,

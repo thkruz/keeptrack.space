@@ -1,5 +1,6 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
+import { type DrawingSize, surfaceFor } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -285,12 +286,12 @@ export class Camera {
   dotSizesOverride: { minSize: number; maxSize: number; starMinSize: number; opacity: number } | null = null;
 
   /** Resolved viewport rect, falling back to the full drawing buffer. */
-  getViewportRect(gl: WebGL2RenderingContext): CameraViewportRect {
-    return this.viewport ?? { x: 0, y: 0, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+  getViewportRect(gl: DrawingSize): CameraViewportRect {
+    return this.viewport ?? { x: 0, y: 0, width: surfaceFor(gl).drawingBufferWidth, height: surfaceFor(gl).drawingBufferHeight };
   }
 
   /** Aspect ratio of this camera's viewport (full buffer when no viewport set). */
-  getAspectRatio(gl: WebGL2RenderingContext): number {
+  getAspectRatio(gl: DrawingSize): number {
     const rect = this.getViewportRect(gl);
 
     return rect.width / rect.height;
@@ -300,9 +301,9 @@ export class Camera {
    * Converts canvas-relative mouse coordinates (y from TOP) to this camera's
    * viewport-local normalized device coordinates.
    */
-  getViewportNdc(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): { x: number; y: number } {
+  getViewportNdc(gl: DrawingSize, mouseX: number, mouseY: number): { x: number; y: number } {
     const rect = this.getViewportRect(gl);
-    const topOffset = gl.drawingBufferHeight - (rect.y + rect.height);
+    const topOffset = surfaceFor(gl).drawingBufferHeight - (rect.y + rect.height);
     const x = ((mouseX - rect.x) / rect.width) * 2 - 1;
     const y = -(((mouseY - topOffset) / rect.height) * 2 - 1);
 
@@ -2748,11 +2749,11 @@ export class Camera {
     this.fov = (current + diff * alpha) as Radians;
   }
 
-  static calculatePMatrix(gl: WebGL2RenderingContext, camera?: Camera | null): mat4 {
+  static calculatePMatrix(gl: DrawingSize, camera?: Camera | null): mat4 {
     const depthConfig = DepthManager.getConfig();
     const pMatrix = mat4.create();
     const fov = camera?.fov ?? settingsManager.fieldOfView;
-    const aspect = camera ? camera.getAspectRatio(gl) : gl.drawingBufferWidth / gl.drawingBufferHeight;
+    const aspect = camera ? camera.getAspectRatio(gl) : surfaceFor(gl).drawingBufferWidth / surfaceFor(gl).drawingBufferHeight;
 
     mat4.perspective(pMatrix, fov, aspect, depthConfig.near, depthConfig.far);
 

@@ -53,6 +53,11 @@ export class WebGpuSession {
   isContextLost(): boolean {
     return this.isLost_;
   }
+  errors(): string[] {
+    // Diagnostic strings may contain shader source or asset paths. Keep them local.
+    return this.reported_.size ? ['GPU_ERROR'] : [];
+  }
+
   report(message: string): void {
     // One bad draw repeats every frame; say it once.
     if (this.reported_.has(message) || this.reported_.size > 50) {

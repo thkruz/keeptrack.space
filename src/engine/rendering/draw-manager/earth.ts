@@ -32,6 +32,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { SphereEllipsoidRadii, SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { bodyPlace, getSceneryLayer } from '@app/engine/rendering/three/scenery';
@@ -94,12 +95,12 @@ export interface EarthAtmosphereScenery {
   /** Height above WGS84 in km. Defaults to the standard rim. */
   shellHeightKm?: number;
   /** Release private textures when switching looks. */
-  dispose?(gl: WebGL2RenderingContext): void;
+  dispose?(): void;
   /**
    * More numbers and pictures. When it exists, everything behind the atmosphere is drawn first, so that it can copy
    * the picture with a Three.js viewport texture.
    */
-  prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, Texture | null> };
+  prepare?(ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, Texture | null> };
 }
 
 /** Per-frame positions in the translated render frame, in km. */
@@ -131,7 +132,6 @@ export interface EarthAtmosphereBindContext {
 
 /** Per-frame values the engine hands to a plugin that draws its own layer on the Earth. Positions are in the render frame, in km. */
 export interface EarthLayerContext {
-  gl: WebGL2RenderingContext;
   /** Pixel rectangle of the active scenery pass, including split views. */
   viewport: Int32Array;
   /** projection x view, the matrix the surface shader receives as `projectionMatrix`. */
@@ -475,8 +475,7 @@ export class Earth {
     const rect = view?.nativeTarget ?? view?.pane;
     const pane = view?.nativeTarget ? null : view?.pane;
     return {
-      gl,
-      viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? gl.drawingBufferWidth, rect?.height ?? gl.drawingBufferHeight]),
+      viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? surfaceFor(gl).drawingBufferWidth, rect?.height ?? surfaceFor(gl).drawingBufferHeight]),
       projectionMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
       steadyProjectionMatrix: ServiceLocator.getRenderer().steadyProjectionCameraMatrix ?? ServiceLocator.getRenderer().projectionCameraMatrix,
       modelMatrix: this.modelViewMatrix_,
@@ -804,7 +803,7 @@ export class Earth {
     const gl = this.gl_;
 
     this.drawSurfaceWithThree_();
-    this.drawSurfaceOverlays_(gl, tgtBuffer);
+    this.drawSurfaceOverlays_(tgtBuffer);
     this.drawCloudLayer_(gl, tgtBuffer);
   }
 
@@ -925,7 +924,7 @@ export class Earth {
   }
 
   /** Surface overlays see the same matrices and lighting values the surface shader just used. */
-  private drawSurfaceOverlays_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): void {
+  private drawSurfaceOverlays_(tgtBuffer: WebGLFramebuffer | null): void {
     if (this.surfaceOverlays_.size === 0) {
       return;
     }
@@ -939,7 +938,6 @@ export class Earth {
 
     this.surfaceOverlays_.drawAll({
       pane: pass && panes ? { id: pass.id, visible: panes.map(({ id }) => id) } : undefined,
-      gl,
       targetFramebuffer: tgtBuffer,
       projectionMatrix: camera.projectionMatrix,
       viewMatrix: camera.matrixWorldInverse,
@@ -987,7 +985,7 @@ export class Earth {
       layer?.remove(owner);
     }
     if (this.gl_) {
-      this.atmosphereScenery_?.dispose?.(this.gl_);
+      this.atmosphereScenery_?.dispose?.();
     }
     this.atmosphereOwners_ = [{}, {}, {}, {}];
     this.atmosphereScenery_ = scenery;
@@ -998,7 +996,7 @@ export class Earth {
     }
   }
 
-  private drawAtmosphereWithThree_(gl: WebGL2RenderingContext, _tgtBuffer: WebGLFramebuffer | null, isDepthTested: boolean): boolean {
+  private drawAtmosphereWithThree_(isDepthTested: boolean): boolean {
     const layer = getSceneryLayer();
     const scenery = this.atmosphereScenery_;
     const shape = this.atmosphereMesh?.geometry.sceneryShape;
@@ -1012,7 +1010,7 @@ export class Earth {
       layer.flush();
     }
     const ctx = this.atmosphereContext_();
-    const own = scenery.prepare?.(gl, ctx);
+    const own = scenery.prepare?.(ctx);
     // The WebGL canvas has no alpha. Its copy must use RGB, unlike the HDR target and WebGPU.
     const rgbCanvas = !ctx.isHdrTarget && ServiceLocator.getRenderer().threeHost?.isWebGpu === false;
     const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
@@ -1036,15 +1034,14 @@ export class Earth {
     });
   }
 
-  private drawEarthAtmosphere_(tgtBuffer: WebGLFramebuffer | null) {
+  private drawEarthAtmosphere_(_tgtBuffer: WebGLFramebuffer | null) {
     if (!this.atmosphereMesh) {
       return;
     }
-    const gl = this.gl_;
     // Avoids the atmosphere showing through the Moon from far away
     const isDepthTested = settingsManager.centerBody !== SolarBody.Earth || ServiceLocator.getMainCamera().calcDistanceBasedOnZoom() >= 2e5;
 
-    this.drawAtmosphereWithThree_(gl, tgtBuffer, isDepthTested);
+    this.drawAtmosphereWithThree_(isDepthTested);
   }
 
   private atmosphereContext_(): EarthAtmosphereBindContext {

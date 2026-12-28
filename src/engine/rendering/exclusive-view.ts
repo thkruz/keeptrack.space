@@ -1,3 +1,4 @@
+import { surfaceFor } from './graphics-device';
 /** A first-party view drawing display colors straight to the host's current target. */
 export interface ExclusiveView {
   resize(width: number, height: number): void;
@@ -33,12 +34,12 @@ export class ExclusiveViewSlot {
   render(gl: WebGL2RenderingContext, target: WebGLFramebuffer | null, time: Date): void {
     const view = this.view_;
 
-    if (!view || !gl.drawingBufferWidth || !gl.drawingBufferHeight) {
+    if (!view || !surfaceFor(gl).drawingBufferWidth || !surfaceFor(gl).drawingBufferHeight) {
       return;
     }
-    if (this.width_ !== gl.drawingBufferWidth || this.height_ !== gl.drawingBufferHeight) {
-      this.width_ = gl.drawingBufferWidth;
-      this.height_ = gl.drawingBufferHeight;
+    if (this.width_ !== surfaceFor(gl).drawingBufferWidth || this.height_ !== surfaceFor(gl).drawingBufferHeight) {
+      this.width_ = surfaceFor(gl).drawingBufferWidth;
+      this.height_ = surfaceFor(gl).drawingBufferHeight;
       view.resize(this.width_, this.height_);
     }
     view.draw(gl, target, time);

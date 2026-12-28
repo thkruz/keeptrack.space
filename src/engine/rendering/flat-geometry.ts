@@ -1,3 +1,4 @@
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { BufferGeometry, GeometryParams } from './buffer-geometry';
 
 export class FlatGeometry extends BufferGeometry {
@@ -22,9 +23,9 @@ export class FlatGeometry extends BufferGeometry {
     const gl = this.gl;
 
     const x1 = 0;
-    const x2 = 0 + gl.drawingBufferWidth;
+    const x2 = 0 + surfaceFor(gl).drawingBufferWidth;
     const y1 = 0;
-    const y2 = 0 + gl.drawingBufferHeight;
+    const y2 = 0 + surfaceFor(gl).drawingBufferHeight;
     const vertBuf = [x1, y1, x2, y1, x1, y2, x1, y2, x2, y1, x2, y2];
     const texCoordBuf = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1, 0.0, 1.0, 1.0];
     const combinedBuf: number[][] = [];

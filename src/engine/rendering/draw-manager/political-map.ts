@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { CanvasTexture, RepeatWrapping } from 'three/webgpu';
 import { StaticImages } from '../three/static-images';
@@ -228,7 +229,7 @@ export class PoliticalMap {
   private createRasterJob_(): RasterJob | null {
     const height = CANVAS_HEIGHT;
     const width = height * 2;
-    const maxSize = this.gl_?.getParameter(this.gl_.MAX_TEXTURE_SIZE) as number | undefined;
+    const maxSize = this.gl_ ? graphicsFor(this.gl_).maxTextureSize : undefined;
 
     if (maxSize && width > maxSize) {
       return null;

@@ -344,8 +344,6 @@ export class ThreeHost {
     }
   }
 
-  /** The whole canvas */
-
   /** Copy immediately, before the next pass can overwrite the canvas. Both shared canvases store row zero at the bottom. */
   async readCanvas({ x, y, width, height }: PaneRect): Promise<Uint8Array> {
     this.validateRead_({ x, y, width, height }, this.canvasRect);
@@ -373,6 +371,12 @@ export class ThreeHost {
       const data = await pending;
       if (!(data instanceof Uint8Array) || data.length !== width * height * 4) {
         throw new Error('Invalid canvas readback');
+      }
+      if (this.session_) {
+        // ThreeCanvas presents RGB with alpha 1. The retained target also contains intermediate blend alpha.
+        for (let i = 3; i < data.length; i += 4) {
+          data[i] = 255;
+        }
       }
       return data;
     } finally {
@@ -638,25 +642,42 @@ export class ThreeHost {
     }
   }
 
-  /** Our WebGPU layer has no GPU timer, so three.js times its own passes while the profiler is on. */
-  private timed_<T>(stage: string, draw: () => T): T {
-    const profiler = FrameProfiler.getInstance();
+  createGpuTimer(): THREE.GPUTimer | null {
+    return this.renderer.hasFeature('timestamp-query') && !this.context_.isContextLost() ? new THREE.GPUTimer(this.renderer) : null;
+  }
 
-    if (!profiler.enabled) {
+  /** Three.js arbitrates overlapping frame and debug timers on both backends. */
+  measurePass<T>(draw: () => T, onTime: (ms: number) => void): T {
+    const timer = (this.timer_ ??= this.createGpuTimer());
+    if (!timer) {
       return draw();
     }
-    const timer = (this.timer_ ??= new THREE.GPUTimer(this.renderer));
-    const frame = profiler.frame;
-
     timer.begin();
     try {
       return draw();
     } finally {
-      void timer.end().then((result) => {
-        if (result) {
-          profiler.recordGpu(stage, result.delta, frame);
-        }
-      });
+      void timer
+        .end()
+        .then((result) => {
+          if (result) {
+            onTime(result.delta);
+          }
+        })
+        .catch((error) => {
+          if (!this.context_.isContextLost()) {
+            console.warn('GPU pass timing failed', error);
+          }
+        });
+    }
+  }
+
+  private timed_<T>(stage: string, draw: () => T): T {
+    const profiler = FrameProfiler.getInstance();
+    profiler.beginGpu(stage);
+    try {
+      return draw();
+    } finally {
+      profiler.endGpu(stage);
     }
   }
 }

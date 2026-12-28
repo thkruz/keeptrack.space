@@ -1,4 +1,5 @@
 import { DataTexture, type Texture } from 'three/webgpu';
+import { surfaceFor } from './graphics-device';
 import { Material, MaterialParameters } from './material';
 import { StaticImages } from './three/static-images';
 
@@ -54,7 +55,7 @@ export class ShaderMaterial extends Material {
       return null;
     }
     if (type === 'flat') {
-      const { drawingBufferWidth: width, drawingBufferHeight: height } = this.gl;
+      const { drawingBufferWidth: width, drawingBufferHeight: height } = surfaceFor(this.gl);
       const flat = new DataTexture(new Uint8Array(width * height * 4), width, height);
       flat.needsUpdate = true;
       return flat;

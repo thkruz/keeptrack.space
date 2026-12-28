@@ -15,6 +15,7 @@ import type { Earth, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHoo
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 import { settingsManager } from '@app/settings/settings';
@@ -186,7 +187,14 @@ export function isSceneryTargetUsable(): boolean {
   return scene_()?.sceneryTarget?.isUsable ?? true;
 }
 
-/** The main view's WebGL2 context, or null before the renderer exists. */
+/** Native graphics capabilities and live canvas dimensions for first-party hooks. */
+export function getMainGraphics() {
+  const renderer = ServiceLocator.getRenderer();
+
+  return renderer?.graphics ?? (renderer?.gl ? graphicsFor(renderer.gl) : null);
+}
+
+/** Legacy game hooks only. */
 export function getMainGlContext(): WebGL2RenderingContext | null {
   return ServiceLocator.getRenderer()?.gl ?? null;
 }
@@ -245,11 +253,11 @@ export async function readMainViewPixels(width: number, height: number): Promise
 
 /** Which graphics API draws the main view. */
 export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
-  const gl = getMainGlContext();
-
-  if (ServiceLocator.getRenderer()?.threeHost?.isWebGpu) {
-    return 'webgpu';
+  const renderer = ServiceLocator.getRenderer();
+  if (renderer?.threeHost) {
+    return renderer.threeHost.isWebGpu ? 'webgpu' : 'webgl2';
   }
+  const gl = renderer?.gl;
 
   return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
 }
@@ -405,12 +413,7 @@ export function reinitEarth(): void {
 
 /** Rebuild the skybox from the current graphics settings. No-op before the scene or renderer exists. */
 export function reinitSkybox(): void {
-  const skybox = scene_()?.skybox;
-  const gl = getMainGlContext();
-
-  if (skybox && gl) {
-    skybox.init(gl);
-  }
+  scene_()?.skybox?.reload();
 }
 
 /** True when the earth texture of `kind` at `quality` has been downloaded (false before the earth exists). */

@@ -231,12 +231,10 @@ export function setBodyDotSize(id: SolarBody | string, size: number): boolean {
     throw new RangeError(`setBodyDotSize: size must be a finite number >= 0, got ${String(size)}`);
   }
   const target = id === 'Earth' ? ((scene_()?.earth as unknown as CelestialBody | undefined) ?? null) : bodyOf_(id);
-  const gl = ServiceLocator.getRenderer()?.gl;
-
-  if (!target?.planetObject || !gl) {
+  if (!target?.planetObject) {
     return false;
   }
-  target.planetObject.setHoverDotSize(gl, size);
+  target.planetObject.setHoverDotSize(size);
 
   return true;
 }

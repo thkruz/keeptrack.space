@@ -1,3 +1,4 @@
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { GraphicsStartup } from '../graphics-startup';
@@ -52,7 +53,7 @@ export class StaticImages {
   /** Eager upload for model pictures whose decoded sources are released immediately. */
   static initialize(gl: WebGLRenderingContext, texture: THREE.Texture): void {
     const host = hosts.get(gl);
-    if (!host || gl.isContextLost()) {
+    if (!host || surfaceFor(gl).isContextLost()) {
       throw new Error('Three.js renderer unavailable');
     }
     if (!host.device) {

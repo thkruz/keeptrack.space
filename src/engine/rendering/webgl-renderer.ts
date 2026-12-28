@@ -22,6 +22,7 @@ import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { ExclusiveViewSlot } from './exclusive-view';
+import { bindGraphicsSession, graphicsFor, surfaceFor } from './graphics-device';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
@@ -37,6 +38,11 @@ export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
   private settings_: EngineSettings;
+  get graphics() {
+    const source = this.session_ ?? this.gl;
+    return source ? graphicsFor(source) : null;
+  }
+
   isContextLost = false;
   private startup_?: GraphicsStartup;
   private booting_ = false;
@@ -107,7 +113,7 @@ export class WebGLRenderer {
 
     // Skip projection matrix recalculation while the context is lost — drawingBufferWidth/Height read 0,
     // producing a NaN aspect ratio that propagates into the matrix and floods logs every frame.
-    if (this.isContextLost || this.gl.isContextLost?.()) {
+    if (this.isContextLost || surfaceFor(this.gl).isContextLost?.()) {
       return;
     }
 
@@ -291,6 +297,7 @@ export class WebGLRenderer {
           }
           const { createCompatibilityContext } = await import('./webgpu/webgpu-gl-context');
           const bridge = await createCompatibilityContext(session, settingsManager.installDirectory);
+          bindGraphicsSession(bridge, session);
           host.attachCompatibility(bridge);
           this.threeHost = host;
           await this.setUpContext_(bridge as unknown as WebGL2RenderingContext);
@@ -726,7 +733,7 @@ export class WebGLRenderer {
       return;
     }
 
-    if (!gl.canvas) {
+    if (!surfaceFor(gl).canvas) {
       // We lost the canvas - try to get it again
       this.glInit();
 
@@ -765,7 +772,7 @@ export class WebGLRenderer {
 
   /** Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored. */
   private deferResizeIfContextLost_(): boolean {
-    if (this.isContextLost || this.gl?.isContextLost?.()) {
+    if (this.isContextLost || surfaceFor(this.gl)?.isContextLost?.()) {
       this.isResizePendingAfterContextRestore_ = true;
 
       return true;
@@ -777,7 +784,7 @@ export class WebGLRenderer {
   /** Returns false when the resize must be abandoned (mobile keyboard). */
   private applyCanvasSize_(isForcedResize: boolean, vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
     // If taking a screenshot then resize no matter what to get high resolution
-    if (!isForcedResize && (this.gl.canvas.width !== bw || this.gl.canvas.height !== bh)) {
+    if (!isForcedResize && (this.domElement.width !== bw || this.domElement.height !== bh)) {
       return this.resizeToContainer_(vw, vh, bw, bh, ratio);
     }
     if (isForcedResize) {
@@ -996,7 +1003,7 @@ export class WebGLRenderer {
   getCurrentViewport(target = vec4.create()): vec4 {
     const gl = this.gl;
 
-    vec4.set(target, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    vec4.set(target, 0, 0, surfaceFor(gl).drawingBufferWidth, surfaceFor(gl).drawingBufferHeight);
 
     return target;
   }
@@ -1004,7 +1011,7 @@ export class WebGLRenderer {
   getDrawingBufferSize(target = vec2.create()): vec2 {
     const gl = this.gl;
 
-    vec2.set(target, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    vec2.set(target, surfaceFor(gl).drawingBufferWidth, surfaceFor(gl).drawingBufferHeight);
 
     return target;
   }
@@ -1024,7 +1031,7 @@ export class WebGLRenderer {
   private validateProjectionMatrix_() {
     // No valid projection matrix is possible while the context is lost; suppress checks/retries
     // until the restore handler replays resizeCanvas and rebuilds the matrix.
-    if (this.isContextLost || this.gl?.isContextLost?.()) {
+    if (this.isContextLost || surfaceFor(this.gl)?.isContextLost?.()) {
       return;
     }
 
@@ -1041,7 +1048,7 @@ export class WebGLRenderer {
     for (let i = 0; i < 16; i++) {
       if (isNaN(projectionMatrix[i])) {
         const fov = mainCamera.fov;
-        const aspect = this.gl ? this.gl.drawingBufferWidth / this.gl.drawingBufferHeight : 'no-gl';
+        const aspect = this.gl ? surfaceFor(this.gl).drawingBufferWidth / surfaceFor(this.gl).drawingBufferHeight : 'no-gl';
         const cameraType = mainCamera.cameraType;
 
         errorManagerInstance.log(

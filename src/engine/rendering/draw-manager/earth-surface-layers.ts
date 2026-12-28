@@ -51,7 +51,6 @@ export interface EarthSurfaceLighting {
 export interface EarthSurfaceDrawContext {
   /** Other panes share this overlay's caches. Absent on the single-camera path. */
   readonly pane?: { readonly id: string; readonly visible: readonly string[] };
-  readonly gl: WebGL2RenderingContext;
   /** Framebuffer the surface was drawn into (null = default). Already bound when `draw` runs. */
   readonly targetFramebuffer: WebGLFramebuffer | null;
   /** Camera projection matrix (column-major). */

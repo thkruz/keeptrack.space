@@ -1,5 +1,7 @@
 /** Three.js owns both HDR attachments, from the first scenery pass through depth resolve. */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { GpuStage } from '@app/engine/utils/frame-profiler';
 import { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
@@ -130,7 +132,7 @@ export class SceneryTarget {
 
   constructor(private readonly gl_: WebGL2RenderingContext) {
     // The event replaces a per-frame isTexture/isProgram probe (each a synchronous GPU round trip).
-    const canvas = gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
+    const canvas = surfaceFor(gl_).canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
 
     canvas?.addEventListener?.('webglcontextrestored', this.onContextRestored_);
   }
@@ -173,7 +175,7 @@ export class SceneryTarget {
 
   /** Clear the native target once. Each subsequent pass selects it through its ThreeView. */
   begin(hook: SceneryTargetHook, clearColor: ArrayLike<number>, isSingleFrame = false): boolean {
-    const gl = this.gl_;
+    const gl = surfaceFor(this.gl_);
 
     if (gl.isContextLost()) {
       return false;
@@ -232,7 +234,7 @@ export class SceneryTarget {
 
   /** Reallocate to the current drawing-buffer size (the renderer calls this from its resize path). */
   resize(): void {
-    const gl = this.gl_;
+    const gl = surfaceFor(this.gl_);
 
     if (!this.res_ || gl.isContextLost()) {
       return;
@@ -257,7 +259,7 @@ export class SceneryTarget {
       return;
     }
 
-    if (this.gl_.isContextLost()) {
+    if (surfaceFor(this.gl_).isContextLost()) {
       return;
     }
     try {
@@ -364,7 +366,7 @@ export class SceneryTarget {
 
   dispose(): void {
     this.releaseThree_();
-    (this.gl_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
+    (surfaceFor(this.gl_).canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
     this.release_();
   }
 

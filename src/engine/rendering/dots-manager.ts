@@ -1,4 +1,5 @@
 import { isOemObject } from '@app/engine/objects/oem-object';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable max-lines */
 
@@ -306,8 +307,8 @@ export class DotsManager {
    * actual cursor rather than the box centre.
    */
   getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number, side: number = this.PICKING_READ_PIXEL_BUFFER_SIZE): PickBox {
-    const width = gl.drawingBufferWidth;
-    const height = gl.drawingBufferHeight;
+    const width = surfaceFor(gl).drawingBufferWidth;
+    const height = surfaceFor(gl).drawingBufferHeight;
     // A canvas smaller than the box (unit tests, tiny embeds) would push readPixels out of range
     const size = Math.max(1, Math.min(side, width, height));
     const half = size >> 1;
@@ -339,15 +340,15 @@ export class DotsManager {
    * layout (hidden, OffscreenCanvas, unit tests) maps 1:1 and is measured again on the next call.
    */
   private measurePickScale_(gl: WebGL2RenderingContext): void {
-    const canvas = gl.canvas as Partial<HTMLCanvasElement> | undefined;
+    const canvas = surfaceFor(gl).canvas as Partial<HTMLCanvasElement> | undefined;
     const cssWidth = canvas?.clientWidth ?? 0;
     const cssHeight = canvas?.clientHeight ?? 0;
     const isMeasured = cssWidth > 0 && cssHeight > 0;
 
-    this.pickScaleX_ = isMeasured ? gl.drawingBufferWidth / cssWidth : 1;
-    this.pickScaleY_ = isMeasured ? gl.drawingBufferHeight / cssHeight : 1;
-    this.pickScaleBufferWidth_ = isMeasured ? gl.drawingBufferWidth : -1;
-    this.pickScaleBufferHeight_ = isMeasured ? gl.drawingBufferHeight : -1;
+    this.pickScaleX_ = isMeasured ? surfaceFor(gl).drawingBufferWidth / cssWidth : 1;
+    this.pickScaleY_ = isMeasured ? surfaceFor(gl).drawingBufferHeight / cssHeight : 1;
+    this.pickScaleBufferWidth_ = isMeasured ? surfaceFor(gl).drawingBufferWidth : -1;
+    this.pickScaleBufferHeight_ = isMeasured ? surfaceFor(gl).drawingBufferHeight : -1;
   }
 
   /**

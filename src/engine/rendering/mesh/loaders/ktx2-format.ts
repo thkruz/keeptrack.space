@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 export type KtxTarget = 'bc7' | 'astc' | 'etc2' | 'rgba';
 export const KTX_TARGETS = {
   bc7: { basis: 7, linear: 0x8e8c, srgb: 0x8e8d, compressed: true },
@@ -11,11 +12,11 @@ const targets = new WeakMap<WebGLRenderingContext, KtxTarget>();
 export function detectKtxTarget(gl: WebGLRenderingContext): KtxTarget {
   let target = targets.get(gl);
   if (!target) {
-    if (gl.getExtension('EXT_texture_compression_bptc')) {
+    if (graphicsFor(gl).compression('bc', 'EXT_texture_compression_bptc')) {
       target = 'bc7';
-    } else if (gl.getExtension('WEBGL_compressed_texture_astc')) {
+    } else if (graphicsFor(gl).compression('astc', 'WEBGL_compressed_texture_astc')) {
       target = 'astc';
-    } else if (gl.getExtension('WEBGL_compressed_texture_etc')) {
+    } else if (graphicsFor(gl).compression('etc2', 'WEBGL_compressed_texture_etc')) {
       target = 'etc2';
     } else {
       target = 'rgba';

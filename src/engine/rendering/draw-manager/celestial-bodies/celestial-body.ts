@@ -601,10 +601,8 @@ export abstract class CelestialBody {
     this.isDotVisible_ = isVisible;
     this.lastPickableGeneration_ = pickableGeneration;
 
-    const gl = this.gl_;
-
-    planetObject.setHoverDotSize(gl, isVisible ? 1 : 0);
-    planetObject.setPickable(gl, isVisible);
+    planetObject.setHoverDotSize(isVisible ? 1 : 0);
+    planetObject.setPickable(isVisible);
   }
 
   /**

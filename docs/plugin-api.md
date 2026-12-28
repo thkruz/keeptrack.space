@@ -50,6 +50,10 @@ segment logic in the `vendor/klgs` submodule; OSS plugins may not, because OSS c
 - `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
   violation and is part of `npm run lint` and `release:check` (`gate.pluginApiBoundary`, next to `gate.engineBoundary`).
 
+### First-party renderer information
+
+Use `getMainGraphics()` from `@keeptrack/plugin-api/internal` for live canvas dimensions, loss state, memory checks and the device profile. WebGPU reports its enabled features and limits. The WebGL2 profile includes context attributes and extensions. Use the scenery layer's `measurePass` for optional GPU timings.
+
 ### First-party terrain textures
 
 Built-in graphics plugins use `createTileTexture` for color and height bitmaps and `createGroundDetailTexture` for packed RGBA data from `@keeptrack/plugin-api/internal`. Submit each texture through `getSceneryLayer()?.uploadTextures` before closing its bitmap. The cache owns the textures and disposes them on eviction or renderer replacement. Coverage masks use `createCoverageTexture`.

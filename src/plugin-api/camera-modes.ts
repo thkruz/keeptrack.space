@@ -306,9 +306,10 @@ class ModeAdapter_ implements ICameraModeDelegate {
   private fill_(camera: Camera, dtMs: number): FrameImpl_ {
     const f = this.frame_;
     const s = camera.state;
-    const gl = ServiceLocator.getRenderer()?.gl;
-    const rect = camera.viewport ?? { x: 0, y: 0, width: gl?.drawingBufferWidth ?? 1, height: gl?.drawingBufferHeight ?? 1 };
-    const bufferHeight = gl?.drawingBufferHeight ?? rect.y + rect.height;
+    const renderer = ServiceLocator.getRenderer();
+    const surface = renderer?.graphics ?? renderer?.gl;
+    const rect = camera.viewport ?? { x: 0, y: 0, width: surface?.drawingBufferWidth ?? 1, height: surface?.drawingBufferHeight ?? 1 };
+    const bufferHeight = surface?.drawingBufferHeight ?? rect.y + rect.height;
 
     f.modeName = this.activeName_ ?? '';
     f.cameraType = this.type_;
@@ -451,9 +452,10 @@ class ModeAdapter_ implements ICameraModeDelegate {
       ColorSchemeManager.selectedColorOverride = null;
     }
     if (PLUGIN_PROJECTED_.has(this.type_)) {
-      const gl = ServiceLocator.getRenderer()?.gl;
+      const renderer = ServiceLocator.getRenderer();
+      const surface = renderer?.graphics ?? renderer?.gl;
 
-      camera.projectionMatrix = gl ? Camera.calculatePMatrix(gl, camera) : mat4.create();
+      camera.projectionMatrix = surface ? Camera.calculatePMatrix(surface, camera) : mat4.create();
     }
     this.activeName_ = null;
     this.activeOverrides_ = null;

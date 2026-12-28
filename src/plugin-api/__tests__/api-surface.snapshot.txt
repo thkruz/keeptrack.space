@@ -919,6 +919,7 @@ getHostRenderer value
 getLoadedPluginInstances value
 getMainCanvas value
 getMainGlContext value
+getMainGraphics value
 getMainPostProcessingBuffer value
 getNativeGpu value
 getSceneryLayer value

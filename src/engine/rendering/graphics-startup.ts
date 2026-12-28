@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import type { EngineSettings } from '../core/engine-settings';
 import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQuality } from './draw-manager/earth-quality-enums';
 
@@ -120,8 +121,8 @@ export class GraphicsStartup {
   lastUpload = 'initialization';
 
   constructor(gl: WebGL2RenderingContext, settings: EngineSettings) {
-    const texture = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || Infinity;
-    const renderbuffer = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || Infinity;
+    const texture = graphicsFor(gl).maxTextureSize || Infinity;
+    const renderbuffer = graphicsFor(gl).maxRenderbufferSize || Infinity;
 
     // The canvas setup runs again on every resize: keep the offer, and leave clouds that were upgraded alone.
     this.cloudUpgrade = profiles.get(gl)?.cloudUpgrade ?? null;

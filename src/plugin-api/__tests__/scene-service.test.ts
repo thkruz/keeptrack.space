@@ -166,7 +166,7 @@ describe('scene commands', () => {
 
   it('validates dot size, search box and covariance radii', () => {
     expect(setBodyDotSize('Moon', 2)).toBe(true);
-    expect(scene.moon.planetObject.setHoverDotSize).toHaveBeenCalledWith({}, 2);
+    expect(scene.moon.planetObject.setHoverDotSize).toHaveBeenCalledWith(2);
     expect(() => setBodyDotSize('Moon', -1)).toThrow(RangeError);
     setSearchBoxSize(1, 2, 3);
     expect(scene.searchBox.setCubeSize).toHaveBeenCalledWith(1, 2, 3);

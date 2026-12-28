@@ -5,7 +5,7 @@ import { BaseObject } from '@ootk/src/main';
 export class Planet extends BaseObject {
   color: rgbaArray = [0.0, 1.0, 0.0, 1.0];
 
-  setHoverDotSize(_gl: WebGL2RenderingContext, size: number): void {
+  setHoverDotSize(size: number): void {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
     /*
@@ -21,7 +21,7 @@ export class Planet extends BaseObject {
   }
 
   /** PlanetMoon reasserts visibility after each color scheme recomputation. */
-  setPickable(_gl: WebGL2RenderingContext, isPickable: boolean): void {
+  setPickable(isPickable: boolean): void {
     const data = ServiceLocator.getColorSchemeManager()?.pickableData;
     const id = Number(this.id);
 

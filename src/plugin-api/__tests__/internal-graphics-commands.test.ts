@@ -51,7 +51,7 @@ describe('first-party graphics commands', () => {
     swath = { targetId: 7, setTarget: vi.fn(), setParams: vi.fn(), refresh: vi.fn(), clear: vi.fn() };
     scene = {
       earth,
-      skybox: { init: vi.fn(), textureMilkyWay: { high: {} } },
+      skybox: { reload: vi.fn(), textureMilkyWay: { high: {} } },
       sceneryTarget: { isUsable: false },
       setSceneryTargetHook: vi.fn(),
       drawTimeArray: [1, 2, 3],
@@ -157,7 +157,7 @@ describe('first-party graphics commands', () => {
     reinitEarth();
     expect(earth.init).toHaveBeenCalledTimes(1);
     reinitSkybox();
-    expect((scene.skybox as { init: ReturnType<typeof vi.fn> }).init).toHaveBeenCalledWith(gl);
+    expect((scene.skybox as { reload: ReturnType<typeof vi.fn> }).reload).toHaveBeenCalledOnce();
     expect(isEarthTextureLoaded('day', 'high')).toBe(true);
     expect(isEarthTextureLoaded('night', 'high')).toBe(false);
     expect(isMilkyWayTextureLoaded('high')).toBe(true);

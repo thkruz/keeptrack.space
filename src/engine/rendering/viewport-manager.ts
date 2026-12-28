@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
@@ -375,7 +376,7 @@ export class ViewportManager {
       return this.getMainViewport();
     }
 
-    const glY = gl.drawingBufferHeight - 1 - Math.floor(canvasY);
+    const glY = surfaceFor(gl).drawingBufferHeight - 1 - Math.floor(canvasY);
 
     // Iterate in reverse so overlays (PIP) win over the base pane
     for (let i = this.viewports_.length - 1; i >= 0; i--) {
@@ -455,8 +456,8 @@ export class ViewportManager {
   }
 
   private updateRects_(gl: WebGL2RenderingContext): void {
-    const bufferWidth = gl.drawingBufferWidth;
-    const bufferHeight = gl.drawingBufferHeight;
+    const bufferWidth = surfaceFor(gl).drawingBufferWidth;
+    const bufferHeight = surfaceFor(gl).drawingBufferHeight;
     const usable = {
       x: Math.round(this.insets.left),
       y: Math.round(this.insets.bottom),

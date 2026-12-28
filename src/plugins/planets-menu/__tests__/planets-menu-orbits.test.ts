@@ -78,9 +78,9 @@ describe('PlanetsMenuPlugin orbit drawing and menu wiring', () => {
       const plugin = new PlanetsMenuPlugin();
 
       plugin.setAllPlanetsDotSize(3);
-      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
-      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
-      expect(bodies.get(SolarBody.Phobos)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 3);
+      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith(3);
+      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith(3);
+      expect(bodies.get(SolarBody.Phobos)?.planetObject.setHoverDotSize).toHaveBeenCalledWith(3);
       expect(bodies.has(SolarBody.Pluto)).toBe(false);
     });
 
@@ -90,8 +90,8 @@ describe('PlanetsMenuPlugin orbit drawing and menu wiring', () => {
 
       bodies.set(SolarBody.Mars, { isDrawOrbitPath: false, drawFullOrbitPath: vi.fn(), hideFullOrbitPath: vi.fn(), planetObject: undefined as never });
       expect(() => plugin.setAllPlanetsDotSize()).not.toThrow();
-      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
-      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
+      expect(earth.planetObject.setHoverDotSize).toHaveBeenCalledWith(1);
+      expect(bodies.get(SolarBody.Jupiter)?.planetObject.setHoverDotSize).toHaveBeenCalledWith(1);
     });
   });
 
@@ -133,7 +133,7 @@ describe('PlanetsMenuPlugin orbit drawing and menu wiring', () => {
 
       expect(moon?.drawFullOrbitPath).toHaveBeenCalledTimes(1);
       expect(moon?.isDrawOrbitPath).toBe(true);
-      expect(moon?.planetObject.setHoverDotSize).toHaveBeenCalledWith('GL', 1);
+      expect(moon?.planetObject.setHoverDotSize).toHaveBeenCalledWith(1);
       expect(bodies.get(SolarBody.Jupiter)?.isDrawOrbitPath).toBe(true);
       expect(bodies.get(SolarBody.Jupiter)?.drawFullOrbitPath).toHaveBeenCalledTimes(1);
       expect(bodies.has(SolarBody.Pluto)).toBe(false);

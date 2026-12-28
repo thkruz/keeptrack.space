@@ -5,6 +5,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import type { Texture } from 'three/webgpu';
+import { surfaceFor } from '../graphics-device';
 import { getSceneryLayer } from '../three/scenery';
 import { skySphere } from './sky-sphere';
 /* eslint-disable no-useless-escape */
@@ -19,7 +20,8 @@ export enum MilkyWayTextureQuality {
 }
 
 export interface SkyBackgroundContext {
-  gl: WebGL2RenderingContext;
+  drawingBufferWidth: number;
+  drawingBufferHeight: number;
   /** Projection times camera, column-major. */
   projectionCameraMatrix: ArrayLike<number>;
   /** Where the background is drawn; null is the canvas. */
@@ -95,11 +97,12 @@ export class SkyBoxSphere {
       return;
     }
 
-    const gl = this.gl_;
+    const { drawingBufferWidth, drawingBufferHeight } = surfaceFor(this.gl_);
 
     if (
       SkyBoxSphere.backgroundHook?.draw({
-        gl,
+        drawingBufferWidth,
+        drawingBufferHeight,
         projectionCameraMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
         framebuffer: tgtBuffer,
         isSecondaryPass: ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false,
@@ -134,6 +137,12 @@ export class SkyBoxSphere {
 
     this.initTextures_();
     this.isLoaded_ = true;
+  }
+
+  reload(): void {
+    if (this.gl_) {
+      this.init(this.gl_);
+    }
   }
 
   private initTextures_(): void {

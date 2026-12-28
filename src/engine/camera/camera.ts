@@ -54,6 +54,7 @@ import { EventBusEvent } from '../events/event-bus-events';
 import { DepthManager } from '../rendering/depth-manager';
 import { CelestialBody } from '../rendering/draw-manager/celestial-bodies/celestial-body';
 import { Earth } from '../rendering/draw-manager/earth';
+import type { DrawnGround } from '../rendering/scenery-reprojection';
 import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
 import { type GroundUnderCamera, GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
@@ -121,6 +122,8 @@ export class Camera {
   /** Set while a plugin draws the ground close to the camera */
   ground: GroundUnderCamera | null = null;
   readonly walk = new GroundWalk();
+  /** Set by a plugin when it draws that ground, for this frame only */
+  drawnGround: DrawnGround | null = null;
 
   private chaseSpeed_ = 0.0005;
   private wasDragging_ = false;

@@ -223,7 +223,7 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
-export { type GroundCamera, readGroundCamera, setGroundUnderCamera, setZoomFloor, turnGroundCamera, untiltGroundCamera } from './ground-camera';
+export { type GroundCamera, mostPictureLayers, readGroundCamera, setDrawnGround, setGroundUnderCamera, setZoomFloor, turnGroundCamera, untiltGroundCamera } from './ground-camera';
 export {
   type BorrowedCamera,
   bodySunDirection,

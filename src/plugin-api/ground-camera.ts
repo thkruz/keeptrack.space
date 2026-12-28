@@ -89,6 +89,22 @@ export function setGroundUnderCamera(ground: { height: number; radius: number } 
   }
 }
 
+/**
+ * Tells the picture smoothing exactly where the camera is over ground that is drawn in this frame. Without it the smoothing
+ * mixes in older frames that do not fit. `eye`: from the middle of the body, in axes that turn with it (km). `turn`: from those
+ * axes to the scene, row by row.
+ */
+export function setDrawnGround(ground: { eye: readonly number[]; turn: readonly number[] }): void {
+  ServiceLocator.getMainCamera().drawnGround = ground;
+}
+
+/** Most layers that a picture with layers can have on this graphics card */
+export function mostPictureLayers(): number {
+  const { gl } = ServiceLocator.getRenderer();
+
+  return gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number;
+}
+
 /** Moves the closest distance of the zoom (km). The camera stays in place, or else goes up and down with the limit. */
 export function setZoomFloor(floor: number, isCameraKept: boolean): void {
   if (!(floor > 0) || floor >= settingsManager.maxZoomDistance) {

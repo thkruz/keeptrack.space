@@ -1626,6 +1626,8 @@
           "readGroundCamera",
           "registerBodyGround",
           "registerSceneryLook",
+          "mostPictureLayers",
+          "setDrawnGround",
           "setGroundUnderCamera",
           "setZoomFloor",
           "turnGroundCamera",

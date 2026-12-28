@@ -1120,6 +1120,23 @@
         "reason": "First-party graphics: draws the stars behind the scene."
       },
       {
+        "file": "src/plugins-pro/moon-ground/moon-ground.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BodyGround",
+          "GroundCamera",
+          "readGroundCamera",
+          "registerBodyGround",
+          "mostPictureLayers",
+          "setDrawnGround",
+          "setGroundUnderCamera",
+          "setZoomFloor",
+          "turnGroundCamera",
+          "untiltGroundCamera"
+        ],
+        "reason": "First-party graphics: draws the ground of the Moon in place of the smooth ball, and lets the camera come down to it."
+      },
+      {
         "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",
         "kind": "account-host",
         "symbols": [

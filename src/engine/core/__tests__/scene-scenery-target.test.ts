@@ -16,7 +16,7 @@ describe('Scene scenery target', () => {
     setupStandardEnvironment();
     scene = ServiceLocator.getScene() as unknown as Scene;
     hook = { isEnabled: vi.fn(() => true), getSettings: vi.fn(() => ({ sunBoost: 4 })) };
-    target = { framebuffer: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), reset: vi.fn() };
+    target = { framebuffer: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), setGround: vi.fn(), reset: vi.fn() };
     scene.sceneryTarget = target;
     scene.sceneryTargetHook = hook;
     scene.clearColorOverride = null;
@@ -168,6 +168,7 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = true;
       scene.earth.isHdrSceneTarget = true;
       scene.endSceneryTarget_(r);
+      expect(target.setGround).toHaveBeenCalled();
       expect(target.resolve).toHaveBeenCalledWith(hook);
       expect(scene.isSceneryTargetActive_).toBe(false);
       expect(scene.earth.isHdrSceneTarget).toBe(false);

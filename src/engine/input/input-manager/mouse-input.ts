@@ -23,7 +23,7 @@ import { isNativeKeyboardTarget } from './keyboard-native-target';
 export class MouseInput {
   private dragHasMoved = false;
   /** True when the current left press only dismissed the right-click menu, so its release must not select or deselect. */
-  private isClickConsumedByRmbDismiss_ = false;
+  private isClickConsumed_ = false;
   private readonly keyboard_: KeyboardInput;
   private mouseTimeout = -1;
 
@@ -111,7 +111,7 @@ export class MouseInput {
       ServiceLocator.getInputManager().isPointerOverCanvas = true;
     });
     canvasDOM.addEventListener('mousemove', (e) => {
-      ServiceLocator.getInputManager().isPointerOverCanvas = true;
+      ServiceLocator.getInputManager().isPointerOverCanvas = !MouseInput.isMouseTaken_();
       this.canvasMouseMove_(e);
       settingsManager.lastInteractionTime = Date.now();
       ServiceLocator.getInputManager().markPickActivity();
@@ -283,7 +283,15 @@ export class MouseInput {
     this.keyboard_ = keyboard;
   }
 
+  /** Near the ground of a planet or moon the mouse looks around, and there is no pointer that could hover or click. */
+  private static isMouseTaken_(): boolean {
+    return ServiceLocator.getMainCamera()?.walk?.hasMouse ?? false;
+  }
+
   private canvasMouseMove_(evt: MouseEvent): void {
+    if (MouseInput.isMouseTaken_()) {
+      return;
+    }
     if (this.mouseMoveTimeout === -1) {
       this.mouseMoveTimeout = requestAnimationFrame(() => {
         this.canvasMouseMoveFire_(evt);
@@ -428,7 +436,8 @@ export class MouseInput {
    * object; the observing sensor stays until Reset Sensor.
    */
   private deselectOnEscape_(evt: KeyboardEvent): void {
-    if (evt.key !== 'Escape' || evt.defaultPrevented) {
+    // Escape gives the mouse back first.
+    if (evt.key !== 'Escape' || evt.defaultPrevented || MouseInput.isMouseTaken_()) {
       return;
     }
 
@@ -497,6 +506,9 @@ export class MouseInput {
     if (settingsManager.disableNormalEvents) {
       evt.preventDefault();
     }
+    if (MouseInput.isMouseTaken_()) {
+      return;
+    }
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
     this.isStartedOnCanvas = true;
@@ -528,7 +540,12 @@ export class MouseInput {
     const inputManager = ServiceLocator.getInputManager();
 
     // A left press while the right-click menu is open only dismisses the menu
-    this.isClickConsumedByRmbDismiss_ = evt.button === 0 && inputManager.isRmbMenuOpen === true;
+    this.isClickConsumed_ = evt.button === 0 && inputManager.isRmbMenuOpen === true;
+    if (evt.button === 0 && this.mouseSat === -1 && camera.walk?.isOn && !this.isClickConsumed_) {
+      camera.walk.takeMouse(evt.currentTarget as HTMLCanvasElement);
+      this.isClickConsumed_ = true;
+      ServiceLocator.getHoverManager()?.clearHover();
+    }
     inputManager.hidePopUps();
 
     EventBus.getInstance().emit(EventBusEvent.canvasMouseDown, evt);
@@ -545,9 +562,9 @@ export class MouseInput {
     }
     this.isStartedOnCanvas = false;
 
-    const isClickConsumed = this.isClickConsumedByRmbDismiss_;
+    const isClickConsumed = this.isClickConsumed_;
 
-    this.isClickConsumedByRmbDismiss_ = false;
+    this.isClickConsumed_ = false;
 
     if (!this.dragHasMoved && !isClickConsumed) {
       this.handleClickRelease_(evt);
@@ -564,7 +581,7 @@ export class MouseInput {
       return;
     }
     this.isStartedOnCanvas = false;
-    this.isClickConsumedByRmbDismiss_ = false;
+    this.isClickConsumed_ = false;
 
     EventBus.getInstance().emit(EventBusEvent.urlUpdateRequested, true);
 

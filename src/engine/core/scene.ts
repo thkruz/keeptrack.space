@@ -507,6 +507,10 @@ export class Scene {
       return;
     }
     this.restoreSteadyMatrices_(renderer);
+    const camera = ServiceLocator.getMainCamera();
+
+    this.sceneryTarget?.setGround(camera.drawnGround);
+    camera.drawnGround = null;
     this.isSceneryTargetActive_ = false;
     this.earth.isHdrSceneTarget = false;
     renderer.postProcessingManager.curBuffer = null;

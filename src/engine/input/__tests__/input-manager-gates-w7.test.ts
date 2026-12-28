@@ -1,4 +1,5 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { SolarBody } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { InputManager } from '@app/engine/input/input-manager';
@@ -338,6 +339,50 @@ describe('InputManager gates W7', () => {
       vi.spyOn(imAny, 'getPickCentre_').mockImplementation((id: unknown) => (id === 4 ? { x: 0, y: 0 } : { x: 50, y: 50 }));
 
       expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(4);
+    });
+
+    it('leaves out dots behind the body that the camera is at', () => {
+      const buf = new Uint8Array(2 * 2 * 4);
+      const usualBody = settingsManager.centerBody;
+      const moon = [380_000, 0, 0];
+
+      idPixel(buf, 0, 1); // Under the cursor, but behind the Moon
+      idPixel(buf, 12, 2);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({
+        pickReadPixelBuffer: buf,
+        positionData: new Float32Array([0, 0, 0, 7000, 0, 0, 385_000, 9000, 0]),
+      } as never);
+      vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ numObjects: 10, getObject: () => ({}) } as never);
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: moon.map((x) => -x), getBodyById: () => ({ position: moon, RADIUS: 1737.4 }) } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: CameraType.FIXED_TO_EARTH, getCamPos: () => [5000, 0, 0] } as never);
+      settingsManager.centerBody = SolarBody.Moon;
+      try {
+        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(2);
+        settingsManager.centerBody = SolarBody.Earth;
+        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(1);
+      } finally {
+        settingsManager.centerBody = usualBody;
+      }
+    });
+
+    it('looks for stars around the camera and not around the Earth', () => {
+      const usualBody = settingsManager.centerBody;
+      const planet = [5e9, 0, 0];
+
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: planet.map((x) => -x), getBodyById: () => ({ position: planet, RADIUS: 60_000 }) } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: CameraType.FIXED_TO_EARTH, getCamPos: () => [100_000, 0, 0] } as never);
+      // Beside the planet, and behind it
+      const positionData = new Float32Array([0, 1e7, 0, -1e7, 0, 0]);
+
+      settingsManager.centerBody = SolarBody.Saturn;
+      try {
+        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData, starIndex1: 0, starIndex2: 1 } as never);
+        const isHidden = imAny.hiddenByCenterBody_(ServiceLocator.getMainCamera());
+
+        expect([isHidden(0), isHidden(1)]).toEqual([false, true]);
+      } finally {
+        settingsManager.centerBody = usualBody;
+      }
     });
 
     it('lets a later, nearer sample of the same id win', () => {

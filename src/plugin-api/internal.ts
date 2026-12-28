@@ -113,6 +113,7 @@ export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export { type BodyGround, registerBodyGround } from '@app/engine/rendering/three/body-ground';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
@@ -211,6 +212,7 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
+export { type GroundCamera, mostPictureLayers, readGroundCamera, setDrawnGround, setGroundUnderCamera, setZoomFloor, turnGroundCamera, untiltGroundCamera } from './ground-camera';
 export {
   type BorrowedCamera,
   bodySunDirection,

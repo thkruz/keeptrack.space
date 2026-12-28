@@ -782,6 +782,7 @@ AzRangeOutResult type
 AzRangeTleEntry type
 AzRangeWorkerInMsg type
 AzRangeWorkerOutMsg type
+BodyGround type
 BodyProviderBuild type
 BorrowedCamera type
 BpMsgCancel type
@@ -853,6 +854,7 @@ FovPredTimeMsg type
 GLB_VERTEX_FLOATS value
 GalileanMoon value
 GlbWorkerClient value
+GroundCamera type
 HostEventBus value
 IDotsShaderProvider type
 KeepTrackApi value
@@ -929,10 +931,13 @@ isSecondaryPane value
 markCommunityPlugin value
 markCommunityPluginClass value
 markFirstPartyPluginClass value
+mostPictureLayers value
 passGraphicsTrial value
 presentMainCanvas value
+readGroundCamera value
 readMainViewPixels value
 refreshSwath value
+registerBodyGround value
 registerBodyProvider value
 registerDotsShaderProvider value
 registerDustField value
@@ -951,11 +956,13 @@ setAnalyticsSink value
 setCloudAltitudeFade value
 setDebugMobilePicking value
 setDebugPickingOverlay value
+setDrawnGround value
 setEarthAtmosphere value
 setEarthAuroraHook value
 setEarthCloudLayerHook value
 setEarthCoverageOverlay value
 setEarthTextureStyle value
+setGroundUnderCamera value
 setLoginGateBypass value
 setLoginGateToken value
 setPluginLoginRequired value
@@ -966,11 +973,14 @@ setStreamedMapHook value
 setSwathParams value
 setSwathTarget value
 setUnregisteredPluginsFirstPartyForTests value
+setZoomFloor value
 snapshotOptionalScenery value
 startGraphicsTrial value
 stripLateOptionalScenery value
 suspendOptionalScenery value
 toAccountUserInfo value
+turnGroundCamera value
+untiltGroundCamera value
 uploadPbrTextures value
 
 # @keeptrack/plugin-api/rendering
@@ -1143,6 +1153,7 @@ GodRaysSun type
 Int type
 MOON_RADIUS_KM value
 PLANET_FINISHES value
+PLANET_NIGHT_LIGHT value
 Picture value
 PictureInput type
 PlanetAirInput type
@@ -1183,7 +1194,9 @@ pickByQuality value
 pictureOf value
 planetAir value
 planetCloudDeck value
+planetGroundColor value
 planetRings value
+planetSlopeAt value
 planetSurface value
 planetTileAt value
 ringOpticalDepth value

@@ -22,6 +22,9 @@ The shape needs `normal` and `uv`; v = 0 is the north pole, and u = 0 to 1 goes 
 | `relief` | | Optional. `heights` with `scaleKm` (height of white) and `radiusKm`, or `slopes` with `scale` and `pole`, and `tiles` |
 | `quality` | | `potato` leaves the relief out. The default draws all of the input. |
 
+For ground with a shape of its own, `planetGroundColor({ map, mapTiles }, uv)`, `planetSlopeAt({ picture, tiles }, uv)`,
+`PLANET_NIGHT_LIGHT` and `PLANET_FINISHES` are the same steps one by one. They keep its color equal to the smooth body.
+
 ## `planetCloudDeck(input)`: mix by alpha
 
 `map`, `toSun`, `camera` (km), `tint`, `opacity` (0 to 1, looking straight down). It closes up toward the edge of the disk.

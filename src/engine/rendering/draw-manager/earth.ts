@@ -31,23 +31,18 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
-import type { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
-import { GLSL3 } from '@app/engine/rendering/material';
-import { Mesh } from '@app/engine/rendering/mesh';
-import { ShaderMaterial } from '@app/engine/rendering/shader-material';
 import { SphereEllipsoidRadii, SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { bodyPlace, getSceneryLayer } from '@app/engine/rendering/three/scenery';
 import type { SceneryValue } from '@app/engine/rendering/three/scenery-types';
 import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
-import { glsl } from '@app/engine/utils/development/formatter';
 import { FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
 import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, Sun, TEME, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
-import { mat3, mat4, vec3 } from 'gl-matrix';
+import { mat4, vec3 } from 'gl-matrix';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { PersistenceManager, StorageKey } from '../../utils/persistence-manager';
 import { DepthManager } from '../depth-manager';
@@ -95,6 +90,10 @@ export interface EarthAtmosphereScenery {
   /** Name of a registered look. It must use `choices.isDepthTested`. */
   kind: string;
   choices?: Readonly<Record<string, string | number | boolean>>;
+  /** Height above WGS84 in km. Defaults to the standard rim. */
+  shellHeightKm?: number;
+  /** Release private textures when switching looks. */
+  dispose?(gl: WebGL2RenderingContext): void;
   /**
    * More numbers and pictures. When it exists, everything behind the atmosphere is drawn first, so that it can copy
    * the picture. The target is bound then.
@@ -102,7 +101,7 @@ export interface EarthAtmosphereScenery {
   prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
 }
 
-/** Per-frame values the engine hands to an {@link EarthAtmosphereRenderHook}. All positions are in the render (inertial, worldShift-translated) frame, in km. */
+/** Per-frame positions in the translated render frame, in km. */
 export interface EarthAtmosphereBindContext {
   /** Unit vector toward the Sun, same frame as the shell vertices after modelViewMatrix. */
   lightDirection: ArrayLike<number>;
@@ -127,25 +126,6 @@ export interface EarthAtmosphereBindContext {
    * evaluates its per-sample Sun cosine with `nightAsDaySun` (night-as-day.ts), which leaves the lit side as it is.
    */
   minSunCosine: number;
-}
-
-/**
- * Optional hook by which the plugin that supplies the atmosphere shaders owns how the shell is
- * drawn. The engine knows nothing about what the shader computes. When a hook is set the engine
- * does not declare or set `uLightDirection` or `uIntensity` (so the scene's legacy 2x intensity
- * compensation never reaches the shader); the hook declares and binds everything it uses.
- */
-export interface EarthAtmosphereRenderHook {
-  /** Geodetic height of the proxy shell above the WGS84 surface (km). */
-  shellHeightKm: number;
-  /** Extra uniform names the shader declares (each must be active in the program). */
-  uniformNames: string[];
-  /** Built-in uniforms to leave undeclared (the shader does not use them). */
-  disabledUniforms?: { normalMatrix?: boolean; cameraPosition?: boolean; worldOffset?: boolean };
-  /** Called after the program is in use and default blending is set; sets blend state and binds uniforms and textures. */
-  bind(gl: WebGL2RenderingContext, uniforms: Record<string, WebGLUniformLocation>, ctx: EarthAtmosphereBindContext): void;
-  /** Called after the draw; unbind textures here. The engine restores the default blend function. */
-  unbind?(gl: WebGL2RenderingContext): void;
 }
 
 /** Per-frame values the engine hands to a plugin that draws its own layer on the Earth. Positions are in the render frame, in km. */
@@ -264,7 +244,6 @@ export class Earth {
   private glowDirection_ = 1;
   private glowNumber_ = 0;
   private modelViewMatrix_: mat4;
-  private readonly normalMatrix_: mat3 = mat3.create();
   textureDay: Record<string, WebGLTexture> = {
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.LOW]: <WebGLTexture>(<unknown>null),
@@ -328,8 +307,6 @@ export class Earth {
    * shell pass reproduces the additive brightness of the legacy double-draw.
    */
   private atmosphereIntensity_ = 1.0;
-  /** Set by the plugin that supplies the atmosphere shaders; null keeps the plain shell draw path. */
-  atmosphereHook: EarthAtmosphereRenderHook | null = null;
   /** Set by a plugin that draws its own cloud layer; null keeps the painted clouds in the surface shader. */
   cloudLayerHook: EarthCloudLayerHook | null = null;
   private cloudLayerFailed_ = false;
@@ -340,14 +317,14 @@ export class Earth {
   /** Normalized vector pointing to the sun. */
   lightDirection = <vec3>[0, 0, 0];
   surfaceMesh: { name: string; geometry: SphereGeometry };
-  atmosphereMesh: Mesh | null = null;
+  atmosphereMesh: { geometry: SphereGeometry } | null = null;
   /**
    * Procedural aurora shell. Auroral emission occurs at roughly 100-300 km with
    * the bright green band peaking near 110-120 km, so the aurora is drawn on its
    * own translucent shell at that geodetic height above WGS84 (instead of tinting the surface
    * fragments) to leave a visible gap between the globe and the aurora.
    */
-  auroraMesh: Mesh | null = null;
+  auroraMesh: { geometry: SphereGeometry } | null = null;
   private static readonly AURORA_ALTITUDE_KM_ = 120;
   /**
    * Generic equirectangular coverage overlay. This is an inert engine hook: it does
@@ -450,51 +427,16 @@ export class Earth {
     }
   }
 
-  /**
-   * Draws the aurora shell over the surface. Called from {@link draw} and — on
-   * the split background/opaque pipeline — from the scene right after
-   * {@link drawAtmospherePass}. Additive blending reproduces the exact look of
-   * the legacy in-surface-shader aurora (`rgb += color * intensity * strength`),
-   * just parallax-shifted onto the shell.
-   */
+  /** The volume or forecast plugin gets first choice, then the additive shell. */
   drawAuroraPass(tgtBuffer: WebGLFramebuffer | null) {
     if (settingsManager.isEarthGrayScale || this.drawAuroraHook_(tgtBuffer) || !this.auroraMesh || !settingsManager.isDrawAurora) {
       return;
     }
 
-    if (this.drawAuroraWithThree_(this.auroraMesh)) {
-      return;
-    }
-    const gl = this.gl_;
-
-    this.auroraMesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    gl.uniformMatrix4fv(this.auroraMesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-    gl.uniformMatrix4fv(this.auroraMesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    gl.uniformMatrix3fv(this.auroraMesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    gl.uniform1f(this.auroraMesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    gl.uniform1f(this.auroraMesh.material.uniforms.uGlow, this.glowNumber_);
-    gl.uniform3fv(this.auroraMesh.material.uniforms.uLightDirection, this.lightDirection);
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    // Depth test stays on (surface depth occludes the far side of the shell);
-    // no depth writes so dots/orbits drawn later are unaffected.
-    gl.depthMask(false);
-
-    gl.bindVertexArray(this.auroraMesh.geometry.vao);
-    // Re-assert the index buffer — see the Android VAO-clobber note in drawEarthAtmosphere_.
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.auroraMesh.geometry.getIndex());
-    gl.drawElements(gl.TRIANGLES, this.auroraMesh.geometry.indexLength, this.auroraMesh.geometry.indexType, 0);
-    gl.bindVertexArray(null);
-
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
+    this.drawAuroraWithThree_(this.auroraMesh);
   }
 
-  private drawAuroraWithThree_(mesh: Mesh): boolean {
+  private drawAuroraWithThree_(mesh: { geometry: SphereGeometry }): boolean {
     const scenery = getSceneryLayer();
     const shape = mesh.geometry?.sceneryShape;
 
@@ -639,14 +581,7 @@ export class Earth {
         this.buildSurfaceMesh_();
       }
 
-      /*
-       * Build the atmosphere shell OUTSIDE the `if (!this.surfaceMesh)` guard above:
-       * its shaders are supplied by the EarthAtmosphere (Pro) plugin on the one-shot
-       * SceneReady event, which — with no EventBus replay — can land AFTER earth.init()
-       * has already run once. Re-checking on every init() (buildAtmosphereMesh no-ops
-       * until the shaders exist and only builds once) means a late shader install still
-       * produces an atmosphere instead of silently never creating the mesh.
-       */
+      // Either the scene or the atmosphere plugin can initialize first.
       this.buildAtmosphereMesh();
       this.buildAuroraMesh_();
     } catch (error) {
@@ -675,17 +610,12 @@ export class Earth {
   }
 
   /**
-   * Build the aurora shell mesh. Idempotent: no-ops until the GL context exists
-   * and only ever builds the mesh once. Unlike the atmosphere, the shaders are
-   * local to this file, so it can always build on the first init().
-   */
-  /**
    * WGS84 ellipsoid mesh for the surface (height 0) or a shell at a constant geodetic height.
    * Godray occlusion draws the surface mesh and follows the same ellipsoid.
    */
   private buildEllipsoidGeometry_(heightKm: number): SphereGeometry {
     return new SphereGeometry(this.gl_, {
-      cpuOnly: heightKm === 0,
+      cpuOnly: true,
       radius: WGS84_A_KM + heightKm,
       ellipsoid: getEarthEllipsoid(heightKm),
       widthSegments: settingsManager.earthNumLatSegs,
@@ -698,113 +628,18 @@ export class Earth {
       return;
     }
 
-    const auroraGeometry = this.buildEllipsoidGeometry_(Earth.AURORA_ALTITUDE_KM_);
-    const auroraMaterial = new ShaderMaterial(this.gl_, {
-      uniforms: {
-        uGlow: <WebGLUniformLocation>(<unknown>null),
-        uLightDirection: <WebGLUniformLocation>(<unknown>null),
-      },
-      vertexShader: this.shaders.auroraVert,
-      fragmentShader: this.shaders.auroraFrag,
-      glslVersion: GLSL3,
-    });
-
-    this.auroraMesh = new Mesh(this.gl_, auroraGeometry, auroraMaterial, {
-      name: 'earth-aurora',
-      precision: 'highp',
-      disabledUniforms: {
-        modelMatrix: true,
-        viewMatrix: true,
-        worldOffset: true,
-        cameraPosition: true,
-      },
-    });
-
-    this.initVaoAurora_();
+    this.auroraMesh = { geometry: this.buildEllipsoidGeometry_(Earth.AURORA_ALTITUDE_KM_) };
   }
 
-  /**
-   * Build the atmosphere shell mesh from the shaders the EarthAtmosphere plugin
-   * installs onto `this.shaders`. Idempotent and order-independent: safe to call
-   * from earth.init() AND from the plugin the moment it installs the shaders. It
-   * no-ops until both the GL context and non-empty shaders are present, and only
-   * ever builds the mesh once.
-   */
   buildAtmosphereMesh(): void {
-    if (this.atmosphereMesh || !this.gl_) {
+    if (!this.atmosphereScenery_ || !this.gl_) {
       return;
     }
-    if (this.shaders.atmosphereFrag === '' || this.shaders.atmosphereVert === '') {
-      return;
+    const height = this.atmosphereScenery_.shellHeightKm ?? EARTH_ATMOSPHERE_HEIGHT_KM;
+
+    if (this.atmosphereMesh?.geometry.ellipsoid?.height !== height) {
+      this.atmosphereMesh = { geometry: this.buildEllipsoidGeometry_(height) };
     }
-
-    const hook = this.atmosphereHook;
-    const earthAtmosphereGeometry = this.buildEllipsoidGeometry_(hook?.shellHeightKm ?? EARTH_ATMOSPHERE_HEIGHT_KM);
-    const atmosphereUniforms = this.buildAtmosphereUniforms_(hook);
-
-    const earthAtmosphereMaterial = new ShaderMaterial(this.gl_, {
-      uniforms: atmosphereUniforms,
-      vertexShader: this.shaders.atmosphereVert,
-      fragmentShader: this.shaders.atmosphereFrag,
-      glslVersion: GLSL3,
-    });
-
-    this.atmosphereMesh = new Mesh(this.gl_, earthAtmosphereGeometry, earthAtmosphereMaterial, {
-      name: 'earth-atmosphere',
-      precision: 'highp',
-      disabledUniforms: {
-        modelMatrix: true,
-        viewMatrix: true,
-        ...hook?.disabledUniforms,
-      },
-    });
-
-    this.initVaoAtmosphere_();
-  }
-
-  /** Uniform names the atmosphere shell declares, given the installed hook (if any) and the shader text. */
-  private buildAtmosphereUniforms_(hook: EarthAtmosphereRenderHook | null): Record<string, WebGLUniformLocation> {
-    const atmosphereUniforms: Record<string, WebGLUniformLocation> = hook
-      ? {}
-      : {
-          uLightDirection: <WebGLUniformLocation>(<unknown>null),
-          uIntensity: <WebGLUniformLocation>(<unknown>null),
-        };
-
-    hook?.uniformNames.forEach((name) => {
-      atmosphereUniforms[name] = <WebGLUniformLocation>(<unknown>null);
-    });
-
-    /*
-     * The EarthAtmosphere (Pro) plugin only emits `uCameraAltitude` when its
-     * isAltitudeAware setting is on. Declare the uniform ONLY when the installed
-     * shader actually references it: GlUtils.assignUniforms throws on localhost for
-     * any declared-but-inactive uniform, so an unconditional declaration would break
-     * the default (non-altitude-aware) atmosphere in dev/e2e.
-     */
-    if (this.shaders.atmosphereFrag.includes('uCameraAltitude')) {
-      atmosphereUniforms.uCameraAltitude = <WebGLUniformLocation>(<unknown>null);
-    }
-
-    // A hook-less shell shader may opt in to the night-as-day rule the same way (the engine sets it per frame).
-    if (!hook && this.shaders.atmosphereFrag.includes('uMinSunCos')) {
-      atmosphereUniforms.uMinSunCos = <WebGLUniformLocation>(<unknown>null);
-    }
-
-    return atmosphereUniforms;
-  }
-
-  /**
-   * Drop the atmosphere shell and build it again from the shaders and hook currently installed.
-   * Used when the plugin switches quality tier at runtime.
-   */
-  rebuildAtmosphereMesh(): void {
-    if (this.atmosphereMesh) {
-      this.gl_?.deleteVertexArray(this.atmosphereMesh.geometry.vao);
-      this.gl_?.deleteProgram(this.atmosphereMesh.program.program);
-      this.atmosphereMesh = null;
-    }
-    this.buildAtmosphereMesh();
   }
 
   typeToString(): string {
@@ -837,7 +672,6 @@ export class Earth {
     }
 
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, gmst);
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
     this.updateAuroraGlow_();
     this.updateCloudState_();
@@ -1156,14 +990,28 @@ export class Earth {
   /** One part with the depth test and one without */
   private atmosphereOwners_ = [{}, {}];
 
-  /** What the atmosphere looks like with three.js. Null leaves it to the shader of the plugin. */
+  /** The two depth modes own separate materials but share one ellipsoid. */
   set atmosphereScenery(scenery: EarthAtmosphereScenery | null) {
-    this.atmosphereOwners_.forEach((owner) => getSceneryLayer()?.remove(owner));
+    if (this.atmosphereScenery_ === scenery) {
+      return;
+    }
+    const layer = getSceneryLayer();
+
+    for (const owner of this.atmosphereOwners_) {
+      layer?.remove(owner);
+    }
+    if (this.gl_) {
+      this.atmosphereScenery_?.dispose?.(this.gl_);
+    }
     this.atmosphereOwners_ = [{}, {}];
     this.atmosphereScenery_ = scenery;
+    if (scenery) {
+      this.buildAtmosphereMesh();
+    } else {
+      this.atmosphereMesh = null;
+    }
   }
 
-  /** False when the engine must draw the atmosphere. What is behind it has been drawn then. */
   private drawAtmosphereWithThree_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null, isDepthTested: boolean): boolean {
     const layer = getSceneryLayer();
     const scenery = this.atmosphereScenery_;
@@ -1209,59 +1057,7 @@ export class Earth {
     // Avoids the atmosphere showing through the Moon from far away
     const isDepthTested = settingsManager.centerBody !== SolarBody.Earth || ServiceLocator.getMainCamera().calcDistanceBasedOnZoom() >= 2e5;
 
-    if (this.drawAtmosphereWithThree_(gl, tgtBuffer, isDepthTested)) {
-      return;
-    }
-    this.atmosphereMesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    // Set only uniform
-    this.setAtmosphereUniforms_(gl);
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    this.bindAtmosphereHook_(gl);
-
-    if (isDepthTested) {
-      gl.enable(gl.DEPTH_TEST);
-    } else {
-      gl.disable(gl.DEPTH_TEST);
-    }
-    gl.depthMask(false); // Disable depth writing
-
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(0.0, -this.atmosphereDepthPull_());
-
-    gl.bindVertexArray(this.atmosphereMesh.geometry.vao);
-    /*
-     * Re-assert our own index buffer inside the VAO before drawing. On Android the atmosphere VAO's
-     * ELEMENT_ARRAY_BUFFER binding was observed clobbered by another mesh's index buffer (the sun's
-     * 32x32 sphere, ~12 KB), which desynced the bound index buffer from this geometry's indexLength
-     * (393216 UINT32 = 1.5 MB) and made every atmosphere draw fail with
-     * "glDrawElements: range out of bounds for buffer". Binding it here (VAO-captured state) makes
-     * the draw immune to whoever dirtied the VAO between frames.
-     */
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.atmosphereMesh.geometry.getIndex());
-    gl.drawElements(gl.TRIANGLES, this.atmosphereMesh.geometry.indexLength, this.atmosphereMesh.geometry.indexType, 0);
-    gl.bindVertexArray(null);
-    this.atmosphereHook?.unbind?.(gl);
-
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true); // Re-enable depth writing
-  }
-
-  /** Let the atmosphere hook (if any) set blend state and bind its uniforms and textures for this frame. */
-  private bindAtmosphereHook_(gl: WebGL2RenderingContext): void {
-    const hook = this.atmosphereHook;
-
-    if (!hook || !this.atmosphereMesh) {
-      return;
-    }
-
-    hook.bind(gl, this.atmosphereMesh.material.uniforms, this.atmosphereContext_());
+    this.drawAtmosphereWithThree_(gl, tgtBuffer, isDepthTested);
   }
 
   private atmosphereContext_(): EarthAtmosphereBindContext {
@@ -1278,44 +1074,6 @@ export class Earth {
       isHdrTarget: this.isHdrSceneTarget,
       minSunCosine: settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0,
     };
-  }
-
-  private setAtmosphereUniforms_(gl: WebGL2RenderingContext) {
-    if (!this.atmosphereMesh) {
-      return;
-    }
-
-    gl.uniformMatrix4fv(this.atmosphereMesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-    gl.uniformMatrix4fv(this.atmosphereMesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    if (this.atmosphereMesh.material.uniforms.normalMatrix) {
-      gl.uniformMatrix3fv(this.atmosphereMesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    }
-    if (this.atmosphereMesh.material.uniforms.cameraPosition) {
-      gl.uniform3fv(this.atmosphereMesh.material.uniforms.cameraPosition, ServiceLocator.getMainCamera().getForwardVector());
-    }
-    gl.uniform1f(this.atmosphereMesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-
-    // A hook owns its own light and intensity uniforms (see EarthAtmosphereRenderHook).
-    if (!this.atmosphereHook) {
-      gl.uniform3fv(this.atmosphereMesh.material.uniforms.uLightDirection, this.lightDirection);
-      gl.uniform1f(this.atmosphereMesh.material.uniforms.uIntensity, this.atmosphereIntensity_);
-      if (this.atmosphereMesh.material.uniforms.uMinSunCos) {
-        gl.uniform1f(this.atmosphereMesh.material.uniforms.uMinSunCos, settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0);
-      }
-    }
-
-    /*
-     * Altitude-aware scattering (EarthAtmosphere plugin, isAltitudeAware). The uniform
-     * only exists when that shader path is active, so guard on its resolved location —
-     * off-path atmosphere meshes never declare it and must not touch it.
-     */
-    const uCameraAltitude = this.atmosphereMesh.material.uniforms.uCameraAltitude;
-
-    if (uCameraAltitude) {
-      const altitudeAboveSurfaceKm = getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered());
-
-      gl.uniform1f(uCameraAltitude, altitudeAboveSurfaceKm);
-    }
   }
 
   private initPlaceholderTexture_(): void {
@@ -1421,63 +1179,6 @@ export class Earth {
     }
   }
 
-  /**
-   * Do not run this unless atmosphereMesh is defined
-   */
-  private initVaoAtmosphere_() {
-    const gl = this.gl_;
-
-    this.atmosphereMesh!.geometry.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.atmosphereMesh!.geometry.vao);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.atmosphereMesh!.geometry.getCombinedBuffer());
-    gl.enableVertexAttribArray(this.atmosphereMesh!.geometry.attributes.position.location);
-    this.atmosphereMesh!.geometry.attributes.position.bindToArrayBuffer(gl);
-
-    // A hook shader may not read normal or uv; the mesh drops attributes the program does not use.
-    const { normal, uv } = this.atmosphereMesh!.geometry.attributes as Partial<Record<'normal' | 'uv', BufferAttribute>>;
-
-    if (normal) {
-      gl.enableVertexAttribArray(normal.location);
-      normal.bindToArrayBuffer(gl);
-    }
-
-    if (uv) {
-      gl.enableVertexAttribArray(uv.location);
-      uv.bindToArrayBuffer(gl);
-    }
-
-    // Select the vertex indicies buffer
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.atmosphereMesh!.geometry.getIndex());
-
-    gl.bindVertexArray(null);
-  }
-
-  /**
-   * Do not run this unless auroraMesh is defined
-   */
-  private initVaoAurora_() {
-    const gl = this.gl_;
-
-    this.auroraMesh!.geometry.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.auroraMesh!.geometry.vao);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.auroraMesh!.geometry.getCombinedBuffer());
-    gl.enableVertexAttribArray(this.auroraMesh!.geometry.attributes.position.location);
-    this.auroraMesh!.geometry.attributes.position.bindToArrayBuffer(gl);
-
-    gl.enableVertexAttribArray(this.auroraMesh!.geometry.attributes.normal.location);
-    this.auroraMesh!.geometry.attributes.normal.bindToArrayBuffer(gl);
-
-    gl.enableVertexAttribArray(this.auroraMesh!.geometry.attributes.uv.location);
-    this.auroraMesh!.geometry.attributes.uv.bindToArrayBuffer(gl);
-
-    // Select the vertex indicies buffer
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.auroraMesh!.geometry.getIndex());
-
-    gl.bindVertexArray(null);
-  }
-
   /** The picture each part of the surface shader reads this frame, in the order of its texture units */
   private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', WebGLTexture | null> {
     const sm = settingsManager;
@@ -1500,74 +1201,4 @@ export class Earth {
       coverage: (this.isDrawCoverageOverlay && this.coverageTexture) || none.coverage,
     };
   }
-
-  /**
-   * The shaders for the earth.
-   *
-   * NOTE: Keep these at the bottom of the file to ensure proper syntax highlighting.
-   */
-  shaders = {
-    atmosphereVert: '', // Placeholder Only
-    atmosphereFrag: '', // Placeholder Only
-    auroraVert: glsl`
-    out vec2 vUv;
-    out vec3 vNormal;
-
-    void main(void) {
-        vUv = uv;
-        vNormal = normalMatrix * normal;
-
-        vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * worldPosition;
-
-        ${DepthManager.getLogDepthVertCode()}
-    }
-    `,
-    auroraFrag: glsl`
-    uniform float uGlow;
-    uniform vec3 uLightDirection;
-
-    in vec2 vUv;
-    in vec3 vNormal;
-
-    out vec4 fragColor;
-
-    const float latitudeCenter = 67.5; // The latitude at which the Aurora Borealis appears
-    const float latitudeMargin = 7.0; // The margin around the center latitude where the Aurora Borealis is visible
-
-    // Function to calculate the intensity of the Aurora Borealis at a given latitude
-    float calculateAuroraIntensity(float latitude, float noise) {
-      // Aurora should be visible mainly between latitudeCenter - latitudeMargin and latitudeCenter + latitudeMargin
-      float intensity = (step(latitudeCenter - (latitudeMargin + noise), latitude) - step(latitudeCenter + (latitudeMargin + noise), latitude)) * 0.5;
-      // Smooth intensity from lattitudeCenter outward
-      intensity = smoothstep(0.0, 1.0, 1.0 - abs(latitude - latitudeCenter) / (latitudeMargin + noise)) * intensity;
-      return intensity;
-    }
-
-    void main(void) {
-      float latitude = vUv.y * 180.0 - 90.0; // Convert texture coordinate to latitude (-90 to 90)
-      float noise = uGlow;
-
-      // Calculate the intensity of the Aurora Borealis at the current latitude
-      float auroraIntensity = calculateAuroraIntensity(abs(latitude), noise / 2.0);
-
-      // Only visible on the dark side of the Earth
-      float auroraStrength = max(dot(normalize(vNormal), -uLightDirection), 0.0) * (0.75 + (noise / 10.0));
-      float alpha = auroraIntensity * auroraStrength;
-
-      // Skip the blend entirely outside the auroral ovals / on the day side
-      if (alpha < 0.004) {
-        discard;
-      }
-
-      vec3 auroraColor = vec3(0.0, 0.8, 0.55 + noise / 20.0); // Color of the Aurora Borealis
-
-      // Additive blend (SRC_ALPHA, ONE) reproduces the legacy surface-shader
-      // "rgb += auroraColor * intensity * strength" exactly.
-      fragColor = vec4(auroraColor, alpha);
-
-      ${DepthManager.getLogDepthFragCode()}
-    }
-    `,
-  };
 }

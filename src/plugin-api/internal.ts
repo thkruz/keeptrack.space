@@ -93,7 +93,6 @@ export { cloudEvolutionValues } from '@app/engine/rendering/draw-manager/cloud-e
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
   type EarthAtmosphereBindContext,
-  type EarthAtmosphereRenderHook,
   type EarthAtmosphereScenery,
   type EarthAuroraHook,
   type EarthCloudLayerContext,
@@ -226,7 +225,6 @@ export {
   borrowMainCamera,
   centeredBodyMatrix,
   clearSwath,
-  type EarthAtmosphereProgram,
   type EarthTextureKind,
   followMoon,
   getEarthMapTextures,

@@ -11,7 +11,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { type StreamedMapHook, streamedMapSource } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
-import type { Earth, EarthAtmosphereRenderHook, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHook, EarthSurfaceScenery } from '@app/engine/rendering/draw-manager/earth';
+import type { Earth, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHook, EarthSurfaceScenery } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
@@ -79,15 +79,6 @@ export function setDebugPickingOverlay(isOn: boolean): void {
  * queries are safe in per-frame code.
  */
 
-/** Vertex and fragment shader for the atmosphere shell plus the draw hook that binds its extra uniforms (null: none). */
-export interface EarthAtmosphereProgram {
-  readonly vertexShader: string;
-  readonly fragmentShader: string;
-  readonly hook: EarthAtmosphereRenderHook | null;
-  /** The same look for three.js. Without it the engine draws the atmosphere with these shaders. */
-  readonly scenery?: EarthAtmosphereScenery;
-}
-
 /** The surface is ready once the ellipsoid has been built. */
 export interface EarthSurfaceHandle {
   readonly isReady: boolean;
@@ -124,29 +115,17 @@ export function isEarthReady(): boolean {
   return earth_() !== null;
 }
 
-/**
- * Install an atmosphere program and build the shell with it. `rebuild: true` replaces an existing shell (a tier
- * change); otherwise the shell is built once, when the GL context and shaders are both ready. False before the
- * earth exists.
- */
-export function setEarthAtmosphere(program: EarthAtmosphereProgram, options: { readonly rebuild: boolean }): boolean {
-  if (typeof program?.vertexShader !== 'string' || program.vertexShader.length === 0 || typeof program.fragmentShader !== 'string' || program.fragmentShader.length === 0) {
-    throw new TypeError('setEarthAtmosphere: vertexShader and fragmentShader must be non-empty strings');
+/** Install a Three.js look, before or after the scene builds the Earth. */
+export function setEarthAtmosphere(scenery: EarthAtmosphereScenery): boolean {
+  if (!scenery?.kind || (scenery.shellHeightKm !== undefined && (!Number.isFinite(scenery.shellHeightKm) || scenery.shellHeightKm <= 0))) {
+    throw new TypeError('setEarthAtmosphere requires a look and a valid shell height');
   }
   const earth = earth_();
 
   if (!earth) {
     return false;
   }
-  earth.atmosphereHook = program.hook;
-  earth.atmosphereScenery = program.scenery ?? null;
-  earth.shaders.atmosphereVert = program.vertexShader;
-  earth.shaders.atmosphereFrag = program.fragmentShader;
-  if (options.rebuild && earth.atmosphereMesh) {
-    earth.rebuildAtmosphereMesh();
-  } else {
-    earth.buildAtmosphereMesh();
-  }
+  earth.atmosphereScenery = scenery;
 
   return true;
 }

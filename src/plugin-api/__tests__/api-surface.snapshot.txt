@@ -831,8 +831,6 @@ DsWorkerMsgType type
 DsWorkerOutMsg type
 DsWorkerOutMsgType type
 EarthAtmosphereBindContext type
-EarthAtmosphereProgram type
-EarthAtmosphereRenderHook type
 EarthAtmosphereScenery type
 EarthAuroraHook type
 EarthCloudLayerContext type

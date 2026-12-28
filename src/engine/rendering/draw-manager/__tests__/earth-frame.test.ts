@@ -6,7 +6,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { Earth, type EarthAtmosphereRenderHook, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import { Earth, type EarthCloudLayerContext, type EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
 import {
   EarthBumpTextureQuality,
   EarthCloudTextureQuality,
@@ -20,7 +20,7 @@ import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { mat3, mat4 } from 'gl-matrix';
+import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 
 type Call = [string, ...unknown[]];
@@ -99,7 +99,6 @@ describe('Earth.update', () => {
     const expected = mat4.rotateZ(mat4.create(), mat4.copy(mat4.create(), localMv), gmst);
 
     expect(Array.from(earth['modelViewMatrix_'])).toEqual(Array.from(expected));
-    expect(Array.from(earth['normalMatrix_'])).toEqual(Array.from(mat3.normalFromMat4(mat3.create(), expected)));
   });
 
   it('applies the world shift when the centre body is not Earth', () => {
@@ -351,7 +350,7 @@ describe('Earth aurora hook', () => {
   let earth: Earth;
   let rec: ReturnType<typeof recordingGl>;
   let hook: { isActive: ReturnType<typeof vi.fn>; draw: ReturnType<typeof vi.fn> };
-  let shell: { program: { use: ReturnType<typeof vi.fn> } };
+  const shell = vi.fn();
   const target = {} as WebGLFramebuffer;
   const projection = new Float32Array(16).fill(2);
 
@@ -359,23 +358,19 @@ describe('Earth aurora hook', () => {
     earth = new Earth();
     rec = recordingGl();
     hook = { isActive: vi.fn(() => true), draw: vi.fn() };
-    // The shell's first call; stopping there is enough to know that it was reached.
-    shell = {
-      program: {
-        use: vi.fn(() => {
-          throw new Error('shell');
-        }),
-      },
-    };
+    shell.mockReset();
     earth['gl_'] = rec.gl;
     earth['modelViewMatrix_'] = mat4.create();
     earth.lightDirection = [0, 1, 0];
-    earth.auroraMesh = shell as never;
+    earth.auroraMesh = { geometry: { sceneryShape: {} } } as never;
     earth.auroraHook = hook as never;
     settingsManager.isDrawAurora = true;
     settingsManager.isEarthGrayScale = false;
-    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ matrixWorldInverse: mat4.lookAt(mat4.create(), [7000, 0, 0], [0, 0, 0], [0, 0, 1]) } as never);
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection } as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({
+      getForwardVector: () => [7000, 0, 0],
+      matrixWorldInverse: mat4.lookAt(mat4.create(), [7000, 0, 0], [0, 0, 0], [0, 0, 1]),
+    } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection, threeHost: { scenery: { add: shell } } } as never);
   });
 
   afterEach(() => {
@@ -391,7 +386,7 @@ describe('Earth aurora hook', () => {
 
     expect(ctx).toMatchObject({ gl: rec.gl, targetFramebuffer: target, projectionMatrix: projection, lightDirection: [0, 1, 0] });
     expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
-    expect(shell.program.use).not.toHaveBeenCalled();
+    expect(shell).not.toHaveBeenCalled();
     expect(named(rec.calls, 'bindFramebuffer').at(-1)).toEqual(['bindFramebuffer', 'FRAMEBUFFER', target]);
     expect(named(rec.calls, 'bindVertexArray')).toEqual([['bindVertexArray', null]]);
     expect(named(rec.calls, 'disable')).toEqual([['disable', 'BLEND']]);
@@ -400,9 +395,11 @@ describe('Earth aurora hook', () => {
 
   it('leaves the picture to the shell when it is idle or missing', () => {
     hook.isActive.mockReturnValue(false);
-    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    earth.drawAuroraPass(target);
+    expect(shell).toHaveBeenCalledWith(expect.objectContaining({ kind: 'earthAurora' }));
     earth.auroraHook = null;
-    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    earth.drawAuroraPass(target);
+    expect(shell).toHaveBeenCalledTimes(2);
     expect(hook.draw).not.toHaveBeenCalled();
   });
 
@@ -421,346 +418,11 @@ describe('Earth aurora hook', () => {
     hook.draw.mockImplementation(() => {
       throw new Error('boom');
     });
-    expect(() => earth.drawAuroraPass(target)).toThrow('shell');
+    earth.drawAuroraPass(target);
+    expect(shell).toHaveBeenCalledTimes(1);
     expect(earth.auroraHook).toBeNull();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
-  });
-});
-
-describe('Earth atmosphere', () => {
-  let earth: Earth;
-  let rec: ReturnType<typeof recordingGl>;
-  const mv = mat4.fromTranslation(mat4.create(), [4, 5, 6]);
-  const projection = new Float32Array(16).fill(3);
-  let camera: Record<string, unknown>;
-
-  const makeMesh = (uniforms: Record<string, unknown>) =>
-    ({
-      program: { use: vi.fn() },
-      material: { uniforms },
-      geometry: { vao: 'ATMO_VAO', getIndex: () => 'IDX', indexLength: 99, indexType: 'UINT' },
-    }) as never;
-
-  beforeEach(() => {
-    earth = new Earth();
-    rec = recordingGl();
-    earth['gl_'] = rec.gl;
-    earth['modelViewMatrix_'] = mv;
-    earth.lightDirection = [0, 0, 1];
-    camera = {
-      getForwardVector: () => [1, 2, 3],
-      getCamPosEarthCentered: () => [0, 0, WGS84_B_KM + 250],
-      calcDistanceBasedOnZoom: () => 1e5,
-      zoomLevel: () => 0.5,
-    };
-    vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation(() => camera as never);
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection } as never);
-    settingsManager.centerBody = SolarBody.Earth;
-    settingsManager.isDrawNightAsDay = false;
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    settingsManager.centerBody = SolarBody.Earth;
-    settingsManager.isDrawNightAsDay = false;
-  });
-
-  describe('setAtmosphereUniforms_', () => {
-    it('does nothing without a mesh', () => {
-      earth['setAtmosphereUniforms_'](rec.gl);
-      expect(rec.calls).toHaveLength(0);
-    });
-
-    it('sets matrices, camera, light and intensity for a hook-less shell, skipping absent optional uniforms', () => {
-      earth.atmosphereMesh = makeMesh({ projectionMatrix: 'P', modelViewMatrix: 'MV', logDepthBufFC: 'LD', uLightDirection: 'L', uIntensity: 'I' });
-
-      earth['setAtmosphereUniforms_'](rec.gl);
-
-      expect(named(rec.calls, 'uniformMatrix4fv')).toEqual([
-        ['uniformMatrix4fv', 'P', false, projection],
-        ['uniformMatrix4fv', 'MV', false, mv],
-      ]);
-      expect(named(rec.calls, 'uniformMatrix3fv')).toHaveLength(0);
-      expect(named(rec.calls, 'uniform3fv')).toEqual([['uniform3fv', 'L', earth.lightDirection]]);
-      expect(named(rec.calls, 'uniform1f').map((c) => c[1])).toEqual(['LD', 'I']);
-      expect(named(rec.calls, 'uniform1f')[1][2]).toBe(1);
-    });
-
-    it('also sets normal matrix, camera position, uMinSunCos and the altitude when those uniforms exist', () => {
-      earth.atmosphereMesh = makeMesh({
-        projectionMatrix: 'P',
-        modelViewMatrix: 'MV',
-        normalMatrix: 'N',
-        cameraPosition: 'C',
-        uLightDirection: 'L',
-        uIntensity: 'I',
-        uMinSunCos: 'MIN',
-        uCameraAltitude: 'ALT',
-      });
-
-      earth['setAtmosphereUniforms_'](rec.gl);
-
-      expect(named(rec.calls, 'uniformMatrix3fv')).toEqual([['uniformMatrix3fv', 'N', false, earth['normalMatrix_']]]);
-      expect(named(rec.calls, 'uniform3fv')).toContainEqual(['uniform3fv', 'C', [1, 2, 3]]);
-      const f = Object.fromEntries(named(rec.calls, 'uniform1f').map((c) => [c[1], c[2]]));
-
-      expect(f.MIN).toBe(0);
-      expect(f.ALT).toBeCloseTo(250, 6);
-    });
-
-    it('feeds the night-as-day sun cosine when night-as-day is on', () => {
-      settingsManager.isDrawNightAsDay = true;
-      earth.atmosphereMesh = makeMesh({ uMinSunCos: 'MIN' });
-      earth['setAtmosphereUniforms_'](rec.gl);
-      expect(named(rec.calls, 'uniform1f')).toContainEqual(['uniform1f', 'MIN', NIGHT_AS_DAY_SUN_COSINE]);
-    });
-
-    it('leaves the light and intensity to the hook when one is installed', () => {
-      earth.atmosphereHook = { shellHeightKm: 1, uniformNames: [], bind: vi.fn() };
-      earth.atmosphereMesh = makeMesh({ uLightDirection: 'L', uIntensity: 'I', uMinSunCos: 'MIN' });
-      earth['setAtmosphereUniforms_'](rec.gl);
-      expect(named(rec.calls, 'uniform3fv')).toHaveLength(0);
-      expect(named(rec.calls, 'uniform1f').map((c) => c[1])).toEqual([undefined]);
-    });
-  });
-
-  describe('bindAtmosphereHook_', () => {
-    it('does nothing without a hook or without a mesh', () => {
-      const bind = vi.fn();
-
-      earth.atmosphereMesh = makeMesh({});
-      earth['bindAtmosphereHook_'](rec.gl);
-      earth.atmosphereMesh = null;
-      earth.atmosphereHook = { shellHeightKm: 1, uniformNames: [], bind };
-      earth['bindAtmosphereHook_'](rec.gl);
-      expect(bind).not.toHaveBeenCalled();
-    });
-
-    it('hands the hook the render-frame state', () => {
-      const bind = vi.fn();
-      const uniforms = { a: 'A' };
-
-      earth.atmosphereHook = { shellHeightKm: 1, uniformNames: [], bind };
-      earth.atmosphereMesh = makeMesh(uniforms);
-      earth.isHdrSceneTarget = true;
-      settingsManager.isDrawNightAsDay = true;
-
-      earth['bindAtmosphereHook_'](rec.gl);
-
-      expect(bind).toHaveBeenCalledTimes(1);
-      const [gl, passedUniforms, ctx] = bind.mock.calls[0];
-
-      expect(gl).toBe(rec.gl);
-      expect(passedUniforms).toBe(uniforms);
-      expect(ctx).toMatchObject({
-        lightDirection: [0, 0, 1],
-        earthCenter: [4, 5, 6],
-        cameraPosition: [1, 2, 3],
-        equatorialRadiusKm: WGS84_A_KM,
-        polarRadiusKm: WGS84_B_KM,
-        isHdrTarget: true,
-        minSunCosine: NIGHT_AS_DAY_SUN_COSINE,
-      });
-      expect(ctx.cameraAltitudeKm).toBeCloseTo(250, 6);
-    });
-
-    it('passes a zero sun cosine floor when night-as-day is off', () => {
-      const bind = vi.fn();
-
-      earth.atmosphereHook = { shellHeightKm: 1, uniformNames: [], bind };
-      earth.atmosphereMesh = makeMesh({});
-      earth['bindAtmosphereHook_'](rec.gl);
-      expect(bind.mock.calls[0][2].minSunCosine).toBe(0);
-    });
-  });
-
-  describe('drawEarthAtmosphere_', () => {
-    it('does nothing without a mesh', () => {
-      earth['drawEarthAtmosphere_'](null);
-      expect(rec.calls).toHaveLength(0);
-    });
-
-    it('draws additively with depth test off when zoomed in on Earth, then restores state and calls unbind', () => {
-      const unbind = vi.fn();
-      const target = {} as WebGLFramebuffer;
-
-      earth.atmosphereHook = { shellHeightKm: 1, uniformNames: [], bind: vi.fn(), unbind };
-      earth.atmosphereMesh = makeMesh({});
-
-      earth['drawEarthAtmosphere_'](target);
-
-      const names = rec.calls.map((c) => c[0]);
-
-      expect(named(rec.calls, 'bindFramebuffer')).toEqual([['bindFramebuffer', 'FRAMEBUFFER', target]]);
-      expect(named(rec.calls, 'blendFunc')).toEqual([
-        ['blendFunc', 'SRC_ALPHA', 'ONE'],
-        ['blendFunc', 'SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA'],
-      ]);
-      expect(named(rec.calls, 'disable')).toEqual([
-        ['disable', 'DEPTH_TEST'],
-        ['disable', 'POLYGON_OFFSET_FILL'],
-      ]);
-      const offset = named(rec.calls, 'polygonOffset')[0];
-
-      expect(offset[1]).toBe(0);
-      expect(offset[2] as number).toBeLessThan(0);
-      expect(named(rec.calls, 'bindBuffer')).toEqual([['bindBuffer', 'ELEMENT_ARRAY_BUFFER', 'IDX']]);
-      expect(named(rec.calls, 'drawElements')).toEqual([['drawElements', 'TRIANGLES', 99, 'UINT', 0]]);
-      expect(named(rec.calls, 'depthMask')).toEqual([
-        ['depthMask', false],
-        ['depthMask', true],
-      ]);
-      expect(names.indexOf('drawElements')).toBeLessThan(names.lastIndexOf('depthMask'));
-      expect(unbind).toHaveBeenCalledWith(rec.gl);
-      expect(named(rec.calls, 'enable')).toContainEqual(['enable', 'DEPTH_TEST']);
-    });
-
-    it('keeps the depth test on when zoomed far out or centred on another body', () => {
-      earth.atmosphereMesh = makeMesh({});
-      camera.calcDistanceBasedOnZoom = () => 3e5;
-      earth['drawEarthAtmosphere_'](null);
-      expect(named(rec.calls, 'disable').map((c) => c[1])).toEqual(['POLYGON_OFFSET_FILL']);
-
-      rec.calls.length = 0;
-      camera.calcDistanceBasedOnZoom = () => 1e5;
-      settingsManager.centerBody = SolarBody.Moon;
-      earth['drawEarthAtmosphere_'](null);
-      expect(named(rec.calls, 'disable').map((c) => c[1])).toEqual(['POLYGON_OFFSET_FILL']);
-    });
-  });
-
-  describe('initVaoAtmosphere_', () => {
-    const attr = (location: number) => ({ location, bindToArrayBuffer: vi.fn() });
-
-    it('binds position, normal and uv and the index buffer into a fresh VAO', () => {
-      const position = attr(0);
-      const normal = attr(1);
-      const uv = attr(2);
-
-      earth.atmosphereMesh = { geometry: { vao: null, attributes: { position, normal, uv }, getCombinedBuffer: () => 'BUF', getIndex: () => 'IDX' } } as never;
-      earth['initVaoAtmosphere_']();
-
-      expect(earth.atmosphereMesh!.geometry.vao).toBe('NEWVAO');
-      expect(named(rec.calls, 'enableVertexAttribArray')).toEqual([
-        ['enableVertexAttribArray', 0],
-        ['enableVertexAttribArray', 1],
-        ['enableVertexAttribArray', 2],
-      ]);
-      for (const a of [position, normal, uv]) {
-        expect(a.bindToArrayBuffer).toHaveBeenCalledWith(rec.gl);
-      }
-      expect(named(rec.calls, 'bindBuffer')).toEqual([
-        ['bindBuffer', 'ARRAY_BUFFER', 'BUF'],
-        ['bindBuffer', 'ELEMENT_ARRAY_BUFFER', 'IDX'],
-      ]);
-      expect(named(rec.calls, 'bindVertexArray')).toEqual([
-        ['bindVertexArray', 'NEWVAO'],
-        ['bindVertexArray', null],
-      ]);
-    });
-
-    it('skips the normal and uv attributes a hook shader does not use', () => {
-      const position = attr(0);
-
-      earth.atmosphereMesh = { geometry: { vao: null, attributes: { position }, getCombinedBuffer: () => 'BUF', getIndex: () => 'IDX' } } as never;
-      earth['initVaoAtmosphere_']();
-      expect(named(rec.calls, 'enableVertexAttribArray')).toEqual([['enableVertexAttribArray', 0]]);
-    });
-  });
-
-  describe('buildAtmosphereMesh', () => {
-    beforeEach(() => {
-      earth['gl_'] = global.mocks.glMock;
-      vi.spyOn(earth as never, 'initVaoAtmosphere_').mockImplementation(() => undefined);
-      earth.shaders.atmosphereVert = 'void main() {}';
-      earth.shaders.atmosphereFrag = 'void main() {}';
-    });
-
-    const uniformNames = () => Object.keys(earth.atmosphereMesh!.material.uniforms);
-
-    it('does nothing without a GL context, with empty shaders, or once a mesh exists', () => {
-      earth['gl_'] = undefined as never;
-      earth.buildAtmosphereMesh();
-      expect(earth.atmosphereMesh).toBeNull();
-
-      earth['gl_'] = global.mocks.glMock;
-      earth.shaders.atmosphereFrag = '';
-      earth.buildAtmosphereMesh();
-      expect(earth.atmosphereMesh).toBeNull();
-
-      earth.shaders.atmosphereFrag = 'void main() {}';
-      earth.shaders.atmosphereVert = '';
-      earth.buildAtmosphereMesh();
-      expect(earth.atmosphereMesh).toBeNull();
-
-      earth.shaders.atmosphereVert = 'void main() {}';
-      const existing = {} as never;
-
-      earth.atmosphereMesh = existing;
-      earth.buildAtmosphereMesh();
-      expect(earth.atmosphereMesh).toBe(existing);
-    });
-
-    it('declares the light and intensity uniforms for a hook-less shell', () => {
-      earth.buildAtmosphereMesh();
-      expect(uniformNames()).toEqual(expect.arrayContaining(['uLightDirection', 'uIntensity']));
-      expect(uniformNames()).not.toContain('uCameraAltitude');
-      expect(uniformNames()).not.toContain('uMinSunCos');
-    });
-
-    it('declares uCameraAltitude and uMinSunCos only when the hook-less shader references them', () => {
-      earth.shaders.atmosphereFrag = 'uniform float uCameraAltitude; uniform float uMinSunCos; void main() {}';
-      earth.buildAtmosphereMesh();
-      expect(uniformNames()).toEqual(expect.arrayContaining(['uCameraAltitude', 'uMinSunCos']));
-    });
-
-    it('uses the hook shell height and uniform names and skips uMinSunCos', () => {
-      const hook: EarthAtmosphereRenderHook = { shellHeightKm: 77, uniformNames: ['uA', 'uB'], disabledUniforms: { normalMatrix: true }, bind: vi.fn() };
-      const build = vi.spyOn(earth as never, 'buildEllipsoidGeometry_');
-
-      earth.atmosphereHook = hook;
-      earth.shaders.atmosphereFrag = 'uniform float uMinSunCos; void main() {}';
-      earth.buildAtmosphereMesh();
-
-      expect(build).toHaveBeenCalledWith(77);
-      expect(uniformNames()).toEqual(expect.arrayContaining(['uA', 'uB']));
-      expect(uniformNames()).not.toContain('uLightDirection');
-      expect(uniformNames()).not.toContain('uMinSunCos');
-    });
-  });
-
-  describe('rebuildAtmosphereMesh', () => {
-    it('deletes the old VAO and program, then builds a fresh mesh', () => {
-      const deleteVertexArray = vi.fn();
-      const deleteProgram = vi.fn();
-      const build = vi.spyOn(earth, 'buildAtmosphereMesh').mockImplementation(() => undefined);
-
-      earth['gl_'] = { deleteVertexArray, deleteProgram } as never;
-      earth.atmosphereMesh = { geometry: { vao: 'OLD' }, program: { program: 'PRG' } } as never;
-
-      earth.rebuildAtmosphereMesh();
-
-      expect(deleteVertexArray).toHaveBeenCalledWith('OLD');
-      expect(deleteProgram).toHaveBeenCalledWith('PRG');
-      expect(earth.atmosphereMesh).toBeNull();
-      expect(build).toHaveBeenCalledTimes(1);
-    });
-
-    it('just builds when there is no mesh yet', () => {
-      const build = vi.spyOn(earth, 'buildAtmosphereMesh').mockImplementation(() => undefined);
-
-      earth.rebuildAtmosphereMesh();
-      expect(build).toHaveBeenCalledTimes(1);
-    });
-
-    it('tolerates a missing GL context while dropping the mesh', () => {
-      vi.spyOn(earth, 'buildAtmosphereMesh').mockImplementation(() => undefined);
-      earth['gl_'] = undefined as never;
-      earth.atmosphereMesh = { geometry: { vao: 'OLD' }, program: { program: 'PRG' } } as never;
-      earth.rebuildAtmosphereMesh();
-      expect(earth.atmosphereMesh).toBeNull();
-    });
   });
 });
 
@@ -1091,7 +753,7 @@ describe('Earth with three.js', () => {
     earth['modelViewMatrix_'] = mat4.create();
     earth.lightDirection = [0, 0, 1];
     earth.surfaceMesh = { geometry: { sceneryShape: {} } } as never;
-    earth.atmosphereMesh = { geometry: { sceneryShape: {} } } as never;
+    vi.spyOn(earth as never, 'buildEllipsoidGeometry_').mockReturnValue({ sceneryShape: {}, ellipsoid: { height: 105 } } as never);
     const camera = { getForwardVector: () => [0, 0, 9000], getCamPosEarthCentered: () => [0, 0, 9000], calcDistanceBasedOnZoom: () => 9000, zoomLevel: () => 0.5 };
 
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue(camera as never);
@@ -1140,6 +802,25 @@ describe('Earth with three.js', () => {
     expect(layer.flush.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[0]);
     expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(layer.add.mock.invocationCallOrder[0]);
     expect(parts()[0]).toMatchObject({ kind: 'air', options: { choices: { isDepthTested: false } }, values: { haze: 2 }, pictures: { scene: { source: scene } } });
+  });
+
+  it('passes the solar floor and WGS84 radii to the scattering look and tests depth from far away', () => {
+    const before = settingsManager.isDrawNightAsDay;
+    const prepare = vi.fn(() => ({ values: {}, pictures: {} }));
+    earth.atmosphereScenery = { kind: 'air', prepare };
+    try {
+      settingsManager.isDrawNightAsDay = true;
+      earth['drawEarthAtmosphere_'](null);
+      expect(prepare).toHaveBeenCalledWith(rec.gl, expect.objectContaining({ minSunCosine: NIGHT_AS_DAY_SUN_COSINE, equatorialRadiusKm: WGS84_A_KM, polarRadiusKm: WGS84_B_KM }));
+      expect(parts()[0].options?.choices?.isDepthTested).toBe(false);
+      settingsManager.isDrawNightAsDay = false;
+      vi.spyOn(ServiceLocator.getMainCamera(), 'calcDistanceBasedOnZoom').mockReturnValue(200000);
+      earth['drawEarthAtmosphere_'](null);
+      expect(parts()[1].options?.choices?.isDepthTested).toBe(true);
+      expect(parts()[1].values).toMatchObject({ minSunCosine: 0 });
+    } finally {
+      settingsManager.isDrawNightAsDay = before;
+    }
   });
 
   it('uses one part with the depth test and one without, and gives both back', () => {

@@ -25,11 +25,9 @@ import {
 } from '../internal-commands';
 
 const makeEarth = () => ({
-  atmosphereHook: null as unknown,
+  atmosphereScenery: null as unknown,
   cloudLayerHook: null as unknown,
   auroraHook: null as unknown,
-  atmosphereMesh: null as unknown,
-  shaders: { atmosphereVert: '', atmosphereFrag: '' },
   surfaceMesh: { id: 'stock' } as unknown,
   textureDay: { high: {} } as Record<string, unknown>,
   textureNight: {} as Record<string, unknown>,
@@ -37,8 +35,6 @@ const makeEarth = () => ({
   textureBump: {} as Record<string, unknown>,
   isCloudAltitudeFade: true,
   init: vi.fn(),
-  buildAtmosphereMesh: vi.fn(),
-  rebuildAtmosphereMesh: vi.fn(),
 });
 
 describe('first-party graphics commands', () => {
@@ -66,28 +62,18 @@ describe('first-party graphics commands', () => {
     vi.restoreAllMocks();
   });
 
-  it('setEarthAtmosphere installs shaders and hook, then builds or rebuilds the shell', () => {
-    const hook = { bind: vi.fn() };
-
-    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: hook as never }, { rebuild: false })).toBe(true);
-    expect(earth.shaders.atmosphereVert).toBe('v');
-    expect(earth.shaders.atmosphereFrag).toBe('f');
-    expect(earth.atmosphereHook).toBe(hook);
-    expect(earth.buildAtmosphereMesh).toHaveBeenCalledTimes(1);
-    earth.atmosphereMesh = {};
-    setEarthAtmosphere({ vertexShader: 'v2', fragmentShader: 'f2', hook: null }, { rebuild: true });
-    expect(earth.atmosphereHook).toBeNull();
-    expect(earth.rebuildAtmosphereMesh).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects empty shader strings', () => {
-    expect(() => setEarthAtmosphere({ vertexShader: '', fragmentShader: 'f', hook: null }, { rebuild: false })).toThrow(TypeError);
+  it('sets the atmosphere look and rejects invalid names and heights', () => {
+    const look = { kind: 'earthScattering', shellHeightKm: 105 };
+    expect(setEarthAtmosphere(look)).toBe(true);
+    expect(earth.atmosphereScenery).toBe(look);
+    expect(() => setEarthAtmosphere({ kind: '' })).toThrow(TypeError);
+    expect(() => setEarthAtmosphere({ ...look, shellHeightKm: NaN })).toThrow(TypeError);
   });
 
   it('earth commands return false or no-op before the scene exists', () => {
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(null as never);
     expect(isEarthReady()).toBe(false);
-    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: null }, { rebuild: false })).toBe(false);
+    expect(setEarthAtmosphere({ kind: 'earthShell' })).toBe(false);
     expect(setEarthCloudLayerHook(null)).toBe(false);
     expect(setEarthAuroraHook(null)).toBe(false);
     expect(setSceneryTargetHook(null)).toBe(false);

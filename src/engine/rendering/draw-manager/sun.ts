@@ -27,17 +27,13 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
-import { GLSL3 } from '@app/engine/rendering/material';
-import { Mesh } from '@app/engine/rendering/mesh';
-import { ShaderMaterial } from '@app/engine/rendering/shader-material';
-import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
-import { glsl } from '@app/engine/utils/development/formatter';
+import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { Body, RotationAxis as rotationAxis } from 'astronomy-engine';
-import { mat3, mat4, vec2, vec3 } from 'gl-matrix';
-import { DepthManager } from '../depth-manager';
+import { mat4, vec2, vec3 } from 'gl-matrix';
 import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
 import type { ThreeView } from '../three/three-host';
+import { skySphere } from './sky-sphere';
 import { keepingGlTarget } from './sun-three';
 
 registerSceneryLook('sunDisc', async () => (await import('../three/god-rays-look')).sunDiscLook);
@@ -91,12 +87,7 @@ export interface SunView {
 }
 
 export class Sun {
-  /** The radius of the sun. */
-  private readonly DRAW_RADIUS = 696340;
-  /** The number of height segments for the sun. */
-  private readonly NUM_HEIGHT_SEGS = 32;
-  /** The number of width segments for the sun. */
-  private readonly NUM_WIDTH_SEGS = 32;
+  private readonly shape_ = skySphere(696340, 32);
   /** The distance scalar for the sun. */
   readonly DISTANCE_FROM_EARTH = 149600000;
 
@@ -105,14 +96,12 @@ export class Sun {
   /** Whether the sun has been loaded. */
   private isLoaded_ = false;
   /** The model view matrix. */
-  private modelViewMatrix_: mat4;
-  /** The normal matrix. */
-  private readonly normalMatrix_ = mat3.create();
+  private readonly modelViewMatrix_ = mat4.create();
 
   /** The position of the sun in TEME ECI coordinates. */
   eci: TemeVec3 = { x: 0 as Kilometers, y: 0 as Kilometers, z: 0 as Kilometers };
-  /** The mesh for the sun. */
-  mesh: Mesh;
+  private pictureRequested_ = false;
+  private picture_: WebGLTexture | null = null;
   /** The position of the sun in WebGL coordinates accounting for worldShift
    * from earth. This is NOT the same as the eci parameter */
   position = [0, 0, 0] as vec3;
@@ -125,31 +114,6 @@ export class Sun {
   rotation: vec3 = [0, 0, 0];
   lastUpdateTime: number;
 
-  /**
-   * This is run once per frame to render the sun.
-   */
-  draw(earthLightDirection: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_) {
-      return;
-    }
-    const gl = this.gl_;
-
-    this.mesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    this.setUniforms_(earthLightDirection);
-
-    if (this.mesh.material.map) {
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
-    }
-
-    gl.bindVertexArray(this.mesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(null);
-  }
-
-  /** Draws the Sun without rays with three.js. False when `draw` has to. */
   drawWithThree(view: SunView, earthLightDirection: vec3): boolean {
     const layer = getSceneryLayer();
     const surface = layer && this.surface(earthLightDirection);
@@ -178,56 +142,28 @@ export class Sun {
 
   /** What three.js needs to show the Sun in this frame. Null while something of it is missing. */
   surface(earthLightDirection: vec3): SunSurface | null {
-    const shape = this.isLoaded_ ? this.mesh.geometry.sceneryShape : null;
-    const picture = this.isLoaded_ ? this.mesh.material.map : null;
-
-    if (!shape || !picture) {
+    const picture = this.picture_;
+    if (!picture) {
+      if (this.isLoaded_ && settingsManager.isDrawSun && !this.pictureRequested_) {
+        void this.loadPicture_().catch((err) => errorManagerInstance.warn('Sun texture failed to load', err));
+      }
       return null;
     }
 
-    return { ...this.frameNumbers_(earthLightDirection), shape: { ...shape, stride: 8 }, matrix: this.modelViewMatrix_, picture };
+    return { ...this.frameNumbers_(earthLightDirection), shape: this.shape_, matrix: this.modelViewMatrix_, picture };
   }
 
-  /**
-   * This is run once per session to initialize the sun.
-   */
+  private async loadPicture_(): Promise<void> {
+    this.pictureRequested_ = true;
+    const quality = settingsManager.sunTextureQuality ?? SunTextureQuality.POTATO;
+    this.picture_ = await GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}textures/sun${quality}.jpg`);
+  }
+
   async init(gl: WebGL2RenderingContext): Promise<void> {
     this.gl_ = gl;
-
-    const geometry = new SphereGeometry(this.gl_, {
-      radius: this.DRAW_RADIUS,
-      widthSegments: this.NUM_WIDTH_SEGS,
-      heightSegments: this.NUM_HEIGHT_SEGS,
-    });
-    const sunTextureQuality = settingsManager.sunTextureQuality ?? SunTextureQuality.POTATO;
-    const texture = settingsManager.isDrawSun ? await GlUtils.initTexture(gl, `${settingsManager.installDirectory}textures/sun${sunTextureQuality}.jpg`) : null;
-    const material = new ShaderMaterial(this.gl_, {
-      uniforms: {
-        u_sampler: null as unknown as WebGLUniformLocation,
-        u_lightDirection: null as unknown as WebGLUniformLocation,
-        u_sizeOfSun: null as unknown as WebGLUniformLocation,
-        u_isTexture: null as unknown as WebGLUniformLocation,
-        u_textureBlend: null as unknown as WebGLUniformLocation,
-        u_time: null as unknown as WebGLUniformLocation,
-      },
-      map: texture,
-      vertexShader: this.shaders_.vert,
-      fragmentShader: this.shaders_.frag,
-      glslVersion: GLSL3,
-    });
-
-    this.mesh = new Mesh(this.gl_, geometry, material, {
-      name: 'sun',
-      precision: 'highp',
-      disabledUniforms: {
-        modelMatrix: true,
-        viewMatrix: true,
-        cameraPosition: true,
-        worldOffset: true,
-      },
-    });
-
-    this.mesh.geometry.initVao(this.mesh.program);
+    this.picture_ = null;
+    this.pictureRequested_ = false;
+    if (settingsManager.isDrawSun) await this.loadPicture_();
     this.isLoaded_ = true;
 
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, () => {
@@ -249,7 +185,7 @@ export class Sun {
     this.position[1] = this.eci.y + worldShift[1];
     this.position[2] = this.eci.z + worldShift[2];
 
-    this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
+    mat4.identity(this.modelViewMatrix_);
 
     // Translate the sphere to the sun position
     mat4.translate(this.modelViewMatrix_, this.modelViewMatrix_, this.position);
@@ -286,8 +222,6 @@ export class Sun {
       mat4.rotateY(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[1]);
       mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[2]);
     }
-
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
   }
 
   getEci(simulationTimeObj: Date): EciArr3 {
@@ -349,95 +283,4 @@ export class Sun {
       textureBlend: isSunCenterBody ? 0.001 : 0.0,
     };
   }
-
-  /**
-   * This is run once per frame to set the uniforms for the sun.
-   */
-  private setUniforms_(earthLightDirection: vec3) {
-    const gl = this.gl_;
-    const { size, lightDirection, time, isTexture, textureBlend } = this.frameNumbers_(earthLightDirection);
-
-    gl.uniformMatrix3fv(this.mesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-    gl.uniform1f(this.mesh.material.uniforms.u_time, time);
-    gl.uniform3fv(this.mesh.material.uniforms.u_sizeOfSun, [size, size, size]);
-    gl.uniform3fv(this.mesh.material.uniforms.u_lightDirection, lightDirection);
-    gl.uniform1i(this.mesh.material.uniforms.u_sampler, 0);
-    gl.uniform1f(this.mesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    gl.uniform1i(this.mesh.material.uniforms.u_isTexture, isTexture ? 1 : 0);
-    gl.uniform1f(this.mesh.material.uniforms.u_textureBlend, textureBlend);
-  }
-
-  /**
-   * The shaders for the sun.
-   *
-   * NOTE: Keep these at the bottom of the file to ensure proper syntax highlighting.
-   */
-  private readonly shaders_ = {
-    frag: glsl`
-    uniform sampler2D u_sampler;
-    uniform bool u_isTexture;
-    uniform vec3 u_lightDirection;
-    uniform float u_textureBlend;
-    uniform float u_time;
-
-    in vec3 v_normal;
-    in vec2 vUv;
-
-    out vec4 fragColor;
-
-    // Enhanced fireball noise function for more visible effect
-    // Seamless fireball noise function
-    float fireNoise(vec2 uv, float t) {
-      // Wrap UVs to [0,1] for seamless tiling
-      vec2 wrappedUv = vec2(mod(uv.x, 1.0), mod(uv.y, 1.0));
-      float n = sin(wrappedUv.x * 2.0 * 3.1415926 + t * 4.0) * cos(wrappedUv.y * 2.0 * 3.1415926 - t * 3.0);
-      n += sin(wrappedUv.x * 4.0 * 3.1415926 - t * 2.4) * 0.7;
-      n += cos(wrappedUv.y * 4.0 * 3.1415926 + t * 3.4) * 0.7;
-      n += sin((wrappedUv.x + wrappedUv.y) * 8.0 * 3.1415926 + t * 6.0) * 0.3;
-      return n * 0.5;
-    }
-
-    void main(void) {
-        vec3 baseColor = texture(u_sampler, vUv).rgb;
-        float fire = fireNoise(vUv, u_time);
-
-        if (u_isTexture) {
-          // Stronger animated fireball effect to the texture
-          vec3 fireColor = vec3(1.0, 0.7, 0.2) * (1.0 + fire * 0.7);
-          baseColor = mix(baseColor, fireColor, 0.7 + fire * 0.3);
-          fragColor = vec4(baseColor, 1.0);
-        } else {
-          float a = max(dot(v_normal, -u_lightDirection), 0.1);
-          a = pow(a, 0.005);
-
-          float r = 1.0 * a + fire * 0.5;
-          float g = 0.85 * a + fire * 0.3;
-          float b = 0.7 * a + fire * 0.2;
-
-          vec3 sunColor = vec3(r, g, b);
-          vec3 blendedColor = mix(sunColor, baseColor, u_textureBlend);
-
-          fragColor = vec4(blendedColor, 1.0);
-        }
-        ${DepthManager.getLogDepthFragCode()}
-    }`,
-    vert: glsl`
-        uniform vec3 u_sizeOfSun;
-        uniform float u_time;
-
-        out vec2 vUv;
-        out vec3 v_normal;
-
-        void main(void) {
-            vec4 worldPosition = modelViewMatrix * vec4(position * u_sizeOfSun, 1.0);
-            gl_Position = projectionMatrix * worldPosition;
-
-            vUv = uv;
-            v_normal = normalMatrix * normal;
-
-            ${DepthManager.getLogDepthVertCode()}
-        }`,
-  };
 }

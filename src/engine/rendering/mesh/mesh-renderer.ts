@@ -5,7 +5,6 @@ import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import { DepthManager } from '../depth-manager';
-import { OcclusionProgram } from '../draw-manager/post-processing';
 import type { SunOccluder } from '../draw-manager/sun';
 import { modelOccluder } from '../draw-manager/sun-three';
 import type { MeshManager, MeshModel } from '../mesh-manager';
@@ -326,11 +325,10 @@ export class MeshRenderer {
     gl.uniform1f(this.uniforms_.uFlagAlpha, settingsManager.flagDecalAlpha);
   }
 
-  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     const mesh = this.meshManager_.currentMeshObject;
 
-    // The same cases in which `drawOcclusion` draws nothing
     if (settingsManager.disableUI || settingsManager.isDrawLess || !mesh?.model?.buffers?.vertexBuffer || (mesh.id ?? -1) === -1) {
       return true;
     }
@@ -341,41 +339,6 @@ export class MeshRenderer {
     }
 
     return Boolean(occluder);
-  }
-
-  drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {
-    if (settingsManager.disableUI || settingsManager.isDrawLess) {
-      return;
-    }
-
-    if (!this.meshManager_.currentMeshObject?.model?.buffers?.vertexBuffer) {
-      return;
-    }
-    if (typeof this.meshManager_.currentMeshObject?.id === 'undefined' || this.meshManager_.currentMeshObject?.id === -1) {
-      return;
-    }
-
-    const gl = this.gl_;
-
-    try {
-      gl.useProgram(occlusionPrgm.program);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-      occlusionPrgm.attrSetup(this.meshManager_.currentMeshObject.model.buffers!.vertexBuffer, this.meshManager_.currentMeshObject.model.layout!.stride);
-
-      // Set the uniforms
-      occlusionPrgm.uniformSetup(this.meshManager_.mvMatrix_, pMatrix, camMatrix);
-      gl.uniform3fv(occlusionPrgm.uniform.uWorldOffset, [0, 0, 0]);
-
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.meshManager_.currentMeshObject.model.buffers!.indexBuffer);
-      const occIndexType = this.meshManager_.currentMeshObject.model.buffers!.useUint32Indices ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-
-      gl.drawElements(gl.TRIANGLES, this.meshManager_.currentMeshObject.model.buffers!.indexCount, occIndexType, 0);
-
-      occlusionPrgm.attrOff();
-    } catch {
-      // Don't let meshManager break everything
-    }
   }
 
   private initShaders() {

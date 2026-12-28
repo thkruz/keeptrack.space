@@ -199,30 +199,17 @@ describe('CelestialBody draw and uniforms', () => {
     expect(gl.uniform1i).not.toHaveBeenCalledWith('BM', 1);
   });
 
-  it('drawOcclusion is a no-op before load or with godrays disabled', () => {
-    const prgm = { program: 'P', attrSetup: vi.fn(), uniformSetup: vi.fn() };
-
+  it('adds only loaded geometry to the Three.js occlusion pass', () => {
+    const occluders: never[] = [];
     body['isLoaded_'] = false;
-    body.drawOcclusion(mat4.create(), mat4.create(), prgm as never, null as never);
-    settingsManager.isDisableGodrays = true;
+    expect(body.addOccluder(occluders)).toBe(true);
+    expect(occluders).toHaveLength(0);
     body['isLoaded_'] = true;
-    body.drawOcclusion(mat4.create(), mat4.create(), prgm as never, null as never);
-
-    expect(prgm.attrSetup).not.toHaveBeenCalled();
+    expect(body.addOccluder(occluders)).toBe(false);
+    Object.assign(body.mesh.geometry, { sceneryShape: { vertices: new Float32Array(8), indices: new Uint16Array([0]) } });
+    expect(body.addOccluder(occluders)).toBe(true);
+    expect(occluders).toHaveLength(1);
     expect(gl.drawElements).not.toHaveBeenCalled();
-  });
-
-  it('drawOcclusion draws the mesh through the occlusion program', () => {
-    const prgm = { program: 'P', attrSetup: vi.fn(), uniformSetup: vi.fn() };
-    const p = mat4.create();
-    const c = mat4.create();
-
-    body.drawOcclusion(p, c, prgm as never, 'FB' as never);
-
-    expect(gl.useProgram).toHaveBeenCalledWith('P');
-    expect(prgm.attrSetup).toHaveBeenCalledWith('COMB');
-    expect(prgm.uniformSetup).toHaveBeenCalledWith(body['modelViewMatrix_'], p, c, [-1, -2, -3]);
-    expect(gl.drawElements).toHaveBeenCalledWith(6, 42, 7, 0);
   });
 });
 

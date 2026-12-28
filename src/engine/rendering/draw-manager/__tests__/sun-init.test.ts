@@ -2,8 +2,6 @@
 import { bindFreshEngineSettings } from '@test/environment/bind-engine-settings';
 import { vi } from 'vitest';
 
-const calls = vi.hoisted(() => ({ sphere: vi.fn(), material: vi.fn(), initVao: vi.fn() }));
-
 describe('Sun.init', () => {
   let Sun: typeof import('../sun').Sun;
   let GlUtils: typeof import('@app/engine/rendering/gl-utils').GlUtils;
@@ -12,30 +10,6 @@ describe('Sun.init', () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    calls.sphere.mockClear();
-    calls.material.mockClear();
-    calls.initVao.mockClear();
-    vi.doMock('@app/engine/rendering/sphere-geometry', () => ({
-      SphereGeometry: class {
-        vao = 'VAO';
-        constructor(...args: unknown[]) {
-          calls.sphere(...args);
-        }
-      },
-    }));
-    vi.doMock('@app/engine/rendering/shader-material', () => ({
-      ShaderMaterial: class {
-        constructor(...args: unknown[]) {
-          calls.material(...args);
-        }
-      },
-    }));
-    vi.doMock('@app/engine/rendering/mesh', () => ({
-      Mesh: class {
-        program = { use: vi.fn() };
-        geometry = { initVao: calls.initVao };
-      },
-    }));
     // Load order: the plugin chain must initialise before the engine modules, now that engine files no longer import SelectSatManager.
     await import('@app/plugins/select-sat-manager/select-sat-manager');
     ({ Sun } = await import('../sun'));
@@ -47,9 +21,6 @@ describe('Sun.init', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.doUnmock('@app/engine/rendering/sphere-geometry');
-    vi.doUnmock('@app/engine/rendering/shader-material');
-    vi.doUnmock('@app/engine/rendering/mesh');
     settingsManager.isDrawSun = true;
   });
 
@@ -62,21 +33,28 @@ describe('Sun.init', () => {
     await sun.init({} as WebGL2RenderingContext);
 
     expect(sun['isLoaded_']).toBe(true);
-    expect(calls.sphere.mock.calls[0][1]).toMatchObject({ radius: 696340 });
+    expect(sun['shape_'].vertices[16 * 33 * 8]).toBe(696340);
     expect(initTexture.mock.calls[0][1]).toContain('textures/sun2k.jpg');
-    expect(calls.material.mock.calls[0][1].map).toBe('TEX');
-    expect(calls.initVao).toHaveBeenCalledWith(sun.mesh.program);
+    expect(sun['picture_']).toBe('TEX');
+    expect(sun).not.toHaveProperty('mesh');
   });
 
-  it('skips the texture fetch when the sun is not drawn', async () => {
+  it('defers the texture until the Sun is enabled and starts just one fetch', async () => {
     const sun = new Sun();
-    const initTexture = vi.spyOn(GlUtils, 'initTexture');
+    const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('DEFERRED' as never);
 
     settingsManager.isDrawSun = false;
     await sun.init({} as WebGL2RenderingContext);
 
     expect(initTexture).not.toHaveBeenCalled();
-    expect(calls.material.mock.calls[0][1].map).toBeNull();
+    expect(sun['picture_']).toBeNull();
+    settingsManager.isDrawSun = true;
+    expect(sun.surface([0, 0, 1])).toBeNull();
+    expect(sun.surface([0, 0, 1])).toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(initTexture).toHaveBeenCalledOnce();
+    expect(sun['picture_']).toBe('DEFERRED');
   });
 
   it('refreshes the sun ECI whenever the static time offset changes', async () => {

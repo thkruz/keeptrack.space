@@ -231,7 +231,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('update', () => {
-    it('updates every body family, the skybox, lines and factories', () => {
+    it('updates every body family, lines and factories', () => {
       const time = new Date('2025-01-01T00:00:00Z');
       const fake = () => ({ update: vi.fn() });
       const planet = fake();
@@ -249,7 +249,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       const sunEci = vi.spyOn(scene.sun, 'updateEci').mockImplementation(() => undefined);
       const sunUpdate = vi.spyOn(scene.sun, 'update').mockImplementation(() => undefined);
       const earth = vi.spyOn(scene.earth, 'update').mockImplementation(() => undefined);
-      const skybox = vi.spyOn(scene.skybox, 'update').mockImplementation(() => undefined);
       const shift = vi.spyOn(scene, 'updateWorldShift').mockImplementation(() => undefined);
       const lines = vi.spyOn(ServiceLocator.getLineManager(), 'update').mockImplementation(() => undefined);
       const factorySpies = factories.map((name) => vi.spyOn(scene[name], 'updateAll').mockImplementation(() => undefined));
@@ -263,7 +262,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       for (const body of [planet, moon, dwarf, asteroid, probe]) {
         expect(body.update).toHaveBeenCalledWith(time);
       }
-      expect(skybox).toHaveBeenCalledTimes(1);
       expect(lines).toHaveBeenCalledTimes(1);
       for (const factory of factorySpies) {
         expect(factory).toHaveBeenCalledTimes(1);
@@ -359,7 +357,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
         clear: vi.fn(),
       };
       scene.gl_ = gl;
-      scene.frameBuffers = { gpuPicking: 'pick', godrays: 'rays' };
       scene.clearColorOverride = null;
       saved = { isDisableGpuPicking: sm.isDisableGpuPicking, isDisableGodrays: sm.isDisableGodrays };
     });
@@ -368,14 +365,14 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       Object.assign(sm, saved);
     });
 
-    it('clears godrays and the canvas without a full-size picking pass', () => {
+    it('clears only the canvas even when rays are enabled', () => {
       sm.isDisableGpuPicking = false;
       sm.isDisableGodrays = false;
 
       scene.clear();
 
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual(['rays', null]);
-      expect(gl.clear).toHaveBeenCalledTimes(2);
+      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
+      expect(gl.clear).toHaveBeenCalledTimes(1);
     });
 
     it('skips the picking clear when picking is disabled or idle', () => {
@@ -388,15 +385,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       sm.isDisableGpuPicking = false;
       scene.clear();
       expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-    });
-
-    it('skips the godrays clear when godrays are disabled', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
-
-      scene.clear();
-
-      expect(gl.bindFramebuffer).not.toHaveBeenCalledWith('FB', 'rays');
     });
 
     it('applies a scene clear color override for the canvas clear and then restores black', () => {

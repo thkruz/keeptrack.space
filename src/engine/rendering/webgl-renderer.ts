@@ -856,21 +856,7 @@ export class WebGLRenderer {
   private resizeDependentResources_(): void {
     this.threeHost?.dots.forget();
 
-    /*
-     * Reallocate the godrays FBO attachments at the new drawing-buffer size. This
-     * used to be a FULL godrays re-init (geometry + shader recompile) on every
-     * resize — expensive, and a single transient failure (GL hiccup mid-resize,
-     * common on mobile during boot when the viewport settles repeatedly) nulled
-     * godrays permanently and corrupted the whole background pass. resize() only
-     * touches the texture/renderbuffer storage; there is nothing to recompile.
-     */
     const scene = ServiceLocator.getScene();
-
-    try {
-      scene.godrays?.resize();
-    } catch (error) {
-      errorManagerInstance.warn(t7e('errorMsgs.Rendering.godraysResizeFailed').replace('{error}', error instanceof Error ? error.message : String(error)));
-    }
 
     // The scenery target's attachments follow the drawing-buffer size too (it also re-checks on every frame it starts).
     try {

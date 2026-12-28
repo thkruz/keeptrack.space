@@ -28,7 +28,6 @@ import { GlUtils } from '../../gl-utils';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
-import { OcclusionProgram } from '../post-processing';
 import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import type { SunOccluder } from '../sun';
 import { occluderMatrix } from '../sun-three';
@@ -587,7 +586,7 @@ export abstract class CelestialBody {
     gl.bindTexture(gl.TEXTURE_2D, tiles.table);
   }
 
-  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     if (!this.isLoaded_) {
       return true;
@@ -600,32 +599,6 @@ export abstract class CelestialBody {
     occluders.push({ shape: { ...shape, stride: 8 }, matrix: occluderMatrix(this.modelViewMatrix_, this.worldOffset) });
 
     return true;
-  }
-
-  drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {
-    if (!this.isLoaded_) {
-      return;
-    }
-    if (settingsManager.isDisableGodrays) {
-      return;
-    }
-
-    const gl = this.gl_;
-    // Change to the earth shader
-
-    gl.useProgram(occlusionPrgm.program);
-    // Change to the main drawing buffer
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    gl.depthMask(true);
-
-    occlusionPrgm.attrSetup(this.mesh.geometry.getCombinedBuffer());
-
-    // Set the uniforms
-    occlusionPrgm.uniformSetup(this.modelViewMatrix_, pMatrix, camMatrix, this.worldOffset);
-
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.mesh.geometry.getIndex());
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
   }
 
   protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {

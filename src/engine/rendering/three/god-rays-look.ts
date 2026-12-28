@@ -47,7 +47,7 @@ export class SunRaysEffect implements ThreeEffect<SunEffectInput> {
 
 export const sunRaysEffect: EffectMaker<SunEffectInput> = (tools) => new SunRaysEffect(tools);
 
-/** The Sun without rays. Values: size, lightDirection, textureBlend, time, isTexture. Same look as sun.ts. */
+/** The Sun without rays. Values: size, lightDirection, textureBlend, time, isTexture. */
 export const sunDiscLook: SceneryLookMaker = (p) => {
   const clip = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(attribute('position', 'vec3').mul(p.float('size')), 1)) as unknown as Vec4;
   const color = sunDiscColor({
@@ -63,7 +63,7 @@ export const sunDiscLook: SceneryLookMaker = (p) => {
   return { blend: 'solid', isDepthWritten: true, clip, color: color as unknown as Vec4 };
 };
 
-/** Full view: the Sun with its rays. Values: sunPosition, resolution, sunRadius, hdrBoost. Same look as godrays.ts. */
+/** Full view: the Sun with its rays. Values: sunPosition, resolution, sunRadius, hdrBoost. */
 export const sunRaysLook: SceneryLookMaker = (p) => {
   const { geometry, clip, ndc } = p.fullView();
   const at = varying(ndc);

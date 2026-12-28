@@ -14,7 +14,6 @@ import { EventBusEvent } from '../events/event-bus-events';
 import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
-import { OcclusionProgram } from './draw-manager/post-processing';
 import type { SunOccluder } from './draw-manager/sun';
 import { GlUtils } from './gl-utils';
 import { Material } from './material';
@@ -153,16 +152,9 @@ export class MeshManager {
     return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view, pass));
   }
 
-  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     return !this.isReady || !this.meshRenderer_ || this.meshRenderer_.addOccluder(occluders);
-  }
-
-  drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {
-    if (!this.isReady || !this.meshRenderer_) {
-      return;
-    }
-    this.meshRenderer_.drawOcclusion(pMatrix, camMatrix, occlusionPrgm, tgtBuffer);
   }
 
   init(gl: WebGL2RenderingContext): void {

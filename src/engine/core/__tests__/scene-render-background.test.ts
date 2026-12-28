@@ -33,7 +33,10 @@ describe('Scene.renderBackground', () => {
     const body: any = { draw: vi.fn(() => calls.push(`${id}.draw`)) };
 
     if (withOcclusion) {
-      body.drawOcclusion = vi.fn(() => calls.push(`${id}.occlusion`));
+      body.addOccluder = vi.fn(() => {
+        calls.push(id + '.occlusion');
+        return true;
+      });
     }
 
     return body;
@@ -73,13 +76,19 @@ describe('Scene.renderBackground', () => {
     scene.isSceneryTargetActive_ = false;
     scene.drawTimeArray = new Array(150).fill(16);
     scene.asteroidBelt = null;
-    scene.frameBuffers.godrays = 'godraysFb';
 
     renderer = {
       dt: 16,
       projectionCameraMatrix: 'pcm',
-      postProcessingManager: { curBuffer: 'initial', programs: { occlusion: 'occProgram' } },
-      meshManager: { drawOcclusion: log('mesh.occlusion'), isDrawable: false, currentMeshObject: { id: -1, model: null } },
+      postProcessingManager: { curBuffer: 'initial' },
+      meshManager: {
+        addOccluder: vi.fn(() => {
+          calls.push('mesh.occlusion');
+          return true;
+        }),
+        isDrawable: false,
+        currentMeshObject: { id: -1, model: null },
+      },
     };
 
     vi.spyOn(scene, 'updateVisualsBasedOnPerformance_').mockImplementation((() => {
@@ -101,14 +110,16 @@ describe('Scene.renderBackground', () => {
     vi.spyOn(ServiceLocator, 'getMainCamera').mockImplementation((() => ({ state: { camDistBuffer } })) as never);
     vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockImplementation(() => selectedSat ?? -1);
 
-    vi.spyOn(scene.sun, 'draw').mockImplementation(((_dir: unknown, fb: unknown) => {
-      calls.push(`sun.draw:${String(fb)}`);
-    }) as never);
+    vi.spyOn(scene.sun, 'surface').mockReturnValue({} as never);
+    vi.spyOn(scene.sun, 'drawWithThree').mockImplementation(() => {
+      calls.push('sun.disc');
+      return true;
+    });
     scene.godrays = {
-      resize: vi.fn(),
       isSunPotentiallyVisible: vi.fn(() => sunPotentiallyVisible),
-      draw: vi.fn((_p: unknown, _v: unknown, fb: unknown) => {
-        calls.push(`godrays.draw:${String(fb)}`);
+      drawWithThree: vi.fn(() => {
+        calls.push('godrays.composite');
+        return true;
       }),
     };
     vi.spyOn(scene.skybox, 'render').mockImplementation(((fb: unknown) => {
@@ -117,9 +128,10 @@ describe('Scene.renderBackground', () => {
     vi.spyOn(scene.earth, 'drawSurfacePass').mockImplementation((() => {
       calls.push('earth.surface');
     }) as never);
-    vi.spyOn(scene.earth, 'drawOcclusion').mockImplementation((() => {
+    vi.spyOn(scene.earth, 'addOccluder').mockImplementation(() => {
       calls.push('earth.occlusion');
-    }) as never);
+      return true;
+    });
   });
 
   afterEach(() => {
@@ -200,8 +212,7 @@ describe('Scene.renderBackground', () => {
       expect(scene.sceneryTarget.setFrame).toHaveBeenCalledTimes(1);
       expect(scene.isSceneryTargetActive_).toBe(true);
       expect(renderer.postProcessingManager.curBuffer).toBe('sceneryFb');
-      expect(calls).toContain('sun.draw:godraysFb');
-      expect(calls).toContain('godrays.draw:sceneryFb');
+      expect(calls).toContain('godrays.composite');
       expect(calls).toContain('skybox:sceneryFb');
     });
 
@@ -215,10 +226,10 @@ describe('Scene.renderBackground', () => {
   });
 
   describe('sun and godrays', () => {
-    it('draws the sun to the godrays buffer, then occlusion, then godrays, then the skybox', () => {
+    it('collects occluders and composites rays before the skybox', () => {
       scene.renderBackground(renderer, camera());
 
-      expect(calls).toEqual(['perf', 'sun.draw:godraysFb', 'earth.occlusion', 'godrays.draw:null', 'skybox:null', 'earth.surface', `emit:${EventBusEvent.drawOptionalScenery}`]);
+      expect(calls).toEqual(['perf', 'earth.occlusion', 'godrays.composite', 'skybox:null', 'earth.surface', 'emit:' + EventBusEvent.drawOptionalScenery]);
     });
 
     it('draws nothing of the sun chain when the sun is off', () => {
@@ -240,24 +251,30 @@ describe('Scene.renderBackground', () => {
       (ServiceLocator.getViewportManager as any).mockReturnValue(undefined);
       scene.renderBackground(renderer, camera());
 
-      expect(calls).toContain('sun.draw:godraysFb');
+      expect(calls).toContain('godrays.composite');
     });
 
     it('degrades to the plain sun path with godrays disabled and runs no occlusion', () => {
       sm.isDisableGodrays = true;
       scene.renderBackground(renderer, camera());
 
-      expect(calls).toContain('sun.draw:null');
+      expect(calls).toContain('sun.disc');
       expect(calls).not.toContain('earth.occlusion');
       expect(scene.godrays.isSunPotentiallyVisible).not.toHaveBeenCalled();
-      expect(calls).toContain('godrays.draw:null');
+      expect(scene.godrays.drawWithThree).not.toHaveBeenCalled();
+    });
+
+    it('draws the plain disc while the effect is warming up', () => {
+      scene.godrays.drawWithThree.mockReturnValue(false);
+      scene.renderBackground(renderer, camera());
+      expect(calls).toContain('sun.disc');
     });
 
     it('degrades to the plain sun path when godrays was never initialized', () => {
       scene.godrays = null;
       scene.renderBackground(renderer, camera());
 
-      expect(calls).toContain('sun.draw:null');
+      expect(calls).toContain('sun.disc');
       expect(calls).not.toContain('earth.occlusion');
       expect(calls.some((c) => c.startsWith('godrays.'))).toBe(false);
     });
@@ -282,7 +299,7 @@ describe('Scene.renderBackground', () => {
       const occ = calls.filter((c) => c.endsWith('.occlusion'));
 
       expect(occ).toEqual(['earth.occlusion', 'moon.occlusion']);
-      expect(scene.earth.drawOcclusion).toHaveBeenCalledWith('proj', 'view', 'occProgram', 'godraysFb');
+      expect(scene.earth.addOccluder).toHaveBeenCalledWith(expect.any(Array));
     });
 
     it('tolerates a moon without an occlusion mesh entry in the registry', () => {
@@ -326,14 +343,14 @@ describe('Scene.renderBackground', () => {
       selectedSat = 7;
       scene.renderBackground(renderer, camera());
 
-      expect(renderer.meshManager.drawOcclusion).toHaveBeenCalledWith('proj', 'view', 'occProgram', 'godraysFb');
+      expect(renderer.meshManager.addOccluder).toHaveBeenCalledWith(expect.any(Array));
     });
 
     it('draws the satellite mesh occlusion for satellite id 0', () => {
       selectedSat = 0;
       scene.renderBackground(renderer, camera());
 
-      expect(renderer.meshManager.drawOcclusion).toHaveBeenCalledTimes(1);
+      expect(renderer.meshManager.addOccluder).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -361,7 +378,7 @@ describe('Scene.renderBackground', () => {
       arrange();
       scene.renderBackground(renderer, camera());
 
-      expect(renderer.meshManager.drawOcclusion).not.toHaveBeenCalled();
+      expect(renderer.meshManager.addOccluder).not.toHaveBeenCalled();
     });
   });
 

@@ -88,12 +88,12 @@ describe('Scene.loadScene', () => {
     expect(scene.planets.mars.init).toHaveBeenCalledWith(scene.gl_);
   });
 
-  it('skips godrays, planets and skybox when disabled but still loads moons', async () => {
+  it('links rays without GPU allocation when disabled and skips disabled planets and skybox', async () => {
     settingsManager.isDisableGodrays = true;
     settingsManager.isDisablePlanets = true;
     settingsManager.isDisableSkybox = true;
     await scene.loadScene();
-    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'moon']);
+    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'godrays', 'moon']);
     expect(scene.deepSpaceSatellites.probe.init).not.toHaveBeenCalled();
   });
 

@@ -402,25 +402,7 @@ describe('MeshRenderer', () => {
     expect(uniformSpy.mock.calls.some(([, v]) => v === earthDir)).toBe(true);
   });
 
-  it('drawOcclusion runs the occlusion program', () => {
-    const mm = fakeMeshManager();
-    const renderer = new MeshRenderer(mm as never, gl());
-    const occlusionPrgm = {
-      program: {},
-      attrSetup: vi.fn(),
-      uniformSetup: vi.fn(),
-      uniform: { uWorldOffset: {} },
-      attrOff: vi.fn(),
-    };
-
-    renderer.drawOcclusion(mat4.create(), mat4.create(), occlusionPrgm as never, {} as never);
-
-    expect(occlusionPrgm.attrSetup).toHaveBeenCalled();
-    expect(occlusionPrgm.uniformSetup).toHaveBeenCalled();
-    expect(occlusionPrgm.attrOff).toHaveBeenCalled();
-  });
-
-  it('draws GLB color and occlusion passes using its own vertex stride', () => {
+  it('draws GLB color using its own vertex stride', () => {
     const mm = fakeMeshManager();
 
     delete (mm.currentMeshObject.model as { mesh?: unknown }).mesh;
@@ -428,12 +410,9 @@ describe('MeshRenderer', () => {
     const renderer = new MeshRenderer(mm as never, gl());
     const draw = vi.spyOn(gl(), 'drawElements');
     const pointers = vi.spyOn(gl(), 'vertexAttribPointer');
-    const occlusion = { program: {}, attrSetup: vi.fn(), uniformSetup: vi.fn(), uniform: { uWorldOffset: {} }, attrOff: vi.fn() };
 
     renderer.draw(mat4.create(), mat4.create());
-    renderer.drawOcclusion(mat4.create(), mat4.create(), occlusion as never, {} as never);
-    expect(draw).toHaveBeenCalledTimes(2);
+    expect(draw).toHaveBeenCalledTimes(1);
     expect(pointers.mock.calls.some((call) => call[4] === 72)).toBe(true);
-    expect(occlusion.attrSetup).toHaveBeenCalledWith(mm.currentMeshObject.model.buffers.vertexBuffer, 72);
   });
 });

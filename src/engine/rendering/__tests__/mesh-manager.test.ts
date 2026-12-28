@@ -1,6 +1,5 @@
 import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { OcclusionProgram } from '@app/engine/rendering/draw-manager/post-processing';
 import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
 import { mat4, vec3 } from 'gl-matrix';
@@ -22,11 +21,8 @@ describe('MeshManager', () => {
     expect(() => meshManager.draw(pMatrix, camMatrix)).not.toThrow();
   });
 
-  it('should not throw when drawOcclusion is called before init', () => {
-    const pMatrix = mat4.create();
-    const camMatrix = mat4.create();
-
-    expect(() => meshManager.drawOcclusion(pMatrix, camMatrix, null as unknown as OcclusionProgram, null as unknown as WebGLBuffer)).not.toThrow();
+  it('needs no occluder before init', () => {
+    expect(meshManager.addOccluder([])).toBe(true);
   });
 
   describe('flag decal', () => {

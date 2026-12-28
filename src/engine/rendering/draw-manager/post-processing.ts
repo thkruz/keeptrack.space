@@ -1,63 +1,8 @@
-// Shaders should NOT be modified
-/* eslint-disable no-useless-escape */
-
-import { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
-import { mat4, vec3, vec4 } from 'gl-matrix';
-import { postProcessingShaderCode } from '../../utils/post-processing-shader-code';
-import { DepthManager } from '../depth-manager';
-
-enum ProgramType {
-  OCCLUSION,
-  SMAA_BLEND,
-  SMAA_WEIGHTS,
-  GODRAYS,
-  BLUR,
-  BLOOM,
-}
-
-export type OcclusionProgram = {
-  program: WebGLProgram;
-  type: ProgramType;
-  attr: {
-    position: number;
-  };
-  uniform: {
-    uPMatrix: WebGLUniformLocation;
-    uMvMatrix: WebGLUniformLocation;
-    uCamMatrix: WebGLUniformLocation;
-    uWorldOffset: WebGLUniformLocation;
-    logDepthBufFC: WebGLUniformLocation;
-  };
-  attrSetup: (vertPosBuf: WebGLBuffer, stride?: number) => void;
-  attrOff: () => void;
-  uniformSetup: (mvMatrix: mat4, pMatrix: mat4, camMatrix: mat4, worldOffset?: vec3) => void;
-};
-
 export class PostProcessingManager {
   public curBuffer: WebGLFramebuffer | null;
   public secBuffer: WebGLFramebuffer | null;
   private gl_: WebGL2RenderingContext;
   private isReady_ = false;
-  public programs = {
-    occlusion: <OcclusionProgram>{
-      program: <WebGLProgram>(<unknown>null),
-      type: ProgramType.OCCLUSION,
-      attr: {
-        position: <number>(<unknown>null),
-      },
-      uniform: {
-        uPMatrix: <WebGLUniformLocation>(<unknown>null),
-        uMvMatrix: <WebGLUniformLocation>(<unknown>null),
-        uCamMatrix: <WebGLUniformLocation>(<unknown>null),
-        uWorldOffset: <WebGLUniformLocation>(<unknown>null),
-        logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
-      },
-      attrSetup: null as unknown as (combinedBuf: WebGLBuffer, stride: number) => void,
-      attrOff: null as unknown as () => void,
-      uniformSetup: null as unknown as (mvMatrix: vec4, pMatrix: vec4, camMatrix: vec4) => void,
-    },
-  };
-
   private frameBufferInfos = {
     one: {
       frameBuffer: <WebGLFramebuffer>(<unknown>null),
@@ -71,7 +16,6 @@ export class PostProcessingManager {
     },
   };
 
-  private shaderCode = postProcessingShaderCode;
   curFbi: {
     texture: WebGLTexture;
     frameBuffer?: WebGLFramebuffer;
@@ -95,51 +39,8 @@ export class PostProcessingManager {
       return;
     }
     this.gl_ = gl;
-    this.programs.occlusion.program = new WebGlProgramHelper(this.gl_, this.shaderCode.occlusion.vert, this.shaderCode.occlusion.frag).program;
-    this.gl_.useProgram(this.programs.occlusion.program);
-    this.setupOcclusion();
     this.curBuffer = null;
     this.isReady_ = true;
-  }
-
-  public setupOcclusion() {
-    const gl = this.gl_;
-
-    this.programs.occlusion.attr = {
-      position: gl.getAttribLocation(this.programs.occlusion.program, 'a_position'),
-    };
-    const uPMatrixLocation = gl.getUniformLocation(this.programs.occlusion.program, 'uPMatrix');
-    const cameraMatrixLocation = gl.getUniformLocation(this.programs.occlusion.program, 'uCamMatrix');
-    const mvMatrixLocation = gl.getUniformLocation(this.programs.occlusion.program, 'uMvMatrix');
-    const uWorldOffsetLocation = gl.getUniformLocation(this.programs.occlusion.program, 'uWorldOffset');
-    const logDepthBufFC = gl.getUniformLocation(this.programs.occlusion.program, 'logDepthBufFC');
-
-    if (!uPMatrixLocation || !cameraMatrixLocation || !mvMatrixLocation || !uWorldOffsetLocation || !logDepthBufFC) {
-      throw new Error('Failed to get uniform locations');
-    }
-
-    this.programs.occlusion.uniform = {
-      uPMatrix: uPMatrixLocation,
-      uCamMatrix: cameraMatrixLocation,
-      uMvMatrix: mvMatrixLocation,
-      uWorldOffset: uWorldOffsetLocation,
-      logDepthBufFC,
-    };
-    this.programs.occlusion.attrSetup = (combinedBuf: WebGLBuffer, stride = Float32Array.BYTES_PER_ELEMENT * 8): void => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, combinedBuf);
-      gl.enableVertexAttribArray(this.programs.occlusion.attr.position);
-      gl.vertexAttribPointer(this.programs.occlusion.attr.position, 3, gl.FLOAT, false, stride, 0);
-    };
-    this.programs.occlusion.attrOff = (): void => {
-      gl.disableVertexAttribArray(this.programs.occlusion.attr.position);
-    };
-    this.programs.occlusion.uniformSetup = (mvMatrix: mat4, pMatrix: mat4, camMatrix: mat4, worldOffset = [0, 0, 0]): void => {
-      gl.uniformMatrix4fv(this.programs.occlusion.uniform.uMvMatrix, false, mvMatrix);
-      gl.uniformMatrix4fv(this.programs.occlusion.uniform.uPMatrix, false, pMatrix);
-      gl.uniformMatrix4fv(this.programs.occlusion.uniform.uCamMatrix, false, camMatrix);
-      gl.uniform3fv(this.programs.occlusion.uniform.uWorldOffset, worldOffset);
-      gl.uniform1f(this.programs.occlusion.uniform.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    };
   }
 
   public createFrameBufferInfo(width: number, height: number) {

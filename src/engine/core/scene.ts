@@ -145,9 +145,6 @@ export class Scene {
   swathFactory: SwathMeshFactory;
   /** The pizza box shaped search around a satellite. */
   searchBox: Box;
-  frameBuffers = {
-    godrays: null as unknown as WebGLFramebuffer,
-  };
   /**
    * Optional off-screen scenery target (see scenery-target.ts). While the hook is set and enabled,
    * the background, atmosphere and aurora render into a floating-point target that is resolved to the
@@ -269,7 +266,6 @@ export class Scene {
     for (const deepSpaceSat of Object.values(this.deepSpaceSatellites)) {
       deepSpaceSat.update(simulationTime);
     }
-    this.skybox.update();
 
     ServiceLocator.getLineManager().update();
 
@@ -692,7 +688,6 @@ export class Scene {
       profiler.beginGpu(GpuStage.sceneryTarget);
       this.isSceneryTargetActive_ = this.beginSceneryTarget_(camera);
       this.prepareSceneryFrame_(renderer, camera);
-      this.godrays?.resize();
       profiler.endGpu(GpuStage.sceneryTarget);
       renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
     }
@@ -777,65 +772,15 @@ export class Scene {
   }
 
   private drawSunChain_(renderer: WebGLRenderer, camera: Camera): void {
-    // A dead/never-initialized godrays must degrade to the plain sun path —
-    // its stale framebuffer would otherwise swallow the sun entirely.
-    const fb = settingsManager.isDisableGodrays || !this.godrays ? null : this.frameBuffers.godrays;
-
-    // Off-screen sun gate: the sun/occlusion/godrays chain only reaches the
-    // canvas through the godrays composite, which emits rays solely for an
-    // on-screen sun. When godrays are live and the sun projects well outside
-    // the viewport the entire chain (a 132k-vert occlusion earth + a 40-tap
-    // fullscreen composite) is a visual no-op, so skip it. Only gated on the
-    // godrays path; the plain-sun path (fb === null) is already cheap.
-    const skipSunChain = fb !== null && !!this.godrays && !this.godrays.isSunPotentiallyVisible(camera.projectionMatrix, camera.matrixWorldInverse);
-
-    if (skipSunChain) {
-      // Match the non-skipped path's post-processing target so the skybox /
-      // earth draws below composite to the canvas identically.
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    } else {
-      this.drawSunAndGodrays_(renderer, camera, fb);
-    }
-  }
-
-  private drawSunAndGodrays_(renderer: WebGLRenderer, camera: Camera, fb: WebGLFramebuffer | null): void {
-    const profiler = FrameProfiler.getInstance();
-
-    if (renderer.threeHost && this.drawSunWithThree_(renderer, camera, fb !== null)) {
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-
-      return;
-    }
-
-    // Draw the Sun to the Godrays Frame Buffer (or straight to the scenery target / canvas when godrays are off)
-    profiler.beginGpu(GpuStage.sun);
-    this.sun.draw(this.earth.lightDirection, fb ?? this.sceneryFramebuffer_());
-    profiler.endGpu(GpuStage.sun);
-
-    // Occlusion passes exist ONLY to mask the sun inside the godrays buffer.
-    // With godrays off/dead (fb === null) they must not run: binding the
-    // missing FBO falls back to the DEFAULT framebuffer and paints black
-    // occlusion meshes over the visible scene.
-    if (fb) {
-      this.drawSunOcclusion_(renderer, camera);
-    }
-
-    // Add the godrays effect to the godrays frame buffer and then apply it to the postprocessing buffer two.
-    // Null-safe: a throw here used to abort renderBackground before the earth/
-    // atmosphere draws below — one godrays failure blanked the atmosphere.
-    renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    profiler.beginGpu(GpuStage.godrays);
-    this.godrays?.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
-    profiler.endGpu(GpuStage.godrays);
-  }
-
-  /** False when the engine's own shaders have to draw the Sun. */
-  private drawSunWithThree_(renderer: WebGLRenderer, camera: Camera, hasRays: boolean): boolean {
+    const rays = !settingsManager.isDisableGodrays && this.godrays;
+    if (rays && !rays.isSunPotentiallyVisible(camera.projectionMatrix, camera.matrixWorldInverse)) return;
     const view = this.sceneryView_(camera, GpuStage.sun);
+    if (rays && this.drawRays_(renderer, camera, view)) return;
+    // An unavailable occluder or effect must not hide the solar disc.
+    this.sun.drawWithThree(view, this.earth.lightDirection);
+  }
 
-    if (!hasRays) {
-      return this.sun.drawWithThree(view, this.earth.lightDirection);
-    }
+  private drawRays_(renderer: WebGLRenderer, camera: Camera, view: ThreeView): boolean {
     const occluders: SunOccluder[] = [];
 
     if (!this.sunOccludingBodies_(camera).every((body) => body.addOccluder(occluders))) {
@@ -847,21 +792,6 @@ export class Scene {
     const sun = this.sun.surface(this.earth.lightDirection);
 
     return sun !== null && Boolean(this.godrays?.drawWithThree(view, sun, occluders));
-  }
-
-  private drawSunOcclusion_(renderer: WebGLRenderer, camera: Camera): void {
-    const profiler = FrameProfiler.getInstance();
-    const program = renderer?.postProcessingManager?.programs?.occlusion;
-
-    profiler.beginGpu(GpuStage.occlusion);
-    // Black meshes on top of the sun in the godrays frame buffer
-    for (const body of this.sunOccludingBodies_(camera)) {
-      body.drawOcclusion(camera.projectionMatrix, camera.matrixWorldInverse, program, this.frameBuffers.godrays);
-    }
-    if (this.isSatelliteModelBeforeSun_()) {
-      renderer.meshManager.drawOcclusion(camera.projectionMatrix, camera.matrixWorldInverse, program, this.frameBuffers.godrays);
-    }
-    profiler.endGpu(GpuStage.occlusion);
   }
 
   /** The center body, and the Moon when centered on Earth or Earth when centered on the Moon. */
@@ -877,7 +807,7 @@ export class Scene {
       companion = this.earth;
     }
 
-    return [isHidden || !centerBody?.drawOcclusion ? null : centerBody, companion].filter((body) => body !== null && body !== undefined);
+    return [isHidden || !centerBody?.addOccluder ? null : centerBody, companion].filter((body) => body !== null && body !== undefined);
   }
 
   private isSatelliteModelBeforeSun_(): boolean {
@@ -1244,13 +1174,6 @@ export class Scene {
 
   clear(camera?: Camera | null): void {
     const gl = this.gl_;
-    if (!settingsManager.isDisableGodrays) {
-      // Clear the godrays Frame Buffer
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.godrays);
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    }
-
     // Switch back to the canvas. Scene-wide override wins, then the camera's own.
     const clearColorOverride = this.clearColorOverride ?? camera?.clearColorOverride ?? null;
 
@@ -1321,9 +1244,8 @@ export class Scene {
       EventBus.getInstance().emit(EventBusEvent.drawManagerLoadScene);
       await this.sun.init(this.gl_);
 
-      if (!settingsManager.isDisableGodrays) {
-        ServiceLocator.getScene().godrays?.init(this.gl_, this.sun);
-      }
+      // This only connects the Sun. Three.js allocates the target on first use.
+      this.godrays?.init(this.gl_, this.sun);
 
       if (!settingsManager.isDisablePlanets) {
         await this.loadPlanetBodies_();

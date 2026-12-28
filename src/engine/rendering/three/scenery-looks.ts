@@ -70,7 +70,7 @@ const SHADOW_SOFTNESS = 0.006;
 /** Display gain on the light that the rings scatter, chosen by eye against the planet. */
 const RING_BRIGHTNESS = 1.5;
 
-/** Same look as the shader in skybox-sphere.ts. */
+/** Milky Way panorama centered on the camera. */
 const sky: SceneryLookMaker = (p) => {
   const uv = surfaceUv();
   const distance = varying(length(positionWorld));

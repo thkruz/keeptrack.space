@@ -140,7 +140,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
       expect(pMatrixSpy).toHaveBeenCalledTimes(1);
       expect(renderer.isPostProcessingResizeNeeded).toBe(true);
       expect(dots.forget).toHaveBeenCalledOnce();
-      expect(scene.godrays!.resize).toHaveBeenCalledTimes(1);
+      expect(scene.godrays!.resize).not.toHaveBeenCalled();
       expect(scene.sceneryTarget!.resize).toHaveBeenCalledTimes(1);
     });
 
@@ -288,27 +288,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
       renderer.threeHost = null;
       renderer.resizeCanvas();
       expect(dots.forget).not.toHaveBeenCalled();
-      expect(scene.godrays!.resize).toHaveBeenCalledOnce();
-    });
-
-    it('warns when the godrays resize throws and still resizes the scenery target', () => {
-      scene.godrays!.resize.mockImplementation(() => {
-        throw new Error('godrays boom');
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0][0]).toContain('godrays boom');
-      expect(scene.sceneryTarget!.resize).toHaveBeenCalledTimes(1);
-    });
-
-    it('stringifies a non-Error godrays failure', () => {
-      scene.godrays!.resize.mockImplementation(() => {
-        throw 'godrays text';
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy.mock.calls[0][0]).toContain('godrays text');
+      expect(scene.godrays!.resize).not.toHaveBeenCalled();
     });
 
     it('swallows a scenery target failure silently', () => {

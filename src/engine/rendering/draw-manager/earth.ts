@@ -70,7 +70,6 @@ import { NIGHT_AS_DAY_SUN_COSINE } from './night-as-day';
 import { PAINTED_CLOUDS_GLSL } from './painted-clouds-glsl';
 import { PoliticalMap } from './political-map';
 import { politicalMapFade } from './political-map-fade';
-import { OcclusionProgram } from './post-processing';
 import { RELIEF_NORMAL_GLSL } from './relief-shading';
 import { occluderMatrix } from './sun-three';
 /**
@@ -606,7 +605,7 @@ export class Earth {
     }
   }
 
-  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     if (!this.surfaceMesh) {
       return true;
@@ -619,37 +618,6 @@ export class Earth {
     occluders.push({ shape: { ...shape, stride: 8 }, matrix: occluderMatrix(this.modelViewMatrix_) });
 
     return true;
-  }
-
-  /**
-   * This is run once per frame to render the earth in godrays buffer.
-   */
-  drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLFramebuffer): void {
-    if (settingsManager.isDisableGodrays) {
-      return;
-    }
-
-    const gl = this.gl_;
-    // Change to the earth shader
-
-    gl.useProgram(occlusionPrgm.program);
-    // Change to the main drawing buffer
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    gl.depthMask(true);
-
-    occlusionPrgm.attrSetup(this.surfaceMesh.geometry.getCombinedBuffer());
-
-    // Set the uniforms
-    occlusionPrgm.uniformSetup(this.modelViewMatrix_, pMatrix, camMatrix);
-
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.surfaceMesh.geometry.getIndex());
-    gl.drawElements(gl.TRIANGLES, this.surfaceMesh.geometry.indexLength, this.surfaceMesh.geometry.indexType, 0);
-
-    /*
-     * DEBUG:
-     * occlusionPrgm.attrOff(occlusionPrgm);
-     */
   }
 
   /**

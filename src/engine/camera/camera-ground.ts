@@ -21,6 +21,7 @@
 
 import type { Kilometers } from '@ootk/src/main';
 import type { Camera } from './camera';
+import { CameraType } from './camera-type';
 
 /** Below this part of a body's radius a drag follows the ground, not the whole body. Also the lowest height without a ground. */
 const NEAR_GROUND = 0.2;
@@ -53,6 +54,19 @@ export const groundDragScale = (ground: GroundUnderCamera | null, speed: number)
 /** Close to the ground, looking around turns the camera about the vertical, so that the horizon stays level. */
 export const isNearGround = (ground: GroundUnderCamera | null): boolean => ground !== null && ground.height < ground.radius * NEAR_GROUND;
 
+/** True where the ground is in the picture and not the sky. `x` and `y`: from -1 to 1, up is positive. */
+export const isGroundAt = ({ ground, state, projectionMatrix }: Camera, x: number, y: number): boolean => {
+  if (!ground) {
+    return false;
+  }
+  const [right, up, tilt] = [x / projectionMatrix[0], y / projectionMatrix[5], state.localRotateCurrent.pitch];
+  // Between this place in the picture and straight down
+  const down = (Math.cos(tilt) - up * Math.sin(tilt)) / Math.hypot(right, up, 1);
+  const sine = ground.radius / (ground.radius + Math.max(0, ground.height));
+
+  return down > Math.sqrt(1 - sine * sine);
+};
+
 /**
  * Moves the closest distance of the zoom. `isDistanceKept`: the camera stays where it is. Otherwise it keeps its height above
  * the closest distance, and so goes up and down with the ground.
@@ -70,4 +84,147 @@ export const moveZoomFloor = (camera: Camera, settings: { minZoomDistance: numbe
     state.zoomTarget = zoomAt(target);
     state.zoomLevel = zoomAt(distance);
   }
+};
+
+/** Below the first height (km) the camera moves over the ground like a person who looks around. Above the second it orbits again. */
+const WALK_BELOW = 3;
+const WALK_ENDS = 3.5;
+/** Speed over the ground (km/s): a part of the height each second, and never slower than a brisk walk */
+const SPEED_PER_HEIGHT = 0.8;
+const SLOWEST_WALK = 0.003;
+const RUN_FACTOR = 4;
+/** Time (ms) to reach the speed, so that keys do not jerk the picture */
+const SPEED_UP_MS = 90;
+/** Zoom that Q and E add each millisecond, as a part of the zoom */
+const CLIMB = 4e-4;
+/** Straight down is 0, and a quarter turn is the horizon. */
+const HIGHEST_LOOK = 2.6;
+
+type WalkAxis = 'ahead' | 'aside' | 'up';
+
+const WALK_KEYS: Readonly<Record<string, readonly [WalkAxis, 1 | -1]>> = {
+  W: ['ahead', 1],
+  S: ['ahead', -1],
+  D: ['aside', 1],
+  A: ['aside', -1],
+  E: ['up', 1],
+  Q: ['up', -1],
+  ArrowUp: ['ahead', 1],
+  ArrowDown: ['ahead', -1],
+  ArrowRight: ['aside', 1],
+  ArrowLeft: ['aside', -1],
+};
+
+/**
+ * Moves the camera close to drawn ground. A drag looks around and holds the point under the pointer, without coasting.
+ * W A S D and the arrow keys move over the ground relative to the view, E and Q go up and down, and the middle button drags the ground.
+ */
+export class GroundWalk {
+  isOn = false;
+  private readonly held_ = new Set<string>();
+  private ahead_ = 0;
+  private aside_ = 0;
+  private pointer_: [number, number] | null = null;
+
+  /** True when the key now belongs to this. */
+  press(key: string): boolean {
+    if (!this.isOn || !(key in WALK_KEYS)) {
+      return false;
+    }
+    this.held_.add(key);
+
+    return true;
+  }
+
+  release(key: string): void {
+    this.held_.delete(key);
+  }
+
+  /** False when the camera moves in the usual way. `viewHeight` in the units of the pointer. */
+  update(camera: Camera, dt: number, viewHeight: number): boolean {
+    const { ground, state } = camera;
+
+    this.isOn = ground !== null && camera.cameraType === CameraType.FIXED_TO_EARTH && ground.height < (this.isOn ? WALK_ENDS : WALK_BELOW);
+    if (!this.isOn || !ground) {
+      this.held_.clear();
+      this.ahead_ = 0;
+      this.aside_ = 0;
+      this.pointer_ = null;
+
+      return false;
+    }
+    state.camPitchSpeed = 0;
+    state.camYawSpeed = 0;
+    const angle = camera.fov / viewHeight;
+    const height = Math.max(ground.height, SLOWEST_WALK);
+    const [x, y] = this.dragged_(camera);
+
+    if (state.isDragging) {
+      (state.localRotateCurrent.roll as number) -= x * angle;
+      (state.localRotateCurrent.pitch as number) = Math.min(HIGHEST_LOOK, Math.max(0, state.localRotateCurrent.pitch + y * angle));
+    } else if (x !== 0 || y !== 0) {
+      moveOverGround(camera, y * angle * height * 2, -x * angle * height * 2, ground.radius);
+    }
+    this.useKeys_(camera, dt, height, ground.radius);
+
+    return true;
+  }
+
+  /** Pixels since the last frame while a button is held */
+  private dragged_({ state }: Camera): [number, number] {
+    const isHeld = state.isDragging || state.isLocalRotateRoll || state.isLocalRotateYaw;
+    const last = isHeld ? this.pointer_ : null;
+
+    this.pointer_ = isHeld ? [state.mouseX, state.mouseY] : null;
+    if (state.isDragging) {
+      // An orbit that takes over in the middle of the drag starts from here.
+      state.screenDragPoint = [state.mouseX, state.mouseY];
+      state.dragStartPitch = state.camPitch;
+      state.dragStartYaw = state.camYaw;
+      state.isAutoPitchYawToTarget = false;
+    }
+
+    return last ? [state.mouseX - last[0], state.mouseY - last[1]] : [0, 0];
+  }
+
+  private useKeys_(camera: Camera, dt: number, height: number, radius: number): void {
+    const { state } = camera;
+    const push = { ahead: 0, aside: 0, up: 0 };
+
+    if (!document.hasFocus()) {
+      // The page does not hear about a key that is let go in another window.
+      this.held_.clear();
+    }
+    for (const key of this.held_) {
+      const [axis, sign] = WALK_KEYS[key];
+
+      push[axis] += sign;
+    }
+    const isFast = state.speedModifier > 1;
+    const speed = (Math.max(SLOWEST_WALK, height * SPEED_PER_HEIGHT) * (isFast ? RUN_FACTOR : 1)) / Math.max(1, Math.hypot(push.ahead, push.aside));
+    const share = 1 - Math.exp(-dt / SPEED_UP_MS);
+
+    this.ahead_ += (push.ahead * speed - this.ahead_) * share;
+    this.aside_ += (push.aside * speed - this.aside_) * share;
+    if (Math.hypot(this.ahead_, this.aside_) > SLOWEST_WALK / 100) {
+      moveOverGround(camera, (this.ahead_ * dt) / 1000, (this.aside_ * dt) / 1000, radius);
+    }
+    if (push.up !== 0) {
+      state.isZoomIn = push.up < 0;
+      (state.zoomTarget as number) += state.zoomLevel * push.up * CLIMB * dt * (isFast ? RUN_FACTOR : 1);
+    }
+  }
+}
+
+/** Moves an orbit camera over the ground, ahead and to the right of where it looks (km). The view keeps its direction. */
+export const moveOverGround = ({ state }: Camera, ahead: number, aside: number, radius: number): void => {
+  const heading = state.localRotateCurrent.roll;
+  const east = ahead * Math.sin(heading) + aside * Math.cos(heading);
+  const north = ahead * Math.cos(heading) - aside * Math.sin(heading);
+  const yaw = east / (radius * Math.max(1e-3, Math.cos(state.camPitch)));
+
+  (state.camPitch as number) += north / radius;
+  (state.camYaw as number) += yaw;
+  // North is another way after a step to the east.
+  (state.localRotateCurrent.roll as number) += yaw * Math.sin(state.camPitch);
 };

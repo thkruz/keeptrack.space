@@ -5,9 +5,10 @@ import { Scene } from '@app/engine/core/scene';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import type { Viewport } from '@app/engine/rendering/viewport';
-import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
+import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection, SpaceObjectType } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
+import { isGroundAt } from '../camera/camera-ground';
 import { CameraType } from '../camera/camera-type';
 import { ServiceLocator } from '../core/service-locator';
 import { Engine } from '../engine';
@@ -808,7 +809,12 @@ export class InputManager {
       }
     }
 
-    const candidates: PickCandidate[] = Array.from(found, ([id, pixelDistance2]) => ({ id, pixelDistance2 }));
+    let candidates: PickCandidate[] = Array.from(found, ([id, pixelDistance2]) => ({ id, pixelDistance2 }));
+
+    if (candidates.length > 0 && this.isGroundAtPixel_(cx, cy)) {
+      // Ground that a plugin draws is not in the picking buffer, and hides the stars behind it.
+      candidates = candidates.filter(({ id }) => catalogManagerInstance.getObject(id)?.type !== SpaceObjectType.STAR);
+    }
 
     /*
      * Pick squares are much larger than the visible dot, so in a dense belt the id under the
@@ -820,6 +826,17 @@ export class InputManager {
     const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, gl.drawingBufferHeight - cy, gl) : null;
 
     return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id, pane));
+  }
+
+  private isGroundAtPixel_(cx: number, cy: number): boolean {
+    const camera = ServiceLocator.getMainCamera();
+
+    if (!camera?.ground) {
+      return false;
+    }
+    const { gl } = ServiceLocator.getRenderer();
+
+    return isGroundAt(camera, (cx / gl.drawingBufferWidth) * 2 - 1, (cy / gl.drawingBufferHeight) * 2 - 1);
   }
 
   /** Dot centre of a catalog id in drawing-buffer pixels (y from the bottom), or null when it cannot be projected. */

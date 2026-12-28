@@ -56,7 +56,7 @@ import { CelestialBody } from '../rendering/draw-manager/celestial-bodies/celest
 import { Earth } from '../rendering/draw-manager/earth';
 import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
-import { type GroundUnderCamera, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
+import { type GroundUnderCamera, GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
@@ -120,6 +120,7 @@ export class Camera {
 
   /** Set while a plugin draws the ground close to the camera */
   ground: GroundUnderCamera | null = null;
+  readonly walk = new GroundWalk();
 
   private chaseSpeed_ = 0.0005;
   private wasDragging_ = false;
@@ -1426,8 +1427,12 @@ export class Camera {
    */
   update(dt: Milliseconds) {
     this.updatePan_(dt);
-    this.updateLocalRotation_(dt);
-    this.updatePitchYawSpeeds_(dt);
+    if (!this.walk.update(this, dt, globalThis.innerHeight) || this.state.isLocalRotateReset) {
+      this.updateLocalRotation_(dt);
+    }
+    if (!this.walk.isOn) {
+      this.updatePitchYawSpeeds_(dt);
+    }
     this.updateFtsRotation_(dt);
 
     this.state.camRotateSpeed *= settingsManager.momentumDamping ** dt;

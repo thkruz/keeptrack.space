@@ -38,6 +38,8 @@ export interface ThreeView {
   pane: PaneRect | null;
   /** Draws into this framebuffer of the engine instead of the canvas. There are no panes then. */
   target?: EngineTarget | null;
+  /** A Three.js pass that draws offscreen while preserving the enclosing engine target. */
+  nativeTarget?: THREE.RenderTarget;
   /** The flat map uses plain depth. Every other view, the polar view too, uses the logarithmic depth. */
   isFlatMap?: boolean;
   /** Name of this work in the frame profiler, for example `GpuStage.fov` */
@@ -216,7 +218,7 @@ export class ThreeHost {
 
   private draw_(scene: THREE.Scene, view: ThreeView): void {
     const { layer_: layer, renderer } = this;
-    const target = view.target ? this.targets_.get(view.target) : null;
+    const target = view.nativeTarget ?? (view.target ? this.targets_.get(view.target) : null);
 
     this.share_(view);
     this.setCamera_(view);
@@ -358,7 +360,7 @@ export class ThreeHost {
    * Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background.
    * @param target for {@link renderAndRead}; by default the target of the view
    */
-  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.target ? this.targets_.get(view.target) : null): Promise<void> {
+  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? (view.target ? this.targets_.get(view.target) : null)): Promise<void> {
     const { layer_: layer, renderer } = this;
 
     this.share_(view);

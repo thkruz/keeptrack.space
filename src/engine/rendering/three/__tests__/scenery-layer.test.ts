@@ -91,11 +91,11 @@ describe('SceneryLayer', () => {
   });
 
   describe('paint', () => {
-    const CANVAS = { framebuffer: {}, texture: {}, width: 16, height: 9 } as SceneryCanvas;
-    const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart) => {
+    const CANVAS = { framebuffer: {}, texture: {}, width: 16, height: 9 } as Extract<SceneryCanvas, { framebuffer: WebGLFramebuffer }>;
+    const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart, canvas: SceneryCanvas = CANVAS) => {
       for (let i = 0; i < 4; i++) {
         layer.begin(VIEW);
-        if (layer.paint(CANVAS, painting)) {
+        if (layer.paint(canvas, painting)) {
           return true;
         }
         layer.finish();
@@ -105,6 +105,15 @@ describe('SceneryLayer', () => {
       return false;
     };
 
+    it('compiles and draws a native sky table into the same target', async () => {
+      const { layer, host } = setup();
+      const target = new THREE.RenderTarget(96, 72, { depthBuffer: false, type: THREE.HalfFloatType });
+      expect(await paintUntilReady(layer, part(7, 'painted-look'), target)).toBe(true);
+      expect(host.compile).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nativeTarget: target }));
+      expect(host.render).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nativeTarget: target }));
+      layer.finish();
+      target.dispose();
+    });
     it('leaves the picture to the caller outside a pass', () => {
       expect(setup().layer.paint(CANVAS, part(1, 'painted-look'))).toBe(false);
     });

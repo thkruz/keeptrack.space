@@ -218,6 +218,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/ground-view/sky-texture.ts",
+      "pattern": "^three/webgpu$",
+      "reason": "First-party graphics hook for Three.js sky render targets, lookup tables and photos.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/ground-view/sky-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the sky in the views from the ground. It is loaded only while three.js draws the sky.",
@@ -923,13 +929,12 @@
         "reason": "First-party graphics hook: hands the parts of the sky from the ground to three.js."
       },
       {
-        "file": "src/plugins-pro/shared/ground-view/sky-gl.ts",
+        "file": "src/plugins-pro/shared/ground-view/sky-params.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager",
-          "WebGlProgramHelper"
+          "DepthManager"
         ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+        "reason": "Ground depth follows the engine logarithmic depth scale."
       },
       {
         "file": "src/plugins-pro/shared/ground-view/ground-view-plugin.ts",

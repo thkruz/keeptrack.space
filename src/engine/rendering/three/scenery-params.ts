@@ -127,17 +127,22 @@ export class SceneryParams {
     }
   }
 
-  private setPicture_(node: PictureNode, { source, isLayers, canvas }: SceneryPicture): void {
+  private setPicture_(node: PictureNode, { source, isLayers, canvas, native, premultiplyAlpha }: SceneryPicture): void {
     if (node.value instanceof THREE.CanvasTexture) {
       if (node.value.image === canvas) {
         return;
       }
       node.value.dispose();
     }
+    if (native) {
+      node.value = native;
+      return;
+    }
     if (canvas) {
       const texture = new THREE.CanvasTexture(canvas);
       // Atlas rows start at the top. Glyph UVs already account for that convention.
       texture.flipY = false;
+      texture.premultiplyAlpha = premultiplyAlpha ?? false;
       node.value = texture;
       return;
     }

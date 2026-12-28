@@ -165,8 +165,7 @@ export class SceneryLayer {
   /**
    * Fills a picture with a look that has `isPainted`, at once. Parts that wait keep waiting.
    *
-   * Set the framebuffer and the viewport again afterward, also when this returns false: then the caller must draw the
-   * picture itself.
+   * Retry on a later frame while the shader is loading.
    */
   paint(canvas: SceneryCanvas, part: SceneryPart): boolean {
     const outer = this.view_;
@@ -180,7 +179,10 @@ export class SceneryLayer {
       return false;
     }
     const { width, height } = canvas;
-    const view: ThreeView = { ...outer, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } };
+    const view: ThreeView =
+      'framebuffer' in canvas
+        ? { ...outer, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } }
+        : { ...outer, nativeTarget: canvas };
 
     this.update_(entry, part);
     if (!entry.program.ready.has('painting')) {

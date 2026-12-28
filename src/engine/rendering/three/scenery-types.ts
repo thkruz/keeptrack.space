@@ -1,3 +1,5 @@
+import type { RenderTarget, Texture } from 'three/webgpu';
+
 /** Number, two to four numbers, or a matrix (9 or 16 numbers, column-major), that a shader of the scenery reads. */
 export type SceneryValue = number | ArrayLike<number>;
 
@@ -5,7 +7,10 @@ export interface SceneryPicture {
   /** Null while it is not loaded: the shader then reads white. */
   source: WebGLTexture | null;
   /** Static canvas owned by this material. Leave source null for these pictures. */
-  canvas?: HTMLCanvasElement;
+  canvas?: HTMLCanvasElement | OffscreenCanvas;
+  premultiplyAlpha?: boolean;
+  /** A Three.js texture owned and released by the caller. */
+  native?: Texture;
   /** Tiles in an array texture */
   isLayers?: boolean;
 }
@@ -47,12 +52,14 @@ export interface SceneryCopies {
 }
 
 /** A picture of the engine without depth, which a look fills. Its framebuffer holds only this texture. */
-export interface SceneryCanvas {
-  framebuffer: WebGLFramebuffer;
-  texture: WebGLTexture;
-  width: number;
-  height: number;
-}
+export type SceneryCanvas =
+  | RenderTarget
+  | {
+      framebuffer: WebGLFramebuffer;
+      texture: WebGLTexture;
+      width: number;
+      height: number;
+    };
 
 /** Something that is drawn behind the dots and lines: the sky, a planet, its rings or its air. */
 export interface SceneryPart {

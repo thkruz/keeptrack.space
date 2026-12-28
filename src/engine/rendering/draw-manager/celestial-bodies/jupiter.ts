@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { BufferGeometry } from '../../buffer-geometry';
@@ -58,9 +59,9 @@ export class Jupiter extends CelestialBody {
     twilightColor: [0.55, 0.45, 0.38],
   });
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init();
   }
 
   get zoomFloorRadiusKm(): number {
@@ -71,9 +72,8 @@ export class Jupiter extends CelestialBody {
     return 'jupiter' as const;
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
-    return new SphereGeometry(gl, {
-      cpuOnly: true,
+  protected createGeometry_(): BufferGeometry {
+    return new SphereGeometry({
       radius: this.RADIUS,
       ellipsoid: { a: Jupiter.EQUATORIAL_RADIUS_KM, b: Jupiter.POLAR_RADIUS_KM },
       widthSegments: 128,

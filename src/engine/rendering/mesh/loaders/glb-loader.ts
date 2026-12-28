@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import type { MeshModel } from '../../mesh-manager';
 import { GLB_VERTEX_LAYOUT } from '../mesh-layout';
@@ -37,15 +38,15 @@ export class GLBLoader extends MeshLoader {
     return extension === '.glb';
   }
 
-  async load(name: string, url: string, gl: WebGLRenderingContext): Promise<MeshModel> {
+  async load(name: string, url: string, graphics: GraphicsDevice): Promise<MeshModel> {
     const response = await fetch(url);
 
     if (!response.ok) {
       throw new Error(`GLB request failed: ${response.status}`);
     }
     // Parse before allocating GPU resources; malformed files can fall back cleanly.
-    const mesh = await this.decoder_.decode(await response.arrayBuffer(), detectKtxTarget(gl));
-    const pbr = mesh.pbr ? await uploadPbrTextures(gl, mesh.pbr) : undefined;
+    const mesh = await this.decoder_.decode(await response.arrayBuffer(), detectKtxTarget(graphics));
+    const pbr = mesh.pbr ? await uploadPbrTextures(graphics, mesh.pbr) : undefined;
 
     if (pbr) {
       this.requestSurface_();

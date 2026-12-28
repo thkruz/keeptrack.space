@@ -26,6 +26,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
@@ -91,8 +92,8 @@ export class Sun {
   /** The distance scalar for the sun. */
   readonly DISTANCE_FROM_EARTH = 149600000;
 
-  /** The WebGL context. */
-  private gl_: WebGL2RenderingContext;
+  /** The device that owns the scene resources. */
+  private graphics_: GraphicsDevice;
   /** Whether the sun has been loaded. */
   private isLoaded_ = false;
   /** The model view matrix. */
@@ -154,11 +155,11 @@ export class Sun {
   private async loadPicture_(): Promise<void> {
     this.pictureRequested_ = true;
     const quality = settingsManager.sunTextureQuality ?? SunTextureQuality.POTATO;
-    this.picture_ = await StaticImages.load(this.gl_, `${settingsManager.installDirectory}textures/sun${quality}.jpg`);
+    this.picture_ = await StaticImages.load(this.graphics_, `${settingsManager.installDirectory}textures/sun${quality}.jpg`);
   }
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    this.gl_ = gl;
+  async init(graphics: GraphicsDevice): Promise<void> {
+    this.graphics_ = graphics;
     this.picture_?.dispose?.();
     this.picture_ = null;
     this.pictureRequested_ = false;

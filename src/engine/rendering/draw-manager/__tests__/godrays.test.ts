@@ -9,10 +9,9 @@ describe('Three.js god rays', () => {
   const view = { projection: mat4.create(), view: mat4.create(), stage: 'sun' };
   const run = vi.fn(),
     add = vi.fn();
-  const gl = { getParameter: () => [0, 0, 800, 600], bindFramebuffer: vi.fn(), viewport: vi.fn() };
   const setup = (distance = 1e10) => {
     const rays = new Godrays();
-    rays.init(gl as never, { position: [0.5, 0, 0], eci: { x: 1, y: 2, z: 3 } } as never);
+    rays.init({ position: [0.5, 0, 0], eci: { x: 1, y: 2, z: 3 } } as never);
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { effects: { run }, scenery: { begin: vi.fn(), add, finish: vi.fn() } } } as never);
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ scenerySize: { width: 800, height: 600 }, sunHdrBoost: 1.5 } as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getDistFromEntity: () => distance } as never);

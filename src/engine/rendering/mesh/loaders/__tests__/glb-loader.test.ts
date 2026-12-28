@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { SurfaceClass } from '@app/engine/rendering/mesh/surface-class';
 import { vi } from 'vitest';
 import { computeMeshBounds } from '../../mesh-bounds';
@@ -170,7 +171,7 @@ describe('static GLB loading', () => {
     };
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => encode(doc, bin) }));
-    const model = await new GLBLoader().load('test', '/test.glb', gl as unknown as WebGLRenderingContext);
+    const model = await new GLBLoader().load('test', '/test.glb', graphicsFor(gl as unknown as WebGLRenderingContext));
 
     expect(model.mesh).toBeUndefined();
     expect(model.geometry?.indices).toHaveLength(3);
@@ -180,6 +181,6 @@ describe('static GLB loading', () => {
 
   it('propagates HTTP failures to the fallback registry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
-    await expect(new GLBLoader().load('test', '/test.glb', {} as WebGLRenderingContext)).rejects.toThrow('404');
+    await expect(new GLBLoader().load('test', '/test.glb', graphicsFor({} as WebGLRenderingContext))).rejects.toThrow('404');
   });
 });

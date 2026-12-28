@@ -3,24 +3,12 @@ import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 
-const makeGl = () =>
-  ({
-    createBuffer: vi.fn(() => ({}) as WebGLBuffer),
-    bindBuffer: vi.fn(),
-    bufferData: vi.fn(),
-    ARRAY_BUFFER: 0x8892,
-    ELEMENT_ARRAY_BUFFER: 0x8893,
-    STATIC_DRAW: 0x88e4,
-    UNSIGNED_SHORT: 0x1403,
-    UNSIGNED_INT: 0x1405,
-  }) as unknown as WebGL2RenderingContext;
-
 type Params = ConstructorParameters<typeof SphereGeometry>[1];
 
 const build = (params: Params) => {
-  const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
-  const geometry = new SphereGeometry(makeGl(), params);
-  const combined = [...(spy.mock.calls.at(-1)![1] as number[])];
+  const spy = vi.spyOn(SphereGeometry.prototype, 'setVertices');
+  const geometry = new SphereGeometry(params);
+  const combined = [...(spy.mock.calls.at(-1)![0] as number[])];
 
   spy.mockRestore();
 
@@ -154,12 +142,12 @@ describe('SphereGeometry.sortFacesByDistance', () => {
 
   it('pushes the new order to the GPU index buffer', () => {
     const { geometry } = build({ radius: 1, widthSegments: W, heightSegments: H });
-    const setIndex = vi.spyOn(geometry, 'setIndex');
+    const setIndices = vi.spyOn(geometry, 'setIndices');
 
     geometry.sortFacesByDistance(vec3.fromValues(4, 4, 4));
 
-    expect(setIndex).toHaveBeenCalledTimes(1);
-    expect(setIndex.mock.calls[0][1]).toEqual(geometry.getSortedIndices());
+    expect(setIndices).toHaveBeenCalledTimes(1);
+    expect(setIndices.mock.calls[0][0]).toEqual(geometry.getSortedIndices());
     expect(geometry.indexLength).toBe(W * H * 6);
   });
 
@@ -184,28 +172,28 @@ describe('SphereGeometry.sortFacesByDistance', () => {
     // A 1e-9 sphere seen from 1,000 units: squared distances differ by about 2e-6, below the 1e-4 tolerance.
     const { geometry } = build({ radius: 1e-9, widthSegments: W, heightSegments: H });
     const original = [...geometry.getSortedIndices()];
-    const setIndex = vi.spyOn(geometry, 'setIndex');
+    const setIndices = vi.spyOn(geometry, 'setIndices');
 
     geometry.sortFacesByDistance(vec3.fromValues(1000, 0, 0));
 
     expect(geometry.getSortedIndices()).toEqual(original);
-    expect(setIndex).toHaveBeenCalledTimes(1);
-    expect(setIndex.mock.calls[0][1]).toEqual(original);
+    expect(setIndices).toHaveBeenCalledTimes(1);
+    expect(setIndices.mock.calls[0][0]).toEqual(original);
   });
 
-  it('resetSorting restores the original order and re-uploads it', () => {
+  it('resetSorting restores the original order and re-applies it', () => {
     const { geometry } = build({ radius: 1, widthSegments: W, heightSegments: H });
     const original = [...geometry.getSortedIndices()];
 
     geometry.sortFacesByDistance(vec3.fromValues(7, 3, -2));
     expect(geometry.getSortedIndices()).not.toEqual(original);
 
-    const setIndex = vi.spyOn(geometry, 'setIndex');
+    const setIndices = vi.spyOn(geometry, 'setIndices');
 
     geometry.resetSorting();
 
     expect(geometry.getSortedIndices()).toEqual(original);
-    expect(setIndex).toHaveBeenCalledTimes(1);
-    expect(setIndex.mock.calls[0][1]).toEqual(original);
+    expect(setIndices).toHaveBeenCalledTimes(1);
+    expect(setIndices.mock.calls[0][0]).toEqual(original);
   });
 });

@@ -1,7 +1,7 @@
 /** Three.js owns both HDR attachments, from the first scenery pass through depth resolve. */
 
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { GpuStage } from '@app/engine/utils/frame-profiler';
 import { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
@@ -130,9 +130,9 @@ export class SceneryTarget {
     this.isContextRestored_ = true;
   };
 
-  constructor(private readonly gl_: WebGL2RenderingContext) {
+  constructor(private readonly graphics_: GraphicsDevice) {
     // The event replaces a per-frame isTexture/isProgram probe (each a synchronous GPU round trip).
-    const canvas = surfaceFor(gl_).canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
+    const canvas = graphics_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined;
 
     canvas?.addEventListener?.('webglcontextrestored', this.onContextRestored_);
   }
@@ -175,9 +175,9 @@ export class SceneryTarget {
 
   /** Clear the native target once. Each subsequent pass selects it through its ThreeView. */
   begin(hook: SceneryTargetHook, clearColor: ArrayLike<number>, isSingleFrame = false): boolean {
-    const gl = surfaceFor(this.gl_);
+    const graphics = this.graphics_;
 
-    if (gl.isContextLost()) {
+    if (graphics.isLost) {
       return false;
     }
 
@@ -190,7 +190,7 @@ export class SceneryTarget {
 
     // A capture measures one frame: nothing in it may depend on the frames before.
     const settings = isSingleFrame ? { ...hook.getSettings(), temporal: null, exposure: null } : hook.getSettings();
-    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight, SCENERY_BLOOM_LEVELS, settings.temporal?.renderScale);
+    const plan = planSceneryAttachments(graphics.drawingBufferWidth, graphics.drawingBufferHeight, SCENERY_BLOOM_LEVELS, settings.temporal?.renderScale);
 
     if (!plan) {
       return false;
@@ -234,12 +234,12 @@ export class SceneryTarget {
 
   /** Reallocate to the current drawing-buffer size (the renderer calls this from its resize path). */
   resize(): void {
-    const gl = surfaceFor(this.gl_);
+    const graphics = this.graphics_;
 
-    if (!this.res_ || gl.isContextLost()) {
+    if (!this.res_ || graphics.isLost) {
       return;
     }
-    const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight, SCENERY_BLOOM_LEVELS, this.settings_?.temporal?.renderScale);
+    const plan = planSceneryAttachments(graphics.drawingBufferWidth, graphics.drawingBufferHeight, SCENERY_BLOOM_LEVELS, this.settings_?.temporal?.renderScale);
 
     if (!plan) {
       this.release_();
@@ -259,7 +259,7 @@ export class SceneryTarget {
       return;
     }
 
-    if (surfaceFor(this.gl_).isContextLost()) {
+    if (this.graphics_.isLost) {
       return;
     }
     try {
@@ -366,7 +366,7 @@ export class SceneryTarget {
 
   dispose(): void {
     this.releaseThree_();
-    (surfaceFor(this.gl_).canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
+    (this.graphics_.canvas as HTMLCanvasElement | OffscreenCanvas | undefined)?.removeEventListener?.('webglcontextrestored', this.onContextRestored_);
     this.release_();
   }
 
@@ -398,7 +398,7 @@ export class SceneryTarget {
   private allocate_(plan: SceneryAttachmentPlan): boolean {
     this.release_();
     const gpu = ServiceLocator.getRenderer()?.threeHost?.isWebGpu;
-    if (!gpu && !findFloatColorExtension(this.gl_)) {
+    if (!gpu && !this.graphics_.halfFloatColor) {
       this.fail_('unsupported', 'neither EXT_color_buffer_float nor EXT_color_buffer_half_float is available');
       return false;
     }

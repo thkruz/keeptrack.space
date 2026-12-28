@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineSettings } from '../../core/engine-settings';
 import { GraphicsStartup, lowGraphicsRequested, recoveryUrl, rememberLowGraphics } from '../graphics-startup';
@@ -14,7 +15,7 @@ function setup(mobile = false, maxTexture = 8192, maxBuffer = 4096) {
     earthNightTextureQuality: '4k',
     earthCloudTextureQuality: '4k',
   } as EngineSettings;
-  const startup = new GraphicsStartup(gl, settings);
+  const startup = new GraphicsStartup(graphicsFor(gl), settings);
 
   return { gl, startup, settings };
 }
@@ -31,7 +32,7 @@ describe('graphics startup', () => {
   it('preserves desktop settings and caps the backing buffer independently', () => {
     const { gl, settings, startup } = setup();
 
-    expect(GraphicsStartup.forContext(gl)).toBe(startup);
+    expect(GraphicsStartup.forDevice(graphicsFor(gl))).toBe(startup);
     expect(startup.maxBufferSize).toBe(4096);
     expect(startup.maxImageSize).toBe(8192);
     expect(settings.earthDayTextureQuality).toBe('4k');
@@ -177,14 +178,14 @@ describe('high resolution Earth on phones', () => {
     module.startHighResEarth();
     const gl = contextFor(8192);
     const settings = phone();
-    const startup = new module.GraphicsStartup(gl, settings);
+    const startup = new module.GraphicsStartup(graphicsFor(gl), settings);
 
     expect(settings).toMatchObject({ earthDayTextureQuality: '2k', earthCloudTextureQuality: '1k' });
     expect(startup.cloudUpgrade).toBe('4k');
     // The canvas setup runs again on a resize, after the upgrade.
     settings.earthCloudTextureQuality = '4k' as never;
-    expect(new module.GraphicsStartup(gl, settings).cloudUpgrade).toBe('4k');
+    expect(new module.GraphicsStartup(graphicsFor(gl), settings).cloudUpgrade).toBe('4k');
     expect(settings.earthCloudTextureQuality).toBe('4k');
-    expect(new module.GraphicsStartup(contextFor(2048), phone()).cloudUpgrade).toBeNull();
+    expect(new module.GraphicsStartup(graphicsFor(contextFor(2048)), phone()).cloudUpgrade).toBeNull();
   });
 });

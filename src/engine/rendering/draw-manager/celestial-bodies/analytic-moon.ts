@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { Seconds } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
@@ -130,10 +131,10 @@ export class AnalyticMoon extends PlanetMoon {
     this.orbitalPeriod = orbitalPeriodSec(elements) as Seconds;
   }
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
     if (this.isLoaded_) {
-      await this.atmosphere_?.init(gl);
+      await this.atmosphere_?.init();
     }
   }
 

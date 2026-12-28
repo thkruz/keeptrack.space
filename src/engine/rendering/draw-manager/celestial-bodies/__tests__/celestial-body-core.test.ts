@@ -5,6 +5,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Kilometers, SpaceObjectType } from '@ootk/src/main';
@@ -70,11 +71,11 @@ describe('CelestialBody.init', () => {
     vi.spyOn(body as never, 'createGeometry_').mockImplementation(() => {
       throw new Error('boom');
     });
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(body['isLoaded_']).toBe(false);
-    expect(body['gl_']).toBeDefined();
+    expect(body['graphics_']).toBeDefined();
   });
 
   it('warns when the texture load fails', async () => {
@@ -83,7 +84,7 @@ describe('CelestialBody.init', () => {
 
     vi.spyOn(body as never, 'createGeometry_').mockReturnValue({} as never);
     vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('no tex'));
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(body['isLoaded_']).toBe(false);

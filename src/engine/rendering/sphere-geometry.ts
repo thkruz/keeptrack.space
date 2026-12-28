@@ -97,25 +97,20 @@ export class SphereGeometry extends BufferGeometry {
    * @param thetaStart Specify vertical starting angle. Expects a `Float`. Default `0`
    * @param thetaLength Specify vertical sweep angle size. Expects a `Float`. Default `Math.PI`
    */
-  constructor(
-    gl: WebGL2RenderingContext,
-    {
-      radius,
-      widthSegments,
-      heightSegments,
-      attributes = {},
-      cpuOnly,
-      isSkipTexture = false,
-      phiStart = 0,
-      phiLength = Math.PI * 2,
-      thetaStart = 0,
-      thetaLength = Math.PI,
-      ellipsoid,
-      isMapPlanetocentric = false,
-    }: SphereGeometryParams
-  ) {
+  constructor({
+    radius,
+    widthSegments,
+    heightSegments,
+    attributes = {},
+    isSkipTexture = false,
+    phiStart = 0,
+    phiLength = Math.PI * 2,
+    thetaStart = 0,
+    thetaLength = Math.PI,
+    ellipsoid,
+    isMapPlanetocentric = false,
+  }: SphereGeometryParams) {
     super({
-      cpuOnly,
       type: 'SphereGeometry',
       attributes: {
         ...{
@@ -141,7 +136,6 @@ export class SphereGeometry extends BufferGeometry {
         },
       },
     });
-    this.gl = gl;
     this.radius = radius;
     this.widthSegments = widthSegments;
     this.heightSegments = heightSegments;
@@ -201,7 +195,7 @@ export class SphereGeometry extends BufferGeometry {
       this.vertices_[i * 3 + 2] = combinedArray[i * stride + 2];
     }
 
-    this.setCombinedBuffer(this.gl, combinedArray);
+    this.setVertices(combinedArray);
   }
 
   private planetocentricV_({ a, b }: SphereEllipsoidRadii, cosLat: number, sinLat: number): number {
@@ -261,7 +255,7 @@ export class SphereGeometry extends BufferGeometry {
     }
 
     this.indices_ = index;
-    this.setIndex(this.gl, index);
+    this.setIndices(index);
   }
 
   /**
@@ -340,7 +334,7 @@ export class SphereGeometry extends BufferGeometry {
      * Assuming you have a method to update the index buffer
      * This depends on your BufferGeometry implementation
      */
-    this.setIndex(this.gl, this.getSortedIndices());
+    this.setIndices(this.getSortedIndices());
   }
 
   /**

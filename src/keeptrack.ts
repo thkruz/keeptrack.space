@@ -428,7 +428,7 @@ theodore.kruczek at gmail dot com.
       // Catalog downloads can overlap graphics startup. Parsing still needs
       // the scene, static objects and color worker.
       const sceneReady = renderer.glInit().then(() => {
-        sceneInstance.init({ gl: renderer.gl });
+        sceneInstance.init({ graphics: renderer.graphics! });
         sceneInstance.loadScene();
 
         dotsManagerInstance.init(settingsManager);
@@ -446,18 +446,18 @@ theodore.kruczek at gmail dot com.
 
       lineManagerInstance.init();
 
-      orbitManagerInstance.init(lineManagerInstance, renderer.gl);
+      orbitManagerInstance.init(lineManagerInstance);
 
       uiManagerInstance.init();
 
       dotsManagerInstance.initBuffers();
 
-      ServiceLocator.getSatLabelManager()?.init(renderer.graphics ?? renderer.gl, settingsManager.maxLabels || settingsManager.desktopMaxLabels);
+      ServiceLocator.getSatLabelManager()?.init(renderer.graphics!, settingsManager.maxLabels || settingsManager.desktopMaxLabels);
 
       inputManagerInstance.init();
 
       await renderer.init(settingsManager);
-      renderer.meshManager.init(renderer.gl);
+      renderer.meshManager.init(renderer.graphics!);
 
       // Now that everything is loaded, start rendering to the canvas
       this.engine.run();

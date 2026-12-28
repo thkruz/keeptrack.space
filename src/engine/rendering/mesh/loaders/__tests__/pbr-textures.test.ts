@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { vi } from 'vitest';
 import { StaticImages } from '../../../three/static-images';
@@ -18,7 +19,7 @@ describe('PBR texture upload', () => {
     };
     const bitmap = vi.fn();
     vi.stubGlobal('createImageBitmap', bitmap);
-    const result = await uploadPbrTextures(gl as unknown as WebGLRenderingContext, { groups: [], textures: [image] });
+    const result = await uploadPbrTextures(graphicsFor(gl as unknown as WebGLRenderingContext), { groups: [], textures: [image] });
     expect(result.textures[0]).toMatchObject({ isCompressedTexture: true, format, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace });
     expect(result.textures[0].mipmaps).toEqual(image.transcoded.levels);
     expect(gl.renderer.initTexture).toHaveBeenCalledExactlyOnceWith(result.textures[0]);
@@ -42,7 +43,7 @@ describe('PBR texture upload', () => {
         levels: [4, 2, 1].map((size) => ({ width: size, height: size, data: new Uint8Array(size * size * 4) })),
       },
     };
-    const result = await uploadPbrTextures(gl as unknown as WebGLRenderingContext, { groups: [], textures: [image] });
+    const result = await uploadPbrTextures(graphicsFor(gl as unknown as WebGLRenderingContext), { groups: [], textures: [image] });
     expect(result.textures[0]).toMatchObject({ isDataTexture: true, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace });
     expect(result.textures[0].mipmaps).toEqual(image.transcoded.levels);
     const texture = result.textures[0];
@@ -61,7 +62,7 @@ describe('PBR texture upload', () => {
     const dispose = vi.fn();
     const renderer = { backend: {}, resetState: vi.fn(), getMaxAnisotropy: () => 16, initTexture: vi.fn((t: THREE.Texture) => t.addEventListener('dispose', dispose)) };
     const gl = { isContextLost: () => false, renderer, dispose };
-    StaticImages.attach(gl as never, renderer as never);
+    StaticImages.attach(graphicsFor(gl as never), renderer as never);
     return gl;
   }
   afterEach(() => vi.unstubAllGlobals());
@@ -70,7 +71,7 @@ describe('PBR texture upload', () => {
     const bitmap = { width: 512, height: 512, close: vi.fn() };
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
     const gl = mockGl();
-    const result = await uploadPbrTextures(gl as unknown as WebGLRenderingContext, source);
+    const result = await uploadPbrTextures(graphicsFor(gl as unknown as WebGLRenderingContext), source);
     expect(result.textures).toHaveLength(1);
     expect(result.textures[0]).toMatchObject({
       colorSpace: THREE.SRGBColorSpace,
@@ -88,7 +89,9 @@ describe('PBR texture upload', () => {
     const bitmap = { width: 64, height: 64, close: vi.fn() };
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValueOnce(bitmap).mockRejectedValueOnce(new Error('bad PNG')));
     const gl = mockGl();
-    await expect(uploadPbrTextures(gl as unknown as WebGLRenderingContext, { groups: [], textures: [...source.textures, ...source.textures] })).rejects.toThrow('bad PNG');
+    await expect(uploadPbrTextures(graphicsFor(gl as unknown as WebGLRenderingContext), { groups: [], textures: [...source.textures, ...source.textures] })).rejects.toThrow(
+      'bad PNG'
+    );
     expect(gl.dispose).toHaveBeenCalledOnce();
     expect(bitmap.close).toHaveBeenCalledOnce();
   });
@@ -96,7 +99,7 @@ describe('PBR texture upload', () => {
   it('keeps data maps linear and respects the non-mip sampler', async () => {
     const gl = mockGl();
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 3, height: 7, close: vi.fn() }));
-    const result = await uploadPbrTextures(gl as never, {
+    const result = await uploadPbrTextures(graphicsFor(gl as never), {
       groups: [],
       textures: [{ ...source.textures[0], srgb: false, minFilter: 9728, magFilter: 9728, wrapS: 33648, wrapT: 33071 }],
     });
@@ -115,7 +118,7 @@ describe('PBR texture upload', () => {
     const bitmap = { width: 8192, height: 8192, close: vi.fn() };
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
     const gl = mockGl();
-    await expect(uploadPbrTextures(gl as unknown as WebGLRenderingContext, source)).rejects.toThrow(/budget/u);
+    await expect(uploadPbrTextures(graphicsFor(gl as unknown as WebGLRenderingContext), source)).rejects.toThrow(/budget/u);
     expect(gl.renderer.initTexture).not.toHaveBeenCalled();
     expect(bitmap.close).toHaveBeenCalledOnce();
   });

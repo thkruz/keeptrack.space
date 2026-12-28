@@ -22,7 +22,6 @@ export class Material {
   uniforms: Record<string, WebGLUniformLocation> = {};
   vertexShader: string;
   fragmentShader: string;
-  gl: WebGL2RenderingContext;
   glslVersion?: GLSLVersion;
   map: Texture | null = null;
   alphaMap: Texture | null = null;

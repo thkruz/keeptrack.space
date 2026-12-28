@@ -82,7 +82,7 @@ export class Godrays {
     return Math.min(Math.max((RADIUS_OF_SUN / distanceFromSun) * 6250, 0.02), 1.0);
   }
 
-  init(_gl: WebGL2RenderingContext, sun: Sun): void {
+  init(sun: Sun): void {
     this.sun_ = sun;
 
     this.isLoaded_ = true;

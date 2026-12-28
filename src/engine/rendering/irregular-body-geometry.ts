@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { settingsManager } from '../core/engine-settings';
 import { errorManagerInstance } from '../utils/errorManager';
 import { BufferAttribute } from './buffer-attribute';
@@ -25,18 +26,18 @@ export class IrregularBodyGeometry extends BufferGeometry {
 
   private readonly vertices_: Float32Array;
 
-  private static readonly builders_ = new WeakMap<WebGL2RenderingContext, GlbWorkerClient>();
+  private static readonly builders_ = new WeakMap<GraphicsDevice, GlbWorkerClient>();
 
   /** Share one idle-terminating mesh worker across the asteroids and irregular moons. */
-  static async create(gl: WebGL2RenderingContext, params: IrregularBodyGeometryParams): Promise<IrregularBodyGeometry> {
+  static async create(graphics: GraphicsDevice, params: IrregularBodyGeometryParams): Promise<IrregularBodyGeometry> {
     let prepared: BodySurface | undefined;
 
     if (typeof Worker === 'function' && !settingsManager.isDisablePropagationWorkers) {
-      let builder = IrregularBodyGeometry.builders_.get(gl);
+      let builder = IrregularBodyGeometry.builders_.get(graphics);
 
       if (!builder) {
         builder = new GlbWorkerClient(`${settingsManager.installDirectory}js/glbDecodeWorker.js?v=${__VERSION_DATE__}`);
-        IrregularBodyGeometry.builders_.set(gl, builder);
+        IrregularBodyGeometry.builders_.set(graphics, builder);
       }
       try {
         prepared = await builder.buildBody(params.shape, params.widthSegments, params.heightSegments);
@@ -46,12 +47,11 @@ export class IrregularBodyGeometry extends BufferGeometry {
       }
     }
 
-    return new IrregularBodyGeometry(gl, params, prepared);
+    return new IrregularBodyGeometry(params, prepared);
   }
 
-  constructor(gl: WebGL2RenderingContext, { shape, widthSegments, heightSegments, attributes = {}, cpuOnly }: IrregularBodyGeometryParams, prepared?: BodySurface) {
+  constructor({ shape, widthSegments, heightSegments, attributes = {} }: IrregularBodyGeometryParams, prepared?: BodySurface) {
     super({
-      cpuOnly,
       type: 'IrregularBodyGeometry',
       attributes: {
         ...{
@@ -78,7 +78,6 @@ export class IrregularBodyGeometry extends BufferGeometry {
       },
     });
 
-    this.gl = gl;
     this.shape = shape;
     this.widthSegments = widthSegments;
     this.heightSegments = heightSegments;
@@ -88,8 +87,8 @@ export class IrregularBodyGeometry extends BufferGeometry {
     this.vertices_ = surface.positions;
     this.maxRadiusKm = surface.maxRadiusKm;
 
-    this.setCombinedBuffer(gl, surface.combined);
-    this.setIndex(gl, surface.indices);
+    this.setVertices(surface.combined);
+    this.setIndices(surface.indices);
   }
 
   /** Vertex positions, km, body-fixed. */

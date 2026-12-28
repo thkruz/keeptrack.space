@@ -22,6 +22,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
@@ -66,11 +67,10 @@ export class UranusRings extends CelestialBody {
     this.uranus_ = uranus_;
   }
 
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const geometry = new RingGeometry(gl, {
-        cpuOnly: true,
+      this.graphics_ = graphics;
+      const geometry = new RingGeometry({
         innerRadius: INNER_KM,
         outerRadius: OUTER_KM,
         thetaSegments: this.NUM_WIDTH_SEGS,

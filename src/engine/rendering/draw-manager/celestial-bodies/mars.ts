@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
@@ -51,9 +52,9 @@ export class Mars extends CelestialBody {
     twilightColor: [0.42, 0.5, 0.64],
   });
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init();
   }
 
   protected get canStreamMap_(): boolean {

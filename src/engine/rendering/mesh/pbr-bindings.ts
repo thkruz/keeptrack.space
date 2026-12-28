@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { StaticImages } from '../three/static-images';
 import { releaseMipPixels } from './model-mipmaps';
@@ -58,7 +59,7 @@ export class SurfaceDetail {
     1,
     1
   );
-  constructor(private readonly gl_: WebGL2RenderingContext) {}
+  constructor(private readonly graphics_: GraphicsDevice) {}
 
   get detail(): THREE.CompressedArrayTexture {
     return this.detail_;
@@ -71,7 +72,7 @@ export class SurfaceDetail {
     if (layers.length !== SURFACE_LAYER_COUNT || layers.some((layer) => layer.length !== 1 + Math.log2(SURFACE_TEXTURE_SIZE))) {
       throw new Error('Incomplete surface detail layers');
     }
-    const texture = detailMap(layers, SURFACE_TEXTURE_SIZE, Math.min(4, StaticImages.anisotropy(this.gl_)));
+    const texture = detailMap(layers, SURFACE_TEXTURE_SIZE, Math.min(4, StaticImages.anisotropy(this.graphics_)));
     this.detail_.dispose();
     this.detail_ = texture;
   }

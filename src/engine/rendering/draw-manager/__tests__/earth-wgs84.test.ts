@@ -1,6 +1,8 @@
 /* eslint-disable dot-notation */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EARTH_ATMOSPHERE_HEIGHT_KM, Earth, getCameraAltitudeAboveEllipsoid, getEarthEllipsoid } from '@app/engine/rendering/draw-manager/earth';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { vi } from 'vitest';
@@ -41,7 +43,7 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
     settingsManager.earthNumLatSegs = 8;
     settingsManager.earthNumLonSegs = 6;
     earth = new Earth();
-    earth['gl_'] = makeGl();
+    earth['graphics_'] = graphicsFor(makeGl());
   });
 
   afterEach(() => {
@@ -59,7 +61,7 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
   });
 
   it('builds the aurora shell 120 km above the ellipsoid', () => {
-    earth['gl_'] = global.mocks.glMock;
+    earth['graphics_'] = graphicsFor(global.mocks.glMock);
     const build = vi.spyOn(earth as never, 'buildEllipsoidGeometry_');
 
     earth['buildAuroraMesh_']();
@@ -72,7 +74,7 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
   it('builds the atmosphere shell at EARTH_ATMOSPHERE_HEIGHT_KM above the ellipsoid', () => {
     const build = vi.spyOn(earth as never, 'buildEllipsoidGeometry_');
 
-    earth['gl_'] = global.mocks.glMock;
+    earth['graphics_'] = graphicsFor(global.mocks.glMock);
     earth.atmosphereScenery = { kind: 'earthShell' };
 
     earth.buildAtmosphereMesh();

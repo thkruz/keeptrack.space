@@ -1,5 +1,7 @@
 /* eslint-disable dot-notation */
+
 import { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { vi } from 'vitest';
 
@@ -50,7 +52,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     const sizes = stubOffscreen(ctx);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
     const job = map['createRasterJob_']();
 
     expect(sizes).toEqual([[4096, 2048]]);
@@ -64,7 +66,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(makeCtx());
     const map = fresh();
 
-    map['gl_'] = glWith(2048);
+    map['graphics_'] = graphicsFor(glWith(2048));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -73,7 +75,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(makeCtx());
     const map = fresh();
 
-    map['gl_'] = glWith(undefined);
+    map['graphics_'] = graphicsFor(glWith(undefined));
 
     expect(map['createRasterJob_']()).not.toBeNull();
   });
@@ -82,7 +84,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(null);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -91,7 +93,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     vi.stubGlobal('OffscreenCanvas', undefined);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -135,7 +137,7 @@ describe('PoliticalMap.getEquirectCanvas', () => {
     stubOffscreen(ctx);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
     map['countries_'] = [country(0), country(10)] as never;
 
     const canvas = await map.getEquirectCanvas();
@@ -153,7 +155,7 @@ describe('PoliticalMap.uploadTexture_', () => {
   it('keeps north up, wraps longitude and clamps latitude', () => {
     const map = fresh();
     const canvas = document.createElement('canvas');
-    map['gl_'] = {} as WebGL2RenderingContext;
+    map['graphics_'] = graphicsFor({} as WebGL2RenderingContext);
     map['uploadTexture_']({ canvas } as never);
     expect(map.texture?.image).toBe(canvas);
     expect(map.texture).toMatchObject({

@@ -23,6 +23,7 @@ describe('native renderer queries', () => {
     const device = graphicsFor(key);
 
     expect(surfaceFor(key)).toBe(session);
+    expect(device).toBe(graphicsFor(session as unknown as WebGpuSession));
     expect(device.profile()).toMatchObject({
       contextType: 'webgpu',
       maxTextureSize: 8192,

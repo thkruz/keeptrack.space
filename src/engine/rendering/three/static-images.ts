@@ -1,4 +1,4 @@
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { GraphicsStartup } from '../graphics-startup';
@@ -22,20 +22,20 @@ interface Host {
   renderer: UploadRenderer;
   device?: GPUDevice;
 }
-const hosts = new WeakMap<WebGLRenderingContext, Host>();
+const hosts = new WeakMap<GraphicsDevice, Host>();
 
 /** Static images are uploaded before publication, so decoded bitmaps can be closed immediately. */
 export class StaticImages {
-  static attach(gl: WebGL2RenderingContext, renderer: UploadRenderer, device?: GPUDevice): void {
-    hosts.set(gl, { renderer, device });
+  static attach(graphics: GraphicsDevice, renderer: UploadRenderer, device?: GPUDevice): void {
+    hosts.set(graphics, { renderer, device });
   }
 
-  static anisotropy(gl: WebGLRenderingContext): number {
-    return Math.max(1, hosts.get(gl)?.renderer.getMaxAnisotropy() ?? 1);
+  static anisotropy(graphics: GraphicsDevice): number {
+    return Math.max(1, hosts.get(graphics)?.renderer.getMaxAnisotropy() ?? 1);
   }
 
   /** Use the same orientation and filtering for decoded bitmaps and material images. */
-  static configure(gl: WebGL2RenderingContext, texture: THREE.Texture, image: ImageBitmap | HTMLImageElement): void {
+  static configure(graphics: GraphicsDevice, texture: THREE.Texture, image: ImageBitmap | HTMLImageElement): void {
     const width = 'naturalWidth' in image ? image.naturalWidth || image.width : image.width;
     const height = 'naturalHeight' in image ? image.naturalHeight || image.height : image.height;
     const pot = THREE.MathUtils.isPowerOfTwo(width) && THREE.MathUtils.isPowerOfTwo(height);
@@ -46,14 +46,14 @@ export class StaticImages {
     texture.magFilter = THREE.LinearFilter;
     texture.userData.pixelWidth = width;
     texture.wrapS = texture.wrapT = pot ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-    texture.anisotropy = pot ? StaticImages.anisotropy(gl) : 1;
+    texture.anisotropy = pot ? StaticImages.anisotropy(graphics) : 1;
     texture.needsUpdate = true;
   }
 
   /** Eager upload for model pictures whose decoded sources are released immediately. */
-  static initialize(gl: WebGLRenderingContext, texture: THREE.Texture): void {
-    const host = hosts.get(gl);
-    if (!host || surfaceFor(gl).isContextLost()) {
+  static initialize(graphics: GraphicsDevice, texture: THREE.Texture): void {
+    const host = hosts.get(graphics);
+    if (!host || graphics.isLost) {
       throw new Error('Three.js renderer unavailable');
     }
     if (!host.device) {
@@ -62,23 +62,23 @@ export class StaticImages {
     host.renderer.initTexture(texture);
   }
 
-  private static async upload_(gl: WebGL2RenderingContext, bitmap: ImageBitmap, checkMemory: boolean): Promise<THREE.Texture> {
-    const device = hosts.get(gl)?.device;
+  private static async upload_(graphics: GraphicsDevice, bitmap: ImageBitmap, checkMemory: boolean): Promise<THREE.Texture> {
+    const device = hosts.get(graphics)?.device;
     const texture = new THREE.Texture(bitmap);
-    StaticImages.configure(gl, texture, bitmap);
+    StaticImages.configure(graphics, texture, bitmap);
     try {
       if (checkMemory) {
         device?.pushErrorScope('out-of-memory');
       }
       let memory: Promise<GPUError | null> | undefined;
       try {
-        StaticImages.initialize(gl, texture);
+        StaticImages.initialize(graphics, texture);
       } finally {
         if (checkMemory) {
           memory = device?.popErrorScope();
         }
       }
-      if (checkMemory && (device ? await memory : gl.getError() === gl.OUT_OF_MEMORY)) {
+      if (checkMemory && (device ? await memory : graphics.consumeOutOfMemory())) {
         throw new Error('out of graphics memory');
       }
       return texture;
@@ -95,7 +95,7 @@ export class StaticImages {
    * times with exponential backoff. Other 4xx and AbortError fail immediately. Honors Retry-After,
    * capped at TEXTURE_RETRY_AFTER_CAP_MS.
    */
-  static async load(gl: WebGL2RenderingContext, url: string, options: InitTextureOptions = {}): Promise<THREE.Texture> {
+  static async load(graphics: GraphicsDevice, url: string, options: InitTextureOptions = {}): Promise<THREE.Texture> {
     updateTextureStatus(url, { state: 'loading', attempts: 0, lastError: undefined });
 
     let attempts = 0;
@@ -186,12 +186,12 @@ export class StaticImages {
       }
 
       stage = 'upload';
-      const startup = GraphicsStartup.forContext(gl);
+      const startup = GraphicsStartup.forDevice(graphics);
 
       if (startup) {
         imgBitmap = await startup.prepare(imgBitmap, options.maxImageSize);
       }
-      const texture = await StaticImages.upload_(gl, imgBitmap, options.isMemoryChecked ?? false);
+      const texture = await StaticImages.upload_(graphics, imgBitmap, options.isMemoryChecked ?? false);
       updateTextureStatus(url, { state: 'loaded', attempts, lastError: undefined });
 
       return texture;

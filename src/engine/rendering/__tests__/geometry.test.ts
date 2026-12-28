@@ -92,7 +92,7 @@ describe('BufferGeometry', () => {
 });
 
 describe('SphereGeometry', () => {
-  const build = () => new SphereGeometry(makeGl(), { radius: 100, widthSegments: 8, heightSegments: 8 });
+  const build = () => new SphereGeometry({ radius: 100, widthSegments: 8, heightSegments: 8 });
 
   it('generates a non-empty index set on construction', () => {
     const sphere = build();
@@ -127,7 +127,7 @@ describe('SphereGeometry', () => {
 });
 
 describe('RingGeometry', () => {
-  const build = () => new RingGeometry(makeGl(), { innerRadius: 50, outerRadius: 100, thetaSegments: 16, phiSegments: 2 });
+  const build = () => new RingGeometry({ innerRadius: 50, outerRadius: 100, thetaSegments: 16, phiSegments: 2 });
 
   it('generates index data on construction', () => {
     const ring = build();

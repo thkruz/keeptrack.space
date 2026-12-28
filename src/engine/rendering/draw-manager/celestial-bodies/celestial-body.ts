@@ -13,6 +13,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { Planet } from '@app/engine/objects/planet';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -121,7 +122,7 @@ export abstract class CelestialBody {
     return this.RADIUS;
   }
 
-  protected gl_: WebGL2RenderingContext;
+  protected graphics_: GraphicsDevice;
   protected isLoaded_ = false;
   protected modelViewMatrix_ = null as unknown as mat4;
 
@@ -220,19 +221,18 @@ export abstract class CelestialBody {
    * Build this body's geometry. Overridden by bodies that are not spheres (the Martian
    * moons swap in a procedural irregular shape); everything else gets a UV sphere.
    */
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry | Promise<BufferGeometry> {
-    return new SphereGeometry(gl, {
-      cpuOnly: true,
+  protected createGeometry_(): BufferGeometry | Promise<BufferGeometry> {
+    return new SphereGeometry({
       radius: this.RADIUS,
       widthSegments: this.NUM_HEIGHT_SEGS,
       heightSegments: this.NUM_WIDTH_SEGS,
     });
   }
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const [geometry, texture] = await Promise.all([this.createGeometry_(gl), StaticImages.load(gl, this.getTexturePath())]);
+      this.graphics_ = graphics;
+      const [geometry, texture] = await Promise.all([this.createGeometry_(), StaticImages.load(graphics, this.getTexturePath())]);
       this.geometry_ = geometry;
       this.map_ = texture;
 
@@ -252,9 +252,9 @@ export abstract class CelestialBody {
   }
 
   loadTexture(): void {
-    const gl = this.gl_;
+    const graphics = this.graphics_;
 
-    StaticImages.load(gl, this.getTexturePath())
+    StaticImages.load(graphics, this.getTexturePath())
       .then((texture) => {
         this.map_?.dispose?.();
         this.map_ = texture;
@@ -265,9 +265,9 @@ export abstract class CelestialBody {
   }
 
   /** Non-blocking: the body draws without relief until the height map arrives. */
-  private loadBumpTexture_(gl: WebGL2RenderingContext, bumpPath: string): void {
+  private loadBumpTexture_(graphics: GraphicsDevice, bumpPath: string): void {
     this.pendingReliefPath_ = null;
-    StaticImages.load(gl, bumpPath)
+    StaticImages.load(graphics, bumpPath)
       .then((texture) => {
         this.bumpTexture_ = texture;
       })
@@ -374,7 +374,7 @@ export abstract class CelestialBody {
     }
     // Start at roughly one degree of apparent diameter, before terrain is legible.
     if (this.pendingReliefPath_ && ServiceLocator.getMainCamera().getDistFromEntity(this.position) <= 100 * this.RADIUS) {
-      this.loadBumpTexture_(this.gl_, this.pendingReliefPath_);
+      this.loadBumpTexture_(this.graphics_, this.pendingReliefPath_);
     }
     this.drawWithThree_(sunPosition);
   }

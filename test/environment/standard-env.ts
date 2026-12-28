@@ -1,4 +1,5 @@
 /* eslint-disable no-console */
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { CatalogManager } from '@app/app/data/catalog-manager';
 import { SatLinkManager } from '@app/app/data/catalog-manager/satLinkManager';
 import { GroupsManager } from '@app/app/data/groups-manager';
@@ -64,7 +65,7 @@ export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlu
   const renderer = new WebGLRenderer();
   const scene = Scene.getInstance();
 
-  scene.init({ gl: global.mocks.glMock });
+  scene.init({ graphics: graphicsFor(global.mocks.glMock) });
 
   scene.sensorFovFactory = {
     drawAll: vi.fn(),
@@ -109,7 +110,7 @@ export const setupStandardEnvironment = (dependencies?: Constructor<KeepTrackPlu
 
   const orbitManagerInstance = new OrbitManager();
 
-  orbitManagerInstance.init(null as unknown as LineManager, global.mocks.glMock);
+  orbitManagerInstance.init(null as unknown as LineManager);
   Container.getInstance().registerSingleton(Singletons.OrbitManager, orbitManagerInstance);
 
   const colorSchemeManagerInstance = new ColorSchemeManager();

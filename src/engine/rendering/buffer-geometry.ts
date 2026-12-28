@@ -5,8 +5,6 @@ import { GlUtils } from './gl-utils';
 import type { SceneryShape } from './three/scenery-types';
 
 export interface GeometryParams {
-  /** Keep only the typed arrays when Three.js owns the GPU buffers. */
-  cpuOnly?: boolean;
   type?: string;
   attributes?: Record<string, BufferAttribute>;
 }
@@ -47,7 +45,6 @@ export class BufferGeometry {
    */
   localMvMatrix = mat4.create();
 
-  private readonly cpuOnly_: boolean;
   private shape_: Partial<SceneryShape> = {};
 
   /** Vertices and indices for three.js: replaced on each change. */
@@ -70,8 +67,7 @@ export class BufferGeometry {
   /**
    * Create a new instance of {@link BufferGeometry}
    */
-  constructor({ attributes, cpuOnly = false, type = 'BufferGeometry' }: GeometryParams = {}) {
-    this.cpuOnly_ = cpuOnly;
+  constructor({ attributes, type = 'BufferGeometry' }: GeometryParams = {}) {
     this.id = BufferGeometry.id++;
     this.uuid = uuidv4();
     this.type = type;
@@ -110,10 +106,14 @@ export class BufferGeometry {
   }
 
   setCombinedBuffer(gl: WebGL2RenderingContext, array: number[] | Float32Array) {
+    this.combinedBuffer = GlUtils.createArrayBuffer(gl, this.setVertices(array));
+  }
+
+  setVertices(array: number[] | Float32Array) {
     const vertices = array instanceof Float32Array ? array : new Float32Array(array);
 
-    if (!this.cpuOnly_) this.combinedBuffer = GlUtils.createArrayBuffer(gl, vertices);
     this.keep_({ vertices });
+    return vertices;
   }
 
   getCombinedBuffer() {
@@ -121,14 +121,16 @@ export class BufferGeometry {
   }
 
   setIndex(gl: WebGL2RenderingContext, array: number[] | Uint16Array | Uint32Array) {
+    this.index = GlUtils.createElementArrayBuffer(gl, this.setIndices(array));
+  }
+
+  setIndices(array: number[] | Uint16Array | Uint32Array) {
     this.indexLength = array.length;
 
     if (array instanceof Uint16Array || array instanceof Uint32Array) {
-      this.indexType = array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-      if (!this.cpuOnly_) this.index = GlUtils.createElementArrayBuffer(gl, array);
+      this.indexType = array instanceof Uint32Array ? 0x1405 : 0x1403;
       this.keep_({ indices: array });
-
-      return;
+      return array;
     }
 
     // Use 32-bit indices when vertex count exceeds Uint16 range
@@ -142,9 +144,9 @@ export class BufferGeometry {
 
     const indices = maxVal > 65535 ? new Uint32Array(array) : new Uint16Array(array);
 
-    this.indexType = maxVal > 65535 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-    if (!this.cpuOnly_) this.index = GlUtils.createElementArrayBuffer(gl, indices);
+    this.indexType = maxVal > 65535 ? 0x1405 : 0x1403;
     this.keep_({ indices });
+    return indices;
   }
 
   getIndex() {

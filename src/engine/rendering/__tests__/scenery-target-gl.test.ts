@@ -1,4 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SceneryTarget, type SceneryTargetHook } from '../scenery-target';
@@ -53,7 +54,7 @@ describe('SceneryTarget optional passes', () => {
   const withPasses = (over = {}) => makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, ...over }) });
 
   it('draws the scenery smaller, moves it by less than a pixel each frame and keeps the canvas size for the result', () => {
-    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+    const t = new SceneryTarget(graphicsFor(makeGl({ width: 200, height: 100 }).gl));
 
     expect(t.begin(withPasses(), CLEAR)).toBe(true);
     expect(t.plan).toMatchObject({ width: 100, height: 50, outputWidth: 200, outputHeight: 100 });
@@ -68,7 +69,7 @@ describe('SceneryTarget optional passes', () => {
   });
 
   it('has no offset and full size without temporal antialiasing', () => {
-    const t = new SceneryTarget(makeGl({ width: 200, height: 100 }).gl);
+    const t = new SceneryTarget(graphicsFor(makeGl({ width: 200, height: 100 }).gl));
 
     t.begin(withPasses({ temporal: null }), CLEAR);
 
@@ -82,7 +83,7 @@ describe('SceneryTarget with three.js', () => {
     const effects = { get: () => (isEffectReady ? {} : null), prepare: vi.fn(), hasFailed: () => false, run: vi.fn((..._: unknown[]) => true), remove: vi.fn() };
     const scenery = { begin: vi.fn(), prepare: () => isLookReady, hasFailed: () => false, add: vi.fn((..._: unknown[]) => true), finish: vi.fn(), remove: vi.fn() };
     const { gl } = makeGl({ width: 200, height: 100 });
-    const target = new SceneryTarget(gl);
+    const target = new SceneryTarget(graphicsFor(gl));
     const hook = makeHook({
       getSettings: () => ({ ...makeHook().getSettings(), ...PASSES, exposureBias: 1 }),
       threeLook: hasLook ? { kind: 'look', values: () => ({ film: 1 }) } : undefined,
@@ -129,7 +130,7 @@ describe('native scenery attachments', () => {
   it.each([true, false])('clears one HDR color and depth pair, then hands the same textures to the finish pass (WebGPU %s)', (gpu) => {
     host.isWebGpu = gpu;
     const { gl } = makeGl();
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     const hook = makeHook();
     expect(t.renderTarget).toBeNull();
     expect(t.begin(hook, [0.25, 0.5, 0.75, 0.9])).toBe(true);
@@ -153,7 +154,7 @@ describe('native scenery attachments', () => {
   it('does not ask WebGPU for a float extension, but refuses an unsupported WebGL2 target', () => {
     const { gl } = makeGl();
     gl.getExtension = vi.fn(() => null);
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     host.isWebGpu = true;
     expect(t.begin(makeHook(), CLEAR)).toBe(true);
     expect(gl.getExtension).not.toHaveBeenCalled();
@@ -167,7 +168,7 @@ describe('native scenery attachments', () => {
 
   it('replaces attachments only when dimensions change and releases the last pair on disposal', () => {
     const { gl, raw } = makeGl();
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     t.resize();
     expect(t.plan).toBeNull();
     t.begin(makeHook(), CLEAR);
@@ -188,7 +189,7 @@ describe('native scenery attachments', () => {
 
   it('skips an empty buffer or a lost context and reinitializes on restoration', () => {
     const { gl, raw } = makeGl();
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     t.begin(makeHook(), CLEAR);
     const old = t.renderTarget;
     raw.lost = true;
@@ -210,7 +211,7 @@ describe('native scenery attachments', () => {
 
   it('captures at full size with no history or automatic exposure', () => {
     const { gl } = makeGl({ width: 400, height: 240 });
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     const hook = makeHook({ getSettings: () => ({ ...makeHook().getSettings(), ...PASSES }) });
     t.begin(hook, CLEAR, true);
     t.resolve(hook);
@@ -219,7 +220,7 @@ describe('native scenery attachments', () => {
 
   it.each(['clear', 'display', 'effect', 'compile'])('gives up after a %s failure and permits an explicit retry', (failure) => {
     const { gl, raw } = makeGl();
-    const t = new SceneryTarget(gl);
+    const t = new SceneryTarget(graphicsFor(gl));
     const hook = makeHook();
     if (failure === 'clear') {
       host.renderer.clear.mockImplementationOnce(() => {

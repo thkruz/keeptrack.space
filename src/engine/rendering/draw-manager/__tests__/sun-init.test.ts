@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { bindFreshEngineSettings } from '@test/environment/bind-engine-settings';
 import { vi } from 'vitest';
 
@@ -30,7 +31,7 @@ describe('Sun.init', () => {
 
     settingsManager.isDrawSun = true;
     settingsManager.sunTextureQuality = '2k' as never;
-    await sun.init({} as WebGL2RenderingContext);
+    await sun.init(graphicsFor({} as WebGL2RenderingContext));
 
     expect(sun['isLoaded_']).toBe(true);
     expect(sun['shape_'].vertices[16 * 33 * 8]).toBe(696340);
@@ -44,7 +45,7 @@ describe('Sun.init', () => {
     const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('DEFERRED' as never);
 
     settingsManager.isDrawSun = false;
-    await sun.init({} as WebGL2RenderingContext);
+    await sun.init(graphicsFor({} as WebGL2RenderingContext));
 
     expect(initTexture).not.toHaveBeenCalled();
     expect(sun['picture_']).toBeNull();
@@ -69,7 +70,7 @@ describe('Sun.init', () => {
     }) as never);
     const updateEci = vi.spyOn(sun, 'updateEci').mockImplementation(() => undefined);
 
-    await sun.init({} as WebGL2RenderingContext);
+    await sun.init(graphicsFor({} as WebGL2RenderingContext));
     handler();
 
     expect(updateEci).toHaveBeenCalledTimes(1);

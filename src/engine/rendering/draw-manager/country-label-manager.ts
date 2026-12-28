@@ -1,4 +1,5 @@
 /* eslint-disable camelcase */
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { DEG2RAD, EcefVec3, Kilometers, llaRad2ecef, Radians } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
 import i18next from 'i18next';
@@ -129,7 +130,7 @@ export const countryLabelEcf = (latDeg: number, lonDeg: number): EcefVec3<Kilome
  * Natural Earth's MIN_LABEL ranking.
  */
 export class CountryLabelManager {
-  private viewport_: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'> | null = null;
+  private viewport_: DrawingSize | null = null;
   /** The atlas for three.js, used instead of the texture once it runs */
   private atlasImage_: SpriteImage | null = null;
   private atlasEntries_: AtlasEntry[] = [];
@@ -141,7 +142,7 @@ export class CountryLabelManager {
   private readonly instanceData_ = new Float32Array(MAX_LABELS * 8);
   private isReady_ = false;
 
-  init(viewport: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>): void {
+  init(viewport: DrawingSize): void {
     this.viewport_ = viewport;
     this.isReady_ = true;
   }

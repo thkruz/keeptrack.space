@@ -1,6 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
-import { graphicsFor } from '@app/engine/rendering/graphics-device';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { CanvasTexture, RepeatWrapping } from 'three/webgpu';
 import { StaticImages } from '../three/static-images';
@@ -76,7 +76,7 @@ export class PoliticalMap {
   /** Fully rasterized equirect canvas, kept for 2D consumers (stereo map). */
   private canvas_: HTMLCanvasElement | OffscreenCanvas | null = null;
   private job_: RasterJob | null = null;
-  private gl_: WebGL2RenderingContext | null = null;
+  private graphics_: GraphicsDevice | null = null;
 
   static getInstance(): PoliticalMap {
     PoliticalMap.instance_ ??= new PoliticalMap();
@@ -101,8 +101,8 @@ export class PoliticalMap {
    * Per-frame driver: kicks off the fetch on first use and advances any
    * in-progress raster job by one slice. Cheap no-op once the texture exists.
    */
-  update(gl: WebGL2RenderingContext): void {
-    this.gl_ = gl;
+  update(graphics: GraphicsDevice): void {
+    this.graphics_ = graphics;
 
     if (this.texture_ || this.isFailed_) {
       return;
@@ -229,7 +229,7 @@ export class PoliticalMap {
   private createRasterJob_(): RasterJob | null {
     const height = CANVAS_HEIGHT;
     const width = height * 2;
-    const maxSize = this.gl_ ? graphicsFor(this.gl_).maxTextureSize : undefined;
+    const maxSize = this.graphics_ ? this.graphics_.maxTextureSize : undefined;
 
     if (maxSize && width > maxSize) {
       return null;
@@ -324,16 +324,16 @@ export class PoliticalMap {
   }
 
   private uploadTexture_(job: RasterJob): void {
-    const gl = this.gl_;
+    const graphics = this.graphics_;
 
-    if (!gl) {
+    if (!graphics) {
       return;
     }
 
     const texture = new CanvasTexture(job.canvas);
     texture.flipY = false;
     texture.wrapS = RepeatWrapping;
-    texture.anisotropy = StaticImages.anisotropy(gl);
+    texture.anisotropy = StaticImages.anisotropy(graphics);
     this.texture_ = texture;
   }
 }

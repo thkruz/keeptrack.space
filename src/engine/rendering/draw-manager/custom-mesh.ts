@@ -7,7 +7,7 @@ export abstract class CustomMesh {
   protected vertices_: Float32Array;
   protected indices_: Uint16Array;
 
-  init(_gl?: WebGL2RenderingContext): void {
+  init(): void {
     this.initGeometry_();
     this.isLoaded_ = true;
   }

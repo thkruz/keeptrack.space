@@ -1,5 +1,5 @@
 import { DataTexture, type Texture } from 'three/webgpu';
-import { surfaceFor } from './graphics-device';
+import type { GraphicsDevice } from './graphics-device';
 import { Material, MaterialParameters } from './material';
 import { StaticImages } from './three/static-images';
 
@@ -26,10 +26,12 @@ export interface ShaderMaterialParameters extends MaterialParameters {
   };
 }
 export class ShaderMaterial extends Material {
-  constructor(gl: WebGL2RenderingContext, parameters?: ShaderMaterialParameters) {
+  constructor(
+    private readonly graphics_: GraphicsDevice,
+    parameters?: ShaderMaterialParameters
+  ) {
     super({ ...parameters, type: 'ShaderMaterial' });
 
-    this.gl = gl;
     this.uniforms = parameters?.uniforms || {};
     this.uniforms = {
       ...this.uniforms,
@@ -55,7 +57,7 @@ export class ShaderMaterial extends Material {
       return null;
     }
     if (type === 'flat') {
-      const { drawingBufferWidth: width, drawingBufferHeight: height } = surfaceFor(this.gl);
+      const { drawingBufferWidth: width, drawingBufferHeight: height } = this.graphics_;
       const flat = new DataTexture(new Uint8Array(width * height * 4), width, height);
       flat.needsUpdate = true;
       return flat;
@@ -64,7 +66,7 @@ export class ShaderMaterial extends Material {
       if (!image) {
         throw new Error(missing);
       }
-      StaticImages.configure(this.gl, map, image);
+      StaticImages.configure(this.graphics_, map, image);
     }
     return map;
   }

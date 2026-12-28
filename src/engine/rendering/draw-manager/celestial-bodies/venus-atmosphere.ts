@@ -22,6 +22,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD } from '@ootk/src/main';
@@ -123,10 +124,10 @@ export class VenusAtmosphere extends CelestialBody {
    * the cloud texture is 1.5 MB and only ever visible with Venus as the center body, so
    * {@link draw} fetches it on first use instead of racing the catalog at boot.
    */
-  async init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const geometry = await this.createGeometry_(gl);
+      this.graphics_ = graphics;
+      const geometry = await this.createGeometry_();
       this.geometry_ = geometry;
       this.isLoaded_ = true;
     } catch (e) {
@@ -148,7 +149,7 @@ export class VenusAtmosphere extends CelestialBody {
     this.isTextureRequested_ = true;
     this.textureAttempts_ += 1;
 
-    StaticImages.load(this.gl_, this.getTexturePath())
+    StaticImages.load(this.graphics_, this.getTexturePath())
       .then((texture) => {
         this.map_ = texture;
       })

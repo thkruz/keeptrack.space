@@ -3,7 +3,7 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { RADIUS_OF_EARTH, RADIUS_OF_SUN } from '@app/engine/utils/constants';
 import { Milliseconds } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
@@ -60,7 +60,7 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
 import { ServiceLocator } from './service-locator';
 export interface SceneParams {
-  gl: WebGL2RenderingContext;
+  graphics: GraphicsDevice;
   background?: WebGLTexture;
 }
 
@@ -90,7 +90,7 @@ const BODY_BUCKETS_ = new Map<SolarBody, 'planets' | 'dwarfPlanets' | 'asteroids
 
 export class Scene {
   private static instance_: Scene;
-  private gl_: WebGL2RenderingContext;
+  private graphics_: GraphicsDevice;
   background: WebGLTexture | null = null;
   skybox: SkyBoxSphere;
   isScene = true;
@@ -193,7 +193,7 @@ export class Scene {
   }
 
   init(params: SceneParams): void {
-    this.gl_ = params.gl;
+    this.graphics_ = params.graphics;
     this.wireSettingsListener_();
     this.background = params.background ?? null;
 
@@ -450,7 +450,7 @@ export class Scene {
   get scenerySize(): { width: number; height: number } {
     const plan = this.isSceneryTargetActive_ ? this.sceneryTarget?.plan : null;
 
-    return plan ? { width: plan.width, height: plan.height } : { width: surfaceFor(this.gl_).drawingBufferWidth, height: surfaceFor(this.gl_).drawingBufferHeight };
+    return plan ? { width: plan.width, height: plan.height } : { width: this.graphics_.drawingBufferWidth, height: this.graphics_.drawingBufferHeight };
   }
 
   /**
@@ -469,7 +469,7 @@ export class Scene {
       return false;
     }
 
-    this.sceneryTarget ??= new SceneryTarget(this.gl_);
+    this.sceneryTarget ??= new SceneryTarget(this.graphics_);
     const clearColor = this.clearColorOverride ?? camera.clearColorOverride ?? [0, 0, 0, 1];
 
     if (!this.sceneryTarget.begin(hook, clearColor, ServiceLocator.getRenderer()?.isCapturing === true)) {
@@ -979,7 +979,7 @@ export class Scene {
     // before the Earth binds the political texture this frame.
     if (settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels) {
       profiler.beginGpu(GpuStage.politicalMap);
-      PoliticalMap.getInstance().update(this.gl_);
+      PoliticalMap.getInstance().update(this.graphics_);
       profiler.endGpu(GpuStage.politicalMap);
     }
 
@@ -1157,43 +1157,43 @@ export class Scene {
 
   private async loadPlanetBodies_(): Promise<void> {
     for (const planet of Object.values(this.planets)) {
-      planet.init(this.gl_);
+      planet.init(this.graphics_);
     }
     for (const dwarfPlanet of Object.values(this.dwarfPlanets)) {
-      dwarfPlanet.init(this.gl_);
+      dwarfPlanet.init(this.graphics_);
     }
     for (const asteroid of Object.values(this.asteroids)) {
-      asteroid.init(this.gl_);
+      asteroid.init(this.graphics_);
     }
 
     // This doesn't belong under a disable planets flag
     await loadDeepSpaceSatelliteData(this.deepSpaceSatellites);
     for (const deepSpaceSat of Object.values(this.deepSpaceSatellites)) {
-      deepSpaceSat.init(this.gl_);
+      deepSpaceSat.init(this.graphics_);
     }
   }
 
   async loadScene(): Promise<void> {
     try {
-      this.earth.init(this.gl_);
-      this.worldMarkers.init(surfaceFor(this.gl_));
-      this.countryLabels.init(surfaceFor(this.gl_));
+      this.earth.init(this.graphics_);
+      this.worldMarkers.init(this.graphics_);
+      this.countryLabels.init(this.graphics_);
       EventBus.getInstance().emit(EventBusEvent.drawManagerLoadScene);
-      await this.sun.init(this.gl_);
+      await this.sun.init(this.graphics_);
 
       // This only connects the Sun. Three.js allocates the target on first use.
-      this.godrays?.init(this.gl_, this.sun);
+      this.godrays?.init(this.sun);
 
       if (!settingsManager.isDisablePlanets) {
         await this.loadPlanetBodies_();
       }
 
       for (const moon of Object.values(this.moons)) {
-        moon.init(this.gl_);
+        moon.init(this.graphics_);
       }
 
       if (!settingsManager.isDisableSkybox) {
-        this.skybox.init(this.gl_);
+        this.skybox.init(this.graphics_);
       }
     } catch (error) {
       errorManagerInstance.log(error);

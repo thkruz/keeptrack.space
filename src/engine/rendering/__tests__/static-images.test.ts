@@ -1,12 +1,25 @@
 /* eslint-disable require-jsdoc */
 
+import { bindGraphicsSession, graphicsFor } from '@app/engine/rendering/graphics-device';
 import { getTextureStatuses, resetTextureLoadRegistry } from '@app/engine/rendering/texture-load-registry';
 import { EngineTextures } from '@app/engine/rendering/three/model-textures';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebGpuSession } from '../webgpu/webgpu-session';
 
 const fakeGl = { isContextLost: () => false } as WebGL2RenderingContext;
 const renderer = { initTexture: vi.fn(), resetState: vi.fn(), backend: {}, getMaxAnisotropy: () => 8 };
+
+it('shares uploads with the native session and isolates a replacement session', () => {
+  const bridge = {} as WebGL2RenderingContext;
+  const session = {} as WebGpuSession;
+  StaticImages.attach(graphicsFor(session), renderer as never);
+  bindGraphicsSession(bridge, session);
+  expect(StaticImages.anisotropy(graphicsFor(bridge))).toBe(8);
+  bindGraphicsSession(bridge, {} as WebGpuSession);
+  expect(StaticImages.anisotropy(graphicsFor(bridge))).toBe(1);
+  expect(StaticImages.anisotropy(graphicsFor(session))).toBe(8);
+});
 
 function makeResponse(status: number, headers: Record<string, string> = {}): Response {
   return new Response('', { status, headers });
@@ -70,14 +83,14 @@ function makeBodyFailureResponse(): Response {
 describe('StaticImages.load retry policy', () => {
   it.each([true, false])('reuses the native image on WebGPU=%s', async (gpu) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse()));
-    StaticImages.attach(fakeGl, renderer as never, gpu ? ({} as GPUDevice) : undefined);
-    const texture = await StaticImages.load(fakeGl, 'map.png');
+    StaticImages.attach(graphicsFor(fakeGl), renderer as never, gpu ? ({} as GPUDevice) : undefined);
+    const texture = await StaticImages.load(graphicsFor(fakeGl), 'map.png');
     expect(new EngineTextures(gpu).get(texture)).toBe(texture);
   });
 
   beforeEach(() => {
     renderer.initTexture.mockReset();
-    StaticImages.attach(fakeGl, renderer as never);
+    StaticImages.attach(graphicsFor(fakeGl), renderer as never);
     resetTextureLoadRegistry();
     vi.useFakeTimers();
     // Override the global 1x1 createImageBitmap mock so initTexture takes the non-POT branch.
@@ -117,7 +130,7 @@ describe('StaticImages.load retry policy', () => {
       expect(texture.image).toBe(bitmap);
       expect(bitmap.close).not.toHaveBeenCalled();
     });
-    const t = await StaticImages.load(fakeGl, 'test.png');
+    const t = await StaticImages.load(graphicsFor(fakeGl), 'test.png');
     expect(renderer.initTexture).toHaveBeenCalledExactlyOnceWith(t);
     expect(t.isTexture).toBe(true);
     expect(t.flipY).toBe(false);
@@ -128,14 +141,14 @@ describe('StaticImages.load retry policy', () => {
 
   it('disposes a failed WebGPU cloud upgrade and closes its memory error scope', async () => {
     const device = { pushErrorScope: vi.fn(), popErrorScope: vi.fn(async () => ({ message: 'no memory' })) };
-    StaticImages.attach(fakeGl, renderer as never, device as never);
+    StaticImages.attach(graphicsFor(fakeGl), renderer as never, device as never);
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => makeOkResponse())
     );
     const release = vi.fn();
     renderer.initTexture.mockImplementationOnce((texture) => texture.addEventListener('dispose', release));
-    await expect(StaticImages.load(fakeGl, 'upgrade.png', { isMemoryChecked: true })).rejects.toThrow('out of graphics memory');
+    await expect(StaticImages.load(graphicsFor(fakeGl), 'upgrade.png', { isMemoryChecked: true })).rejects.toThrow('out of graphics memory');
     expect(device.pushErrorScope).toHaveBeenCalledWith('out-of-memory');
     expect(device.popErrorScope).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
@@ -146,7 +159,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/happy.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/happy.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -165,10 +178,10 @@ describe('StaticImages.load retry policy', () => {
     const gl = Object.assign(Object.create(fakeGl), { OUT_OF_MEMORY: 0x0505, getError: vi.fn(() => error), isContextLost: () => false });
 
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(makeOkResponse()));
-    StaticImages.attach(gl, renderer as never);
+    StaticImages.attach(graphicsFor(gl), renderer as never);
     const dispose = vi.fn();
     renderer.initTexture.mockImplementationOnce((texture) => texture.addEventListener('dispose', dispose));
-    const result = StaticImages.load(gl, `http://example.test/textures/oom-${error}.png`, { isMemoryChecked: true }).then(
+    const result = StaticImages.load(graphicsFor(gl), `http://example.test/textures/oom-${error}.png`, { isMemoryChecked: true }).then(
       () => false,
       () => true
     );
@@ -183,7 +196,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/hard-503.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/hard-503.png');
 
     promise.catch(() => {
       /* expected */
@@ -203,7 +216,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/transient.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/transient.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -220,7 +233,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/missing.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/missing.png');
 
     promise.catch(() => {
       /* expected */
@@ -240,7 +253,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/flaky.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/flaky.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -253,7 +266,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/truncated.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/truncated.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -273,7 +286,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/always-truncated.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/always-truncated.png');
 
     promise.catch(() => {
       /* expected */
@@ -289,7 +302,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/poisoned.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/poisoned.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -306,7 +319,7 @@ describe('StaticImages.load retry policy', () => {
     vi.stubGlobal('fetch', fetchMock);
     stubImageElement('load');
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/huge.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/huge.png');
 
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeDefined();
@@ -323,7 +336,7 @@ describe('StaticImages.load retry policy', () => {
     vi.stubGlobal('fetch', fetchMock);
     stubImageElement('error');
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/hopeless.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/hopeless.png');
 
     promise.catch(() => {
       /* expected */
@@ -341,7 +354,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, `http://example.test/textures/limited-${status}.png`);
+    const promise = StaticImages.load(graphicsFor(fakeGl), `http://example.test/textures/limited-${status}.png`);
 
     promise.catch(() => {
       /* asserted below */
@@ -360,7 +373,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/aborted.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/aborted.png');
 
     promise.catch(() => {
       /* expected */
@@ -379,7 +392,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/retry-after.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/retry-after.png');
 
     // Advance just under the Retry-After delay (2000ms) — fetch should not have been retried yet
     await vi.advanceTimersByTimeAsync(1500);
@@ -400,7 +413,7 @@ describe('StaticImages.load retry policy', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const promise = StaticImages.load(fakeGl, 'http://example.test/textures/long-retry.png');
+    const promise = StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/long-retry.png');
 
     // After 6s the cap (5s) is exceeded — retry should have fired
     await vi.advanceTimersByTimeAsync(6000);

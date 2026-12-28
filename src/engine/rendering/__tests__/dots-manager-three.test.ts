@@ -10,7 +10,7 @@ describe('DotsManager draws with three.js', () => {
   let manager: DotsManager;
   let layer: { draw: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn> };
 
-  const draw = (target: Parameters<DotsManager['draw']>[1] = null) => manager.draw(mat4.create(), target);
+  const draw = () => manager.draw(mat4.create());
 
   beforeEach(() => {
     setupStandardEnvironment();
@@ -47,17 +47,18 @@ describe('DotsManager draws with three.js', () => {
     expect(layer.draw).not.toHaveBeenCalled();
   });
 
-  it('passes the offscreen target through to Three.js', () => {
-    const target = { width: 800, height: 500 } as never;
-
-    draw(target);
-    expect(layer.draw.mock.calls[0][5]).toBe(target);
+  it('passes the active pane and frame to Three.js', () => {
+    const pane = { width: 800, height: 500 };
+    vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ activePane: pane, frame: 42 } as never);
+    draw();
+    expect(layer.draw.mock.calls[0][1].pane).toBe(pane);
+    expect(layer.draw.mock.calls[0][3]).toBe(42);
   });
 
   it('requests the ID visualization from the same layer', () => {
     manager.debugShowPicking = true;
     draw();
-    expect(layer.draw.mock.calls[0][6]).toBe(true);
+    expect(layer.draw.mock.calls[0][5]).toBe(true);
   });
 
   it('does not submit a legacy draw when shaders are still compiling', () => {

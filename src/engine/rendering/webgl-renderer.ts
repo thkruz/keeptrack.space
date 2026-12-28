@@ -379,7 +379,7 @@ export class WebGLRenderer {
     this.gl = gl;
     this.booting_ = true;
     if (!isThisNode()) {
-      this.startup_ = new GraphicsStartup(gl, settingsManager);
+      this.startup_ = new GraphicsStartup(this.graphics!, settingsManager);
     }
 
     this.resizeCanvas();

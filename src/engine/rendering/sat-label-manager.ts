@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import type { mat4 } from 'gl-matrix';
 import { CameraType } from '../camera/camera-type';
 import { FeatureProviders } from '../core/feature-providers';
@@ -126,7 +127,7 @@ export const groundPointEci = (latDeg: number, lonDeg: number, altKm: number, gm
  * using instanced drawing with a glyph atlas texture.
  */
 export class SatLabelManager {
-  private viewport_: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>;
+  private viewport_: DrawingSize;
   /** The atlas for three.js, drawn when it is first needed */
   private glyphImage_: SpriteImage | null = null;
   private isReady_ = false;
@@ -156,7 +157,7 @@ export class SatLabelManager {
   private objectSig_ = '';
   private objectSpecs_: ExtraLabelSpec[] = [];
 
-  init(viewport: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>, maxLabels: number): void {
+  init(viewport: DrawingSize, maxLabels: number): void {
     this.viewport_ = viewport;
     this.maxInstances_ = maxLabels * MAX_CHARS_PER_LABEL;
     this.extraStart_ = this.maxInstances_;

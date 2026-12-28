@@ -15,6 +15,7 @@ import {
   EarthSpecTextureQuality,
 } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
@@ -296,7 +297,7 @@ describe('Earth cloud layer', () => {
 
     it('does nothing when no layer is active', () => {
       hook.isActive.mockReturnValue(false);
-      earth['drawCloudLayer_'](rec.gl, null);
+      earth['drawCloudLayer_'](graphicsFor(rec.gl), null);
       expect(hook.draw).not.toHaveBeenCalled();
       expect(rec.calls).toHaveLength(0);
     });
@@ -304,7 +305,7 @@ describe('Earth cloud layer', () => {
     it('hands the hook the frame state and leaves GL state to the host', () => {
       const target = {} as WebGLFramebuffer;
 
-      earth['drawCloudLayer_'](rec.gl, target);
+      earth['drawCloudLayer_'](graphicsFor(rec.gl), target);
 
       const ctx = hook.draw.mock.calls[0][0] as EarthCloudLayerContext;
 
@@ -336,13 +337,13 @@ describe('Earth cloud layer', () => {
         throw new Error('boom');
       });
 
-      earth['drawCloudLayer_'](rec.gl, null);
+      earth['drawCloudLayer_'](graphicsFor(rec.gl), null);
 
       expect(earth['cloudLayerFailed_']).toBe(true);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(named(rec.calls, 'depthMask')).toEqual([]);
       expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
-      earth['drawCloudLayer_'](rec.gl, null);
+      earth['drawCloudLayer_'](graphicsFor(rec.gl), null);
       expect(hook.draw).toHaveBeenCalledTimes(1);
     });
   });
@@ -361,7 +362,7 @@ describe('Earth aurora hook', () => {
     rec = recordingGl();
     hook = { isActive: vi.fn(() => true), draw: vi.fn() };
     shell.mockReset();
-    earth['gl_'] = rec.gl;
+    earth['graphics_'] = graphicsFor(rec.gl);
     earth['modelViewMatrix_'] = mat4.create();
     earth.lightDirection = [0, 1, 0];
     earth.auroraMesh = { geometry: { sceneryShape: {} } } as never;
@@ -620,7 +621,7 @@ describe('Earth.init', () => {
   it('warns instead of throwing when there is no GL context', () => {
     earth.init();
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('No WebGL context found');
+    expect(String(warn.mock.calls[0][0])).toContain('No graphics device found');
     expect(steps.textures).not.toHaveBeenCalled();
   });
 
@@ -629,13 +630,13 @@ describe('Earth.init', () => {
       // eslint-disable-next-line no-throw-literal
       throw 'plain failure';
     });
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     expect(String(warn.mock.calls[0][0])).toContain('plain failure');
   });
 
   it('fills in default texture qualities when the graphics plugin is off, without overriding existing ones', () => {
     settingsManager.earthDayTextureQuality = EarthDayTextureQuality.HIGH;
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.HIGH);
     expect(settingsManager.earthNightTextureQuality).toBe(EarthNightTextureQuality.MEDIUM);
     expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.MEDIUM);
@@ -646,7 +647,7 @@ describe('Earth.init', () => {
   // The open source build has this config on but no such plugin, so nothing else sets the qualities.
   it('fills in the defaults when the graphics plugin is enabled in the config but not in the build', () => {
     settingsManager.plugins.GraphicsSettingsPlugin = { enabled: true } as never;
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.MEDIUM);
     expect(settingsManager.earthNightTextureQuality).toBe(EarthNightTextureQuality.MEDIUM);
     expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.MEDIUM);
@@ -659,7 +660,7 @@ describe('Earth.init', () => {
     settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.OFF;
     settingsManager.earthBumpTextureQuality = EarthBumpTextureQuality.HIGH;
     settingsManager.earthDayTextureQuality = EarthDayTextureQuality.LOW;
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     expect(settingsManager.earthCloudTextureQuality).toBe(EarthCloudTextureQuality.OFF);
     expect(settingsManager.earthBumpTextureQuality).toBe(EarthBumpTextureQuality.HIGH);
     expect(settingsManager.earthDayTextureQuality).toBe(EarthDayTextureQuality.LOW);
@@ -668,7 +669,7 @@ describe('Earth.init', () => {
   it('builds the surface mesh once, and builds the atmosphere and aurora on every call', () => {
     const on = vi.spyOn(EventBus.getInstance(), 'on');
 
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
 
     expect(warn).not.toHaveBeenCalled();
     expect(earth.surfaceMesh.name).toBe('earth');
@@ -677,7 +678,7 @@ describe('Earth.init', () => {
 
     const mesh = earth.surfaceMesh;
 
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     expect(earth.surfaceMesh).toBe(mesh);
     expect(steps.atmosphere).toHaveBeenCalledTimes(2);
     expect(steps.aurora).toHaveBeenCalledTimes(2);
@@ -688,7 +689,7 @@ describe('Earth.init', () => {
     const hide = vi.spyOn(earth, 'hideFullOrbitPath').mockImplementation(() => undefined);
     const on = vi.spyOn(EventBus.getInstance(), 'on');
 
-    earth.init(global.mocks.glMock);
+    earth.init(graphicsFor(global.mocks.glMock));
     const handler = on.mock.calls.find((c) => c[0] === EventBusEvent.onLinesCleared)![1] as () => void;
 
     handler();
@@ -707,7 +708,7 @@ describe('Earth cloud map upgrade on phones', () => {
 
     earth.textureClouds[EarthCloudTextureQuality.LOW] = small;
     settingsManager.earthCloudTextureQuality = EarthCloudTextureQuality.LOW;
-    vi.spyOn(GraphicsStartup, 'forContext').mockReturnValue({ cloudUpgrade } as never);
+    vi.spyOn(GraphicsStartup, 'forDevice').mockReturnValue({ cloudUpgrade } as never);
     const initTexture = vi.spyOn(StaticImages, 'load').mockImplementation(load);
 
     await earth['upgradeClouds_']();
@@ -751,7 +752,7 @@ describe('Earth with three.js', () => {
     vi.clearAllMocks();
     earth = new Earth();
     rec = recordingGl();
-    earth['gl_'] = rec.gl;
+    earth['graphics_'] = graphicsFor(rec.gl);
     earth['modelViewMatrix_'] = mat4.create();
     earth.lightDirection = [0, 0, 1];
     earth.surfaceMesh = { geometry: { sceneryShape: {} } } as never;

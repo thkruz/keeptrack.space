@@ -94,9 +94,8 @@ export abstract class Asteroid extends ChebyshevBody {
   }
 
   /** These are lumpy rocks, not spheres - the whole point of centering on one. */
-  protected createGeometry_(gl: WebGL2RenderingContext): Promise<BufferGeometry> {
-    return IrregularBodyGeometry.create(gl, {
-      cpuOnly: true,
+  protected createGeometry_(): Promise<BufferGeometry> {
+    return IrregularBodyGeometry.create(this.graphics_, {
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,

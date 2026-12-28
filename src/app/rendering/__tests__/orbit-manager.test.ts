@@ -47,7 +47,7 @@ describe('OrbitManager', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const initialized = () => {
-    om.init(lineMgr as never, gl);
+    om.init(lineMgr as never);
 
     return om;
   };
@@ -108,7 +108,7 @@ describe('OrbitManager', () => {
       initialized();
       const before = (om.orbitThreadMgr.sendInit as ReturnType<typeof vi.fn>).mock.calls.length;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
 
       expect((om.orbitThreadMgr.sendInit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
     });
@@ -118,8 +118,8 @@ describe('OrbitManager', () => {
       settingsManager.isDrawOrbits = false;
       settingsManager.isDrawTrailingOrbits = false;
 
-      om.init(lineMgr as never, gl);
-      om.init(lineMgr as never, gl); // repeat boot call must not double-register
+      om.init(lineMgr as never);
+      om.init(lineMgr as never); // repeat boot call must not double-register
 
       expect(o().isInitialized_).toBe(false);
       expect(o().isShortcutsRegistered_).toBe(true);
@@ -137,7 +137,7 @@ describe('OrbitManager', () => {
       settingsManager.isDrawOrbits = true;
       settingsManager.colors = undefined as never;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
       settingsManager.colors = colors;
 
       expect(o().isInitialized_).toBe(false);
@@ -155,7 +155,7 @@ describe('OrbitManager', () => {
     it('skips initialization when orbits are disabled', () => {
       settingsManager.isDrawOrbits = false;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
 
       expect(o().isInitialized_).toBe(false);
     });

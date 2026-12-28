@@ -22,6 +22,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TemeVec3 } from '@ootk/src/main';
@@ -54,11 +55,10 @@ export class SaturnRings extends CelestialBody {
     this.saturn_ = saturn_;
   }
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const geometry = new RingGeometry(gl, {
-        cpuOnly: true,
+      this.graphics_ = graphics;
+      const geometry = new RingGeometry({
         innerRadius: SATURN_RING_INNER_KM,
         outerRadius: SATURN_RING_OUTER_KM,
         thetaSegments: this.NUM_WIDTH_SEGS,
@@ -67,8 +67,8 @@ export class SaturnRings extends CelestialBody {
         thetaLength: Math.PI * 2,
         isSkipTexture: false,
       });
-      const texture = await StaticImages.load(gl, this.getTexturePath());
-      const alphaTexture = await StaticImages.load(gl, this.getAlphaPath()).catch((error) => {
+      const texture = await StaticImages.load(graphics, this.getTexturePath());
+      const alphaTexture = await StaticImages.load(graphics, this.getAlphaPath()).catch((error) => {
         texture.dispose();
         throw error;
       });

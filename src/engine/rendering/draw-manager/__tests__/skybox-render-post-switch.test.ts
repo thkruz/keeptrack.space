@@ -1,5 +1,7 @@
 /* eslint-disable dot-notation */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { vi } from 'vitest';
@@ -7,14 +9,14 @@ import { MilkyWayTextureQuality, SkyBoxSphere } from '../skybox-sphere';
 
 describe('SkyBoxSphere', () => {
   const use = vi.fn();
-  const makeGl = () => ({}) as WebGL2RenderingContext;
+  const makeGl = () => ({ drawingBufferWidth: 800, drawingBufferHeight: 600 }) as WebGL2RenderingContext;
   let sky: SkyBoxSphere;
   let gl: ReturnType<typeof makeGl>;
 
   beforeEach(() => {
     gl = makeGl();
     sky = new SkyBoxSphere();
-    sky['gl_'] = gl;
+    sky['graphics_'] = graphicsFor(gl);
     sky['isLoaded_'] = true;
     sky['isTexturesReady_'] = true;
     sky['settings_'] = { isDrawMilkyWay: true } as never;
@@ -64,7 +66,7 @@ describe('SkyBoxSphere', () => {
       SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
       sky.render('FB' as never);
 
-      expect(draw).toHaveBeenCalledWith({ gl, projectionCameraMatrix: 'PROJ', framebuffer: 'FB', isSecondaryPass: false });
+      expect(draw).toHaveBeenCalledWith({ drawingBufferWidth: 800, drawingBufferHeight: 600, projectionCameraMatrix: 'PROJ', framebuffer: 'FB', isSecondaryPass: false });
       expect(use).not.toHaveBeenCalled();
     });
 

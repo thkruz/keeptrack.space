@@ -1,5 +1,7 @@
 /* eslint-disable dot-notation */
+
 import { SolarBody } from '@app/engine/core/interfaces';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({ material: vi.fn(), meshOpts: vi.fn(), initVao: vi.fn() }));
@@ -83,14 +85,14 @@ describe('CelestialBody.init success path', () => {
   it('loads the surface texture without creating a legacy mesh or VAO', async () => {
     const body = makeBody(null);
     const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
-    const gl = {} as WebGL2RenderingContext;
+    const graphics = graphicsFor({} as WebGL2RenderingContext);
 
-    await body.init(gl);
+    await body.init(graphics);
 
     expect(body['isLoaded_']).toBe(true);
-    expect(body['gl_']).toBe(gl);
+    expect(body['graphics_']).toBe(graphics);
     expect(initTexture).toHaveBeenCalledTimes(1);
-    expect(initTexture).toHaveBeenCalledWith(gl, 'tex.jpg');
+    expect(initTexture).toHaveBeenCalledWith(graphics, 'tex.jpg');
     expect(calls.material).not.toHaveBeenCalled();
     expect(calls.meshOpts).not.toHaveBeenCalled();
     expect(calls.initVao).not.toHaveBeenCalled();
@@ -101,7 +103,7 @@ describe('CelestialBody.init success path', () => {
     const body = makeBody('bump.jpg');
     const initTexture = vi.spyOn(StaticImages, 'load').mockImplementation((async (_gl: unknown, path: string) => (path === 'bump.jpg' ? 'BUMP' : 'TEX')) as never);
 
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
     let distance = 1e6;
 
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getDistFromEntity: () => distance } as never);
@@ -121,7 +123,7 @@ describe('CelestialBody.init success path', () => {
     const body = makeBody(null);
     const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
     await flush();
 
     expect(initTexture).toHaveBeenCalledTimes(1);
@@ -139,7 +141,7 @@ describe('CelestialBody.init success path', () => {
       return 'TEX';
     }) as never);
 
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getDistFromEntity: () => 2000 } as never);
     body['drawWithThree_'] = () => true;
     body.draw([1, 0, 0]);
@@ -163,7 +165,7 @@ describe('CelestialBody.init success path', () => {
     }) as never);
     const hide = vi.spyOn(body, 'hideFullOrbitPath').mockImplementation(() => undefined);
 
-    await body.init({} as WebGL2RenderingContext);
+    await body.init(graphicsFor({} as WebGL2RenderingContext));
     body.fullOrbitPathEarthCentered = { isGarbage: false } as never;
     onCleared();
 

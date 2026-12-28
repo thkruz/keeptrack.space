@@ -269,11 +269,11 @@ export class OrbitManager {
   drawOrbitsSettingChanged(): void {
     // We may have skipped initialization on boot and now need to do it
     if (!this.isInitialized_) {
-      this.init(ServiceLocator.getLineManager(), ServiceLocator.getRenderer().gl);
+      this.init(ServiceLocator.getLineManager());
     }
   }
 
-  init(lineManagerInstance: LineManager, _gl: WebGL2RenderingContext, orbitWorkerOverride?: Worker): void {
+  init(lineManagerInstance: LineManager, orbitWorkerOverride?: Worker): void {
     this.registerShortcuts_();
     if (this.isInitialized_) {
       return;

@@ -32,7 +32,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { GraphicsStartup } from '@app/engine/rendering/graphics-startup';
 import { SphereEllipsoidRadii, SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { bodyPlace, getSceneryLayer } from '@app/engine/rendering/three/scenery';
@@ -233,7 +233,7 @@ export const getEarthNightTextureBase = (style: string): string | null => {
 export class Earth {
   private isListeningForRemoteMap_ = false;
   private isCloudUpgradeScheduled_ = false;
-  private gl_: WebGL2RenderingContext;
+  private graphics_: GraphicsDevice;
   /** Plugin layers drawn over the surface mesh, before atmosphere and aurora (see earth-surface-layers.ts). */
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
   private glowDirection_ = 1;
@@ -445,7 +445,7 @@ export class Earth {
 
   /** Let the plugin draw the aurora. False when there is none, it is off, or it just failed (the shell draws instead). */
   private drawAuroraHook_(): boolean {
-    const gl = this.gl_;
+    const graphics = this.graphics_;
 
     if (!this.auroraHook) {
       return false;
@@ -454,7 +454,7 @@ export class Earth {
       if (!this.auroraHook.isActive()) {
         return false;
       }
-      this.auroraHook.draw(this.layerContext_(gl));
+      this.auroraHook.draw(this.layerContext_(graphics));
 
       return true;
     } catch (error) {
@@ -470,12 +470,12 @@ export class Earth {
     return this.modelViewMatrix_;
   }
 
-  private layerContext_(gl: WebGL2RenderingContext): EarthLayerContext {
+  private layerContext_(graphics: GraphicsDevice): EarthLayerContext {
     const view = getSceneryLayer()?.activeView;
     const rect = view?.nativeTarget ?? view?.pane;
     const pane = view?.nativeTarget ? null : view?.pane;
     return {
-      viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? surfaceFor(gl).drawingBufferWidth, rect?.height ?? surfaceFor(gl).drawingBufferHeight]),
+      viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? graphics.drawingBufferWidth, rect?.height ?? graphics.drawingBufferHeight]),
       projectionMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
       steadyProjectionMatrix: ServiceLocator.getRenderer().steadyProjectionCameraMatrix ?? ServiceLocator.getRenderer().projectionCameraMatrix,
       modelMatrix: this.modelViewMatrix_,
@@ -489,7 +489,7 @@ export class Earth {
 
   /**
    * An account sync replaced the saved map texture: switch to it now through changeEarthTextureStyle,
-   * gated like the start-up LAST_MAP restore. Registered once, on the first init with a context.
+   * gated like the start-up LAST_MAP restore. Registered once, on the first init with a device.
    */
   private listenForRemoteMap_(): void {
     if (this.isListeningForRemoteMap_) {
@@ -552,12 +552,12 @@ export class Earth {
   /**
    * This is run once per session to initialize the earth.
    */
-  init(gl?: WebGL2RenderingContext): void {
+  init(graphics?: GraphicsDevice): void {
     try {
-      if (!gl && !this.gl_) {
-        throw new Error('No WebGL context found');
+      if (!graphics && !this.graphics_) {
+        throw new Error('No graphics device found');
       }
-      this.gl_ ??= gl!;
+      if (graphics) this.graphics_ = graphics;
       this.listenForRemoteMap_();
 
       this.applyDefaultTextureQualities_();
@@ -604,8 +604,7 @@ export class Earth {
    * Godray occlusion draws the surface mesh and follows the same ellipsoid.
    */
   private buildEllipsoidGeometry_(heightKm: number): SphereGeometry {
-    return new SphereGeometry(this.gl_, {
-      cpuOnly: true,
+    return new SphereGeometry({
       radius: WGS84_A_KM + heightKm,
       ellipsoid: getEarthEllipsoid(heightKm),
       widthSegments: settingsManager.earthNumLatSegs,
@@ -614,7 +613,7 @@ export class Earth {
   }
 
   private buildAuroraMesh_(): void {
-    if (this.auroraMesh || !this.gl_) {
+    if (this.auroraMesh || !this.graphics_) {
       return;
     }
 
@@ -622,7 +621,7 @@ export class Earth {
   }
 
   buildAtmosphereMesh(): void {
-    if (!this.atmosphereScenery_ || !this.gl_) {
+    if (!this.atmosphereScenery_ || !this.graphics_) {
       return;
     }
     const height = this.atmosphereScenery_.shellHeightKm ?? EARTH_ATMOSPHERE_HEIGHT_KM;
@@ -800,11 +799,11 @@ export class Earth {
    * This is run once per frame to render the earth.
    */
   private drawEarthSurface_(tgtBuffer: WebGLFramebuffer | null) {
-    const gl = this.gl_;
+    const graphics = this.graphics_;
 
     this.drawSurfaceWithThree_();
     this.drawSurfaceOverlays_(tgtBuffer);
-    this.drawCloudLayer_(gl, tgtBuffer);
+    this.drawCloudLayer_(graphics, tgtBuffer);
   }
 
   private readonly stockSurface_: EarthSurfaceScenery = { kind: 'earth' };
@@ -892,7 +891,7 @@ export class Earth {
     return this.activeCloudLayerTexture_() !== null && (this.cloudLayerHook?.isReady?.() ?? true);
   }
 
-  private drawCloudLayer_(gl: WebGL2RenderingContext, _tgtBuffer: WebGLFramebuffer | null): void {
+  private drawCloudLayer_(graphics: GraphicsDevice, _tgtBuffer: WebGLFramebuffer | null): void {
     const texture = this.activeCloudLayerTexture_();
 
     if (!texture || !this.cloudLayerHook) {
@@ -901,7 +900,7 @@ export class Earth {
 
     try {
       this.cloudLayerHook.draw({
-        ...this.layerContext_(gl),
+        ...this.layerContext_(graphics),
         cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
         cloudTexture: texture,
         cloudPosition: this.cloudPosition_,
@@ -984,7 +983,7 @@ export class Earth {
     for (const owner of this.atmosphereOwners_) {
       layer?.remove(owner);
     }
-    if (this.gl_) {
+    if (this.graphics_) {
       this.atmosphereScenery_?.dispose?.();
     }
     this.atmosphereOwners_ = [{}, {}, {}, {}];
@@ -1091,7 +1090,7 @@ export class Earth {
       return;
     }
     this.pendingImages_.add(request);
-    StaticImages.load(this.gl_, url)
+    StaticImages.load(this.graphics_, url)
       .then((texture) => {
         store[key] = texture;
         onSuccess?.();
@@ -1116,13 +1115,13 @@ export class Earth {
   }
 
   private async upgradeClouds_(): Promise<void> {
-    const quality = GraphicsStartup.forContext(this.gl_)?.cloudUpgrade;
+    const quality = GraphicsStartup.forDevice(this.graphics_)?.cloudUpgrade;
 
     if (!quality || this.textureClouds[quality]) {
       return;
     }
     try {
-      this.textureClouds[quality] = await StaticImages.load(this.gl_, this.getSrc_(this.CLOUDS_SRC_BASE, quality), { maxImageSize: 4096, isMemoryChecked: true });
+      this.textureClouds[quality] = await StaticImages.load(this.graphics_, this.getSrc_(this.CLOUDS_SRC_BASE, quality), { maxImageSize: 4096, isMemoryChecked: true });
       settingsManager.earthCloudTextureQuality = quality;
     } catch (err) {
       errorManagerInstance.debug(`Keeping the low resolution clouds: ${String(err)}`);

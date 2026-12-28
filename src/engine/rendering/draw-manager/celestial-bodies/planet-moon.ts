@@ -24,6 +24,7 @@ import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { J2000, Kilometers, SpaceObjectType, Vector3D } from '@ootk/src/main';
@@ -107,21 +108,20 @@ export abstract class PlanetMoon extends CelestialBody {
    * the draw and the per-frame update - including the dot position write, which would
    * otherwise park a Phobos dot 9375 km from the center of the Earth.
    */
-  async init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     if (settingsManager.isDisablePlanets) {
       return;
     }
 
-    await super.init(gl);
+    await super.init(graphics);
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry | Promise<BufferGeometry> {
+  protected createGeometry_(): BufferGeometry | Promise<BufferGeometry> {
     if (!this.shape) {
-      return super.createGeometry_(gl);
+      return super.createGeometry_();
     }
 
-    return IrregularBodyGeometry.create(gl, {
-      cpuOnly: true,
+    return IrregularBodyGeometry.create(this.graphics_, {
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,

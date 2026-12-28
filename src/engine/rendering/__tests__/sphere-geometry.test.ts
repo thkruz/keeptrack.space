@@ -8,36 +8,24 @@ import preWgs84 from './fixtures/sphere-geometry-pre-wgs84.json';
  * The fixture was captured from sphere-geometry.ts BEFORE the ellipsoid option existed
  * (commit e0f40a29b), so sphere mode must reproduce it exactly.
  */
-const makeGl = () =>
-  ({
-    createBuffer: vi.fn(() => ({}) as WebGLBuffer),
-    bindBuffer: vi.fn(),
-    bufferData: vi.fn(),
-    ARRAY_BUFFER: 0x8892,
-    ELEMENT_ARRAY_BUFFER: 0x8893,
-    STATIC_DRAW: 0x88e4,
-    UNSIGNED_SHORT: 0x1403,
-    UNSIGNED_INT: 0x1405,
-  }) as unknown as WebGL2RenderingContext;
 
 type Params = ConstructorParameters<typeof SphereGeometry>[1];
 
-it.each([80, 256])('uploads the retained topology directly for %i segments and defers the sortable copy', (segments) => {
-  const gl = makeGl();
-  const geometry = new SphereGeometry(gl, { radius: 1, widthSegments: segments, heightSegments: segments });
+it.each([80, 256])('retains the topology directly for %i segments and defers the sortable copy', (segments) => {
+  const geometry = new SphereGeometry({ radius: 1, widthSegments: segments, heightSegments: segments });
   const internal = geometry as unknown as { indices_: Uint16Array | Uint32Array; sortedIndices?: number[] };
 
-  expect(vi.mocked(gl.bufferData).mock.calls.at(-1)?.[1]).toBe(internal.indices_);
-  expect(geometry.indexType).toBe(segments === 256 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT);
+  expect(geometry.sceneryShape?.indices).toBe(internal.indices_);
+  expect(geometry.indexType).toBe(segments === 256 ? 0x1405 : 0x1403);
   expect(internal.sortedIndices).toBeUndefined();
   expect(geometry.getSortedIndices()).toHaveLength(segments * segments * 6);
   expect(geometry.getSortedIndices()).toBe(internal.sortedIndices);
 });
 
 const capture = (params: Params) => {
-  const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
-  const geometry = new SphereGeometry(makeGl(), params);
-  const combined = [...(spy.mock.calls.at(-1)![1] as number[])];
+  const spy = vi.spyOn(SphereGeometry.prototype, 'setVertices');
+  const geometry = new SphereGeometry(params);
+  const combined = [...(spy.mock.calls.at(-1)![0] as number[])];
 
   spy.mockRestore();
 

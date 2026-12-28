@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import * as THREE from 'three/webgpu';
 import { StaticImages } from '../../three/static-images';
 import { releaseMipPixels } from '../model-mipmaps';
@@ -34,13 +35,13 @@ function workerTexture(result: NonNullable<PbrTexture['transcoded']>): THREE.Tex
 }
 
 /** Upload one decoded picture at a time so the bitmap can be released before the next decode. */
-export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSource): Promise<PbrGpu> {
+export async function uploadPbrTextures(graphics: GraphicsDevice, source: PbrSource): Promise<PbrGpu> {
   const textures: THREE.Texture[] = [];
   let pixels = 0;
   let textureBytes = 0;
   const textureFormats: string[] = [];
   const widths: number[] = [];
-  const anisotropy = Math.min(8, StaticImages.anisotropy(gl));
+  const anisotropy = Math.min(8, StaticImages.anisotropy(graphics));
   try {
     for (const image of source.textures) {
       const result = image.mimeType === 'image/ktx2' ? image.transcoded : undefined;
@@ -76,7 +77,7 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
         if (result) {
           texture.onUpdate = releaseMipPixels;
         }
-        StaticImages.initialize(gl, texture);
+        StaticImages.initialize(graphics, texture);
         textureFormats.push(result?.target ?? (image.srgb ? 'srgb8-alpha8' : 'rgba8'));
         if (result) {
           for (const level of result.levels) {

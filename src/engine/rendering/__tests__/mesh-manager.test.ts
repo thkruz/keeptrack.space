@@ -25,7 +25,7 @@ describe('MeshManager', () => {
   describe('flag decal', () => {
     type Internals = {
       setFlag_(obj: unknown, id: number): void;
-      gl_: unknown;
+      graphics_: unknown;
       flagAtlasState_: string;
       flagAtlasTexture_: unknown;
     };
@@ -80,7 +80,7 @@ describe('MeshManager', () => {
       const texture = { tex: 1 };
       const loadSpy = vi.spyOn(StaticImages, 'load').mockResolvedValue(texture as never);
 
-      internals().gl_ = {};
+      internals().graphics_ = {};
       internals().setFlag_({ country: 'US' }, 7);
 
       expect(meshManager.prepareFlagDecal(mat4.create())).toBeNull();

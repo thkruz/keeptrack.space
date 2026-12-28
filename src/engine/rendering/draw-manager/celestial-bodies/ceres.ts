@@ -71,9 +71,8 @@ export class Ceres extends DwarfPlanet {
   }
 
   /** Semi-axes: Park et al. 2016 (Nature 537, 515). The slopes are measured from this shape. */
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
-    return new SphereGeometry(gl, {
-      cpuOnly: true,
+  protected createGeometry_(): BufferGeometry {
+    return new SphereGeometry({
       radius: this.RADIUS,
       ellipsoid: { a: 482.1, b: 445.9 },
       isMapPlanetocentric: true,

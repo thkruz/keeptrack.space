@@ -1,6 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { DEG2RAD, Kilometers, llaRad2eci, Radians, Satellite, TemeVec3 } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
 import { CameraType } from '../../camera/camera-type';
@@ -55,9 +56,9 @@ interface MarkerSpec {
 }
 
 export class WorldMarkers {
-  private viewport_!: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>;
+  private viewport_!: DrawingSize;
   private isLoaded_ = false;
-  init(viewport: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>): void {
+  init(viewport: DrawingSize): void {
     this.viewport_ = viewport;
     this.isLoaded_ = true;
   }

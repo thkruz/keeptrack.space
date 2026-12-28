@@ -1,6 +1,7 @@
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
 import type { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
+import { type GraphicsDevice, graphicsFor } from '../graphics-device';
 import type { WebGpuGlContext } from '../webgpu/webgpu-gl-context';
 import type { WebGpuSession } from '../webgpu/webgpu-session';
 import { DepthNodes, keepInDepthRange } from './depth-nodes';
@@ -97,7 +98,6 @@ export class ThreeHost {
       throw new Error('Mismatched WebGPU device');
     }
     this.bridge_ = bridge;
-    StaticImages.attach(this.gl_, this.renderer, this.session_.device);
     bridge.attachCanvas({
       attachments: (width, height) => this.canvas_.attachments(width, height),
       requestPresent: () => this.requestPresent_(),
@@ -111,15 +111,16 @@ export class ThreeHost {
   private height_ = 0;
   private hasFailed_ = false;
 
+  readonly graphics: GraphicsDevice;
+
   private constructor(
     private readonly context_: WebGL2RenderingContext | WebGpuSession,
     readonly renderer: THREE.WebGPURenderer,
     private readonly onFailure_: () => void
   ) {
     this.session_ = 'nativeGpu' in context_ ? context_ : null;
-    if (!this.session_) {
-      StaticImages.attach(this.gl_, renderer);
-    }
+    this.graphics = graphicsFor(context_);
+    StaticImages.attach(this.graphics, renderer, this.session_?.device);
     this.isWebGpu = !!this.session_;
     this.canvas_ = new ThreeCanvas(renderer, this.session_?.samples ?? 0);
     this.textures = new EngineTextures(this.isWebGpu);

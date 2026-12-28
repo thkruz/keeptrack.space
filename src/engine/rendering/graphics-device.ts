@@ -8,7 +8,7 @@ export interface DrawingSize {
 const sessions = new WeakMap<object, WebGpuSession>();
 const devices = new WeakMap<object, GraphicsDevice>();
 
-/** Resolve old resource keys to the live native surface while legacy consumers still pass a GL handle. */
+/** A compatibility bridge and its native session must share one resource owner. */
 export function bindGraphicsSession(key: object, session: WebGpuSession): void {
   sessions.set(key, session);
   devices.delete(key);
@@ -19,11 +19,12 @@ export function surfaceFor<T extends object>(key: T): T | WebGpuSession {
 }
 
 export function graphicsFor(gl: WebGLRenderingContext | WebGpuSession): GraphicsDevice {
-  let graphics = devices.get(gl);
+  const source = surfaceFor(gl);
+  let graphics = devices.get(source);
 
   if (!graphics) {
-    graphics = new GraphicsDevice(surfaceFor(gl));
-    devices.set(gl, graphics);
+    graphics = new GraphicsDevice(source);
+    devices.set(source, graphics);
   }
 
   return graphics;
@@ -114,6 +115,11 @@ export class GraphicsDevice {
       extensions: src.getSupportedExtensions?.() ?? [],
       contextAttributes: attrs ? { ...attrs } : null,
     };
+  }
+
+  consumeOutOfMemory(): boolean {
+    const source = this.source_;
+    return !('nativeGpu' in source) && source.getError() === source.OUT_OF_MEMORY;
   }
 
   checkMemory(allocate: () => void, onFailure: () => void): void {

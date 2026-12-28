@@ -20,7 +20,7 @@ describe('Scene scenery target', () => {
     scene.sceneryTarget = target;
     scene.sceneryTargetHook = hook;
     scene.clearColorOverride = null;
-    scene.gl_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
+    scene.graphics_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);
   });
 
@@ -128,7 +128,7 @@ describe('Scene scenery target', () => {
       target.begin.mockReturnValue(false);
       scene.earth.isHdrSceneTarget = false;
       expect(scene.beginSceneryTarget_(camera())).toBe(false);
-      expect(scene.gl_.bindFramebuffer).not.toHaveBeenCalled();
+      expect(scene.graphics_.bindFramebuffer).not.toHaveBeenCalled();
       expect(scene.earth.isHdrSceneTarget).toBe(false);
     });
   });

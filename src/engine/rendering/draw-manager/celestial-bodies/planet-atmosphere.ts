@@ -53,11 +53,10 @@ export class PlanetAtmosphere {
     return this.settings_.scaleHeightKm * this.settings_.heightExaggeration;
   }
 
-  private createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+  private createGeometry_(): BufferGeometry {
     const { equatorialRadiusKm, polarRadiusKm } = this.settings_;
 
-    return new SphereGeometry(gl, {
-      cpuOnly: true,
+    return new SphereGeometry({
       radius: equatorialRadiusKm,
       ellipsoid: { a: equatorialRadiusKm, b: polarRadiusKm, height: this.drawnScaleHeightKm_ * SHELL_SCALE_HEIGHTS },
       widthSegments: PlanetAtmosphere.SEGMENTS_,
@@ -65,9 +64,9 @@ export class PlanetAtmosphere {
     });
   }
 
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  init(): Promise<void> {
     try {
-      this.geometry_ = this.createGeometry_(gl);
+      this.geometry_ = this.createGeometry_();
       this.isLoaded_ = true;
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.planet_.getName()), e);

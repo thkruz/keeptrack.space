@@ -3,6 +3,7 @@ import { EciArr3 } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
@@ -125,7 +126,7 @@ export class MeshManager {
   earthshine: EarthshineResult = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
-  private gl_: WebGL2RenderingContext;
+  private graphics_: GraphicsDevice;
   isReady = false;
 
   /** True when the selected model's geometry is ready and the camera is close enough to draw it. */
@@ -142,14 +143,14 @@ export class MeshManager {
     return !this.isReady || !this.meshRenderer_ || this.meshRenderer_.addOccluder(occluders);
   }
 
-  init(gl: WebGL2RenderingContext): void {
+  init(graphics: GraphicsDevice): void {
     try {
       if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
         return;
       }
-      this.gl_ = gl;
+      this.graphics_ = graphics;
       this.meshRegistry_ = new MeshRegistry();
-      this.meshRenderer_ = new MeshRenderer(this, gl);
+      this.meshRenderer_ = new MeshRenderer(this, graphics);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
       this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`, (layers) => this.meshRenderer_.setSurfaceDetail(layers)), [
         '.glb',
@@ -175,7 +176,7 @@ export class MeshManager {
    * rejection. Because the dispatch happens once, this also logs once.
    */
   private loadMesh_(meshName: string): void {
-    this.meshRegistry_.load(meshName, meshAssetUrls(meshName, settingsManager.installDirectory), this.gl_).catch(() => {
+    this.meshRegistry_.load(meshName, meshAssetUrls(meshName, settingsManager.installDirectory), this.graphics_).catch(() => {
       errorManagerInstance.debug(`Failed to load mesh model: ${meshName}`);
     });
   }
@@ -372,7 +373,7 @@ export class MeshManager {
       return;
     }
 
-    const aspect = this.gl_ ? cam.getAspectRatio(this.gl_) : NaN;
+    const aspect = this.graphics_ ? cam.getAspectRatio(this.graphics_) : NaN;
     // Use the narrowest FOV the camera will settle on so the fit holds after the FOV lerp.
     const fovRad = Math.min(cam.fov, settingsManager.fieldOfViewSatellite ?? cam.fov);
     const standoff = modelAwareStandoffKm(null, radiusKm, { fovRad, aspect });
@@ -545,11 +546,11 @@ export class MeshManager {
   private loadFlagAtlas_(): void {
     const atlasPath = FeatureProviders.meshModel?.flagAtlasPath;
 
-    if (this.flagAtlasState_ !== 'idle' || !this.gl_ || !atlasPath) {
+    if (this.flagAtlasState_ !== 'idle' || !this.graphics_ || !atlasPath) {
       return;
     }
     this.flagAtlasState_ = 'loading';
-    StaticImages.load(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
+    StaticImages.load(this.graphics_, `${settingsManager.installDirectory}${atlasPath}`)
       .then((texture) => {
         this.flagAtlasTexture_ = texture;
         this.flagAtlasState_ = 'ready';

@@ -1,5 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { mat3, mat4, vec3 } from 'gl-matrix';
 import type { SunOccluder } from '../draw-manager/sun';
 import { modelOccluder } from '../draw-manager/sun-three';
@@ -22,9 +23,9 @@ export class MeshRenderer {
 
   constructor(
     private readonly meshManager_: MeshManager,
-    gl: WebGL2RenderingContext
+    graphics: GraphicsDevice
   ) {
-    this.surface_ = new SurfaceDetail(gl);
+    this.surface_ = new SurfaceDetail(graphics);
   }
 
   /** Turns on procedural surface detail; until then materials are plain. */

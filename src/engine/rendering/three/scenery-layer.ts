@@ -1,5 +1,5 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { uniform } from 'three/tsl';
+import { uniform, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
@@ -397,7 +397,14 @@ export class SceneryLayer {
     if (clip) {
       material.vertexNode = clip;
     }
-    material.fragmentNode = color;
+    if (blend === 'sky') {
+      // Both Milky Way sources arrive at 20% intensity. Lift faint dust while
+      // keeping RGB below 0.5, where the sky blend x * (1 - x) peaks.
+      const light = color.rgb.mul(16);
+      material.fragmentNode = vec4(light.div(light.mul(2).add(1)), color.a);
+    } else {
+      material.fragmentNode = color;
+    }
     if (isPainted) {
       material.depthTest = false;
 

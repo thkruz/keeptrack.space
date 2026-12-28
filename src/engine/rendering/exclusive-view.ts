@@ -1,8 +1,8 @@
-import { surfaceFor } from './graphics-device';
+import type { DrawingSize } from './graphics-device';
 /** A first-party view drawing display colors straight to the host's current target. */
 export interface ExclusiveView {
   resize(width: number, height: number): void;
-  draw(gl: WebGL2RenderingContext, target: WebGLFramebuffer | null, simulationTime: Date): void;
+  draw(simulationTime: Date): void;
   dispose(): void;
 }
 
@@ -31,17 +31,17 @@ export class ExclusiveViewSlot {
     };
   }
 
-  render(gl: WebGL2RenderingContext, target: WebGLFramebuffer | null, time: Date): void {
+  render(surface: DrawingSize, time: Date): void {
     const view = this.view_;
 
-    if (!view || !surfaceFor(gl).drawingBufferWidth || !surfaceFor(gl).drawingBufferHeight) {
+    if (!view || !surface.drawingBufferWidth || !surface.drawingBufferHeight) {
       return;
     }
-    if (this.width_ !== surfaceFor(gl).drawingBufferWidth || this.height_ !== surfaceFor(gl).drawingBufferHeight) {
-      this.width_ = surfaceFor(gl).drawingBufferWidth;
-      this.height_ = surfaceFor(gl).drawingBufferHeight;
+    if (this.width_ !== surface.drawingBufferWidth || this.height_ !== surface.drawingBufferHeight) {
+      this.width_ = surface.drawingBufferWidth;
+      this.height_ = surface.drawingBufferHeight;
       view.resize(this.width_, this.height_);
     }
-    view.draw(gl, target, time);
+    view.draw(time);
   }
 }

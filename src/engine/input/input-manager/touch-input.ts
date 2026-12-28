@@ -4,7 +4,6 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import { normalizeAngle } from '@app/engine/utils/transforms';
 import { getContainerRoot } from '@engine/core/host';
 import { eci2lla, Radians } from '@ootk/src/main';
@@ -369,7 +368,7 @@ export class TouchInput {
   }
 
   private async tapDebug_(evt: TapTouchEvent, inputManager: ReturnType<typeof ServiceLocator.getInputManager>): Promise<void> {
-    const gl = surfaceFor(ServiceLocator.getRenderer().gl);
+    const surface = ServiceLocator.getRenderer().graphics!;
     const canvas = this.canvasDOM;
     const rect = canvas.getBoundingClientRect();
     const container = getContainerRoot();
@@ -407,7 +406,7 @@ export class TouchInput {
       '---\n' +
       `canvas rect: L=${rect.left.toFixed(1)} T=${rect.top.toFixed(1)} W=${rect.width.toFixed(1)} H=${rect.height.toFixed(1)}\n` +
       `container offset: (${container.offsetLeft}, ${container.offsetTop})\n` +
-      `drawingBuffer: ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}\n` +
+      `drawingBuffer: ${surface.drawingBufferWidth}x${surface.drawingBufferHeight}\n` +
       `canvas elem: ${canvas.width}x${canvas.height}\n` +
       `canvas CSS: ${canvas.clientWidth}x${canvas.clientHeight}\n` +
       `devicePixelRatio: ${window.devicePixelRatio}\n` +

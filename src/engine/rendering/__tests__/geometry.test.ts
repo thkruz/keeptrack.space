@@ -4,6 +4,20 @@ import { RingGeometry } from '@app/engine/rendering/ring-geometry';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
+import { FlatGeometry } from '../flat-geometry';
+
+it('builds two textured triangles using only the drawing size', () => {
+  const quad = new FlatGeometry({ drawingBufferWidth: 633, drawingBufferHeight: 393 }, {});
+  const shape = quad.sceneryShape!;
+  expect(Array.from(shape.indices, (i) => Array.from(shape.vertices.slice(4 * i, 4 * i + 4)))).toEqual([
+    [0, 0, 0, 0],
+    [633, 0, 1, 0],
+    [0, 393, 0, 1],
+    [0, 393, 0, 1],
+    [633, 0, 1, 0],
+    [633, 393, 1, 1],
+  ]);
+});
 
 /*
  * The geometry classes generate vertex/index data (pure math) and manage a

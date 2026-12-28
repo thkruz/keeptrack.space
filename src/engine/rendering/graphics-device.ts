@@ -5,21 +5,9 @@ export interface DrawingSize {
   readonly drawingBufferHeight: number;
 }
 
-const sessions = new WeakMap<object, WebGpuSession>();
 const devices = new WeakMap<object, GraphicsDevice>();
 
-/** A compatibility bridge and its native session must share one resource owner. */
-export function bindGraphicsSession(key: object, session: WebGpuSession): void {
-  sessions.set(key, session);
-  devices.delete(key);
-}
-
-export function surfaceFor<T extends object>(key: T): T | WebGpuSession {
-  return sessions.get(key) ?? key;
-}
-
-export function graphicsFor(gl: WebGLRenderingContext | WebGpuSession): GraphicsDevice {
-  const source = surfaceFor(gl);
+export function graphicsFor(source: WebGLRenderingContext | WebGpuSession): GraphicsDevice {
   let graphics = devices.get(source);
 
   if (!graphics) {

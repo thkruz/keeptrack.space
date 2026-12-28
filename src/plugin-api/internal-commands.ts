@@ -15,7 +15,6 @@ import type { Earth, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHoo
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
-import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
 import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 import { settingsManager } from '@app/settings/settings';
@@ -191,7 +190,7 @@ export function isSceneryTargetUsable(): boolean {
 export function getMainGraphics() {
   const renderer = ServiceLocator.getRenderer();
 
-  return renderer?.graphics ?? (renderer?.gl ? graphicsFor(renderer.gl) : null);
+  return renderer?.graphics ?? null;
 }
 
 /** Legacy game hooks only. */

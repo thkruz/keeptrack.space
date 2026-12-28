@@ -22,7 +22,7 @@ import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { ExclusiveViewSlot } from './exclusive-view';
-import { bindGraphicsSession, graphicsFor, surfaceFor } from './graphics-device';
+import { graphicsFor } from './graphics-device';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
@@ -107,13 +107,14 @@ export class WebGLRenderer {
   }
 
   updatePMatrix(): void {
-    if (!this.gl) {
+    const surface = this.graphics;
+    if (!surface) {
       return;
     }
 
     // Skip projection matrix recalculation while the context is lost — drawingBufferWidth/Height read 0,
     // producing a NaN aspect ratio that propagates into the matrix and floods logs every frame.
-    if (this.isContextLost || surfaceFor(this.gl).isContextLost?.()) {
+    if (this.isContextLost || surface.isLost) {
       return;
     }
 
@@ -127,7 +128,7 @@ export class WebGLRenderer {
       return;
     }
 
-    mainCamera.projectionMatrix = Camera.calculatePMatrix(this.gl, mainCamera);
+    mainCamera.projectionMatrix = Camera.calculatePMatrix(surface, mainCamera);
   }
 
   private isAltCanvasSize_ = false;
@@ -159,7 +160,7 @@ export class WebGLRenderer {
       // Re-apply the multi-view pass viewport/scissor for the new buffer size,
       // then re-invoke camera.draw so delegates (flat-map, polar-view)
       // recompute their own orthographic projection.
-      ViewportManager.getInstance().applyPassViewport(this.gl, this.threeHost);
+      ViewportManager.getInstance().applyPassViewport(this.graphics!, this.threeHost);
       camera.draw(this.sensorPos);
     }
 
@@ -297,7 +298,6 @@ export class WebGLRenderer {
           }
           const { createCompatibilityContext } = await import('./webgpu/webgpu-gl-context');
           const bridge = await createCompatibilityContext(session, settingsManager.installDirectory);
-          bindGraphicsSession(bridge, session);
           host.attachCompatibility(bridge);
           this.threeHost = host;
           await this.setUpContext_(bridge as unknown as WebGL2RenderingContext);
@@ -727,13 +727,13 @@ export class WebGLRenderer {
   }
 
   resizeCanvas(isForcedResize = false) {
-    const gl = this.gl;
+    const surface = this.graphics;
 
     if (this.deferResizeIfContextLost_()) {
       return;
     }
 
-    if (!surfaceFor(gl).canvas) {
+    if (!surface?.canvas) {
       // We lost the canvas - try to get it again
       this.glInit();
 
@@ -772,7 +772,7 @@ export class WebGLRenderer {
 
   /** Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored. */
   private deferResizeIfContextLost_(): boolean {
-    if (this.isContextLost || surfaceFor(this.gl)?.isContextLost?.()) {
+    if (this.isContextLost || this.graphics?.isLost) {
       this.isResizePendingAfterContextRestore_ = true;
 
       return true;
@@ -1001,17 +1001,17 @@ export class WebGLRenderer {
   }
 
   getCurrentViewport(target = vec4.create()): vec4 {
-    const gl = this.gl;
+    const surface = this.graphics!;
 
-    vec4.set(target, 0, 0, surfaceFor(gl).drawingBufferWidth, surfaceFor(gl).drawingBufferHeight);
+    vec4.set(target, 0, 0, surface.drawingBufferWidth, surface.drawingBufferHeight);
 
     return target;
   }
 
   getDrawingBufferSize(target = vec2.create()): vec2 {
-    const gl = this.gl;
+    const surface = this.graphics!;
 
-    vec2.set(target, surfaceFor(gl).drawingBufferWidth, surfaceFor(gl).drawingBufferHeight);
+    vec2.set(target, surface.drawingBufferWidth, surface.drawingBufferHeight);
 
     return target;
   }
@@ -1031,7 +1031,7 @@ export class WebGLRenderer {
   private validateProjectionMatrix_() {
     // No valid projection matrix is possible while the context is lost; suppress checks/retries
     // until the restore handler replays resizeCanvas and rebuilds the matrix.
-    if (this.isContextLost || surfaceFor(this.gl)?.isContextLost?.()) {
+    if (this.isContextLost || this.graphics?.isLost) {
       return;
     }
 
@@ -1048,7 +1048,8 @@ export class WebGLRenderer {
     for (let i = 0; i < 16; i++) {
       if (isNaN(projectionMatrix[i])) {
         const fov = mainCamera.fov;
-        const aspect = this.gl ? surfaceFor(this.gl).drawingBufferWidth / surfaceFor(this.gl).drawingBufferHeight : 'no-gl';
+        const surface = this.graphics;
+        const aspect = surface ? surface.drawingBufferWidth / surface.drawingBufferHeight : 'unavailable';
         const cameraType = mainCamera.cameraType;
 
         errorManagerInstance.log(

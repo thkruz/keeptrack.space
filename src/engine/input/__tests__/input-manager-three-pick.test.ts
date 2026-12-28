@@ -48,6 +48,15 @@ describe('InputManager picks through three.js', () => {
     expect(layer.pick).toHaveBeenCalledWith({ x0: 9, y0: 9, size: SIZE, cx: 10, cy: 10 });
   });
 
+  it('discards clicks and diagnostic patches from a replaced device', async () => {
+    const click = pick();
+    const patch = im.getSatIdFromCoordNeighborhood(10, 10, SIZE);
+    expect(layer.pick).toHaveBeenCalledTimes(2);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics: {} } as never);
+    expect(await click).toBe(-1);
+    expect((await patch).id).toBe(-1);
+  });
+
   it('returns -1 when there is nothing to read', async () => {
     layer.pick.mockResolvedValue(null);
 

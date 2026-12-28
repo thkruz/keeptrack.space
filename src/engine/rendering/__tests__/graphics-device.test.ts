@@ -1,14 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bindGraphicsSession, graphicsFor, surfaceFor } from '../graphics-device';
+import { graphicsFor } from '../graphics-device';
 import type { WebGpuSession } from '../webgpu/webgpu-session';
 
 describe('native renderer queries', () => {
-  it('never probes a compatibility context for dimensions, device features, diagnostics or loss', () => {
-    const key = new Proxy({} as WebGL2RenderingContext, {
-      get: () => {
-        throw Error('adapter access');
-      },
-    });
+  it('uses the native session for dimensions, device features, diagnostics and loss', () => {
     const session = {
       nativeGpu: {},
       device: { features: new Set(['timestamp-query', 'texture-compression-bc']), limits: { maxTextureDimension2D: 8192, maxSampledTexturesPerShaderStage: 16 } },
@@ -19,11 +14,8 @@ describe('native renderer queries', () => {
       isContextLost: vi.fn(() => false),
       errors: () => [],
     };
-    bindGraphicsSession(key, session as unknown as WebGpuSession);
-    const device = graphicsFor(key);
+    const device = graphicsFor(session as unknown as WebGpuSession);
 
-    expect(surfaceFor(key)).toBe(session);
-    expect(device).toBe(graphicsFor(session as unknown as WebGpuSession));
     expect(device.profile()).toMatchObject({
       contextType: 'webgpu',
       maxTextureSize: 8192,
@@ -40,7 +32,7 @@ describe('native renderer queries', () => {
     expect(device.errors()).toEqual([]);
     session.drawingBufferWidth = 1234;
     session.isContextLost.mockReturnValue(true);
-    expect(graphicsFor(key)).toBe(device);
+    expect(graphicsFor(session as unknown as WebGpuSession)).toBe(device);
     expect(device.drawingBufferWidth).toBe(1234);
     expect(device.isLost).toBe(true);
   });

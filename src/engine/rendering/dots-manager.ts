@@ -1,5 +1,5 @@
 import { isOemObject } from '@app/engine/objects/oem-object';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable max-lines */
 
@@ -43,6 +43,8 @@ declare module '@app/engine/core/interfaces' {
   }
 }
 
+type PickSurface = DrawingSize & { readonly canvas?: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'> };
+
 /**
  * A square of the GPU picking framebuffer in drawing-buffer pixels, y measured from the
  * BOTTOM (GL convention). `x0`/`y0` are its lower-left corner after edge clamping;
@@ -61,6 +63,7 @@ export interface PickBox {
  * Class representing a manager for dots in a space visualization.
  */
 export class DotsManager {
+  private pickSurface_?: PickSurface;
   /** Size of the on-demand Three.js ID render target, in drawing-buffer pixels. */
   readonly PICKING_READ_PIXEL_BUFFER_SIZE = 15;
 
@@ -306,15 +309,15 @@ export class DotsManager {
    * clamped against a screen edge - the decoder needs it to find the hit nearest the
    * actual cursor rather than the box centre.
    */
-  getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number, side: number = this.PICKING_READ_PIXEL_BUFFER_SIZE): PickBox {
-    const width = surfaceFor(gl).drawingBufferWidth;
-    const height = surfaceFor(gl).drawingBufferHeight;
+  getPickBox(surface: PickSurface, mouseX: number, mouseY: number, side: number = this.PICKING_READ_PIXEL_BUFFER_SIZE): PickBox {
+    const width = surface.drawingBufferWidth;
+    const height = surface.drawingBufferHeight;
     // A canvas smaller than the box (unit tests, tiny embeds) would push readPixels out of range
     const size = Math.max(1, Math.min(side, width, height));
     const half = size >> 1;
 
-    if (this.pickScaleBufferWidth_ !== width || this.pickScaleBufferHeight_ !== height || this.pickScaleX_ <= 0) {
-      this.measurePickScale_(gl);
+    if (this.pickSurface_ !== surface || this.pickScaleBufferWidth_ !== width || this.pickScaleBufferHeight_ !== height || this.pickScaleX_ <= 0) {
+      this.measurePickScale_(surface);
     }
     /*
      * mouseX/mouseY are CSS pixels from the canvas's top-left corner; the picking buffer is
@@ -339,16 +342,17 @@ export class DotsManager {
    * Measures drawing-buffer pixels per CSS pixel from the canvas's client size. A canvas with no
    * layout (hidden, OffscreenCanvas, unit tests) maps 1:1 and is measured again on the next call.
    */
-  private measurePickScale_(gl: WebGL2RenderingContext): void {
-    const canvas = surfaceFor(gl).canvas as Partial<HTMLCanvasElement> | undefined;
+  private measurePickScale_(surface: PickSurface): void {
+    this.pickSurface_ = surface;
+    const canvas = surface.canvas;
     const cssWidth = canvas?.clientWidth ?? 0;
     const cssHeight = canvas?.clientHeight ?? 0;
     const isMeasured = cssWidth > 0 && cssHeight > 0;
 
-    this.pickScaleX_ = isMeasured ? surfaceFor(gl).drawingBufferWidth / cssWidth : 1;
-    this.pickScaleY_ = isMeasured ? surfaceFor(gl).drawingBufferHeight / cssHeight : 1;
-    this.pickScaleBufferWidth_ = isMeasured ? surfaceFor(gl).drawingBufferWidth : -1;
-    this.pickScaleBufferHeight_ = isMeasured ? surfaceFor(gl).drawingBufferHeight : -1;
+    this.pickScaleX_ = isMeasured ? surface.drawingBufferWidth / cssWidth : 1;
+    this.pickScaleY_ = isMeasured ? surface.drawingBufferHeight / cssHeight : 1;
+    this.pickScaleBufferWidth_ = isMeasured ? surface.drawingBufferWidth : -1;
+    this.pickScaleBufferHeight_ = isMeasured ? surface.drawingBufferHeight : -1;
   }
 
   /**

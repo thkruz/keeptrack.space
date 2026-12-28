@@ -1,6 +1,6 @@
 /* eslint-disable require-jsdoc */
 
-import { bindGraphicsSession, graphicsFor } from '@app/engine/rendering/graphics-device';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { getTextureStatuses, resetTextureLoadRegistry } from '@app/engine/rendering/texture-load-registry';
 import { EngineTextures } from '@app/engine/rendering/three/model-textures';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
@@ -11,13 +11,10 @@ const fakeGl = { isContextLost: () => false } as WebGL2RenderingContext;
 const renderer = { initTexture: vi.fn(), resetState: vi.fn(), backend: {}, getMaxAnisotropy: () => 8 };
 
 it('shares uploads with the native session and isolates a replacement session', () => {
-  const bridge = {} as WebGL2RenderingContext;
   const session = {} as WebGpuSession;
   StaticImages.attach(graphicsFor(session), renderer as never);
-  bindGraphicsSession(bridge, session);
-  expect(StaticImages.anisotropy(graphicsFor(bridge))).toBe(8);
-  bindGraphicsSession(bridge, {} as WebGpuSession);
-  expect(StaticImages.anisotropy(graphicsFor(bridge))).toBe(1);
+  expect(StaticImages.anisotropy(graphicsFor(session))).toBe(8);
+  expect(StaticImages.anisotropy(graphicsFor({} as WebGpuSession))).toBe(1);
   expect(StaticImages.anisotropy(graphicsFor(session))).toBe(8);
 });
 

@@ -191,7 +191,7 @@ const cameraView_: CameraView = Object.freeze({
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
   getAspectRatio: () => {
     const renderer = ServiceLocator.getRenderer();
-    const surface = renderer?.graphics ?? renderer?.gl;
+    const surface = renderer?.graphics;
 
     if (!surface) {
       throw new PluginApiUnavailableError('The renderer is not ready, so the camera has no viewport yet.');

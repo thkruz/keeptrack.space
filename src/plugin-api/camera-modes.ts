@@ -307,7 +307,7 @@ class ModeAdapter_ implements ICameraModeDelegate {
     const f = this.frame_;
     const s = camera.state;
     const renderer = ServiceLocator.getRenderer();
-    const surface = renderer?.graphics ?? renderer?.gl;
+    const surface = renderer?.graphics;
     const rect = camera.viewport ?? { x: 0, y: 0, width: surface?.drawingBufferWidth ?? 1, height: surface?.drawingBufferHeight ?? 1 };
     const bufferHeight = surface?.drawingBufferHeight ?? rect.y + rect.height;
 
@@ -453,7 +453,7 @@ class ModeAdapter_ implements ICameraModeDelegate {
     }
     if (PLUGIN_PROJECTED_.has(this.type_)) {
       const renderer = ServiceLocator.getRenderer();
-      const surface = renderer?.graphics ?? renderer?.gl;
+      const surface = renderer?.graphics;
 
       camera.projectionMatrix = surface ? Camera.calculatePMatrix(surface, camera) : mat4.create();
     }

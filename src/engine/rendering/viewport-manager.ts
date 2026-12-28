@@ -1,6 +1,6 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
@@ -81,13 +81,13 @@ export class ViewportManager {
       return this.capturedViewport_.camera;
     }
 
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl || !this.isMultiViewActive()) {
+    if (!surface || !this.isMultiViewActive()) {
       return this.getMainViewport()?.camera ?? ServiceLocator.getMainCamera();
     }
 
-    this.hoveredViewport_ = this.viewportAt(canvasX, canvasY, gl);
+    this.hoveredViewport_ = this.viewportAt(canvasX, canvasY, surface);
 
     return this.hoveredViewport_?.camera ?? ServiceLocator.getMainCamera();
   }
@@ -99,15 +99,15 @@ export class ViewportManager {
 
   /** Starts a pointer capture on the pane under the cursor (mousedown) and focuses it. */
   beginInputCapture(canvasX: number, canvasY: number): void {
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl || !this.isMultiViewActive()) {
+    if (!surface || !this.isMultiViewActive()) {
       this.capturedViewport_ = this.getMainViewport();
 
       return;
     }
 
-    this.capturedViewport_ = this.viewportAt(canvasX, canvasY, gl);
+    this.capturedViewport_ = this.viewportAt(canvasX, canvasY, surface);
     this.focusedViewportId_ = this.capturedViewport_?.id ?? 'main';
   }
 
@@ -211,13 +211,13 @@ export class ViewportManager {
       return;
     }
 
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl) {
+    if (!surface) {
       return;
     }
 
-    this.updateRects_(gl);
+    this.updateRects_(surface);
 
     const mainViewport = this.viewports_[0];
 
@@ -278,7 +278,7 @@ export class ViewportManager {
       return;
     }
 
-    const gl = renderer.gl;
+    const surface = renderer.graphics!;
 
     // Clear the whole canvas first so regions outside the panes (insets,
     // layout changes, moved chrome like an undocked sat-info-box) never show
@@ -297,7 +297,7 @@ export class ViewportManager {
         this.activePass_ = viewport;
         ServiceLocator.setActiveRenderCamera(camera);
         try {
-          this.applyPassViewport(gl, renderer.threeHost);
+          this.applyPassViewport(surface, renderer.threeHost);
           // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
           // Update-time transforms (Earth model matrix, mesh positions) baked the
           // frame's resolved shift once; every pass must use that same value or
@@ -308,7 +308,7 @@ export class ViewportManager {
           // (the renderer's updatePMatrix only maintains the main camera's).
           // Delegate 2D modes overwrite this in camera.draw().
           if (viewport !== mainViewport) {
-            camera.projectionMatrix = Camera.calculatePMatrix(gl, camera);
+            camera.projectionMatrix = Camera.calculatePMatrix(surface, camera);
           }
 
           camera.draw(renderer.sensorPos);
@@ -327,14 +327,14 @@ export class ViewportManager {
   }
 
   /** Refresh pane geometry after a capture or a canvas resize. */
-  applyPassViewport(gl: WebGL2RenderingContext, host = ServiceLocator.getRenderer()?.threeHost): void {
+  applyPassViewport(surface: DrawingSize, host = ServiceLocator.getRenderer()?.threeHost): void {
     const viewport = this.activePass_;
 
     if (!viewport) {
       return;
     }
 
-    this.updateRects_(gl);
+    this.updateRects_(surface);
 
     const isPipMainPane = this.layout_ === ViewportLayout.PIP && viewport === this.viewports_[0];
 
@@ -371,12 +371,12 @@ export class ViewportManager {
   }
 
   /** Viewport under the given canvas coordinates (y from TOP), topmost first. */
-  viewportAt(canvasX: number, canvasY: number, gl: WebGL2RenderingContext): Viewport | null {
+  viewportAt(canvasX: number, canvasY: number, surface: DrawingSize): Viewport | null {
     if (!this.isMultiViewActive()) {
       return this.getMainViewport();
     }
 
-    const glY = surfaceFor(gl).drawingBufferHeight - 1 - Math.floor(canvasY);
+    const glY = surface.drawingBufferHeight - 1 - Math.floor(canvasY);
 
     // Iterate in reverse so overlays (PIP) win over the base pane
     for (let i = this.viewports_.length - 1; i >= 0; i--) {
@@ -455,9 +455,9 @@ export class ViewportManager {
     this.focusedViewportId_ = 'main';
   }
 
-  private updateRects_(gl: WebGL2RenderingContext): void {
-    const bufferWidth = surfaceFor(gl).drawingBufferWidth;
-    const bufferHeight = surfaceFor(gl).drawingBufferHeight;
+  private updateRects_(surface: DrawingSize): void {
+    const bufferWidth = surface.drawingBufferWidth;
+    const bufferHeight = surface.drawingBufferHeight;
     const usable = {
       x: Math.round(this.insets.left),
       y: Math.round(this.insets.bottom),

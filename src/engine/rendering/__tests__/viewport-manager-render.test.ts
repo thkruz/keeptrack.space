@@ -31,7 +31,7 @@ describe('ViewportManager render path', () => {
   let gl: WebGL2RenderingContext;
   let renderer: {
     threeHost: { clearCanvas: ReturnType<typeof vi.fn>; setPane: ReturnType<typeof vi.fn> };
-    gl: WebGL2RenderingContext;
+    graphics: WebGL2RenderingContext;
     sensorPos: unknown;
     render: ReturnType<typeof vi.fn>;
     projectionCameraMatrix?: unknown;
@@ -44,7 +44,7 @@ describe('ViewportManager render path', () => {
     mainCamera = new Camera();
     Container.getInstance().registerSingleton(Singletons.MainCamera, mainCamera);
     gl = makeGl();
-    renderer = { threeHost: { clearCanvas: vi.fn(), setPane: vi.fn() }, gl, sensorPos: { lat: 1 }, render: vi.fn() };
+    renderer = { threeHost: { clearCanvas: vi.fn(), setPane: vi.fn() }, graphics: gl, sensorPos: { lat: 1 }, render: vi.fn() };
     vi.spyOn(Camera.prototype, 'draw').mockImplementation(() => undefined);
     vi.spyOn(Camera, 'calculatePMatrix').mockReturnValue(new Float32Array(16).fill(2) as never);
   });

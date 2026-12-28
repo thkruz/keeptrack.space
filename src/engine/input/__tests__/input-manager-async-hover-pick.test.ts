@@ -13,7 +13,7 @@ describe('Three.js hover readback', () => {
         resolve = done;
       })
   );
-  const gl = { drawingBufferWidth: 100, drawingBufferHeight: 100 };
+  const graphics = { drawingBufferWidth: 100, drawingBufferHeight: 100 };
   const cam = { state: { mouseX: 10, mouseY: 10, isDragging: false } };
   const issue = () => {
     im['lastUpdateTime'] = 0;
@@ -24,14 +24,19 @@ describe('Three.js hover readback', () => {
     setupStandardEnvironment();
     pick.mockClear();
     im = new InputManager();
-    gl.drawingBufferWidth = 100;
+    graphics.drawingBufferWidth = 100;
     cam.state = { mouseX: 10, mouseY: 10, isDragging: false };
     settingsManager.isDisableGpuPicking = false;
     settingsManager.isMobileModeEnabled = false;
     im.isPointerOverCanvas = true;
     im.mouse.mouseSat = 25;
     vi.spyOn(dots, 'getDotLayer').mockReturnValue({ canPick: true, pick } as never);
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({
+      graphics,
+      get gl() {
+        throw new Error('compatibility lookup');
+      },
+    } as never);
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({
       getPickBox: (_gl: unknown, x: number, y: number) => ({ x0: x - 1, y0: y - 1, size: 3, cx: x, cy: y }),
     } as never);
@@ -75,9 +80,15 @@ describe('Three.js hover readback', () => {
       },
     ],
     [
+      'same-size device replacement',
+      () => {
+        vi.mocked(ServiceLocator.getRenderer).mockReturnValue({ graphics: { ...graphics } } as never);
+      },
+    ],
+    [
       'resize',
       () => {
-        gl.drawingBufferWidth++;
+        graphics.drawingBufferWidth++;
       },
     ],
     [

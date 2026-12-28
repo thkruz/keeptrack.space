@@ -4,7 +4,6 @@ import { Scene } from '@app/engine/core/scene';
 /* eslint-disable max-classes-per-file */
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
-import { surfaceFor } from '@app/engine/rendering/graphics-device';
 import type { Viewport } from '@app/engine/rendering/viewport';
 import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
 import { mat4, vec4 } from 'gl-matrix';
@@ -345,11 +344,11 @@ export class InputManager {
 
   public static unProject(x: number, y: number, camera = ServiceLocator.getMainCamera()): [number, number, number] {
     const renderer = ServiceLocator.getRenderer();
-    const { gl } = renderer;
+    const surface = renderer.graphics!;
 
     // Viewport-local NDC so panes that only cover part of the canvas unproject correctly
-    const { x: glScreenX, y: glScreenY } = camera.getViewportNdc(gl, x, y);
-    const screenVec = <vec4>[glScreenX, glScreenY, -0.01, 1.0]; // gl screen coords
+    const { x: glScreenX, y: glScreenY } = camera.getViewportNdc(surface, x, y);
+    const screenVec = <vec4>[glScreenX, glScreenY, -0.01, 1.0]; // Normalized screen coordinates
     const comboPMat = mat4.create();
     const invMat = mat4.create();
 
@@ -381,13 +380,14 @@ export class InputManager {
 
   /** Read this click's ID bytes independently of concurrent hover and menu reads. */
   async getSatIdFromCoord(x: number, y: number): Promise<number> {
-    if (!this.canPickWithThree_()) {
+    const surface = ServiceLocator.getRenderer().graphics;
+    if (!surface || surface.isLost || !this.canPickWithThree_()) {
       return -1;
     }
-    const box = ServiceLocator.getDotsManager().getPickBox(ServiceLocator.getRenderer().gl, x, y);
+    const box = ServiceLocator.getDotsManager().getPickBox(surface, x, y);
     const bytes = await this.pickWithThree_(box);
 
-    return bytes ? this.decodePickBox_(box, bytes) : -1;
+    return bytes && surface === ServiceLocator.getRenderer().graphics && !surface.isLost ? this.decodePickBox_(box, bytes) : -1;
   }
 
   requestSatIdFromCoord(x: number, y: number, select: (id: number) => void, _sync = false): void {
@@ -414,9 +414,12 @@ export class InputManager {
   }
 
   private startThreeHoverPick_(x: number, y: number): void {
-    const { gl } = ServiceLocator.getRenderer();
-    const box = ServiceLocator.getDotsManager().getPickBox(gl, x, y);
-    const { drawingBufferWidth, drawingBufferHeight } = surfaceFor(gl);
+    const surface = ServiceLocator.getRenderer().graphics;
+    if (!surface || surface.isLost) {
+      return;
+    }
+    const box = ServiceLocator.getDotsManager().getPickBox(surface, x, y);
+    const { drawingBufferWidth, drawingBufferHeight } = surface;
 
     const started = this.hoverFrame_;
     const stats = this.asyncHoverPickStats;
@@ -425,17 +428,18 @@ export class InputManager {
     stats.started++;
     this.pickWithThree_(box)
       .then((bytes) => {
-        const isSameSize = surfaceFor(gl).drawingBufferWidth === drawingBufferWidth && surfaceFor(gl).drawingBufferHeight === drawingBufferHeight;
+        const isSameSize = surface.drawingBufferWidth === drawingBufferWidth && surface.drawingBufferHeight === drawingBufferHeight;
         const camera = ServiceLocator.getViewportManager()?.getInputCamera() ?? ServiceLocator.getMainCamera();
 
-        if (!isSameSize || !this.canDeliverHoverPick_() || this.rotationSkipped_.has(camera)) {
+        if (ServiceLocator.getRenderer().graphics !== surface || surface.isLost || !isSameSize || !this.canDeliverHoverPick_() || this.rotationSkipped_.has(camera)) {
           stats.dropped++;
 
           return;
         }
-        const { cx, cy } = ServiceLocator.getDotsManager().getPickBox(gl, camera.state.mouseX, camera.state.mouseY);
+        const { cx, cy } = ServiceLocator.getDotsManager().getPickBox(surface, camera.state.mouseX, camera.state.mouseY);
         const panes = ServiceLocator.getViewportManager();
-        const changedPane = panes?.isMultiViewActive() && panes.viewportAt(cx, drawingBufferHeight - 1 - cy, gl) !== panes.viewportAt(box.cx, drawingBufferHeight - 1 - box.cy, gl);
+        const changedPane =
+          panes?.isMultiViewActive() && panes.viewportAt(cx, drawingBufferHeight - 1 - cy, surface) !== panes.viewportAt(box.cx, drawingBufferHeight - 1 - box.cy, surface);
 
         if (changedPane || !InputManager.boxContains_(box, cx, cy)) {
           stats.dropped++;
@@ -490,9 +494,9 @@ export class InputManager {
      * cursor pixel is whichever square won the depth test. Resolve overlaps by dot centre.
      */
     const viewports = ServiceLocator.getViewportManager();
-    const { gl } = ServiceLocator.getRenderer();
+    const surface = ServiceLocator.getRenderer().graphics!;
     // Each pane has its own camera, so dots must be placed as the pane under the cursor shows them.
-    const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, surfaceFor(gl).drawingBufferHeight - 1 - cy, gl) : null;
+    const pane = viewports?.isMultiViewActive() ? viewports.viewportAt(cx, surface.drawingBufferHeight - 1 - cy, surface) : null;
 
     return resolvePickCandidate(candidates, { x: cx, y: cy }, (id) => this.getPickCentre_(id, pane));
   }
@@ -507,9 +511,9 @@ export class InputManager {
         ServiceLocator.setActiveRenderCamera(null);
       }
     }
-    const { gl } = ServiceLocator.getRenderer();
+    const surface = ServiceLocator.getRenderer().graphics;
 
-    return this.projectPickCentre_(id, { x: 0, y: 0, width: surfaceFor(gl)?.drawingBufferWidth, height: surfaceFor(gl)?.drawingBufferHeight });
+    return surface ? this.projectPickCentre_(id, { x: 0, y: 0, width: surface.drawingBufferWidth, height: surface.drawingBufferHeight }) : null;
   }
 
   private projectPickCentre_(id: number, rect: Viewport['rect']): { x: number; y: number } | null {
@@ -540,12 +544,16 @@ export class InputManager {
 
   /** Mobile diagnostics use the same ID pass and CSS conversion as normal taps. */
   async getSatIdFromCoordNeighborhood(x: number, y: number, patchSize = 21) {
-    const gl = ServiceLocator.getRenderer().gl;
-    const box = ServiceLocator.getDotsManager().getPickBox(gl, x, y, patchSize);
+    const surface = ServiceLocator.getRenderer().graphics;
+    const miss = { id: -1, offsetX: 0, offsetY: 0, hitCount: 0, patchData: '(no pick available)' };
+    if (!surface || surface.isLost) {
+      return miss;
+    }
+    const box = ServiceLocator.getDotsManager().getPickBox(surface, x, y, patchSize);
     const bytes = this.canPickWithThree_() ? await this.pickWithThree_(box) : null;
 
-    if (!bytes) {
-      return { id: -1, offsetX: 0, offsetY: 0, hitCount: 0, patchData: '(no pick available)' };
+    if (!bytes || surface !== ServiceLocator.getRenderer().graphics || surface.isLost) {
+      return miss;
     }
 
     return InputManager.findClosestPatchHit_(bytes, box.size, box.size, box.cx - box.x0, box.cy - box.y0);

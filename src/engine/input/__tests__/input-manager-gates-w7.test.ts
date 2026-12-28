@@ -234,7 +234,7 @@ describe('InputManager gates W7', () => {
       vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: opts.camType ?? CameraType.DEFAULT } as never);
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: () => opts.obj ?? null } as never);
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({
-        gl: { drawingBufferWidth: 2000, drawingBufferHeight: 1000 },
+        graphics: { drawingBufferWidth: 2000, drawingBufferHeight: 1000 },
         getScreenCoords: () => opts.screen ?? { x: 0, y: 0, error: false },
       } as never);
     };

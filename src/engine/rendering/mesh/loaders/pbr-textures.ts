@@ -99,7 +99,7 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
         material.isPatternBase = widths[material.maps[0]] <= 128;
       }
     }
-    return { groups: source.groups, textures, textureBytes, textureFormats, referenceTextures: () => textures.map((texture) => StaticImages.reference(gl, texture)) };
+    return { groups: source.groups, textures, textureBytes, textureFormats };
   } catch (error) {
     for (const texture of textures) {
       texture.dispose();

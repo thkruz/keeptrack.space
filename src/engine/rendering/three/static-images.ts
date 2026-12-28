@@ -89,8 +89,8 @@ export class StaticImages {
     }
   }
 
-  /** Borrow the native handle for the cloud diagnostic or rover fallback painter. */
-  static reference(gl: WebGLRenderingContext, texture: THREE.Texture): WebGLTexture {
+  /** Borrow the native handle for the cloud diagnostic. */
+  static reference(gl: WebGL2RenderingContext, texture: THREE.Texture): WebGLTexture {
     const host = hosts.get(gl);
     if (!host) {
       throw new Error('Three.js renderer unavailable');

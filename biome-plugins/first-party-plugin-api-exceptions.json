@@ -1571,14 +1571,6 @@
         "reason": "First-party graphics hook: takes the type of the host renderer that the visit hands over."
       },
       {
-        "file": "src/plugins-pro/curiosity-scene/gl-painter.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "GLB_VERTEX_FLOATS"
-        ],
-        "reason": "First-party graphics hook: reads the vertex stride of the host GLB worker output for its own vertex array."
-      },
-      {
         "file": "src/plugins-pro/curiosity-scene/three-painter.ts",
         "kind": "graphics-hook",
         "symbols": [

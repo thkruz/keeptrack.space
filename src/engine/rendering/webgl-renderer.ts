@@ -21,7 +21,6 @@ import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
-import { DepthManager } from './depth-manager';
 import { ExclusiveViewSlot } from './exclusive-view';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
@@ -153,7 +152,7 @@ export class WebGLRenderer {
       // Re-apply the multi-view pass viewport/scissor for the new buffer size,
       // then re-invoke camera.draw so delegates (flat-map, polar-view)
       // recompute their own orthographic projection.
-      ViewportManager.getInstance().applyPassViewport(this.gl);
+      ViewportManager.getInstance().applyPassViewport(this.gl, this.threeHost);
       camera.draw(this.sensorPos);
     }
 
@@ -164,16 +163,6 @@ export class WebGLRenderer {
     ServiceLocator.getInputManager().updatePickMotion(camera);
 
     scene.render(this, camera);
-  }
-
-  private resetGLState_() {
-    const gl = this.gl;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.useProgram(null);
   }
 
   private onContextLost_(e: WebGLContextEvent) {
@@ -258,7 +247,6 @@ export class WebGLRenderer {
 
     errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
     document.querySelector('.kt-context-recovery')?.remove();
-    this.resetGLState_();
     this.isContextLost = false;
     if (this.isResizePendingAfterContextRestore_) {
       this.isResizePendingAfterContextRestore_ = false;
@@ -384,9 +372,6 @@ export class WebGLRenderer {
 
     this.resizeCanvas();
 
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    DepthManager.setupDepthBuffer(gl);
     this.updatePMatrix();
 
     if (!this.threeHost && !isThisNode()) {
@@ -765,7 +750,7 @@ export class WebGLRenderer {
       return;
     }
 
-    gl.viewport(0, 0, this.domElement.width, this.domElement.height);
+    this.threeHost?.setPane(null);
     this.updatePMatrix();
     this.isPostProcessingResizeNeeded = true;
 
@@ -1023,11 +1008,7 @@ export class WebGLRenderer {
   }
 
   getActiveMipmapLevel(): number {
-    const gl = this.gl;
-    const activeTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    const activeTextureLevel = gl.getTexParameter(activeTexture, gl.TEXTURE_MAX_LEVEL);
-
-    return activeTextureLevel;
+    return this.threeHost?.renderer.getActiveMipmapLevel() ?? 0;
   }
 
   getContext(): WebGL2RenderingContext {

@@ -12,10 +12,11 @@ import { EngineTextures } from './model-textures';
 import { SceneryLayer } from './scenery-layer';
 import { checkShaders } from './shader-errors';
 import { resetThreeState, restoreEngineGlState } from './share-webgl';
-import { SUPPORTED_THREE_REVISION, shareWebGpuCanvas } from './share-webgpu';
+import { configureWebGpu, SUPPORTED_THREE_REVISION } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
 import { StaticImages } from './static-images';
 import { SurfaceLayer } from './surface-layer';
+import { ThreeCanvas } from './three-canvas';
 import type { CheckRow } from './three-check';
 
 /** The longest that the start waits for the check of the shaders. After that they count as good. */
@@ -79,6 +80,8 @@ export class ThreeHost {
   readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
+  private readonly canvas_: ThreeCanvas;
+  private presentPending_ = false;
   private readonly camera_ = new THREE.Camera();
   private timer_: THREE.GPUTimer | null = null;
   private width_ = 0;
@@ -93,6 +96,11 @@ export class ThreeHost {
     this.layer_ = asWebGpu(gl_);
     StaticImages.attach(gl_, renderer, this.layer_?.device);
     this.isWebGpu = this.layer_ !== null;
+    this.canvas_ = new ThreeCanvas(renderer, this.layer_?.samples ?? 0);
+    this.layer_?.attachCanvas({
+      attachments: (width, height) => this.canvas_.attachments(width, height),
+      requestPresent: () => this.requestPresent_(),
+    });
     this.textures = new EngineTextures(this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
@@ -135,10 +143,9 @@ export class ThreeHost {
     // three.js sets the size of its canvas, and that would clear ours.
     const canvas = Object.assign(new EventTarget(), { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, style: {}, setAttribute: () => undefined });
     const shared = { canvas: canvas as unknown as HTMLCanvasElement, antialias: true, depth: true, stencil: false, alpha: false };
-    const context = { configure: () => undefined, unconfigure: () => undefined, getCurrentTexture: () => layer?.canvasTextures.resolved };
     const renderer = new THREE.WebGPURenderer(
       layer
-        ? { ...shared, device: layer.device, context: context as unknown as GPUCanvasContext }
+        ? { ...shared, antialias: false, device: layer.device, context: layer.context }
         : ({ ...shared, forceWebGL: true, context: gl } as unknown as ConstructorParameters<typeof THREE.WebGPURenderer>[0])
     );
 
@@ -151,7 +158,7 @@ export class ThreeHost {
       throw new Error('three.js did not start on the graphics API that the engine uses');
     }
     if (layer) {
-      shareWebGpuCanvas(renderer, layer);
+      configureWebGpu(renderer);
       // Our layer already reports GPU errors, once each.
       renderer.onError = () => undefined;
     } else {
@@ -220,11 +227,11 @@ export class ThreeHost {
     this.share_(view);
     this.setCamera_(view);
     if (!target) {
-      this.setPane_(view.pane);
+      this.canvas_.pane(view.pane, this.width_, this.height_);
     }
     this.depth.update(view.isFlatMap ?? false, (view.projection as number[])[15] === 1);
     const draw = () => {
-      renderer.setRenderTarget(target);
+      renderer.setRenderTarget(target ?? this.canvas_.target);
       try {
         renderer.render(scene, this.camera_);
       } finally {
@@ -272,7 +279,7 @@ export class ThreeHost {
 
     this.syncSize_();
     if (layer) {
-      // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so not shareCanvas().
+      // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so no canvas resolve is needed.
       layer.flush();
       this.timed_(stage, run);
 
@@ -321,28 +328,23 @@ export class ThreeHost {
   /** Copy immediately, before the next pass can overwrite the canvas. Both shared canvases store row zero at the bottom. */
   async readCanvas({ x, y, width, height }: PaneRect): Promise<Uint8Array> {
     this.validateRead_({ x, y, width, height }, this.canvasRect);
-    // An opaque WebGL default framebuffer cannot be copied into RGBA with copyTexSubImage2D.
-    // Import its canvas as a texture instead. WebGPU already has a resolved RGBA canvas.
-    const copy = this.layer_ ? new THREE.FramebufferTexture(width, height) : new THREE.CanvasTexture(this.gl_.canvas);
-    copy.generateMipmaps = false;
-    copy.minFilter = THREE.NearestFilter;
-    const target = new THREE.RenderTarget(copy.image.width, copy.image.height, { depthBuffer: false });
-    target.texture = copy;
+    this.syncSize_();
+    // Opaque WebGL canvases cannot be copied into RGBA with copyTexSubImage2D.
+    const copy = this.layer_ ? null : new THREE.CanvasTexture(this.gl_.canvas);
+    const target = this.canvas_.target ?? new THREE.RenderTarget(this.width_, this.height_, { depthBuffer: false });
+    if (copy) {
+      copy.generateMipmaps = false;
+      copy.minFilter = THREE.NearestFilter;
+      target.texture = copy;
+    }
     let pending: Promise<Uint8Array> | undefined;
     try {
-      this.layer_?.shareCanvas(true);
+      this.layer_?.flushCanvas(true);
       this.use('Canvas readback', () => {
-        if (copy instanceof THREE.FramebufferTexture) {
-          // Three needs a render context for the copy. Leave the source untouched.
-          const pass = new THREE.Scene();
-          pass.onBeforeRender = () => this.renderer.copyFramebufferToTexture(copy, new THREE.Vector2(x, y));
-          this.renderer.autoClear = false;
-          this.renderer.render(pass, this.camera_);
-          pending = this.renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height) as Promise<Uint8Array>;
-        } else {
+        if (copy) {
           this.renderer.initTexture(copy);
-          pending = this.renderer.readRenderTargetPixelsAsync(target, x, y, width, height) as Promise<Uint8Array>;
         }
+        pending = this.renderer.readRenderTargetPixelsAsync(target, x, y, width, height) as Promise<Uint8Array>;
       });
       if (!pending) {
         throw new Error('Canvas readback unavailable');
@@ -353,8 +355,10 @@ export class ThreeHost {
       }
       return data;
     } finally {
-      copy.dispose();
-      target.dispose();
+      if (copy) {
+        copy.dispose();
+        target.dispose();
+      }
     }
   }
 
@@ -438,13 +442,14 @@ export class ThreeHost {
   compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? null): Promise<void> {
     const { layer_: layer, renderer } = this;
 
-    this.share_(view);
+    this.syncSize_();
+    this.layer_?.flush();
     this.setCamera_(view);
     try {
       if (!layer) {
         resetThreeState(renderer);
       }
-      renderer.setRenderTarget(target);
+      renderer.setRenderTarget(target ?? this.canvas_.target);
 
       return checkShaders(renderer.compileAsync(object, this.camera_));
     } finally {
@@ -513,7 +518,8 @@ export class ThreeHost {
     if (nativeTarget) {
       this.layer_?.flush();
     } else {
-      this.layer_?.shareCanvas();
+      this.layer_?.flushCanvas(false);
+      this.requestPresent_();
     }
     this.syncSize_();
   }
@@ -528,6 +534,11 @@ export class ThreeHost {
     this.width_ = width;
     this.height_ = height;
     this.renderer.setSize(width, height, false);
+    const target = this.canvas_.target;
+    if (target && (target.width !== width || target.height !== height)) {
+      this.layer_?.releaseCanvas();
+      target.setSize(width, height);
+    }
   }
 
   private setCamera_({ projection, view, isFlatMap }: ThreeView): void {
@@ -551,14 +562,59 @@ export class ThreeHost {
     camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   }
 
-  private setPane_(pane: PaneRect | null): void {
-    const { x, y, width, height } = pane ?? { x: 0, y: 0, width: this.width_, height: this.height_ };
-    // three.js counts from the top. On WebGPU our bottom row is the top row of the texture.
-    const top = this.isWebGpu ? y : this.height_ - y - height;
+  /** Flush pending plugin commands and show the retained picture before a snapshot. */
+  present(): void {
+    this.presentPending_ = false;
+    if (!this.layer_ || this.hasFailed_ || this.gl_.isContextLost() || !this.gl_.drawingBufferWidth || !this.gl_.drawingBufferHeight) {
+      return;
+    }
+    this.syncSize_();
+    this.layer_.flushCanvas(true);
+    this.canvas_.present();
+  }
 
-    this.renderer.setViewport(x, top, width, height);
-    this.renderer.setScissor(x, top, width, height);
-    this.renderer.setScissorTest(pane !== null);
+  /** Coalesce all pane draws, including plugin-only frames. A capture can present early. */
+  private requestPresent_(): void {
+    if (!this.layer_ || this.presentPending_) {
+      return;
+    }
+    this.presentPending_ = true;
+    queueMicrotask(() => {
+      if (this.presentPending_) {
+        this.present();
+      }
+    });
+  }
+
+  get nativeGpu() {
+    return this.layer_?.gpu ?? null;
+  }
+
+  setPane(pane: PaneRect | null): void {
+    this.syncSize_();
+    this.canvas_.pane(pane, this.width_, this.height_);
+    if (!this.layer_) {
+      restoreEngineGlState(this.gl_, pane);
+    }
+  }
+
+  clearCanvas(pane: PaneRect | null, color: readonly number[] = [0, 0, 0, 1]): void {
+    if (this.hasFailed_ || this.gl_.isContextLost()) {
+      return;
+    }
+    this.syncSize_();
+    if (this.layer_) {
+      this.layer_.flushCanvas(false);
+      this.requestPresent_();
+    } else {
+      resetThreeState(this.renderer);
+    }
+    this.canvas_.pane(pane, this.width_, this.height_);
+    try {
+      this.canvas_.clear(color, pane);
+    } finally {
+      this.restoreEngineState(pane);
+    }
   }
 
   /** Our WebGPU layer has no GPU timer, so three.js times its own passes while the profiler is on. */

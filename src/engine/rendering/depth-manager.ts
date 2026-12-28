@@ -60,13 +60,6 @@ export class DepthManager {
     return Math.log2(1.0 + w) * this.cachedFc_ * 0.5;
   }
 
-  static setupDepthBuffer(gl: WebGL2RenderingContext): void {
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL); // CRITICAL: Must be LEQUAL for log depth
-    gl.clearDepth(1.0);
-    gl.depthMask(true);
-  }
-
   /** log2(1 + w) from its series, for w below 10 m. */
   private static readonly CLOSE_DEPTH_CODE_ = `
         if (wFrag < 0.01) {

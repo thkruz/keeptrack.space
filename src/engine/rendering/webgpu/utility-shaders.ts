@@ -31,15 +31,3 @@ fn corner(i: u32) -> vec2f { return vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.
   return sum / max(weight, 1e-6);
 }
 `;
-
-/** The picture is stored bottom row first; this is the one place it is turned over. */
-export const PRESENT_WGSL = /* wgsl */ `
-@group(0) @binding(0) var picture: texture_2d<f32>;
-@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
-  return vec4f(vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0, 0.0, 1.0);
-}
-@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
-  let height = i32(textureDimensions(picture).y);
-  return vec4f(textureLoad(picture, vec2i(i32(p.x), height - 1 - i32(p.y)), 0).rgb, 1.0);
-}
-`;

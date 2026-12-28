@@ -4,13 +4,16 @@ import {
   clearSwath,
   followMoon,
   getEarthSurface,
+  getGraphicsApiName,
   getMainGlContext,
+  getNativeGpu,
   getSwathTargetId,
   isEarthReady,
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
   isSecondaryPane,
+  presentMainCanvas,
   refreshSwath,
   reinitEarth,
   reinitSkybox,
@@ -60,6 +63,15 @@ describe('first-party graphics commands', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('presents and exposes the device through the active Three.js host', () => {
+    const threeHost = { present: vi.fn(), isWebGpu: true, nativeGpu: {} };
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost, gl } as never);
+    presentMainCanvas();
+    expect(threeHost.present).toHaveBeenCalledOnce();
+    expect(getGraphicsApiName()).toBe('webgpu');
+    expect(getNativeGpu()).toBe(threeHost.nativeGpu);
   });
 
   it('sets the atmosphere look and rejects invalid names and heights', () => {

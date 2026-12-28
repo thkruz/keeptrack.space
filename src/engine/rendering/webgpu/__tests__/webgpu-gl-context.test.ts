@@ -10,11 +10,13 @@ const setup = () => {
     context: fake.context,
     compile: () => '',
     adapterInfo: null,
-    canvasFormat: 'bgra8unorm',
     samples: 4,
   });
 
-  return { gl, ...fake };
+  const texture = () => fake.device.createTexture({ format: 'rgba8unorm', size: [8, 8], usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const owner = { attachments: vi.fn(() => ({ color: texture(), multisampled: texture(), depth: texture() })), requestPresent: vi.fn() };
+  gl.attachCanvas(owner);
+  return { gl, owner, ...fake };
 };
 
 beforeEach(stubGpuConstants);
@@ -183,7 +185,29 @@ describe('WebGpuGlContext device loss', () => {
   });
 });
 
-describe('WebGpuGlContext.present', () => {
+describe('WebGpuGlContext canvas compatibility', () => {
+  it('borrows attachments only for legacy drawing and leaves presentation to Three.js', () => {
+    const { gl, owner, canvas } = setup();
+    gl.flushCanvas(true);
+    expect(owner.attachments).not.toHaveBeenCalled();
+    gl.clear(GL.COLOR_BUFFER_BIT);
+    gl.flushCanvas(true);
+    expect(owner.requestPresent).toHaveBeenCalled();
+    const first = owner.attachments.mock.results[0].value;
+    canvas.width = 16;
+    gl.clear(GL.DEPTH_BUFFER_BIT);
+    expect(owner.attachments).toHaveBeenCalledTimes(2);
+    expect(first.color.destroy).not.toHaveBeenCalled();
+  });
+  it('reacquires the attachments after a capture restores the same dimensions', () => {
+    const { gl, owner } = setup();
+    const before = gl.gpu.target();
+    gl.releaseCanvas();
+    const after = gl.gpu.target();
+    expect(owner.attachments).toHaveBeenCalledTimes(2);
+    expect(after.color).not.toBe(before.color);
+    expect(after.depth).not.toBe(before.depth);
+  });
   it('ends a pass that is still open on a framebuffer before it opens its own', () => {
     const { gl, device } = setup();
     const create = device.createCommandEncoder.bind(device);
@@ -210,7 +234,7 @@ describe('WebGpuGlContext.present', () => {
       return encoder;
     });
     // The first picture settles the canvas, so the next one has nothing to resolve.
-    gl.present();
+    gl.flushCanvas(true);
     const texture = gl.createTexture();
 
     gl.bindTexture(GL.TEXTURE_2D, texture);
@@ -221,7 +245,7 @@ describe('WebGpuGlContext.present', () => {
     gl.scissor(0, 0, 2, 2);
     gl.clear(GL.COLOR_BUFFER_BIT);
     expect(open).toBe(1);
-    gl.present();
+    gl.flushCanvas(true);
 
     expect(most).toBe(1);
     expect(open).toBe(0);

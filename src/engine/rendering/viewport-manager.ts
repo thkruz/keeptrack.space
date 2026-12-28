@@ -17,7 +17,7 @@ export { Viewport, ViewportLayout } from './viewport';
 
 /**
  * Owns the list of simultaneously rendered cameras and runs the per-viewport
- * render passes (gl.viewport + gl.scissor on the shared canvas).
+ * render passes (Three.js viewport and scissor on the shared canvas).
  *
  * Viewport 0 always wraps the engine's main camera. In SINGLE layout the render
  * path is byte-for-byte the legacy one (no scissor, null camera.viewport).
@@ -282,10 +282,7 @@ export class ViewportManager {
     // Clear the whole canvas first so regions outside the panes (insets,
     // layout changes, moved chrome like an undocked sat-info-box) never show
     // stale pixels from previous frames
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clearColor(0.0, 0.0, 0.0, 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    renderer.threeHost?.clearCanvas(null);
 
     try {
       for (const viewport of this.viewports_) {
@@ -299,7 +296,7 @@ export class ViewportManager {
         this.activePass_ = viewport;
         ServiceLocator.setActiveRenderCamera(camera);
         try {
-          this.applyPassViewport(gl);
+          this.applyPassViewport(gl, renderer.threeHost);
           // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
           // Update-time transforms (Earth model matrix, mesh positions) baked the
           // frame's resolved shift once; every pass must use that same value or
@@ -323,18 +320,13 @@ export class ViewportManager {
     } finally {
       // Restore whole-canvas GL state and main-camera-derived globals for
       // post-draw consumers (picking readback, worker culling, overlays)
-      gl.disable(gl.SCISSOR_TEST);
-      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      renderer.threeHost?.setPane(null);
       renderer.projectionCameraMatrix = mat4.mul(mat4.create(), mainViewport.camera.projectionMatrix, mainViewport.camera.matrixWorldInverse);
     }
   }
 
-  /**
-   * (Re)applies the active pass's gl.viewport/scissor. Also called by the
-   * renderer after an alt-canvas (screenshot) resize, and by draw code that
-   * temporarily changed the scissor (GPU picking) via applyPassScissor().
-   */
-  applyPassViewport(gl: WebGL2RenderingContext): void {
+  /** Refresh pane geometry after a capture or a canvas resize. */
+  applyPassViewport(gl: WebGL2RenderingContext, host = ServiceLocator.getRenderer()?.threeHost): void {
     const viewport = this.activePass_;
 
     if (!viewport) {
@@ -347,36 +339,12 @@ export class ViewportManager {
 
     viewport.camera.viewport = isPipMainPane ? null : { ...viewport.rect };
 
-    const rect = viewport.rect;
-
-    gl.viewport(rect.x, rect.y, rect.width, rect.height);
-    gl.scissor(rect.x, rect.y, rect.width, rect.height);
-    gl.enable(gl.SCISSOR_TEST);
+    host?.setPane(viewport.rect);
   }
 
   /** The pane being drawn, or null when the pass covers the whole canvas. */
   get activePane(): Viewport['rect'] | null {
     return this.activePass_ && this.isMultiViewActive() ? { ...this.activePass_.rect } : null;
-  }
-
-  /**
-   * Restores the scissor state expected by the current render pass. Draw code
-   * that narrows the scissor (e.g. 1x1 GPU picking) must call this instead of
-   * gl.disable(SCISSOR_TEST) so multi-view passes stay clipped to their pane.
-   */
-  applyPassScissor(gl: WebGL2RenderingContext): void {
-    const viewport = this.activePass_;
-
-    if (!viewport || !this.isMultiViewActive()) {
-      gl.disable(gl.SCISSOR_TEST);
-
-      return;
-    }
-
-    const rect = viewport.rect;
-
-    gl.scissor(rect.x, rect.y, rect.width, rect.height);
-    gl.enable(gl.SCISSOR_TEST);
   }
 
   /**

@@ -344,69 +344,25 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('clear', () => {
-    let gl: any;
-    let saved: Record<string, unknown>;
-
+    const clearCanvas = vi.fn();
+    const pane = { x: 2, y: 3, width: 400, height: 200 };
     beforeEach(() => {
-      gl = {
-        FRAMEBUFFER: 'FB',
-        COLOR_BUFFER_BIT: 1,
-        DEPTH_BUFFER_BIT: 2,
-        bindFramebuffer: vi.fn(),
-        clearColor: vi.fn(),
-        clear: vi.fn(),
-      };
-      scene.gl_ = gl;
+      clearCanvas.mockClear();
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { clearCanvas } } as never);
+      vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ activePane: pane } as never);
       scene.clearColorOverride = null;
-      saved = { isDisableGpuPicking: sm.isDisableGpuPicking, isDisableGodrays: sm.isDisableGodrays };
     });
-
-    afterEach(() => {
-      Object.assign(sm, saved);
-    });
-
-    it('clears only the canvas even when rays are enabled', () => {
-      sm.isDisableGpuPicking = false;
-      sm.isDisableGodrays = false;
-
+    it('clears the active pane once', () => {
       scene.clear();
-
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-      expect(gl.clear).toHaveBeenCalledTimes(1);
+      expect(clearCanvas).toHaveBeenCalledExactlyOnceWith(pane, undefined);
     });
-
-    it('skips the picking clear when picking is disabled or idle', () => {
-      sm.isDisableGodrays = true;
-      sm.isDisableGpuPicking = true;
-      scene.clear();
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-
-      gl.bindFramebuffer.mockClear();
-      sm.isDisableGpuPicking = false;
-      scene.clear();
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-    });
-
-    it('applies a scene clear color override for the canvas clear and then restores black', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
+    it('uses the camera override unless the scene has its own', () => {
+      const camera = { clearColorOverride: [0.5, 0.5, 0.5, 1] };
+      scene.clear(camera);
+      expect(clearCanvas).toHaveBeenLastCalledWith(pane, camera.clearColorOverride);
       scene.clearColorOverride = [0.1, 0.2, 0.3, 1];
-
-      scene.clear();
-
-      expect(gl.clearColor.mock.calls).toEqual([
-        [0.1, 0.2, 0.3, 1],
-        [0, 0, 0, 1],
-      ]);
-    });
-
-    it('uses the camera clear color override when the scene has none', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
-
-      scene.clear({ clearColorOverride: [0.5, 0.5, 0.5, 1] });
-
-      expect(gl.clearColor.mock.calls[0]).toEqual([0.5, 0.5, 0.5, 1]);
+      scene.clear(camera);
+      expect(clearCanvas).toHaveBeenLastCalledWith(pane, scene.clearColorOverride);
     });
   });
 });

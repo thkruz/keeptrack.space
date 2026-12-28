@@ -131,7 +131,6 @@ export const createWebGpuContext = async (canvas: HTMLCanvasElement, installDire
       context,
       compile,
       adapterInfo: adapter.info ?? null,
-      canvasFormat: navigator.gpu.getPreferredCanvasFormat(),
       samples: 4,
     });
 

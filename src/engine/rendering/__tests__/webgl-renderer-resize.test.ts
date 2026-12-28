@@ -42,7 +42,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
     renderer.gl = gl as never;
     renderer.domElement = dom as never;
     dots = { forget: vi.fn() };
-    renderer.threeHost = { dots } as never;
+    renderer.threeHost = { dots, setPane: () => gl.viewport(0, 0, dom.width, dom.height) } as never;
     scene = { godrays: { resize: vi.fn() }, sceneryTarget: { resize: vi.fn() } };
     camera = { projectionMatrix: {} };
 

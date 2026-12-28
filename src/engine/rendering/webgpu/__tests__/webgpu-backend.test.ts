@@ -200,9 +200,9 @@ describe('createWebGpuContext', () => {
   });
 
   it('remembers a failure on the claimed canvas, frees the device and asks for another canvas', async () => {
-    const { canvas, context, device } = setup();
+    const { canvas, device } = setup();
 
-    vi.spyOn(context, 'configure').mockImplementation(() => {
+    vi.spyOn(device, 'createBuffer').mockImplementation(() => {
       throw new Error('OperationError');
     });
 

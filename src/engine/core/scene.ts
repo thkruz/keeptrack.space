@@ -1133,18 +1133,8 @@ export class Scene {
   }
 
   clear(camera?: Camera | null): void {
-    const gl = this.gl_;
-    // Switch back to the canvas. Scene-wide override wins, then the camera's own.
-    const clearColorOverride = this.clearColorOverride ?? camera?.clearColorOverride ?? null;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (clearColorOverride) {
-      gl.clearColor(...clearColorOverride);
-    }
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (clearColorOverride) {
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-    }
+    const color = this.clearColorOverride ?? camera?.clearColorOverride ?? undefined;
+    ServiceLocator.getRenderer()?.threeHost?.clearCanvas(ServiceLocator.getViewportManager()?.activePane ?? null, color);
   }
 
   getBodyById(solarBody: SolarBody): CelestialBody | Earth | null {

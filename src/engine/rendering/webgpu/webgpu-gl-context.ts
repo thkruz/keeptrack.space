@@ -7,7 +7,7 @@
  * Differences from a real WebGL2 context, all of them inherent to WebGPU:
  * - The GPU cannot be read synchronously. `readPixels` into memory returns the newest finished read of the same area and
  *   starts another one; reads into a PIXEL_PACK_BUFFER work as in WebGL.
- * - The canvas only holds a picture until the browser has shown it. Call `present()` right before copying the canvas.
+ * - The canvas only holds a picture until the browser has shown it. Call `ThreeHost.present()` right before copying the canvas.
  */
 import {
   Attachment,
@@ -30,7 +30,7 @@ import {
   VertexAttribute,
 } from './gl-objects';
 import { SamplerDimension, SamplerInfo, StageCompiler, translateProgram, VIEWPORT_UNIFORM } from './glsl-translator';
-import { PRESENT_WGSL, UTILITY_WGSL } from './utility-shaders';
+import { UTILITY_WGSL } from './utility-shaders';
 
 const RING_SIZE = 4 * 1024 * 1024;
 const RING_ALIGNMENT = 256;
@@ -66,12 +66,16 @@ interface PassTarget {
   depthFormat: GPUTextureFormat | null;
 }
 
+interface CanvasOwner {
+  attachments(width: number, height: number): { color: GPUTexture; depth: GPUTexture; multisampled: GPUTexture | null };
+  requestPresent(): void;
+}
+
 export interface WebGpuContextOptions {
   canvas: HTMLCanvasElement;
   device: GPUDevice;
   adapterInfo: GPUAdapterInfo | null;
   context: GPUCanvasContext;
-  canvasFormat: GPUTextureFormat;
   compile: StageCompiler;
   /** 1 or 4. */
   samples: number;
@@ -173,10 +177,9 @@ export class WebGpuGlContext {
   readonly gpu: NativeGpu;
   drawingBufferColorSpace = 'srgb';
 
-  private readonly context_: GPUCanvasContext;
+  readonly context: GPUCanvasContext;
   private readonly adapterInfo_: GPUAdapterInfo | null;
   private readonly compile_: StageCompiler;
-  private readonly canvasFormat_: GPUTextureFormat;
   private readonly samples_: number;
   private readonly canFilterFloat32_: boolean;
   private readonly canBlendFloat32_: boolean;
@@ -188,7 +191,6 @@ export class WebGpuGlContext {
   private passPipeline_: GPURenderPipeline | null = null;
   private isPassStateStale_ = true;
   private afterSubmit_: (() => void)[] = [];
-  private isPresentScheduled_ = false;
 
   private readonly ring_: GPUBuffer;
   private readonly ringData_ = new Uint8Array(RING_SIZE);
@@ -241,7 +243,11 @@ export class WebGpuGlContext {
   private zeroBuffer_: GPUBuffer | null = null;
   private readonly utilityModule_: GPUShaderModule;
   private readonly utilityPipelines_ = new Map<string, GPURenderPipeline>();
-  private presentPipeline_: GPURenderPipeline | null = null;
+  private canvasOwner_: CanvasOwner | null = null;
+
+  attachCanvas(owner: CanvasOwner): void {
+    this.canvasOwner_ = owner;
+  }
   private readonly reads_ = new Map<string, { bytes: Uint8Array | null; at: number; isPending: boolean }>();
   private isLost_ = false;
   private reported_ = new Set<string>();
@@ -249,16 +255,14 @@ export class WebGpuGlContext {
   constructor(options: WebGpuContextOptions) {
     this.canvas = options.canvas;
     this.device = options.device;
-    this.context_ = options.context;
+    this.context = options.context;
     this.adapterInfo_ = options.adapterInfo;
     this.compile_ = options.compile;
-    this.canvasFormat_ = options.canvasFormat;
     this.samples_ = options.samples;
     this.canFilterFloat32_ = options.device.features.has('float32-filterable');
     this.canBlendFloat32_ = options.device.features.has('float32-blendable');
     this.ring_ = this.device.createBuffer({ label: 'uniforms', size: RING_SIZE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.utilityModule_ = this.device.createShaderModule({ label: 'utility', code: UTILITY_WGSL });
-    this.context_.configure({ device: this.device, format: this.canvasFormat_, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
     this.viewport_ = [0, 0, this.canvas.width, this.canvas.height];
     this.scissorBox_ = [0, 0, this.canvas.width, this.canvas.height];
 
@@ -282,7 +286,7 @@ export class WebGpuGlContext {
       encoder: () => {
         this.settleClears_(this.target_);
         this.endPass_();
-        this.schedulePresent_();
+        this.canvasOwner_?.requestPresent();
 
         return this.ensureEncoder_();
       },
@@ -349,45 +353,6 @@ export class WebGpuGlContext {
     this.flush();
   }
 
-  /** WebGL shows the canvas when the frame's script ends. A microtask runs at that point. */
-  private schedulePresent_(): void {
-    if (this.isPresentScheduled_) {
-      return;
-    }
-    this.isPresentScheduled_ = true;
-    queueMicrotask(() => {
-      this.isPresentScheduled_ = false;
-      this.present();
-    });
-  }
-
-  /** Puts the drawn picture on the canvas. Runs by itself after each frame; call it before copying the canvas. */
-  present(): void {
-    if (this.isLost_ || this.canvas.width < 1 || this.canvas.height < 1) {
-      return;
-    }
-    this.ensureCanvasTarget_();
-    this.settleClears_(this.canvasTarget_);
-    this.resolveCanvas_();
-    this.presentPipeline_ ??= this.device.createRenderPipeline({
-      label: 'present',
-      layout: 'auto',
-      vertex: { module: this.device.createShaderModule({ label: 'present', code: PRESENT_WGSL }), entryPoint: 'vs' },
-      fragment: { module: this.device.createShaderModule({ label: 'present', code: PRESENT_WGSL }), entryPoint: 'fs', targets: [{ format: this.canvasFormat_ }] },
-    });
-    const color = this.canvasColor_ as GlTexture;
-    const pass = this.ensureEncoder_().beginRenderPass({
-      label: 'present',
-      colorAttachments: [{ view: this.context_.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-    });
-
-    pass.setPipeline(this.presentPipeline_);
-    pass.setBindGroup(0, this.device.createBindGroup({ layout: this.presentPipeline_.getBindGroupLayout(0), entries: [{ binding: 0, resource: color.view as GPUTextureView }] }));
-    pass.draw(3);
-    pass.end();
-    this.flush();
-  }
-
   isContextLost(): boolean {
     return this.isLost_;
   }
@@ -406,16 +371,29 @@ export class WebGpuGlContext {
     return this.drawTarget_ ?? this.canvasTarget_;
   }
 
+  /** Submit work while the borrowed attachments are still valid. Returning to an old size
+   * after a capture does not bring back its old textures. */
+  releaseCanvas(): void {
+    this.flush();
+    this.canvasColor_ = null;
+    this.canvasMultisampled_ = null;
+    this.canvasDepth_ = null;
+    this.canvasTarget_.colors = [];
+    this.canvasTarget_.clearColor = null;
+    this.canvasTarget_.clearDepth = null;
+    this.isResolveNeeded_ = false;
+  }
+
   private ensureCanvasTarget_(): void {
     const { width, height } = this.canvas;
 
     if (this.canvasColor_ && this.canvasWidth_ === width && this.canvasHeight_ === height) {
       return;
     }
-    this.flush();
-    this.canvasColor_?.gpu?.destroy();
-    this.canvasMultisampled_?.destroy();
-    this.canvasDepth_?.destroy();
+    this.releaseCanvas();
+    if (!this.canvasOwner_) {
+      throw new Error('Three.js has not attached the main view');
+    }
     this.canvasWidth_ = width;
     this.canvasHeight_ = height;
     const color = new GlTexture();
@@ -424,34 +402,12 @@ export class WebGpuGlContext {
     color.info = formatInfo(GL.RGBA8);
     color.width = width;
     color.height = height;
-    color.gpu = this.device.createTexture({
-      label: 'canvas color',
-      size: [width, height],
-      format: 'rgba8unorm',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
-    });
+    const surfaces = this.canvasOwner_.attachments(width, height);
+    color.gpu = surfaces.color;
     this.canvasColor_ = color;
-    this.canvasMultisampled_ =
-      this.samples_ > 1
-        ? this.device.createTexture({
-            label: 'canvas multisampled',
-            size: [width, height],
-            format: 'rgba8unorm',
-            sampleCount: this.samples_,
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-          })
-        : null;
-    this.canvasDepth_ = this.device.createTexture({
-      label: 'canvas depth',
-      size: [width, height],
-      format: 'depth32float',
-      sampleCount: this.samples_,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
+    this.canvasMultisampled_ = surfaces.multisampled;
+    this.canvasDepth_ = surfaces.depth;
     this.canvasTarget_.colors = [{ texture: color, level: 0 }];
-    // A resized WebGL canvas starts black.
-    this.canvasTarget_.clearColor = [0, 0, 0, 1];
-    this.canvasTarget_.clearDepth = 1;
   }
 
   /** Copies the multisampled canvas picture into the texture that is shown and read. */
@@ -498,22 +454,12 @@ export class WebGpuGlContext {
     return this.samples_;
   }
 
-  /** The canvas textures for another renderer on this device. Call `shareCanvas()` before it draws. */
-  get canvasTextures(): { multisampled: GPUTexture | null; resolved: GPUTexture; depth: GPUTexture } {
-    this.ensureCanvasTarget_();
-
-    return { multisampled: this.canvasMultisampled_, resolved: this.canvasColor_?.gpu as GPUTexture, depth: this.canvasDepth_ as GPUTexture };
-  }
-
-  /** Submits everything drawn so far, so that another renderer on this device can draw on top and resolve the canvas. */
-  shareCanvas(forReadback = false): void {
-    this.ensureCanvasTarget_();
+  /** Only legacy plugin work can leave deferred clears or an unresolved attachment. */
+  flushCanvas(resolve: boolean): void {
     this.settleClears_(this.canvasTarget_);
-    // A read starts before the next Three.js pass can resolve the multisampled color.
-    if (forReadback) {
+    if (resolve) {
       this.resolveCanvas_();
     }
-    this.schedulePresent_();
     this.flush();
     this.isResolveNeeded_ = false;
   }
@@ -591,7 +537,7 @@ export class WebGpuGlContext {
     this.passTarget_ = description;
     target.clearColor = null;
     target.clearDepth = null;
-    this.schedulePresent_();
+    this.canvasOwner_?.requestPresent();
 
     return this.pass_;
   }
@@ -734,7 +680,7 @@ export class WebGpuGlContext {
     if (isDepth) {
       target.clearDepth = this.clearDepth_;
     }
-    this.schedulePresent_();
+    this.canvasOwner_?.requestPresent();
   }
 
   /** Clears without touching the clear color state. Only the first color attachment is supported. */

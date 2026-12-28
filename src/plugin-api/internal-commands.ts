@@ -16,7 +16,7 @@ import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-qual
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
-import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { settingsManager } from '@app/settings/settings';
 import { type mat4, vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
@@ -196,7 +196,7 @@ export function getMainGlContext(): WebGL2RenderingContext | null {
  * keep a WebGL2 path (or draw nothing) for that case.
  */
 export function getNativeGpu(): NativeGpu | null {
-  return asWebGpu(getMainGlContext())?.gpu ?? null;
+  return ServiceLocator.getRenderer()?.threeHost?.nativeGpu ?? null;
 }
 
 /** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
@@ -231,7 +231,7 @@ export function requireMainCanvas(): HTMLCanvasElement {
  * empty again once the browser has shown it. Does nothing on WebGL2, which keeps its picture.
  */
 export function presentMainCanvas(): void {
-  asWebGpu(getMainGlContext())?.present();
+  ServiceLocator.getRenderer()?.threeHost?.present();
 }
 
 /** Main canvas RGBA bytes, bottom row first, captured at the time of the call. */
@@ -247,7 +247,7 @@ export async function readMainViewPixels(width: number, height: number): Promise
 export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
   const gl = getMainGlContext();
 
-  if (asWebGpu(gl)) {
+  if (ServiceLocator.getRenderer()?.threeHost?.isWebGpu) {
     return 'webgpu';
   }
 

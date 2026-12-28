@@ -3,7 +3,6 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { DepthManager } from '@app/engine/rendering/depth-manager';
 import * as graphicsStartup from '@app/engine/rendering/graphics-startup';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -104,26 +103,12 @@ describe('WebGLRenderer gates x7', () => {
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
 
-    it('restores: resets GL state, clears the flag and the recovery timer', () => {
-      const gl = {
-        FRAMEBUFFER: 1,
-        ARRAY_BUFFER: 2,
-        ELEMENT_ARRAY_BUFFER: 3,
-        TEXTURE_2D: 4,
-        bindFramebuffer: vi.fn(),
-        bindBuffer: vi.fn(),
-        bindTexture: vi.fn(),
-        useProgram: vi.fn(),
-      };
-
-      renderer.gl = gl as never;
+    it('clears the loss flag and timer when no Three.js resources need rebuilding', () => {
       internals().onContextLost_({ preventDefault: vi.fn() });
       internals().onContextRestore_();
 
       expect(renderer.isContextLost).toBe(false);
       expect(internals().contextLostRecoveryTimeoutId_).toBeNull();
-      expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, null);
-      expect(gl.useProgram).toHaveBeenCalledWith(null);
       vi.advanceTimersByTime(6000);
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
@@ -212,7 +197,6 @@ describe('WebGLRenderer gates x7', () => {
     beforeEach(() => {
       vi.spyOn(renderer, 'resizeCanvas').mockImplementation(() => undefined);
       vi.spyOn(renderer, 'updatePMatrix').mockImplementation(() => undefined);
-      vi.spyOn(DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
     });
 
     it('wires canvas context listeners, uses the GL mock and builds post processing', async () => {
@@ -226,7 +210,6 @@ describe('WebGLRenderer gates x7', () => {
       expect(renderer.gl).toBe(gl);
       expect(renderer.domElement).toBe(canvas);
       expect(add.mock.calls.map((c) => c[0])).toEqual(['webglcontextlost', 'webglcontextrestored']);
-      expect(DepthManager.setupDepthBuffer).toHaveBeenCalledWith(gl);
     });
 
     it('debounces resize events into a single resizeCanvas call after 100 ms', async () => {
@@ -279,7 +262,6 @@ describe('WebGLRenderer gates x7', () => {
       const getContext = vi.spyOn(canvas, 'getContext').mockReturnValue(global.mocks.glMock as never);
       const { fresh, fatalSpy } = await freshRenderer(false);
 
-      vi.spyOn((await import('@app/engine/rendering/depth-manager')).DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
       const gl = await fresh.glInit();
 
       expect(gl).toBe(global.mocks.glMock);

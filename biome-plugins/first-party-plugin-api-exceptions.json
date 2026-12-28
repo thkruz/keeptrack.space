@@ -140,6 +140,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/moon-ground/ground-looks.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the ground of the Moon. It is loaded only close to the Moon.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/curiosity-scene/three-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of a Pro scene. It is loaded only while three.js draws the scene.",
@@ -1600,6 +1606,32 @@
           "WebGlProgramHelper"
         ],
         "reason": "First-party graphics: draws the stars behind the scene."
+      },
+      {
+        "file": "src/plugins-pro/moon-ground/ground-looks.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "SceneryLookMaker"
+        ],
+        "reason": "First-party graphics: draws the ground and rocks of the Moon with three.js."
+      },
+      {
+        "file": "src/plugins-pro/moon-ground/moon-ground.ts",
+        "kind": "graphics-hook",
+        "symbols": [
+          "BodyGround",
+          "GroundCamera",
+          "SceneryLookMaker",
+          "SceneryPart",
+          "readGroundCamera",
+          "registerBodyGround",
+          "registerSceneryLook",
+          "setGroundUnderCamera",
+          "setZoomFloor",
+          "turnGroundCamera",
+          "untiltGroundCamera"
+        ],
+        "reason": "First-party graphics: draws the ground of the Moon in place of the smooth ball, and lets the camera come down to it."
       },
       {
         "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",

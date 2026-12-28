@@ -39,7 +39,7 @@ import type { Float, SceneryParams, Vec2, Vec3, Vec4 } from './scenery-params';
 import type { SceneryOptions, SurfaceFinish } from './scenery-types';
 
 /** Light on the night side, so that it is not quite black */
-const NIGHT_LIGHT = 0.0025;
+export const NIGHT_LIGHT = 0.0025;
 
 /** From the middle of the body to this point, in scene axes. Small numbers, however far the body is. */
 export const fromCenter = (): Vec3 => varying(modelWorldMatrix.mul(vec4(positionGeometry, 0)).xyz) as unknown as Vec3;
@@ -61,7 +61,7 @@ export const ringOpticalDepth = (opacity: Float): Float => log(float(1).sub(min(
 type Finish = (p: SceneryParams, lit: Vec3, normal: Vec3, toCamera: Vec3, toSun: Vec3) => Vec3;
 
 /** The reasons for each formula are with the bodies, in `surfaceGlsl_`. */
-const FINISHES: Record<SurfaceFinish, Finish> = {
+export const FINISHES: Record<SurfaceFinish, Finish> = {
   plain: (_p, lit) => lit,
   jupiter: (_p, lit) => compress(lit, 0.4),
   mars: (_p, lit, normal, toCamera, toSun) => {
@@ -149,7 +149,7 @@ const hueOf = (picture: Vec3): Vec3 => {
   return mix(vec3(1), picture.div(max(gray, 0.02)), smoothstep(0.02, 0.1, gray));
 };
 
-const groundColor = (p: SceneryParams, uv: Vec2, tiles: SceneryOptions['tiles']): Vec3 => {
+export const groundColor = (p: SceneryParams, uv: Vec2, tiles: SceneryOptions['tiles']): Vec3 => {
   const whole = p.picture('map').sample(uv).toVar();
 
   if (!tiles || tiles === 'none') {
@@ -163,7 +163,7 @@ const groundColor = (p: SceneryParams, uv: Vec2, tiles: SceneryOptions['tiles'])
 };
 
 /** Slope of the ground (height over distance) toward east and north */
-const slopeAt = (p: SceneryParams, uv: Vec2, hasTiles: boolean): Vec2 => {
+export const slopeAt = (p: SceneryParams, uv: Vec2, hasTiles: boolean): Vec2 => {
   const relief = p.picture('relief');
   const east = vec2(uv.x, clamp(uv.y, 0.001, 0.999).mul(0.5)).toVar();
   const whole = vec2(relief.sample(east).r, relief.sample(east.add(vec2(0, 0.5))).r).sub(0.5);

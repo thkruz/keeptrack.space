@@ -530,6 +530,7 @@ export class WebpackManager {
     // only built (and only present) for pro profiles - never bundled into OSS.
     if (this.config.isPro) {
       entry.tipAndCueWorker = ['./src/plugins-pro/tip-and-cue/tipAndCueWorker.ts'];
+      entry.moonGroundWorker = ['./src/plugins-pro/moon-ground/ground-worker.ts'];
       entry.eclipseWorker = ['./src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts'];
       entry.coverageWorker = ['./src/plugins-pro/coverage-analysis/coverageWorker.ts'];
       entry.tocaPocaWorker = ['./src/plugins-pro/toca-poca-plugin/tocaPocaWorker.ts'];

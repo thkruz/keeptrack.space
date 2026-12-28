@@ -113,6 +113,7 @@ export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
 export { ShaderMaterial } from '@app/engine/rendering/shader-material';
+export { type BodyGround, registerBodyGround } from '@app/engine/rendering/three/body-ground';
 export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
 export { registerDotExtension } from '@app/engine/rendering/three/dots';
 export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
@@ -121,6 +122,7 @@ export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/ef
 export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
 export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scenery-finish';
 export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
+export type { SceneryPart } from '@app/engine/rendering/three/scenery-types';
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
@@ -221,6 +223,7 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
+export { type GroundCamera, readGroundCamera, setGroundUnderCamera, setZoomFloor, turnGroundCamera, untiltGroundCamera } from './ground-camera';
 export {
   type BorrowedCamera,
   bodySunDirection,

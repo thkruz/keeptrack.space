@@ -26,7 +26,7 @@ import type * as THREE from 'three/webgpu';
 import * as earth from './earth-nodes';
 import { auroraShell, earthSurface } from './earth-surface';
 import type { Float, SceneryParams, Vec3, Vec4 } from './scenery-params';
-import { bodyNormal, bodySurface, cloudDeck, fromCenter, ringOpticalDepth, surfaceUv } from './scenery-surface';
+import { bodyNormal, bodySurface, cloudDeck, FINISHES, fromCenter, groundColor, NIGHT_LIGHT, ringOpticalDepth, slopeAt, surfaceUv } from './scenery-surface';
 import type { SceneryOptions } from './scenery-types';
 
 /**
@@ -58,8 +58,8 @@ export interface SceneryLook {
   depthPull?: Float;
 }
 
-/** Shaders of the Earth for the looks of plugins, which cannot import them */
-export const EARTH_TOOLS = { ...earth, earthSurface, bodyNormal, fromCenter, surfaceUv };
+/** Shaders of the Earth and of the ground of other bodies, for the looks of plugins, which cannot import them */
+export const EARTH_TOOLS = { ...earth, earthSurface, bodyNormal, fromCenter, surfaceUv, groundColor, slopeAt, finishes: FINISHES, nightLight: NIGHT_LIGHT };
 
 export type SceneryTools = typeof EARTH_TOOLS;
 

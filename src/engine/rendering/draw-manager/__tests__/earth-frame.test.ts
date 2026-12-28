@@ -94,6 +94,17 @@ describe('Earth.update', () => {
     expect(z).toBeGreaterThan(0.3);
   });
 
+  it('points at the Sun in the axes of the scene: on its equator at the equinox', () => {
+    // The equinox of March 2027 is on the 20th at 20:25 UTC. There, the Sun crosses the x axis of the date, and not that of J2000.
+    vi.mocked(ServiceLocator.getTimeManager).mockImplementation(() => ({ gmst, simulationTimeObj: new Date(Date.UTC(2027, 2, 20, 20, 25)) }) as never);
+    earth.update();
+    const [x, y, z] = earth.lightDirection;
+
+    expect(x).toBeGreaterThan(0.99);
+    expect(Math.abs(y)).toBeLessThan(2e-4);
+    expect(Math.abs(z)).toBeLessThan(2e-4);
+  });
+
   it('rotates the local model matrix by gmst and builds the normal matrix, without a world shift for an unselected Earth view', () => {
     earth.update();
     const expected = mat4.rotateZ(mat4.create(), mat4.copy(mat4.create(), localMv), gmst);

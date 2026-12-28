@@ -109,6 +109,13 @@ export interface EarthAtmosphereScenery {
   prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
 }
 
+/** The Sun in scene axes (TEME, km). `Sun.eci` gives J2000, which is 0.38 degrees away from them in 2027. */
+const sunTeme = (time: Date): Vector3D<Kilometers> => {
+  const still = new Vector3D(0 as KilometersPerSecond, 0 as KilometersPerSecond, 0 as KilometersPerSecond);
+
+  return new J2000(new EpochUTC((time.getTime() / 1000) as Seconds), Sun.eci(time), still).toTEME().position;
+};
+
 const NO_BODY = [0, 0, 0, 0] as const;
 
 /** Per-frame values the engine hands to an {@link EarthAtmosphereRenderHook}. All positions are in the render (inertial, worldShift-translated) frame, in km. */
@@ -915,7 +922,7 @@ export class Earth {
    */
   update(): void {
     const gmst = ServiceLocator.getTimeManager().gmst;
-    const sunPos = Sun.eci(ServiceLocator.getTimeManager().simulationTimeObj);
+    const sunPos = sunTeme(ServiceLocator.getTimeManager().simulationTimeObj);
 
     if (this.isDrawOrbitPath && settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Moon) {
       this.drawFullOrbitPath();

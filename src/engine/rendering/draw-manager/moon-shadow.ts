@@ -12,7 +12,7 @@ type Quad = [number, number, number, number];
 
 /**
  * Where a body is as seen from the Earth (km, TEME): the time its light needs is taken off, which puts the shadow where it
- * really falls. `Earth.lightDirection` cannot be used here: it is 0.4 degrees off (it is J2000), which is 2,500 km of shadow.
+ * really falls. Both must be in TEME: 0.4 degrees off (J2000) is 2,500 km of shadow.
  */
 const fromEarth = (body: Body, time: Date): Vector3D<Kilometers> => {
   const { x, y, z } = backdatePosition(time, Body.Earth, body, false);

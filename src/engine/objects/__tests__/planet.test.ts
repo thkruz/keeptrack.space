@@ -26,7 +26,7 @@ describe('Planet.setHoverDotSize', () => {
     vi.restoreAllMocks();
   });
 
-  it('writes the CPU array and the GPU byte', () => {
+  it('updates the CPU array and schedules a Three.js status upload', () => {
     const sizeBuffer = {};
     const dots = { edits: new DotEditLog(), sizeData: new Int8Array(5), buffers: { size: sizeBuffer } };
     const gl = makeGl();
@@ -36,11 +36,10 @@ describe('Planet.setHoverDotSize', () => {
 
     expect(dots.sizeData[3]).toBe(4);
     expect(dots.edits.statusVersion).toBe(1);
-    expect(gl.bindBuffer).toHaveBeenCalledWith(gl.ARRAY_BUFFER, sizeBuffer);
-    expect(gl.bufferSubData).toHaveBeenCalledWith(gl.ARRAY_BUFFER, 3, new Int8Array([4]));
+    expect(gl.bufferSubData).not.toHaveBeenCalled();
   });
 
-  it('skips the CPU array when it is too short but still uploads', () => {
+  it('never writes beyond the status array', () => {
     const gl = makeGl();
     const dots = { edits: new DotEditLog(), sizeData: new Int8Array(2), buffers: { size: {} } };
 
@@ -48,7 +47,7 @@ describe('Planet.setHoverDotSize', () => {
     makePlanet(3).setHoverDotSize(gl, 4);
 
     expect(Array.from(dots.sizeData)).toEqual([0, 0]);
-    expect(gl.bufferSubData).toHaveBeenCalledTimes(1);
+    expect(gl.bufferSubData).not.toHaveBeenCalled();
   });
 });
 
@@ -68,34 +67,35 @@ describe('Planet.setPickable', () => {
   it('does nothing when the pickable buffer does not exist yet', () => {
     const gl = makeGl();
 
-    vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ pickableBuffer: null } as never);
+    vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ pickableData: null } as never);
     makePlanet(1).setPickable(gl, true);
     expect(gl.bindBuffer).not.toHaveBeenCalled();
   });
 
-  it('writes 1 to the CPU array and GPU buffer when pickable', () => {
+  it('marks the Three.js pick flags dirty when pickable', () => {
     const gl = makeGl();
-    const pickableBuffer = {};
-    const csm = { pickableBuffer, pickableData: new Int8Array(4) };
+    const edits = { onStatusChanged: vi.fn() };
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ edits } as never);
+    const csm = { pickableData: new Int8Array(4) };
 
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(csm as never);
     makePlanet(2).setPickable(gl, true);
 
     expect(csm.pickableData[2]).toBe(1);
-    expect(gl.bindBuffer).toHaveBeenCalledWith(gl.ARRAY_BUFFER, pickableBuffer);
-    expect(gl.bufferSubData).toHaveBeenCalledWith(gl.ARRAY_BUFFER, 2, new Int8Array([1]));
+    expect(edits.onStatusChanged).toHaveBeenCalledOnce();
+    expect(gl.bufferSubData).not.toHaveBeenCalled();
   });
 
   it('writes 0 when not pickable and leaves a short CPU array alone', () => {
     const gl = makeGl();
-    const csm = { pickableBuffer: {}, pickableData: new Int8Array(1).fill(1) };
+    const csm = { pickableData: new Int8Array(1).fill(1) };
 
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(csm as never);
     makePlanet(2).setPickable(gl, false);
     expect(Array.from(csm.pickableData)).toEqual([1]);
-    expect(gl.bufferSubData).toHaveBeenLastCalledWith(gl.ARRAY_BUFFER, 2, new Int8Array([0]));
+    expect(gl.bufferSubData).not.toHaveBeenCalled();
 
-    const csm2 = { pickableBuffer: {}, pickableData: new Int8Array(4).fill(1) };
+    const csm2 = { pickableData: new Int8Array(4).fill(1) };
 
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue(csm2 as never);
     makePlanet(2).setPickable(gl, false);

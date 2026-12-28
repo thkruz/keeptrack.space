@@ -10,11 +10,13 @@ describe('DotsManager draws with three.js', () => {
   let manager: DotsManager;
   let layer: { draw: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn> };
 
-  const draw = (target: WebGLFramebuffer | null = null): boolean => manager['drawWithThree_'](mat4.create(), target);
+  const draw = (target: Parameters<DotsManager['draw']>[1] = null) => manager.draw(mat4.create(), target);
 
   beforeEach(() => {
     setupStandardEnvironment();
     manager = ServiceLocator.getDotsManager();
+    manager.isReady = true;
+    settingsManager.cruncherReady = true;
     manager['settings_'] = settingsManager;
     manager.positionData = new Float32Array(30);
     manager.sizeData = new Int8Array(10);
@@ -27,7 +29,7 @@ describe('DotsManager draws with three.js', () => {
   });
 
   it('hands over the arrays of the engine, not copies', () => {
-    expect(draw()).toBe(true);
+    draw();
     const [data, view, shape] = layer.draw.mock.calls[0] as [DotData, DotView, DotShape];
 
     expect(data.positions).toBe(manager.positionData);
@@ -38,29 +40,33 @@ describe('DotsManager draws with three.js', () => {
     expect(layer.forget).not.toHaveBeenCalled();
   });
 
-  it('forgets the last picture when three.js refuses, so a pick cannot use an old view', () => {
+  it('forgets the previous view when the catalog becomes unavailable', () => {
+    manager.isReady = false;
+    draw();
+    expect(layer.forget).toHaveBeenCalledOnce();
+    expect(layer.draw).not.toHaveBeenCalled();
+  });
+
+  it('passes the offscreen target through to Three.js', () => {
+    const target = { width: 800, height: 500 } as never;
+
+    draw(target);
+    expect(layer.draw.mock.calls[0][5]).toBe(target);
+  });
+
+  it('requests the ID visualization from the same layer', () => {
+    manager.debugShowPicking = true;
+    draw();
+    expect(layer.draw.mock.calls[0][6]).toBe(true);
+  });
+
+  it('does not submit a legacy draw when shaders are still compiling', () => {
+    const gl = ServiceLocator.getRenderer().gl;
+    const legacy = vi.spyOn(gl, 'drawArrays').mockClear();
+
     layer.draw.mockReturnValue(false);
-
-    expect(draw()).toBe(false);
-    expect(layer.forget).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves pictures of other sizes to the engine', () => {
-    expect(draw({} as WebGLFramebuffer)).toBe(false);
-    expect(layer.draw).not.toHaveBeenCalled();
-    expect(layer.forget).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the dots to the engine while a plugin has its own shader and no three.js version of it', () => {
-    manager['shaderProvider_'] = {} as never;
-
-    expect(draw()).toBe(false);
-    expect(layer.draw).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when three.js is off', () => {
-    vi.spyOn(dots, 'getDotLayer').mockReturnValue(null);
-
-    expect(draw()).toBe(false);
+    draw();
+    expect(layer.draw).toHaveBeenCalledOnce();
+    expect(legacy).not.toHaveBeenCalled();
   });
 });

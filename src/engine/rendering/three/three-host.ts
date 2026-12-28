@@ -200,13 +200,17 @@ export class ThreeHost {
     try {
       this.draw_(scene, view);
     } catch (error) {
-      // It would most likely break again in every frame, before the engine has drawn the rest of the picture.
-      if (!this.gl_.isContextLost()) {
-        this.hasFailed_ = true;
-        // eslint-disable-next-line no-console
-        console.warn('Three.js stopped working. Reload to restart rendering.', error);
-        this.onFailure_();
-      }
+      this.fail(error);
+    }
+  }
+
+  /** A required shader or extension failed. Stop the scene and offer backend recovery once. */
+  fail(error: unknown): void {
+    if (!this.hasFailed_ && !this.gl_.isContextLost()) {
+      this.hasFailed_ = true;
+      // eslint-disable-next-line no-console
+      console.warn('Three.js stopped working. Reload to restart rendering.', error);
+      this.onFailure_();
     }
   }
 

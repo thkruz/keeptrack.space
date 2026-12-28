@@ -450,7 +450,7 @@ theodore.kruczek at gmail dot com.
 
       uiManagerInstance.init();
 
-      dotsManagerInstance.initBuffers(colorSchemeManagerInstance.colorBuffer!);
+      dotsManagerInstance.initBuffers();
 
       ServiceLocator.getSatLabelManager()?.init(renderer.gl, settingsManager.maxLabels || settingsManager.desktopMaxLabels);
 

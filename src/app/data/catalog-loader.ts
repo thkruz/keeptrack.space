@@ -669,7 +669,7 @@ export class CatalogLoader {
       // Re-init GPU buffers with the new catalog size
       // This must run after parse (which sets objectCache/numObjects) but before
       // onCruncherReady — matching the startup flow in keeptrack.ts
-      dotsManager.initBuffers(colorSchemeManager.colorBuffer!);
+      dotsManager.initBuffers();
 
       // Re-init orbit cruncher with new catalog TLE data and resize GL buffers
       orbitManager.resetForCatalogSwap();
@@ -861,7 +861,7 @@ export class CatalogLoader {
       });
 
       // Re-init GPU buffers with the new catalog size
-      dotsManager.initBuffers(colorSchemeManager.colorBuffer!);
+      dotsManager.initBuffers();
       orbitManager.resetForCatalogSwap();
 
       // Clear stale position/velocity data after parse returns
@@ -932,7 +932,7 @@ export class CatalogLoader {
         ...(vimpelCatalog.length > 0 ? { vimpelCatalog: Promise.resolve(vimpelCatalog) } : {}),
       });
 
-      dotsManager.initBuffers(colorSchemeManager.colorBuffer!);
+      dotsManager.initBuffers();
       orbitManager.resetForCatalogSwap();
 
       dotsManager.positionData = null as unknown as Float32Array;

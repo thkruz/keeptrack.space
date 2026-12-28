@@ -133,7 +133,7 @@ The rows below are checked by hand and by the surface snapshot, not by the remov
 | --- | --- |
 | `import { Mesh, CustomMesh, BufferAttribute, ShaderMaterial, DepthManager, WebGlProgramHelper } from '@keeptrack/plugin-api/rendering'` | Nothing public. A community plugin cannot create GL meshes, buffers, shaders or depth passes; draw with the line classes, `setFovCone` / `setFovFrustum` and the scene commands. Built-in plugins import them from `@keeptrack/plugin-api/internal` |
 | `mat4`, `vec3` from `@keeptrack/plugin-api/rendering` | Plain `[x, y, z]` tuples (`PluginVec3`, `PluginVec4`) in the API; do the maths with `ootk` or your own code |
-| `registerDotsShaderProvider`, `IDotsShaderProvider`, `DotsShaderProviderConfig` | Nothing public (first-party graphics hook) |
+| Legacy WebGL dot shader providers | Removed. First-party Three.js extensions use `registerDotExtension` internally. |
 | `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`, `Asteroid` classes; `EarthAtmosphereRenderHook`, `EarthCloudLayerHook`, `EarthSurfaceOverlay`, `SceneryTargetHook`, `PoliticalMap` | Nothing public (first-party graphics hooks). Register a moon system or a dust field with `registerPlanetSystem` / `registerDustField` |
 | `class MyLine extends Line`, `line.draw(gl, lineManager)`, `LineDrawContext` | Nothing. The host draws its own line classes only; a subclass or a `draw` override is refused by `LineManager.add`. Build lines with `SurfaceLine`, `SatToRefLine`, `RefToRefLine` and `LineService` |
 | `SatSelection` fields and `reset` / `init`; `Tooltips.reset` / `install` / `initTooltips` | Read-only views: `select`, `setSecondary` and the readers remain |
@@ -194,8 +194,7 @@ A key chosen at runtime (a row in a settings table) uses `updateSetting(key, val
 `UpdatableSettingKey` (narrow a string with `isUpdatableSettingKey`). Everything else has a named command.
 
 The `SettingsManager`, `Camera` and `TimeManager` classes are no longer exported. Types that named them use the views:
-`TimeManager` becomes `TimeView`, `Camera` becomes `CameraView`, and shader code that took `SettingsManager` takes
-`DotsShaderSettings` from `@keeptrack/plugin-api/rendering`. `TimeManager.currentEpoch(date)` is
+`TimeManager` becomes `TimeView` and `Camera` becomes `CameraView`. `TimeManager.currentEpoch(date)` is
 `getTleEpochFields(date)`.
 
 ### Camera modes and input sources
@@ -244,7 +243,7 @@ services, reads `undefined` at run time. [plugin-api.md](plugin-api.md#manager-s
 | `keepTrackApi.getHoverManager().setHoverId(...)` and other members | `HoverService`: `hoveringSat` (read-only), `getHoverId()` | `const id = keepTrackApi.getHoverManager().hoveringSat;` |
 | `import { lineManagerInstance, LineManager } from '@keeptrack/plugin-api/rendering'` | `keepTrackApi.getLineManager()`, typed `LineService` | `keepTrackApi.getLineManager().createSat2Sun(sat);` |
 | `keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count)` | `setEcfOrbitCount(count)` on the orbit service (`RangeError` unless an integer of 0 or more) | `keepTrackApi.getOrbitManager().setEcfOrbitCount(3);` |
-| `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` (`TypeError` for a provider missing a hook; returns a `Disposable`) | `this.addDisposable(registerDotsShaderProvider(provider));` |
+| `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | Removed | No public replacement |
 | `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt` | `const { dt } = keepTrackApi.getRenderer();` |
 | A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | Nothing: the host draws its own line classes (`LineDrawContext` is not exported). Create lines with the line service and remove them with `line.remove()` | `lines.createRef2Ref(a, b, color)` |
 

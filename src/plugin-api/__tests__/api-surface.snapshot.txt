@@ -817,8 +817,6 @@ DepthManager value
 DotExtension type
 DotPixelNodes type
 DotVertexNodes type
-DotsShaderProviderConfig type
-DotsShaderSettings type
 DsMsgCancel type
 DsMsgStartScreening type
 DsOutChunk type
@@ -860,7 +858,6 @@ GLB_VERTEX_FLOATS value
 GalileanMoon value
 GlbWorkerClient value
 HostEventBus value
-IDotsShaderProvider type
 KeepTrackApi value
 Mesh value
 NativeGpu type
@@ -949,7 +946,6 @@ readMainViewPixels value
 refreshSwath value
 registerBodyProvider value
 registerDotExtension value
-registerDotsShaderProvider value
 registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value

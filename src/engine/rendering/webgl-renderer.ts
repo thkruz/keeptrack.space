@@ -80,13 +80,6 @@ export class WebGLRenderer {
   /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
   steadyProjectionCameraMatrix: mat4 | null = null;
   postProcessingManager: PostProcessingManager;
-  /**
-   * Whether the GPU picking buffer should be (re)rendered this frame (WP4).
-   * Computed once per render pass from InputManager's pointer/camera-motion gate
-   * and read by the picking-FBO clear, the picking-earth draw, and the
-   * picking-dots draw so they can all be skipped together when idle.
-   */
-  shouldRenderPicking = true;
   readonly exclusiveView = new ExclusiveViewSlot();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
@@ -170,9 +163,7 @@ export class WebGLRenderer {
     // so multi-viewport passes each compose their own matrix)
     this.projectionCameraMatrix = mat4.mul(mat4.create(), camera.projectionMatrix, camera.matrixWorldInverse);
 
-    // Decide once per frame whether the GPU picking buffer needs redrawing
-    // (reads projectionCameraMatrix, just computed, for camera-motion detection).
-    this.shouldRenderPicking = ServiceLocator.getInputManager().isPickingRenderNeeded(camera);
+    ServiceLocator.getInputManager().updatePickMotion(camera);
 
     scene.render(this, camera);
   }
@@ -260,9 +251,7 @@ export class WebGLRenderer {
 
     // The browser restores the context, but not the scene's programs and buffers.
     // Keep drawing paused when they are stale. Never discard an in-progress session automatically.
-    const program = ServiceLocator.getDotsManager()?.programs?.dots?.program;
-
-    if (this.lostDuringBoot_ || (program && !this.gl.isProgram(program))) {
+    if (this.lostDuringBoot_ || this.threeHost) {
       this.isContextLost = true;
       this.showReloadPrompt_();
 
@@ -865,19 +854,7 @@ export class WebGLRenderer {
   }
 
   private resizeDependentResources_(): void {
-    // Resize the GPU picker framebuffer to match the new canvas size. Wrap in try/catch
-    // so a transient GL failure (observed during driver hiccups) only defers the resize
-    // until context restore instead of aborting the rest of the resize path.
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-
-    if (dotsManagerInstance.isReady) {
-      try {
-        dotsManagerInstance.resizePickingFramebuffer();
-      } catch (error) {
-        errorManagerInstance.warn(t7e('errorMsgs.Rendering.pickingResizeFailed').replace('{error}', error instanceof Error ? error.message : String(error)));
-        this.isResizePendingAfterContextRestore_ = true;
-      }
-    }
+    this.threeHost?.dots.forget();
 
     /*
      * Reallocate the godrays FBO attachments at the new drawing-buffer size. This

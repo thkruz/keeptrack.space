@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "精细航天器模型不可用，已回退到通用模型：{error}",
       "meshVariantsUnavailable": "程序化模型变体不可用，已回退到免费原型：{error}",
       "colorCruncherUpdateDropped": "ColorCruncher 动态更新已丢弃：{error}",
-      "hoverPickDisabled": "已禁用悬停选取卫星：此浏览器不支持 WebGL readPixels（{error}）。点击选择仍然可用。",
+      "hoverPickDisabled": "已禁用悬停和点击选择卫星的功能（{error}）。",
       "earthInitFailed": "初始化地球时出错：{error}",
       "textureLoadFailed": "无法加载纹理：{url}",
       "solarSystemPackUnavailable": "太阳系资源包不可用，已回退到内置天体：{error}",

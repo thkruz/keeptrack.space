@@ -53,7 +53,6 @@ import { SwathMeshFactory } from '../rendering/draw-manager/swath-mesh-factory';
 import { WorldMarkers } from '../rendering/draw-manager/world-markers';
 import { jitterMatrix, type SceneryFrame } from '../rendering/scenery-reprojection';
 import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
-import { getDotLayer } from '../rendering/three/dots';
 import type { ThreeView } from '../rendering/three/three-host';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
@@ -147,7 +146,6 @@ export class Scene {
   /** The pizza box shaped search around a satellite. */
   searchBox: Box;
   frameBuffers = {
-    gpuPicking: null as unknown as WebGLFramebuffer,
     godrays: null as unknown as WebGLFramebuffer,
   };
   /**
@@ -1113,7 +1111,7 @@ export class Scene {
     }
 
     // Draw Dots (dots + GPU picking are timed inside DotsManager.draw)
-    dotsManagerInstance.draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer);
+    dotsManagerInstance.draw(renderer.projectionCameraMatrix, this.isSceneryTargetActive_ ? (this.sceneryTarget?.engineTarget ?? null) : null);
 
     // Draw Satellite Labels (GPU-rendered)
     const satLabelManager = ServiceLocator.getSatLabelManager();
@@ -1242,25 +1240,6 @@ export class Scene {
 
   clear(camera?: Camera | null): void {
     const gl = this.gl_;
-    /*
-     * NOTE: clearColor is set here because two different colors are used. If you set it during
-     * frameBuffer init then the wrong color will be applied (this can break gpuPicking)
-     */
-
-    /*
-     * With GPU picking disabled nothing writes OR reads the picking buffer
-     * (draws and readPixels are all gated), so skip its per-frame clear — a
-     * render-target switch per frame that tiled mobile GPUs pay dearly for.
-     * WebGL zero-initializes the attachment, so even a stray read decodes to
-     * "no object" (id -1). WP4 also skips the clear on idle frames (no picking
-     * draws this frame), leaving the last-rendered buffer intact for readback.
-     */
-    if (!settingsManager.isDisableGpuPicking && ServiceLocator.getRenderer().shouldRenderPicking && !getDotLayer()?.canPick) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.gpuPicking);
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    }
-
     if (!settingsManager.isDisableGodrays) {
       // Clear the godrays Frame Buffer
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.godrays);

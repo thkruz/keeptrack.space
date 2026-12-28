@@ -1017,11 +1017,9 @@
         "file": "src/plugins-pro/symbology/symbology-plugin.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "getMainGlContext",
-          "registerDotExtension",
-          "registerDotsShaderProvider"
+          "registerDotExtension"
         ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
+        "reason": "First-party graphics hook for Three.js satellite symbology."
       },
       {
         "file": "src/plugins/watchlist/watchlist.ts",

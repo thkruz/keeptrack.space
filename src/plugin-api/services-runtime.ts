@@ -7,10 +7,8 @@
  */
 import type { SoundManager } from '@app/engine/audio/sound-manager';
 import type { SoundNames } from '@app/engine/audio/sounds';
-import type { Disposable } from '@app/engine/core/disposable';
 import type { ToastAction, ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import type { IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
 import type { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { PluginApiUnavailableError } from './catalog-commands';
@@ -114,28 +112,6 @@ export const createHoverService = (resolve: () => unknown): HoverService => {
     }) as HoverService
   );
 };
-
-const PROVIDER_METHODS_ = ['getShaderConfig', 'initExtraBuffers', 'setupExtraVao', 'setExtraUniforms', 'updateExtraBuffers', 'resetBufferState'] as const;
-
-/**
- * Register a dots shader provider (extra attributes, uniforms and GLSL for the dot shaders); the dot shaders rebuild
- * with it. Dispose the result to remove it. Throws TypeError when `provider` lacks one of the
- * {@link IDotsShaderProvider} methods, and PluginApiUnavailableError when the dots manager is not built.
- */
-export function registerDotsShaderProvider(provider: IDotsShaderProvider): Disposable {
-  const missing = PROVIDER_METHODS_.filter((m) => typeof (provider as unknown as Record<string, unknown> | null)?.[m] !== 'function');
-
-  if (missing.length > 0) {
-    throw new TypeError(`registerDotsShaderProvider: provider is missing ${missing.join(', ')}`);
-  }
-  const dots = ServiceLocator.getDotsManager();
-
-  if (!dots) {
-    throw new PluginApiUnavailableError('registerDotsShaderProvider: the dots manager is not built yet');
-  }
-
-  return dots.registerShaderProvider(provider);
-}
 
 /**
  * A frozen, null-prototype object with exactly `getters` (read from the live target each time) and `methods` (bound to

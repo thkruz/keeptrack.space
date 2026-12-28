@@ -83,7 +83,6 @@ export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
  */
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 export { DepthManager } from '@app/engine/rendering/depth-manager';
-export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
 export { AnalyticMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/asteroid';
 export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
@@ -275,4 +274,4 @@ export {
 } from './internal-commands';
 export { getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
-export { getHostRenderer, registerDotsShaderProvider } from './services-runtime';
+export { getHostRenderer } from './services-runtime';

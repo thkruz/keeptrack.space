@@ -2,7 +2,6 @@ import { isOemObject } from '@app/engine/objects/oem-object';
 
 /* eslint-disable max-lines */
 
-import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import type { EngineSettings } from '@app/engine/core/engine-settings';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -17,23 +16,16 @@ import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
 import { EventBusEvent } from '../events/event-bus-events';
-import { RADIUS_OF_EARTH } from '../utils/constants';
-import { glsl } from '../utils/development/formatter';
-import { CounterStage, CpuStage, FrameProfiler, GpuStage } from '../utils/frame-profiler';
+import { CounterStage, CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { ensureVelocityVec3 } from '../utils/space-object-invariants';
 import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BODY_GLYPH_WORDS, BodyGlyph, DOT_HIDE_BODY_RADII, packBodyGlyphs } from './body-glyph';
-import { BufferAttribute } from './buffer-attribute';
 import { DepthManager } from './depth-manager';
 import { DotEditLog } from './dot-edits';
-import { IDotsShaderProvider } from './dots-shader-provider';
-import { createBaseFragShader, createBaseVertShader, DotStatus } from './dots-shaders-base';
-import { GlUtils } from './gl-utils';
-import { WGS84_GLSL } from './shaders/wgs84-glsl';
+import { DotStatus } from './dots-shaders-base';
 import type { DotMode, DotShape, DotView } from './three/dot-types';
-import { getDotExtensionLoader, getDotLayer } from './three/dots';
-import { ViewportManager } from './viewport-manager';
-import { WebGlProgramHelper } from './webgl-program';
+import { getDotLayer } from './three/dots';
+import type { ThreeView } from './three/three-host';
 import { WebGLRenderer } from './webgl-renderer';
 
 declare module '@app/engine/core/interfaces' {
@@ -57,21 +49,6 @@ declare module '@app/engine/core/interfaces' {
  * `cx`/`cy` are the cursor pixel it was built around, which is NOT the box centre once
  * the box has been clamped against a screen edge.
  */
-/** The picking program's `gl_VertexID`-keyed range uniforms. */
-export interface PickingRangeUniforms {
-  u_starIdx1: WebGLUniformLocation;
-  u_starIdx2: WebGLUniformLocation;
-  u_planetIdx1: WebGLUniformLocation;
-  u_planetIdx2: WebGLUniformLocation;
-  u_planetGlyph: WebGLUniformLocation;
-  u_hiddenBodyIdx: WebGLUniformLocation;
-}
-
-/** The visual programs' body-block uniforms: the picking range plus the packed glyph table. */
-interface BodyRangeUniforms extends PickingRangeUniforms {
-  u_bodyGlyph: WebGLUniformLocation;
-}
-
 export interface PickBox {
   x0: number;
   y0: number;
@@ -84,28 +61,8 @@ export interface PickBox {
  * Class representing a manager for dots in a space visualization.
  */
 export class DotsManager {
-  /**
-   * Side length of the square of the picking buffer that is rendered AND read back,
-   * centred on the cursor. This was 1 for years: the picking pass scissored itself to
-   * the single pixel under the cursor, and that single pixel was the only valid data in
-   * the whole buffer. But the pass is drawn from the cursor position of the frame that
-   * triggered it while the read happens on a later tick (up to `updateHoverDelayLimit`
-   * frames + the 100 ms hover throttle later, and the async readback lands later still),
-   * so ANY cursor movement in between made the read sample a pixel that had never been
-   * rendered for it - an instant miss. Isolated dots (planets, stars, high orbits) were
-   * effectively unhoverable; inside the LEO cloud the stale pixel still held some
-   * satellite, which is why only the sparse sky looked broken. A box wide enough to
-   * absorb that drift costs ~225 fragments per picking pass instead of 1.
-   */
+  /** Size of the on-demand Three.js ID render target, in drawing-buffer pixels. */
   readonly PICKING_READ_PIXEL_BUFFER_SIZE = 15;
-
-  /**
-   * The region of the picking framebuffer the last picking pass actually rendered, or
-   * null before the first pass. Outside it the buffer holds whatever an older frame left
-   * there, so a readback is only meaningful where it overlaps this - see
-   * `InputManager.getSatIdFromCoord`.
-   */
-  lastPickDrawBox: PickBox | null = null;
 
   /**
    * Drawing-buffer pixels per CSS pixel on each axis (settingsManager.canvasPixelRatio, hi-res
@@ -127,17 +84,7 @@ export class DotsManager {
    */
   static readonly MISSILE_GROUND_ROTATION_RADIUS_KM = 6421;
 
-  private pickingColorData: number[] = [];
-  /*
-   * We draw the picking object bigger than the actual dot to make it easier to select objects
-   * glsl code - keep as a string
-   */
-  private positionBufferOneTime_ = false;
   private settings_: EngineSettings;
-  private shaderProvider_: IDotsShaderProvider | null = null;
-  private extraBuffers_: Record<string, WebGLBuffer> = {};
-  // Array for which colors go to which ids
-  private isSizeBufferOneTime_ = false;
   /** When true, renders the picking shader to the screen instead of visual dots */
   debugShowPicking = false;
   /** Report every direct write to the dot buffers here. */
@@ -145,144 +92,12 @@ export class DotsManager {
   /** The shaders are built once, so later changes of these settings have no effect. */
   private dotShape_: DotShape | null = null;
 
-  buffers = {
-    position: <WebGLBuffer>(<unknown>null),
-    size: <WebGLBuffer>(<unknown>null),
-    color: <WebGLBuffer>(<unknown>null),
-    pickability: <WebGLBuffer>(<unknown>null),
-  };
-
   inSunData: Int8Array;
   inViewData: Int8Array;
   // TODO: Move to settings file
   isReady: boolean;
-  pickReadPixelBuffer: Uint8Array;
-  pickingBuffers = {
-    position: <WebGLBuffer>(<unknown>null),
-    color: <WebGLBuffer>(<unknown>null),
-    pickability: <WebGLBuffer>(<unknown>null),
-  };
-
-  pickingRenderBuffer: WebGLRenderbuffer;
-  pickingTexture: WebGLTexture;
   cruncherGmst = 0;
   positionData: Float32Array;
-  programs = {
-    dots: {
-      program: <WebGLProgram>(<unknown>null),
-      attribs: {
-        a_position: new BufferAttribute({
-          location: 0,
-          vertices: 3,
-          offset: 0,
-        }),
-        a_color: new BufferAttribute({
-          location: 1,
-          vertices: 4,
-          offset: 0,
-        }),
-        a_size: new BufferAttribute({
-          location: 2,
-          vertices: 1,
-          offset: 0,
-        }),
-        a_pickable: new BufferAttribute({
-          location: 3,
-          vertices: 1,
-          offset: 0,
-        }),
-      },
-      uniforms: {
-        u_pMvCamMatrix: <WebGLUniformLocation>(<unknown>null),
-        u_minSize: <WebGLUniformLocation>(<unknown>null),
-        u_maxSize: <WebGLUniformLocation>(<unknown>null),
-        u_starMinSize: <WebGLUniformLocation>(<unknown>null),
-        u_dotOpacity: <WebGLUniformLocation>(<unknown>null),
-        worldOffset: <WebGLUniformLocation>(<unknown>null),
-        logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapMode: <WebGLUniformLocation>(<unknown>null),
-        u_gmst: <WebGLUniformLocation>(<unknown>null),
-        u_currentGmst: <WebGLUniformLocation>(<unknown>null),
-        u_earthRadius: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapCenterX: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapZoom: <WebGLUniformLocation>(<unknown>null),
-        u_polarViewMode: <WebGLUniformLocation>(<unknown>null),
-        u_sensorEcef: <WebGLUniformLocation>(<unknown>null),
-        u_ecefToEnu: <WebGLUniformLocation>(<unknown>null),
-        u_polarRadius: <WebGLUniformLocation>(<unknown>null),
-        u_polarZoom: <WebGLUniformLocation>(<unknown>null),
-        u_dotStyle: <WebGLUniformLocation>(<unknown>null),
-        u_statusMarkers: <WebGLUniformLocation>(<unknown>null),
-        u_camPos: <WebGLUniformLocation>(<unknown>null),
-        u_starIdx1: <WebGLUniformLocation>(<unknown>null),
-        u_starIdx2: <WebGLUniformLocation>(<unknown>null),
-        u_planetIdx1: <WebGLUniformLocation>(<unknown>null),
-        u_planetIdx2: <WebGLUniformLocation>(<unknown>null),
-        u_planetGlyph: <WebGLUniformLocation>(<unknown>null),
-        u_hiddenBodyIdx: <WebGLUniformLocation>(<unknown>null),
-        u_bodyGlyph: <WebGLUniformLocation>(<unknown>null),
-      },
-      vao: <WebGLVertexArrayObject>(<unknown>null),
-    },
-    picking: {
-      program: <WebGLProgram>(<unknown>null),
-      attribs: {
-        a_position: new BufferAttribute({
-          location: 0,
-          vertices: 3,
-          offset: 0,
-        }),
-        a_color: new BufferAttribute({
-          location: 1,
-          vertices: 4,
-          offset: 0,
-        }),
-        a_pickable: new BufferAttribute({
-          location: 2,
-          vertices: 1,
-          offset: 0,
-        }),
-      },
-      uniforms: {
-        u_pMvCamMatrix: <WebGLUniformLocation>(<unknown>null),
-        u_minSize: <WebGLUniformLocation>(<unknown>null),
-        u_maxSize: <WebGLUniformLocation>(<unknown>null),
-        worldOffset: <WebGLUniformLocation>(<unknown>null),
-        logDepthBufFC: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapMode: <WebGLUniformLocation>(<unknown>null),
-        u_gmst: <WebGLUniformLocation>(<unknown>null),
-        u_currentGmst: <WebGLUniformLocation>(<unknown>null),
-        u_earthRadius: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapCenterX: <WebGLUniformLocation>(<unknown>null),
-        u_flatMapZoom: <WebGLUniformLocation>(<unknown>null),
-        u_polarViewMode: <WebGLUniformLocation>(<unknown>null),
-        u_sensorEcef: <WebGLUniformLocation>(<unknown>null),
-        u_ecefToEnu: <WebGLUniformLocation>(<unknown>null),
-        u_polarRadius: <WebGLUniformLocation>(<unknown>null),
-        u_polarZoom: <WebGLUniformLocation>(<unknown>null),
-        u_camPos: <WebGLUniformLocation>(<unknown>null),
-        u_starIdx1: <WebGLUniformLocation>(<unknown>null),
-        u_starIdx2: <WebGLUniformLocation>(<unknown>null),
-        u_planetIdx1: <WebGLUniformLocation>(<unknown>null),
-        u_planetIdx2: <WebGLUniformLocation>(<unknown>null),
-        u_planetGlyph: <WebGLUniformLocation>(<unknown>null),
-        u_hiddenBodyIdx: <WebGLUniformLocation>(<unknown>null),
-      },
-      vao: <WebGLVertexArrayObject>(<unknown>null),
-    },
-  };
-
-  shaders_ = {
-    dots: {
-      vert: <string>(<unknown>null),
-      frag: <string>(<unknown>null),
-    },
-    picking: {
-      vert: <string>(<unknown>null),
-      frag: <string>(<unknown>null),
-    },
-  };
-
   // Polar view sensor uniforms (precomputed on CPU, pushed by plugin)
   sensorEcef: Float32Array = new Float32Array(3);
   ecefToEnu: Float32Array = new Float32Array(9);
@@ -305,200 +120,17 @@ export class DotsManager {
   velocityData: Float32Array;
   lastUpdateSimTime = 0;
 
-  /**
-   * Register a custom shader provider (e.g., symbology plugin).
-   * Must be called before init().
-   */
-  registerShaderProvider(provider: IDotsShaderProvider): Disposable {
-    this.shaderProvider_ = provider;
-
-    // Clears the slot while it still holds this provider; shaders already compiled stay until the next rebuild.
-    return toDisposable(() => {
-      if (this.shaderProvider_ === provider) {
-        this.shaderProvider_ = null;
-        this.extraBuffers_ = {};
-      }
-    });
-  }
-
-  /**
-   * Draws dots on a WebGLFramebuffer.
-   * @param projectionCameraMatrix - The projection matrix.
-   * @param tgtBuffer - The WebGLFramebuffer to draw on.
-   */
-  draw(projectionCameraMatrix: mat4, tgtBuffer: WebGLFramebuffer | null) {
-    if (!this.isReady || !settingsManager.cruncherReady) {
-      return;
-    }
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-
-    if (!colorSchemeManagerInstance.colorBuffer) {
-      return;
-    }
-    if (!projectionCameraMatrix) {
-      return;
-    }
-
-    if (this.drawWithThree_(projectionCameraMatrix, tgtBuffer)) {
-      return;
-    }
-
-    const gl = ServiceLocator.getRenderer().gl;
-
-    gl.useProgram(this.programs.dots.program);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-
-    gl.uniformMatrix4fv(this.programs.dots.uniforms.u_pMvCamMatrix, false, projectionCameraMatrix);
-
-    const mainCamera = ServiceLocator.getMainCamera();
-    const isFlatMap = mainCamera.cameraType === CameraType.FLAT_MAP;
-
-    const isPolarView = mainCamera.cameraType === CameraType.POLAR_VIEW;
-
-    // 2D projections reproject raw ECI in-shader; the world offset must be
-    // zero for them even when the frame shift is satellite-centered
-    gl.uniform3fv(this.programs.dots.uniforms.worldOffset, isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]));
-
-    gl.uniform1i(this.programs.dots.uniforms.u_flatMapMode, isFlatMap ? 1 : 0);
-    gl.uniform1i(this.programs.dots.uniforms.u_polarViewMode, isPolarView ? 1 : 0);
-    gl.uniform1f(this.programs.dots.uniforms.u_gmst, this.cruncherGmst);
-    gl.uniform1f(this.programs.dots.uniforms.u_currentGmst, ServiceLocator.getTimeManager().gmst);
-    gl.uniform1f(this.programs.dots.uniforms.u_earthRadius, RADIUS_OF_EARTH);
-    if (isFlatMap) {
-      gl.uniform1f(this.programs.dots.uniforms.u_flatMapCenterX, mainCamera.flatMapPanX);
-      gl.uniform1f(this.programs.dots.uniforms.u_flatMapZoom, mainCamera.flatMapZoom);
-      gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, 0.0); // disable log depth in ortho
-    } else if (isPolarView) {
-      gl.uniform3fv(this.programs.dots.uniforms.u_sensorEcef, this.sensorEcef);
-      gl.uniformMatrix3fv(this.programs.dots.uniforms.u_ecefToEnu, false, this.ecefToEnu);
-      gl.uniform1f(this.programs.dots.uniforms.u_polarRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(this.programs.dots.uniforms.u_polarZoom, mainCamera.polarViewZoom);
-      gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(this.programs.dots.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
-
-    // A capture (e.g. a simulated telescope image) needs the regular dots, not those of the view it borrows
-    const sizes = ServiceLocator.getRenderer().isCapturing ? null : mainCamera.dotSizesOverride;
-
-    gl.uniform1f(this.programs.dots.uniforms.u_dotOpacity, sizes?.opacity ?? 1);
-    if (sizes) {
-      gl.uniform1f(this.programs.dots.uniforms.u_minSize, sizes.minSize);
-      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, sizes.maxSize);
-      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, sizes.starMinSize);
-    } else if (mainCamera.cameraType === CameraType.PLANETARIUM) {
-      gl.uniform1f(this.programs.dots.uniforms.u_minSize, this.settings_.satShader.minSizePlanetarium);
-      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, this.settings_.satShader.maxSizePlanetarium);
-      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, this.settings_.satShader.minSizePlanetarium);
-    } else {
-      // Per-camera dot sizes (driven by that camera's zoom), falling back to settings defaults
-      gl.uniform1f(this.programs.dots.uniforms.u_minSize, mainCamera.satShaderSizes.minSize ?? this.settings_.satShader.minSize);
-      gl.uniform1f(this.programs.dots.uniforms.u_maxSize, mainCamera.satShaderSizes.maxSize ?? this.settings_.satShader.maxSize);
-      gl.uniform1f(this.programs.dots.uniforms.u_starMinSize, this.settings_.satShader.starMinSize);
-    }
-
-    gl.uniform1i(this.programs.dots.uniforms.u_dotStyle, this.settings_.satShader.dotStyle);
-    gl.uniform1i(this.programs.dots.uniforms.u_statusMarkers, this.settings_.satShader.isStatusMarkers ? 1 : 0);
-    // Camera position in the render frame (matches eciPos = a_position + worldOffset)
-    gl.uniform3fv(this.programs.dots.uniforms.u_camPos, mainCamera.getCamPos() as Float32Array);
-    this.setStarRangeUniforms_(gl, this.programs.dots.uniforms);
-    this.setPlanetRangeUniforms_(gl, this.programs.dots.uniforms);
-
-    // Let shader provider set extra uniforms (e.g., symbology)
-    if (this.shaderProvider_) {
-      this.shaderProvider_.setExtraUniforms(gl, this.programs.dots.uniforms);
-    }
-
-    const profiler = FrameProfiler.getInstance();
-
-    profiler.beginGpu(GpuStage.dots);
-    gl.bindVertexArray(this.programs.dots.vao);
-
-    // The per-frame position upload is driver/CPU time that hits shared-memory
-    // (integrated) GPUs hardest, so it gets its own CPU stage
-    profiler.beginCpu(CpuStage.dotBuffers);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.position);
-    gl.enableVertexAttribArray(this.programs.dots.attribs.a_position.location);
-    /*
-     * Buffering data here reduces the need to bind the buffer twice!
-     * Either allocate and assign the data to the buffer
-     */
-    if (!this.positionBufferOneTime_) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.positionData, gl.DYNAMIC_DRAW);
-      this.positionBufferOneTime_ = true;
-    } else {
-      // Or just update it if we have already allocated it - the length won't change
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.positionData);
-    }
-    gl.vertexAttribPointer(this.programs.dots.attribs.a_position.location, 3, gl.FLOAT, false, 0, 0);
-
-    // Let shader provider update extra buffers (e.g., symbology affiliation/staleness)
-    if (this.shaderProvider_) {
-      this.shaderProvider_.updateExtraBuffers(gl, this.extraBuffers_);
-    }
-    profiler.endCpu(CpuStage.dotBuffers);
-
-    gl.enable(gl.BLEND);
-    // Standard non-premultiplied alpha blend, set explicitly (not left to prior GL
-    // state): the base/symbology fragment shaders drop their edge fragments to alpha 0
-    // instead of discarding (keeps early-Z on), and that is only a true no-op when the
-    // source factor is SRC_ALPHA.
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(false); // Disable depth writing
-
-    // Cap draw count to position buffer capacity to prevent WebGL errors
-    // during catalog swap when dotsOnScreen may reference the new catalog size
-    // but vertex buffers still contain old catalog data
-    const maxDrawable = this.positionData ? Math.floor(this.positionData.length / 3) : 0;
-    const drawCount = Math.min(settingsManager.dotsOnScreen, maxDrawable);
-
-    profiler.addCounter(CounterStage.dots, drawCount);
-    gl.drawArrays(gl.POINTS, 0, drawCount);
-    gl.bindVertexArray(null);
-    profiler.endGpu(GpuStage.dots);
-
-    // Debug: draw picking dots to screen using the same GL state as visual dots
-    if (this.debugShowPicking) {
-      this.drawPickingToScreen_(gl, projectionCameraMatrix, drawCount);
-    }
-
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-
-    /*
-     * GPU picking (WP4): on idle frames the last-rendered picking buffer stays
-     * valid (nothing under the cursor moved), so skip both full-catalog picking
-     * passes AND the picking-earth silhouette. InputManager.isPickingRenderNeeded
-     * (computed once per frame into renderer.shouldRenderPicking) turns this back
-     * on for pointer/read activity and camera motion. The picking earth is drawn
-     * here — before the picking dots so they depth-test against it — instead of in
-     * Earth.drawSurfacePass, so it is gated with the dots and no longer inflates
-     * the surface's GPU stage.
-     */
-    if (ServiceLocator.getRenderer().shouldRenderPicking) {
-      profiler.beginGpu(GpuStage.picking);
-      ServiceLocator.getScene().earth.drawGpuPickingEarth();
-      this.drawGpuPickingFrameBuffer(projectionCameraMatrix, ServiceLocator.getMainCamera().state.mouseX, ServiceLocator.getMainCamera().state.mouseY);
-      profiler.endGpu(GpuStage.picking);
-    }
-  }
-
-  /**
-   * Draws the dots of this pane with three.js.
-   * @returns false when that is off, not ready or not possible for this frame
-   */
-  private drawWithThree_(matrix: mat4, tgtBuffer: WebGLFramebuffer | null): boolean {
+  /** Submit a pane to Three.js. The layer owns both the color and ID passes. */
+  draw(matrix: mat4, target: ThreeView['target']): void {
     const layer = getDotLayer();
 
     if (!layer) {
-      return false;
+      return;
     }
-    const isUnsupportedShader = this.shaderProvider_ !== null && getDotExtensionLoader() === null;
-
-    if (tgtBuffer || this.debugShowPicking || isUnsupportedShader || !this.positionData || !this.sizeData) {
+    if (!this.isReady || !settingsManager.cruncherReady || !matrix || !this.positionData || !this.sizeData) {
       layer.forget();
 
-      return false;
+      return;
     }
     const { colorData, pickableData } = ServiceLocator.getColorSchemeManager();
     const isCapturing = ServiceLocator.getRenderer().isCapturing;
@@ -520,16 +152,14 @@ export class DotsManager {
       view,
       (this.dotShape_ ??= DotsManager.createDotShape_(this.settings_.satShader)),
       pane ? viewports.frame : null,
-      !isCapturing && !settingsManager.isDisableGpuPicking
+      !isCapturing && !settingsManager.isDisableGpuPicking,
+      target,
+      this.debugShowPicking
     );
 
     if (isDrawn) {
       FrameProfiler.getInstance().addCounter(CounterStage.dots, view.count);
-    } else {
-      layer.forget();
     }
-
-    return isDrawn;
   }
 
   /** The settings hold most of these as text for the shaders. */
@@ -595,21 +225,6 @@ export class DotsManager {
 
     return Number.isInteger(first) && Number.isInteger(end) && end > first ? [first, end - 1] : [-1, -1];
   }
-
-  /**
-   * Uploads the star dot index range so the vertex shaders can re-anchor the
-   * star shell to the camera (stars are directions, not positions). The
-   * no-stars default from catalog-loader is a degenerate range (starIndex1 ===
-   * starIndex2 pointing at a real dot), so only a strictly increasing range is
-   * forwarded; -1/-1 keeps the branch off for every vertex.
-   */
-  private setStarRangeUniforms_(gl: WebGL2RenderingContext, uniforms: { u_starIdx1: WebGLUniformLocation; u_starIdx2: WebGLUniformLocation }): void {
-    const hasStars = this.starIndex2 > this.starIndex1;
-
-    gl.uniform1i(uniforms.u_starIdx1, hasStars ? this.starIndex1 : -1);
-    gl.uniform1i(uniforms.u_starIdx2, hasStars ? this.starIndex2 : -1);
-  }
-
   /**
    * True when the view is about the solar system rather than Earth orbit.
    *
@@ -686,147 +301,17 @@ export class DotsManager {
     return Math.hypot(camPos[0], camPos[1], camPos[2]) <= radiusKm * DOT_HIDE_BODY_RADII ? this.planetDot1 + slot : -1;
   }
 
-  /**
-   * Uploads the body dot index range, the packed per-body glyph table, and the index of the one
-   * dot that is dropped.
-   *
-   * The range covers the WHOLE block - planets, dwarf planets, asteroids, moons and the
-   * deep-space probes that share its tail. Telling the probes apart from the bodies is the
-   * glyph table's job now (they get {@link BodyGlyph.Spacecraft}), so there is no second
-   * index boundary in the shaders. -1/-1 keeps every body branch off for every vertex until
-   * the catalog populates the indices.
-   *
-   * `u_planetGlyph` gates the glyphs themselves, and is deliberately separate from the range:
-   * the range also marks bodies exempt from the near-origin cull (Earth's dot sits AT the
-   * ECI origin) and excludes them from the star branch, and both of those must hold in every
-   * view. Only the drawn glyph, its 1.4x sprite and the matching pick-size floor follow it.
-   */
-  private setPlanetRangeUniforms_(gl: WebGL2RenderingContext, uniforms: PickingRangeUniforms | BodyRangeUniforms): void {
-    const [first, last] = this.bodyRange_();
-
-    gl.uniform1i(uniforms.u_planetIdx1, first);
-    gl.uniform1i(uniforms.u_planetIdx2, last);
-    gl.uniform1i(uniforms.u_planetGlyph, DotsManager.isSolarSystemView_() ? 1 : 0);
-    gl.uniform1i(uniforms.u_hiddenBodyIdx, this.hiddenBodyDotIndex_());
-
-    if ('u_bodyGlyph' in uniforms) {
-      gl.uniform1iv(uniforms.u_bodyGlyph, this.bodyGlyphWords_);
-    }
-  }
-
-  /**
-   * Draws the GPU picking frame buffer.
-   * @param pMvCamMatrix - The projection, model view, and camera matrix.
-   * @param mouseX - The x-coordinate of the mouse.
-   * @param mouseY - The y-coordinate of the mouse.
-   */
-  drawGpuPickingFrameBuffer(pMvCamMatrix: mat4, mouseX: number, mouseY: number) {
-    if (!this.isReady || !settingsManager.cruncherReady || settingsManager.isDisableGpuPicking) {
-      return;
-    }
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-
-    if (!colorSchemeManagerInstance.colorBuffer) {
-      return;
-    }
-    const gl = ServiceLocator.getRenderer().gl;
-
-    gl.depthMask(true);
-
-    gl.useProgram(this.programs.picking.program);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
-
-    gl.uniformMatrix4fv(this.programs.picking.uniforms.u_pMvCamMatrix, false, pMvCamMatrix);
-
-    const mainCam = ServiceLocator.getMainCamera();
-    const isFlatMapPick = mainCam.cameraType === CameraType.FLAT_MAP;
-    const isPolarViewPick = mainCam.cameraType === CameraType.POLAR_VIEW;
-
-    // 2D projections reproject raw ECI in-shader; zero the world offset for them
-    gl.uniform3fv(this.programs.picking.uniforms.worldOffset, isFlatMapPick || isPolarViewPick ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]));
-
-    gl.uniform1i(this.programs.picking.uniforms.u_flatMapMode, isFlatMapPick ? 1 : 0);
-    gl.uniform1i(this.programs.picking.uniforms.u_polarViewMode, isPolarViewPick ? 1 : 0);
-    gl.uniform1f(this.programs.picking.uniforms.u_gmst, this.cruncherGmst);
-    gl.uniform1f(this.programs.picking.uniforms.u_currentGmst, ServiceLocator.getTimeManager().gmst);
-    gl.uniform1f(this.programs.picking.uniforms.u_earthRadius, RADIUS_OF_EARTH);
-    gl.uniform3fv(this.programs.picking.uniforms.u_camPos, mainCam.getCamPos() as Float32Array);
-    this.setStarRangeUniforms_(gl, this.programs.picking.uniforms);
-    this.setPlanetRangeUniforms_(gl, this.programs.picking.uniforms);
-    if (isFlatMapPick) {
-      gl.uniform1f(this.programs.picking.uniforms.u_flatMapCenterX, mainCam.flatMapPanX);
-      gl.uniform1f(this.programs.picking.uniforms.u_flatMapZoom, mainCam.flatMapZoom);
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, 0.0);
-    } else if (isPolarViewPick) {
-      gl.uniform3fv(this.programs.picking.uniforms.u_sensorEcef, this.sensorEcef);
-      gl.uniformMatrix3fv(this.programs.picking.uniforms.u_ecefToEnu, false, this.ecefToEnu);
-      gl.uniform1f(this.programs.picking.uniforms.u_polarRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(this.programs.picking.uniforms.u_polarZoom, mainCam.polarViewZoom);
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
-
-    // no reason to render 100000s of pixels when we're only going to read a small box
-    if (settingsManager.isMobileModeEnabled) {
-      // Unscissored: the whole buffer is valid to read from
-      this.lastPickDrawBox = { x0: 0, y0: 0, size: Math.max(gl.drawingBufferWidth, gl.drawingBufferHeight), cx: 0, cy: 0 };
-    } else {
-      const pickBox = this.getPickBox(gl, mouseX, mouseY);
-
-      this.lastPickDrawBox = pickBox;
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size);
-    }
-
-    gl.bindVertexArray(this.programs.picking.vao);
-    const maxPickable = this.positionData ? Math.floor(this.positionData.length / 3) : 0;
-
-    gl.drawArrays(gl.POINTS, 0, Math.min(settingsManager.dotsOnScreen, maxPickable));
-    gl.bindVertexArray(null);
-
-    if (!settingsManager.isMobileModeEnabled) {
-      // Restore the active viewport pass's scissor (disables it in single view)
-      ViewportManager.getInstance().applyPassScissor(gl);
-    }
-  }
-
-  /**
-   * Turns off every `gl_VertexID`-keyed branch in the picking vertex shader. MUST be called
-   * before drawing anything through that program which is NOT the dots buffer.
-   *
-   * The shader identifies stars and planets by comparing `gl_VertexID` against catalog index
-   * ranges, which only means anything while the dots buffer is the source. Earth's occlusion
-   * mesh is 66,049 vertices, so its vertex ids run straight through the star range - ~9,096 of
-   * its sphere vertices were being camera-anchored (`eciPos = a_position + u_camPos`) like a
-   * star, and the triangles bridging them to the untouched vertices clipped into a wedge
-   * covering 27% of the picking buffer, blanking every dot behind it. The visible earth was
-   * fine because the surface pass has its own shader, so this only ever showed up as "objects
-   * in that part of the sky cannot be hovered or selected".
-   */
-  disableObjectRangeUniformsForMesh(gl: WebGL2RenderingContext, uniforms: PickingRangeUniforms): void {
-    gl.uniform1i(uniforms.u_starIdx1, -1);
-    gl.uniform1i(uniforms.u_starIdx2, -1);
-    gl.uniform1i(uniforms.u_planetIdx1, -1);
-    gl.uniform1i(uniforms.u_planetIdx2, -1);
-    gl.uniform1i(uniforms.u_planetGlyph, 0);
-  }
-
-  /**
-   * The cursor-centred square of the picking framebuffer, in drawing-buffer pixels with
-   * y measured from the BOTTOM (GL convention). Every producer (the dots scissor, the
-   * picking-earth scissor) and the consumer (`InputManager.getSatIdFromCoord`) must use
-   * this one definition or the read lands outside what was rendered.
+  /** The cursor-centred pick square in drawing-buffer pixels, measured from the bottom.
    *
    * `cx`/`cy` are the cursor itself inside that box, which stays put when the box is
    * clamped against a screen edge - the decoder needs it to find the hit nearest the
    * actual cursor rather than the box centre.
    */
-  getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): PickBox {
+  getPickBox(gl: WebGL2RenderingContext, mouseX: number, mouseY: number, side: number = this.PICKING_READ_PIXEL_BUFFER_SIZE): PickBox {
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
     // A canvas smaller than the box (unit tests, tiny embeds) would push readPixels out of range
-    const size = Math.max(1, Math.min(this.PICKING_READ_PIXEL_BUFFER_SIZE, width, height));
+    const size = Math.max(1, Math.min(side, width, height));
     const half = size >> 1;
 
     if (this.pickScaleBufferWidth_ !== width || this.pickScaleBufferHeight_ !== height || this.pickScaleX_ <= 0) {
@@ -865,54 +350,6 @@ export class DotsManager {
     this.pickScaleY_ = isMeasured ? gl.drawingBufferHeight / cssHeight : 1;
     this.pickScaleBufferWidth_ = isMeasured ? gl.drawingBufferWidth : -1;
     this.pickScaleBufferHeight_ = isMeasured ? gl.drawingBufferHeight : -1;
-  }
-
-  /**
-   * Renders picking dots to the same framebuffer as visual dots for debugging.
-   * Called inline during draw() while blend/depthMask state is still active,
-   * so the picking overlay goes through the exact same GL pipeline as visual dots.
-   */
-  private drawPickingToScreen_(gl: WebGL2RenderingContext, pMvCamMatrix: mat4, drawCount: number): void {
-    // Switch to picking program — framebuffer and blend/depth state are inherited from draw()
-    gl.useProgram(this.programs.picking.program);
-
-    gl.uniformMatrix4fv(this.programs.picking.uniforms.u_pMvCamMatrix, false, pMvCamMatrix);
-
-    const mainCam = ServiceLocator.getMainCamera();
-    const isFlatMap = mainCam.cameraType === CameraType.FLAT_MAP;
-    const isPolarView = mainCam.cameraType === CameraType.POLAR_VIEW;
-
-    // 2D projections reproject raw ECI in-shader; zero the world offset for them
-    gl.uniform3fv(this.programs.picking.uniforms.worldOffset, isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]));
-
-    gl.uniform1i(this.programs.picking.uniforms.u_flatMapMode, isFlatMap ? 1 : 0);
-    gl.uniform1i(this.programs.picking.uniforms.u_polarViewMode, isPolarView ? 1 : 0);
-    gl.uniform1f(this.programs.picking.uniforms.u_gmst, this.cruncherGmst);
-    gl.uniform1f(this.programs.picking.uniforms.u_currentGmst, ServiceLocator.getTimeManager().gmst);
-    gl.uniform1f(this.programs.picking.uniforms.u_earthRadius, RADIUS_OF_EARTH);
-    gl.uniform3fv(this.programs.picking.uniforms.u_camPos, mainCam.getCamPos() as Float32Array);
-    this.setStarRangeUniforms_(gl, this.programs.picking.uniforms);
-    this.setPlanetRangeUniforms_(gl, this.programs.picking.uniforms);
-    if (isFlatMap) {
-      gl.uniform1f(this.programs.picking.uniforms.u_flatMapCenterX, mainCam.flatMapPanX);
-      gl.uniform1f(this.programs.picking.uniforms.u_flatMapZoom, mainCam.flatMapZoom);
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, 0.0);
-    } else if (isPolarView) {
-      gl.uniform3fv(this.programs.picking.uniforms.u_sensorEcef, this.sensorEcef);
-      gl.uniformMatrix3fv(this.programs.picking.uniforms.u_ecefToEnu, false, this.ecefToEnu);
-      gl.uniform1f(this.programs.picking.uniforms.u_polarRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(this.programs.picking.uniforms.u_polarZoom, mainCam.polarViewZoom);
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(this.programs.picking.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
-
-    gl.bindVertexArray(this.programs.picking.vao);
-    gl.drawArrays(gl.POINTS, 0, drawCount);
-    gl.bindVertexArray(null);
-
-    // Restore visual dots program so subsequent code (if any) doesn't break
-    gl.useProgram(this.programs.dots.program);
   }
 
   /**
@@ -1051,203 +488,23 @@ export class DotsManager {
    * @param settings - The user settings to use for initialization.
    */
   init(settings: EngineSettings) {
-    const renderer = ServiceLocator.getRenderer();
-
     this.settings_ = settings;
 
-    this.initShaders_();
-    this.programs.dots.program = new WebGlProgramHelper(
-      renderer.gl,
-      this.shaders_.dots.vert,
-      this.shaders_.dots.frag,
-      this.programs.dots.attribs,
-      this.programs.dots.uniforms
-    ).program;
-
-    // Make buffers for satellite positions and size -- color and pickability are created in ColorScheme class
-    this.buffers.position = renderer.gl.createBuffer();
-    this.buffers.size = renderer.gl.createBuffer();
-
-    this.initProgramPicking();
+    this.dotShape_ = null;
 
     EventBus.getInstance().on(EventBusEvent.update, this.update.bind(this));
     EventBus.getInstance().on(EventBusEvent.staticOffsetChange, this.interpolatePositionsOfOemSatellites.bind(this));
   }
 
-  /**
-   * Initializes the buffers required for rendering the dots and picking.
-   * @param colorBuffer The color buffer to be shared between the color manager and the dots manager.
-   */
-  initBuffers(colorBuffer: WebGLBuffer) {
+  initBuffers() {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
-    this.setupPickingBuffer(catalogManagerInstance.objectCache.length);
     this.updateSizeBuffer(catalogManagerInstance.objectCache.length);
-    this.initColorBuffer(colorBuffer);
-    if (this.shaderProvider_) {
-      const gl = ServiceLocator.getRenderer().gl;
-
-      this.extraBuffers_ = this.shaderProvider_.initExtraBuffers(gl);
-    }
-    this.initVao(); // Needs ColorBuffer first
   }
 
-  /**
-   * We need to share the color buffer between the color manager and the dots manager
-   * TODO: colorManager should be part of dots manager
-   */
-  initColorBuffer(colorBuffer: WebGLBuffer) {
-    this.buffers.color = colorBuffer;
-  }
-
-  /**
-   * Initializes the GPU Picking program (one-time setup).
-   *
-   * Compiles the picking shader program, assigns attributes and uniforms, allocates
-   * the read-pixel staging buffer, and creates the initial picking framebuffer.
-   * Subsequent resizes must call {@link resizePickingFramebuffer} — they must NOT
-   * rebuild the shader program, which can intermittently fail to compile when the
-   * GPU process is in a transient bad state during a resize event.
-   */
-  initProgramPicking() {
-    const gl = ServiceLocator.getRenderer().gl;
-
-    this.programs.picking.program = new WebGlProgramHelper(gl, this.shaders_.picking.vert, this.shaders_.picking.frag).program;
-
-    GlUtils.assignAttributes(this.programs.picking.attribs, gl, this.programs.picking.program, ['a_position', 'a_color', 'a_pickable']);
-    GlUtils.assignUniforms(this.programs.picking.uniforms, gl, this.programs.picking.program, [
-      'u_pMvCamMatrix',
-      'worldOffset',
-      'logDepthBufFC',
-      'u_flatMapMode',
-      'u_gmst',
-      'u_currentGmst',
-      'u_earthRadius',
-      'u_flatMapCenterX',
-      'u_flatMapZoom',
-      'u_camPos',
-      'u_starIdx1',
-      'u_starIdx2',
-      'u_planetIdx1',
-      'u_planetIdx2',
-      'u_planetGlyph',
-      'u_hiddenBodyIdx',
-      // NOTE: no 'u_bodyGlyph' - the picking shader only needs to know a dot IS a body
-      // (for the origin-cull exemption and the pick-size floor), never which glyph it draws.
-    ]);
-
-    // Assign polar view uniforms separately — some ANGLE backends strip these from conditional branches
-    const polarPickUniforms = ['u_polarViewMode', 'u_sensorEcef', 'u_ecefToEnu', 'u_polarRadius', 'u_polarZoom'] as const;
-
-    for (const name of polarPickUniforms) {
-      this.programs.picking.uniforms[name] = gl.getUniformLocation(this.programs.picking.program, name) as WebGLUniformLocation;
-    }
-
-    this.pickReadPixelBuffer = new Uint8Array(4 * this.PICKING_READ_PIXEL_BUFFER_SIZE * this.PICKING_READ_PIXEL_BUFFER_SIZE);
-
-    this.resizePickingFramebuffer();
-  }
-
-  /**
-   * Recreates the GPU picking framebuffer, color texture, and depth renderbuffer
-   * at the current drawing buffer size. Previous resources are released first so
-   * resizes don't leak GL handles. Safe to call repeatedly; does not rebuild the
-   * picking shader program.
-   */
-  resizePickingFramebuffer() {
-    const gl = ServiceLocator.getRenderer().gl;
-    const scene = ServiceLocator.getScene();
-
-    // The canvas's CSS size may have changed with it; measure the pick scale again on the next pick
-    this.pickScaleBufferWidth_ = -1;
-
-    if (scene.frameBuffers.gpuPicking) {
-      gl.deleteFramebuffer(scene.frameBuffers.gpuPicking);
-    }
-    if (this.pickingTexture) {
-      gl.deleteTexture(this.pickingTexture);
-    }
-    if (this.pickingRenderBuffer) {
-      gl.deleteRenderbuffer(this.pickingRenderBuffer);
-    }
-
-    scene.frameBuffers.gpuPicking = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frameBuffers.gpuPicking);
-
-    this.pickingTexture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.pickingTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); // makes clearing work
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.drawingBufferWidth, gl.drawingBufferHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-
-    this.pickingRenderBuffer = gl.createRenderbuffer(); // create RB to store the depth buffer
-    gl.bindRenderbuffer(gl.RENDERBUFFER, this.pickingRenderBuffer);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, gl.drawingBufferWidth, gl.drawingBufferHeight);
-
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.pickingTexture, 0);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.pickingRenderBuffer);
-  }
-
-  /**
-   * Initializes the vertex array objects for the dots and picking programs.
-   */
-  initVao(): void {
-    const gl = ServiceLocator.getRenderer().gl;
-
-    // Dots Program
-    this.programs.dots.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.programs.dots.vao);
-
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.colorBuffer);
-    gl.enableVertexAttribArray(this.programs.dots.attribs.a_color.location);
-    gl.vertexAttribPointer(this.programs.dots.attribs.a_color.location, 4, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.size);
-    gl.enableVertexAttribArray(this.programs.dots.attribs.a_size.location);
-    gl.vertexAttribPointer(this.programs.dots.attribs.a_size.location, 1, gl.UNSIGNED_BYTE, false, 0, 0);
-
-    // Let shader provider set up extra VAO bindings (e.g., symbology buffers)
-    if (this.shaderProvider_) {
-      this.shaderProvider_.setupExtraVao(gl, this.programs.dots.attribs, this.extraBuffers_);
-    }
-
-    gl.bindVertexArray(null);
-
-    // Picking Program
-    this.programs.picking.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.programs.picking.vao);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.position);
-    gl.enableVertexAttribArray(this.programs.picking.attribs.a_position.location);
-    gl.vertexAttribPointer(this.programs.picking.attribs.a_position.location, 3, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pickingBuffers.color);
-    gl.enableVertexAttribArray(this.programs.picking.attribs.a_color.location);
-    gl.vertexAttribPointer(this.programs.picking.attribs.a_color.location, 3, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.pickableBuffer);
-    gl.enableVertexAttribArray(this.programs.picking.attribs.a_pickable.location);
-    gl.vertexAttribPointer(this.programs.picking.attribs.a_pickable.location, 1, gl.UNSIGNED_BYTE, false, 0, 0);
-
-    gl.bindVertexArray(null);
-  }
-
-  /**
-   * Resets all OneTime flags and clears accumulated buffers so that
-   * initBuffers() can reallocate them for a new catalog.
-   */
+  /** Drop cached views before object identifiers are reused. */
   resetForCatalogSwap(): void {
     getDotLayer()?.forget();
-    this.positionBufferOneTime_ = false;
-    this.isSizeBufferOneTime_ = false;
-    if (this.shaderProvider_) {
-      this.shaderProvider_.resetBufferState();
-    }
-    this.pickingColorData = [];
     this.isReady = false;
     // Force updateCruncherBuffers to allocate new typed arrays
     this.positionData = undefined as unknown as Float32Array;
@@ -1255,61 +512,8 @@ export class DotsManager {
     this.inViewData = undefined as unknown as Int8Array;
     this.inSunData = undefined as unknown as Int8Array;
   }
-
-  /**
-   * Diagnostic: reads the picking FB at center and corners, reports sizes and status.
-   * Call from browser console: ServiceLocator.getDotsManager().diagnosePicking()
-   */
   diagnosePicking(): string {
-    const gl = ServiceLocator.getRenderer().gl;
-    const buf = new Uint8Array(4);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
-
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    const statusStr = status === gl.FRAMEBUFFER_COMPLETE ? 'COMPLETE' : `0x${status.toString(16)}`;
-
-    const w = gl.drawingBufferWidth;
-    const h = gl.drawingBufferHeight;
-
-    const readId = (px: number, py: number): string => {
-      gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-      const id = ((buf[2] << 16) | (buf[1] << 8) | buf[0]) - 1;
-
-      return `id=${id} rgba=(${buf[0]},${buf[1]},${buf[2]},${buf[3]})`;
-    };
-
-    const canvas = ServiceLocator.getRenderer().domElement;
-    const rect = canvas.getBoundingClientRect();
-
-    const lines = [
-      '=== PICKING FB DIAGNOSIS ===',
-      `FB status: ${statusStr}`,
-      `drawingBuffer: ${w}x${h}`,
-      `canvas.width/height: ${canvas.width}x${canvas.height}`,
-      `canvas CSS size: ${canvas.clientWidth}x${canvas.clientHeight}`,
-      `canvas rect: L=${rect.left} T=${rect.top} W=${rect.width} H=${rect.height}`,
-      `devicePixelRatio: ${window.devicePixelRatio}`,
-      `pickingTexture exists: ${!!this.pickingTexture}`,
-      `pickReadPixelBuffer size: ${this.pickReadPixelBuffer?.length}`,
-      `isMobileModeEnabled: ${settingsManager.isMobileModeEnabled}`,
-      `isDisableAsyncReadPixels: ${settingsManager.isDisableAsyncReadPixels}`,
-      '---',
-      `center (${w >> 1},${h >> 1}): ${readId(w >> 1, h >> 1)}`,
-      `TL (0,${h - 1}): ${readId(0, h - 1)}`,
-      `TR (${w - 1},${h - 1}): ${readId(w - 1, h - 1)}`,
-      `BL (0,0): ${readId(0, 0)}`,
-      `BR (${w - 1},0): ${readId(w - 1, 0)}`,
-    ];
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-    const result = lines.join('\n');
-
-    // eslint-disable-next-line no-console
-    console.log(result);
-
-    return result;
+    return JSON.stringify({ backend: 'three', ready: this.isReady, canPick: getDotLayer()?.canPick ?? false, count: this.positionData?.length / 3 });
   }
 
   /**
@@ -1334,30 +538,6 @@ export class DotsManager {
 
     this.inViewData = new Int8Array(this.inViewData.length);
     this.inViewData.fill(0);
-  }
-
-  /**
-   * Sets up the picking buffer with colors assigned to ids in hex order.
-   * @param satDataLen The length of the satellite data.
-   */
-  setupPickingBuffer(satDataLen = 1): void {
-    // assign colors to ids in hex order
-    let byteB: number, byteG: number, byteR: number; // reuse color variables
-
-    for (let i = 0; i < satDataLen; i++) {
-      byteR = (i + 1) & 0xff;
-      byteG = ((i + 1) & 0xff00) >> 8;
-      byteB = ((i + 1) & 0xff0000) >> 16;
-
-      // Normalize colors to 1 and flatten them
-      this.pickingColorData.push(byteR / 255.0);
-      this.pickingColorData.push(byteG / 255.0);
-      this.pickingColorData.push(byteB / 255.0);
-    }
-
-    const renderer = ServiceLocator.getRenderer();
-
-    this.pickingBuffers.color = GlUtils.createArrayBuffer(renderer.gl, new Float32Array(this.pickingColorData));
   }
 
   /**
@@ -1394,8 +574,6 @@ export class DotsManager {
     if (mData.satPos) {
       if (!this.positionData || this.positionData.length !== mData.satPos.length) {
         this.positionData = new Float32Array(mData.satPos);
-        // Force full GPU buffer reallocation on next draw since size changed
-        this.positionBufferOneTime_ = false;
         this.isReady = true;
       } else {
         this.positionData.set(mData.satPos, 0);
@@ -1788,9 +966,7 @@ export class DotsManager {
    * @param bufferLen The length of the buffer.
    */
   updateSizeBuffer(bufferLen: number = 3) {
-    const gl = ServiceLocator.getRenderer().gl;
-
-    if (!this.isSizeBufferOneTime_) {
+    if (this.sizeData?.length !== bufferLen) {
       this.sizeData = new Int8Array(bufferLen);
     }
 
@@ -1837,239 +1013,6 @@ export class DotsManager {
     }
 
     this.edits.onStatusChanged();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.size);
-    if (!this.isSizeBufferOneTime_) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.sizeData, gl.DYNAMIC_DRAW);
-      this.isSizeBufferOneTime_ = true;
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sizeData);
-    }
-  }
-
-  /**
-   * Initializes the shaders used by the dots manager.
-   */
-  private initShaders_() {
-    // Use shader provider if registered (e.g., symbology plugin), otherwise use base shaders
-    if (this.shaderProvider_) {
-      const config = this.shaderProvider_.getShaderConfig(this.settings_);
-
-      this.shaders_ = {
-        dots: { frag: config.fragShader, vert: config.vertShader },
-        picking: <{ vert: string; frag: string }>(<unknown>null),
-      };
-      Object.assign(this.programs.dots.attribs, config.extraAttribs);
-      for (const u of config.extraUniforms) {
-        (this.programs.dots.uniforms as Record<string, WebGLUniformLocation | null>)[u] = null;
-      }
-    } else {
-      this.shaders_ = {
-        dots: {
-          frag: createBaseFragShader(this.settings_),
-          vert: createBaseVertShader(this.settings_),
-        },
-        picking: <{ vert: string; frag: string }>(<unknown>null),
-      };
-    }
-
-    this.shaders_.picking = {
-      vert: glsl`#version 300 es
-                precision highp float;
-    ${WGS84_GLSL}
-                in vec3 a_position;
-                in vec3 a_color;
-                in float a_pickable;
-
-                uniform mat4 u_pMvCamMatrix;
-                uniform vec3 worldOffset;
-                uniform float logDepthBufFC;
-                uniform bool u_flatMapMode;
-                uniform float u_gmst;
-                uniform float u_currentGmst;
-                uniform float u_earthRadius;
-                uniform float u_flatMapCenterX;
-                uniform float u_flatMapZoom;
-                uniform bool u_polarViewMode;
-                uniform vec3 u_sensorEcef;
-                uniform mat3 u_ecefToEnu;
-                uniform float u_polarRadius;
-                uniform float u_polarZoom;
-                uniform vec3 u_camPos;
-                uniform int u_starIdx1;
-                uniform int u_starIdx2;
-                uniform int u_planetIdx1;
-                uniform int u_planetIdx2;
-                uniform bool u_planetGlyph;
-                uniform int u_hiddenBodyIdx;
-
-                out vec3 vColor;
-
-                void main(void) {
-                // Body dots (planets, moons, asteroids and the deep-space probes that share
-                // the block) are exempt from the near-origin cull below: Earth's own planet
-                // dot legitimately sits AT the ECI origin. Must match the visual dots shaders
-                // or Earth becomes unpickable. Picking does not care WHICH glyph a body draws,
-                // only that it draws one, so the packed glyph table stays out of this shader -
-                // but the center body draws none, and that it does have to know.
-                int bodySlot = (gl_VertexID >= u_planetIdx1 && gl_VertexID <= u_planetIdx2) ? gl_VertexID - u_planetIdx1 : -1;
-                float isPlanet = bodySlot >= 0 ? 1.0 : 0.0;
-                float hasGlyph = (bodySlot >= 0 && u_planetGlyph) ? 1.0 : 0.0;
-
-                // The center body's dot is not drawn while its mesh is on screen, so it must
-                // not be clickable either - an invisible click target on top of the mesh would
-                // steal every click aimed at the body itself. Must match the visual shaders,
-                // including comparing the ABSOLUTE vertex id rather than the slot (slots are
-                // -1 outside the body block, which made the -1 "nothing hidden" sentinel
-                // match every star and satellite in the catalog).
-                if (gl_VertexID == u_hiddenBodyIdx) {
-                    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-                    gl_PointSize = 0.0;
-                    vColor = vec3(0.0);
-                    return;
-                }
-
-                // Skip objects with invalid positions:
-                // - NaN from failed propagation (NaN comparisons always false)
-                // - Positions inside Earth (< 100 km from center)
-                float posLen = length(a_position);
-                if ((posLen < 100.0 && isPlanet < 0.5) || posLen != posLen) {
-                    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-                    gl_PointSize = 0.0;
-                    vColor = vec3(0.0);
-                    return;
-                }
-
-                vec3 eciPos = a_position + worldOffset;
-                vec4 position;
-
-                if (u_flatMapMode) {
-                    float PI = 3.14159265359;
-                    float eciDist = length(eciPos);
-                    if (eciDist > 1.0e7) {
-                        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-                        gl_PointSize = 0.0;
-                        vColor = vec3(0.0);
-                        return;
-                    }
-                    float lon = atan(eciPos.y, eciPos.x) - u_gmst;
-                    lon = mod(lon + PI, 2.0 * PI) - PI;
-                    float lat = geodeticLatitude(eciPos);
-                    float alt = eciDist - u_earthRadius;
-                    vec3 flatPos = vec3(lon * u_earthRadius, lat * u_earthRadius, alt * 0.001);
-
-                    // Wrap X to nearest copy of camera center for seamless scrolling
-                    float mapW = 2.0 * PI * u_earthRadius;
-                    flatPos.x = u_flatMapCenterX + mod(flatPos.x - u_flatMapCenterX + mapW * 0.5, mapW) - mapW * 0.5;
-
-                    position = u_pMvCamMatrix * vec4(flatPos, 1.0);
-                } else if (u_polarViewMode) {
-                    float PI = 3.14159265359;
-                    float eciDist = length(eciPos);
-                    if (eciDist > 1.0e7) {
-                        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-                        gl_PointSize = 0.0;
-                        vColor = vec3(0.0);
-                        return;
-                    }
-                    float cg = cos(u_currentGmst);
-                    float sg = sin(u_currentGmst);
-                    vec3 ecef = vec3(
-                        eciPos.x * cg + eciPos.y * sg,
-                       -eciPos.x * sg + eciPos.y * cg,
-                        eciPos.z
-                    );
-                    vec3 d = ecef - u_sensorEcef;
-                    vec3 enu = u_ecefToEnu * d;
-                    float az = atan(enu.x, enu.y);
-                    float el = atan(enu.z, length(enu.xy));
-                    if (el < 0.0) {
-                        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-                        gl_PointSize = 0.0;
-                        vColor = vec3(0.0);
-                        return;
-                    }
-                    float r = (PI / 2.0 - el) / (PI / 2.0);
-                    vec3 polarPos = vec3(
-                        r * sin(az) * u_polarRadius,
-                        r * cos(az) * u_polarRadius,
-                        0.0
-                    );
-                    position = u_pMvCamMatrix * vec4(polarPos, 1.0);
-                } else {
-                    // Rotate stale ground-object ECI positions to match current Earth rotation
-                    float groundDist = length(a_position.xyz);
-                    if (groundDist < 6421.0) {
-                        float deltaGmst = u_currentGmst - u_gmst;
-                        float cosD = cos(deltaGmst);
-                        float sinD = sin(deltaGmst);
-                        eciPos = vec3(
-                            a_position.x * cosD - a_position.y * sinD + worldOffset.x,
-                            a_position.x * sinD + a_position.y * cosD + worldOffset.y,
-                            a_position.z + worldOffset.z
-                        );
-                    }
-                    // Camera-anchor the star shell exactly like the visual dots
-                    // shader so picking stays consistent with what is rendered
-                    if (gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2) {
-                        eciPos = a_position + u_camPos;
-                    }
-                    // Same camera pull (capped) as the visual dots shader so
-                    // picking stays consistent with what is rendered on screen
-                    vec3 toCam = u_camPos - eciPos;
-                    float pullDist = min(length(toCam) * ${settingsManager.satShader.depthPullFactor}, float(${settingsManager.satShader.depthPullMaxKm}));
-                    eciPos += normalize(toCam) * pullDist;
-                    position = u_pMvCamMatrix * vec4(eciPos, 1.0);
-                }
-
-                gl_Position = position;
-                ${DepthManager.getLogDepthVertCode()}
-
-                // Stars share one depth, the farthest. The squares of a close double star cover each
-                // other completely, and rounding noise in the depth would choose which one the mouse
-                // finds. With equal depth the one drawn last wins, and the catalog has the brightest last.
-                if (!u_flatMapMode && !u_polarViewMode && gl_VertexID >= u_starIdx1 && gl_VertexID <= u_starIdx2) {
-                    gl_Position.z = gl_Position.w;
-                }
-
-                float pickSize;
-                if (u_polarViewMode) {
-                    pickSize = ${settingsManager.pickingDotSize} * sqrt(u_polarZoom);
-                } else if (u_flatMapMode) {
-                    pickSize = ${settingsManager.pickingDotSize} * sqrt(u_flatMapZoom);
-                } else {
-                    // Scale picking size with camera distance via position.w (eye-space depth)
-                    float camDist = max(position.w, 1.0);
-                    float depthRatio = clamp(${settingsManager.satShader.distanceBeforeGrow} / camDist, 0.5, 1.0);
-                    pickSize = ${settingsManager.pickingDotSize} * depthRatio;
-                    /*
-                     * Bodies draw a bold glyph at star size (x1.4 in the visual shaders), but
-                     * the distance term above collapses their pick square to half the base
-                     * size at solar-system range - the visible glyph ends up wider than the
-                     * pickable area, so hovering the ring does nothing and planet hover feels
-                     * random. Never let a body's pick target shrink below what is drawn.
-                     *
-                     * Gated on hasGlyph, not isPlanet, for the same reason the floor exists:
-                     * a body that draws no glyph is an ordinary-sized dot, and an oversized
-                     * pick square around one is the invisible-but-clickable trap in reverse.
-                     */
-                    pickSize = max(pickSize, hasGlyph * ${settingsManager.satShader.starSize} * 1.4);
-                }
-                gl_PointSize = pickSize * a_pickable;
-                vColor = a_color * a_pickable;
-                }
-            `,
-      frag: glsl`#version 300 es
-                precision highp float;
-
-                in vec3 vColor;
-
-                out vec4 fragColor;
-
-                void main(void) {
-                    fragColor = vec4(vColor, 1.0);
-                }
-            `,
-    };
   }
 
   /**

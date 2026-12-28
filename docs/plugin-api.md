@@ -302,10 +302,10 @@ First-party graphics hooks on the earth and skybox (`reinitEarth`, `reinitSkybox
 `setEarthCoverageOverlay`, `registerEarthSurfaceOverlay`, `getEarthMapTextures`, `renderHostFrame`) are in
 `@keeptrack/plugin-api/internal`, listed pair by pair in `biome-plugins/first-party-plugin-api-exceptions.json`.
 
-`registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` replaces
-`getDotsManager().registerShaderProvider`; it throws `TypeError` for a provider missing a hook and
-`PluginApiUnavailableError` before the dots manager is built. `getSensors().currentSensors` stays a frozen copy of
-the list; the `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
+First-party satellite symbology uses `registerDotExtension(load)` from `@keeptrack/plugin-api/internal`.
+The loader returns a Three.js dot extension. Dispose the registration when the plugin unloads.
+
+`getSensors().currentSensors` stays a frozen copy of the list. The `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
 their methods, and a deep copy per read would break both.
 
 The settings, camera and time views are described above; they follow the same rule (frozen, with copies of `Date`,

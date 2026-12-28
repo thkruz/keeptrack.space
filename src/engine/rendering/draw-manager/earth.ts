@@ -20,7 +20,6 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
@@ -76,7 +75,7 @@ import { RELIEF_NORMAL_GLSL } from './relief-shading';
 import { occluderMatrix } from './sun-three';
 /**
  * WGS84 ellipsoid for the Earth surface mesh, or a shell at a constant geodetic height above it.
- * The surface, the GPU picking pass and the godray occlusion pass all draw the surface mesh, so
+ * The surface and godray occlusion passes both draw the surface mesh, so
  * they share this geometry; the aurora and atmosphere shells use the same a, b with a height.
  */
 export const getEarthEllipsoid = (heightKm = 0): SphereEllipsoidRadii => ({ a: WGS84_A_KM, b: WGS84_B_KM, height: heightKm });
@@ -327,7 +326,6 @@ export class Earth {
   };
   /** Keys of day textures whose load promise rejected — distinguishes failure from isBlackEarth. */
   private failedDayKeys_ = new Set<string>();
-  private vaoOcclusion_: WebGLVertexArrayObject;
   /**
    * Output multiplier for the next atmosphere draw (shader uIntensity). Only
    * {@link drawAtmospherePass} sets it above 1 — to 2.0 — so a single blended
@@ -411,13 +409,11 @@ export class Earth {
       profiler.endGpu(GpuStage.atmosphere);
     }
     this.drawAuroraPass(tgtBuffer);
-    // The picking-earth draw is now issued from the gated picking flow in
-    // DotsManager.draw (WP4), not here.
   }
 
   /**
    * Background-pass half of the split earth draw: surface (writes the depth the
-   * moon/scenery/orbit layering depends on) + the picking-buffer earth. The
+   * moon/scenery/orbit layering depends on). The
    * atmosphere is deferred to {@link drawAtmospherePass} in the opaque pass so
    * the shell is blended exactly once per frame instead of the historical
    * surface+atmosphere double-draw in both passes.
@@ -425,9 +421,6 @@ export class Earth {
   drawSurfacePass(tgtBuffer: WebGLFramebuffer | null) {
     const profiler = FrameProfiler.getInstance();
 
-    // Surface only — the picking-earth draw moved to the gated picking flow in
-    // DotsManager.draw (WP4), so this GPU stage now measures just the surface
-    // (it previously secretly included a second, full Earth draw).
     profiler.beginGpu(GpuStage.earth);
     this.drawEarthSurface_(tgtBuffer);
     profiler.endGpu(GpuStage.earth);
@@ -752,7 +745,6 @@ export class Earth {
     });
 
     this.initVaoSurface_();
-    this.initVaoOcclusion_();
 
     EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
       this.hideFullOrbitPath();
@@ -766,7 +758,7 @@ export class Earth {
    */
   /**
    * WGS84 ellipsoid mesh for the surface (height 0) or a shell at a constant geodetic height.
-   * GPU picking and godray occlusion draw the surface mesh, so they follow the same ellipsoid.
+   * Godray occlusion draws the surface mesh and follows the same ellipsoid.
    */
   private buildEllipsoidGeometry_(heightKm: number): SphereGeometry {
     return new SphereGeometry(this.gl_, {
@@ -1045,96 +1037,6 @@ export class Earth {
     }
 
     this.fullOrbitPath = lineManager.createOrbitPath(orbitPositions, this.color, SolarBody.Sun);
-  }
-
-  /**
-   * This is run once per frame to render a black earth in the GPU picking buffer.
-   */
-  /**
-   * Draws the black Earth silhouette into the GPU picking FBO so satellites
-   * behind the Earth are not pickable. Relocated out of the per-frame surface
-   * draw (WP4): now called from the gated picking flow in {@link DotsManager.draw}
-   * right before the picking dots, so it is skipped on idle frames along with the
-   * dot picking pass, and the surface's own GPU stage no longer secretly includes
-   * this second Earth draw.
-   */
-  drawGpuPickingEarth() {
-    // No picking reads ever happen with GPU picking disabled — skip the full
-    // earth-sphere draw into the picking FBO (and its two framebuffer switches,
-    // which are expensive on tiled mobile GPUs). Also bail before the Earth's GL
-    // context/meshes are initialized (the picking flow may run first in tests).
-    if (settingsManager.isDisableGpuPicking || !this.gl_ || !this.surfaceMesh) {
-      return;
-    }
-    const gl = this.gl_;
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-
-    // Switch to GPU Picking Shader
-    gl.useProgram(dotsManagerInstance.programs.picking.program);
-    // Switch to the GPU Picking Frame Buffer
-    gl.bindFramebuffer(gl.FRAMEBUFFER, ServiceLocator.getScene().frameBuffers.gpuPicking);
-
-    gl.bindVertexArray(this.vaoOcclusion_);
-
-    // Set ALL picking uniforms — stale values from the previous frame's satellite picking
-    // draw caused incorrect occlusion during view transitions and on mobile (no scissor).
-    const uniforms = dotsManagerInstance.programs.picking.uniforms;
-    const mainCam = ServiceLocator.getMainCamera();
-
-    gl.uniformMatrix4fv(uniforms.u_pMvCamMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-
-    const isFlatMap = mainCam.cameraType === CameraType.FLAT_MAP;
-    const isPolarView = mainCam.cameraType === CameraType.POLAR_VIEW;
-
-    // 2D projections reproject raw ECI in-shader; zero the world offset for them
-    gl.uniform3fv(uniforms.worldOffset, isFlatMap || isPolarView ? [0, 0, 0] : (Scene.getInstance().worldShift ?? [0, 0, 0]));
-
-    gl.uniform1i(uniforms.u_flatMapMode, isFlatMap ? 1 : 0);
-    gl.uniform1i(uniforms.u_polarViewMode, isPolarView ? 1 : 0);
-    gl.uniform1f(uniforms.u_gmst, dotsManagerInstance.cruncherGmst);
-    gl.uniform1f(uniforms.u_currentGmst, ServiceLocator.getTimeManager().gmst);
-    gl.uniform1f(uniforms.u_earthRadius, RADIUS_OF_EARTH);
-    /*
-     * This mesh is 66,049 vertices, so its gl_VertexIDs run through the catalog index ranges
-     * the shader uses to spot stars and planets. Leaving the dots pass's ranges in place made
-     * the shader camera-anchor a whole band of Earth's sphere as if it were the star shell.
-     */
-    dotsManagerInstance.disableObjectRangeUniformsForMesh(gl, uniforms);
-
-    if (isFlatMap) {
-      gl.uniform1f(uniforms.u_flatMapCenterX, mainCam.flatMapPanX);
-      gl.uniform1f(uniforms.u_flatMapZoom, mainCam.flatMapZoom);
-      gl.uniform1f(uniforms.logDepthBufFC, 0.0);
-    } else if (isPolarView) {
-      gl.uniform3fv(uniforms.u_sensorEcef, dotsManagerInstance.sensorEcef);
-      gl.uniformMatrix3fv(uniforms.u_ecefToEnu, false, dotsManagerInstance.ecefToEnu);
-      gl.uniform1f(uniforms.u_polarRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(uniforms.u_polarZoom, mainCam.polarViewZoom);
-      gl.uniform1f(uniforms.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
-
-    /*
-     * no reason to render 100000s of pixels when we're only going to read a small box.
-     * MUST be the same box the dots pass scissors to and the read consumes, or the
-     * earth silhouette stops occluding part of what gets picked.
-     */
-    if (!settingsManager.isMobileModeEnabled) {
-      const pickBox = dotsManagerInstance.getPickBox(gl, mainCam.state.mouseX, mainCam.state.mouseY);
-
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(pickBox.x0, pickBox.y0, pickBox.size, pickBox.size);
-    }
-
-    gl.drawElements(gl.TRIANGLES, this.surfaceMesh.geometry.indexLength, this.surfaceMesh.geometry.indexType, 0);
-
-    if (!settingsManager.isMobileModeEnabled) {
-      // Restore the active viewport pass's scissor (disables it in single view)
-      ViewportManager.getInstance().applyPassScissor(gl);
-    }
-
-    gl.bindVertexArray(null);
   }
 
   /** Add (or replace, by id) a layer drawn over the Earth surface each frame. */
@@ -1645,36 +1547,6 @@ export class Earth {
     if (!this.textureClouds[sm.earthCloudTextureQuality] && sm.earthCloudTextureQuality && sm.earthCloudTextureQuality !== EarthCloudTextureQuality.OFF) {
       this.loadChannel_('clouds', this.textureClouds, sm.earthCloudTextureQuality, `${this.getSrc_(this.CLOUDS_SRC_BASE, sm.earthCloudTextureQuality)}`);
     }
-  }
-
-  /**
-   * This is run once per session to initialize the earth occulsion vao.
-   */
-  private initVaoOcclusion_() {
-    const gl = this.gl_;
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-
-    this.vaoOcclusion_ = gl.createVertexArray();
-    gl.bindVertexArray(this.vaoOcclusion_);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.surfaceMesh.geometry.getCombinedBuffer());
-
-    /*
-     * gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.pickingBuffers.color);
-     * Disable color vertex so that the earth is drawn black
-     * TODO: Figure out why this is in the earth class
-     */
-    gl.disableVertexAttribArray(dotsManagerInstance.programs.picking.attribs.a_color.location); // IMPORTANT!
-
-    // Only Enable Position Attribute
-    gl.enableVertexAttribArray(dotsManagerInstance.programs.picking.attribs.a_position.location);
-    this.surfaceMesh.geometry.attributes.position.bindToArrayBuffer(gl);
-    gl.vertexAttribPointer(dotsManagerInstance.programs.picking.attribs.a_position.location, 3, gl.FLOAT, false, Float32Array.BYTES_PER_ELEMENT * 8, 0);
-
-    // Select the vertex indicies buffer
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.surfaceMesh.geometry.getIndex());
-
-    gl.bindVertexArray(null);
   }
 
   /**

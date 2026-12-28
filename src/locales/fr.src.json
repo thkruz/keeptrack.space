@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Modèles détaillés de vaisseaux indisponibles, utilisation des modèles génériques : {error}",
       "meshVariantsUnavailable": "Variantes procédurales des modèles indisponibles, utilisation des archétypes gratuits : {error}",
       "colorCruncherUpdateDropped": "Mise à jour dynamique de ColorCruncher abandonnée : {error}",
-      "hoverPickDisabled": "Sélection des satellites au survol désactivée : WebGL readPixels n'est pas pris en charge par ce navigateur ({error}). La sélection par clic fonctionne toujours.",
+      "hoverPickDisabled": "La sélection des satellites au survol et au clic est désactivée ({error}).",
       "earthInitFailed": "Erreur lors de l'initialisation de la Terre : {error}",
       "textureLoadFailed": "Impossible de charger la texture : {url}",
       "solarSystemPackUnavailable": "Pack Système solaire indisponible, utilisation des corps intégrés : {error}",

@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Detailní modely kosmických lodí nejsou k dispozici, používají se obecné modely: {error}",
       "meshVariantsUnavailable": "Procedurální varianty modelů nejsou k dispozici, používají se bezplatné základní modely: {error}",
       "colorCruncherUpdateDropped": "Dynamická aktualizace ColorCruncher byla zahozena: {error}",
-      "hoverPickDisabled": "Výběr družic najetím myši je vypnut: tento prohlížeč nepodporuje WebGL readPixels ({error}). Výběr kliknutím stále funguje.",
+      "hoverPickDisabled": "Výběr družic najetím myši a kliknutím je vypnutý ({error}).",
       "earthInitFailed": "Chyba při inicializaci Země: {error}",
       "textureLoadFailed": "Nepodařilo se načíst texturu: {url}",
       "solarSystemPackUnavailable": "Balíček Sluneční soustavy není k dispozici, používají se vestavěná tělesa: {error}",

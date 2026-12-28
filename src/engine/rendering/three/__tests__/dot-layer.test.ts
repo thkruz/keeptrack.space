@@ -47,6 +47,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
   let layer: DotLayer;
   let frame: number;
   let registration: { dispose(): void } | null;
+  const fail = vi.fn();
   const render = vi.fn();
   const renderAndRead = vi.fn(() => Promise.resolve(new Uint8Array(4)));
 
@@ -69,6 +70,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
     compiles = [];
     frame = 1;
     registration = null;
+    fail.mockClear();
     render.mockClear();
     renderAndRead.mockClear();
     edits = new DotEditLog();
@@ -88,6 +90,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
       depth: { logDepth: () => float(0.5) } as unknown as DepthNodes,
       render,
       renderAndRead,
+      fail,
       compile: (object: THREE.Mesh) =>
         new Promise<void>((done, fail) => {
           compiles.push({ object, done, fail });
@@ -97,7 +100,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
 
   afterEach(() => registration?.dispose());
 
-  it('leaves the dots to the engine until its shaders are ready', async () => {
+  it('waits for the shaders before accepting picks', async () => {
     expect(draw()).toBe(false);
     expect(layer.canPick).toBe(false);
 
@@ -108,7 +111,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
     expect(layer.canPick).toBe(true);
   });
 
-  it('stays with the engine after a shader failed', async () => {
+  it('reports shader failure once and stops picking', async () => {
     draw();
     compiles[0].fail(new Error('no'));
     await settle();
@@ -116,6 +119,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
     expect(draw()).toBe(false);
     expect(draw()).toBe(false);
     expect(compiles).toHaveLength(1);
+    expect(fail).toHaveBeenCalledOnce();
   });
 
   it.each<DotMode>(['globe', 'flat', 'polar'])('builds the shaders of the %s view', async (mode) => {
@@ -200,6 +204,26 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
     expect(renderAndRead).toHaveBeenCalledTimes(1);
   });
 
+  it('masks hits from the other side of a pane boundary', async () => {
+    await warmUp();
+    frame++;
+    draw({ pane: { x: 0, y: 0, width: 50, height: 80 } });
+    draw({ pane: { x: 50, y: 0, width: 50, height: 80 } });
+    renderAndRead.mockResolvedValueOnce(new Uint8Array(9 * 9 * 4).fill(1));
+    const bytes = await layer.pick(box(49, 40));
+
+    expect(bytes?.[4 * 4]).toBe(1);
+    expect(bytes?.[5 * 4]).toBe(0);
+  });
+
+  it('drops a read that finishes after a catalog reset', async () => {
+    await warmUp();
+    const pending = layer.pick(box(50, 40));
+
+    layer.forget();
+    expect(await pending).toBeNull();
+  });
+
   it('cannot pick a view that is not pickable, or after forget()', async () => {
     await warmUp();
     layer.forget();
@@ -253,12 +277,13 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
       expect(ext.scale).not.toHaveBeenCalled();
     });
 
-    it('leaves the dots to the engine when it cannot be loaded', async () => {
+    it('reports a failed extension to the host', async () => {
       registration = registerDotExtension(() => Promise.reject(new Error('offline')));
       draw();
       await settle();
 
       expect(draw()).toBe(false);
+      expect(fail).toHaveBeenCalledOnce();
     });
   });
 });

@@ -148,8 +148,6 @@ describe('ColorSchemeManager gates W7', () => {
     const upload = vi.spyOn(csmAny, 'sendColorBufferToGpu').mockImplementation(() => undefined);
 
     vi.spyOn(csmAny, 'setSelectedAndHoverBuffer_').mockImplementation(() => undefined);
-    csmAny.colorBufferOneTime = true;
-    csmAny.pickableBufferOneTime = true;
     csm.colorData = colorData.slice();
     csm.pickableData = pickableData.slice();
     csmAny.isColorBufferDirty_ = false;
@@ -311,96 +309,36 @@ describe('ColorSchemeManager gates W7', () => {
   });
 
   describe('sendColorBufferToGpu', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let gl: any;
+    const replaced = vi.fn();
 
     beforeEach(() => {
-      gl = {
-        ARRAY_BUFFER: 1,
-        DYNAMIC_DRAW: 2,
-        bindBuffer: vi.fn(),
-        bufferData: vi.fn(),
-        bufferSubData: vi.fn(),
-      };
-      csmAny.gl_ = gl;
-      csm.colorData = new Float32Array(4);
-      csm.pickableData = new Int8Array(1);
+      replaced.mockClear();
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ edits: { onColorsReplaced: replaced } } as never);
     });
 
-    it('keeps pending worker colors dirty while GPU resources are invalid', () => {
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ isContextLost: true } as never);
+    it('publishes full and partial updates, skipping clean frames', () => {
       csmAny.isColorBufferDirty_ = true;
-      csmAny.sendColorBufferToGpu();
-      expect(gl.bindBuffer).not.toHaveBeenCalled();
-      expect(csmAny.isColorBufferDirty_).toBe(true);
-    });
-
-    it('skips the upload when clean and both buffers are allocated', () => {
-      csmAny.isColorBufferDirty_ = false;
-      csm.colorBufferOneTime = true;
-      csm.pickableBufferOneTime = true;
-
-      csmAny.sendColorBufferToGpu();
-
-      expect(gl.bindBuffer).not.toHaveBeenCalled();
-    });
-
-    it('allocates both buffers with bufferData on the first upload', () => {
-      csm.colorBufferOneTime = false;
-      csm.pickableBufferOneTime = false;
-      const gen = csm.pickableUploadGeneration;
-
-      csmAny.sendColorBufferToGpu();
-
-      expect(gl.bufferData).toHaveBeenCalledTimes(2);
-      expect(gl.bufferSubData).not.toHaveBeenCalled();
-      expect(csm.colorBufferOneTime).toBe(true);
-      expect(csm.pickableBufferOneTime).toBe(true);
-      expect(csm.pickableUploadGeneration).toBe(gen + 1);
-      expect(csmAny.isColorBufferDirty_).toBe(false);
-    });
-
-    it('uploads only the recolored dots with byte offsets for both buffers', () => {
-      csm.colorData = Float32Array.from({ length: 40 }, (_, i) => i);
-      csm.pickableData = Int8Array.from({ length: 10 }, (_, i) => i);
-      csmAny.sendColorBufferToGpu();
       const generation = csm.pickableUploadGeneration;
 
+      csmAny.sendColorBufferToGpu();
+      expect(csmAny.isColorBufferDirty_).toBe(false);
+      csmAny.sendColorBufferToGpu();
+      expect(replaced).toHaveBeenCalledOnce();
       csmAny.sendColorBufferToGpu(3, 6);
-
-      expect(gl.bufferSubData.mock.calls).toEqual([
-        [gl.ARRAY_BUFFER, 48, csm.colorData.subarray(12, 24)],
-        [gl.ARRAY_BUFFER, 3, csm.pickableData.subarray(3, 6)],
-      ]);
-      expect(csm.pickableUploadGeneration).toBe(generation + 1);
+      expect(replaced).toHaveBeenCalledTimes(2);
+      expect(csm.pickableUploadGeneration).toBe(generation + 2);
     });
 
-    it('preserves changes outside the recolor window and refreshes both buffers after context loss', () => {
-      csm.colorData = new Float32Array(40);
-      csm.pickableData = new Int8Array(10);
-      csmAny.sendColorBufferToGpu();
+    it('defers worker changes during context loss until the next frame', () => {
       const renderer = { isContextLost: true };
-
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
+      csmAny.isColorBufferDirty_ = false;
       csmAny.sendColorBufferToGpu(3, 6);
-      expect(gl.bufferSubData).not.toHaveBeenCalled();
+      expect(replaced).not.toHaveBeenCalled();
+      expect(csmAny.isColorBufferDirty_).toBe(true);
       renderer.isContextLost = false;
-      csmAny.sendColorBufferToGpu(6, 9);
-      expect(gl.bufferSubData.mock.calls).toEqual([
-        [gl.ARRAY_BUFFER, 0, csm.colorData],
-        [gl.ARRAY_BUFFER, 0, csm.pickableData],
-      ]);
-    });
-
-    it('uses bufferSubData once the buffers exist and the data is dirty', () => {
-      csmAny.isColorBufferDirty_ = true;
-      csm.colorBufferOneTime = true;
-      csm.pickableBufferOneTime = true;
-
       csmAny.sendColorBufferToGpu();
-
-      expect(gl.bufferSubData).toHaveBeenCalledTimes(2);
-      expect(gl.bufferData).not.toHaveBeenCalled();
+      expect(replaced).toHaveBeenCalledOnce();
     });
   });
 

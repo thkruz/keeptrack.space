@@ -174,10 +174,9 @@ describe('WebGLRenderer gates x7', () => {
       expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/reload/iu);
     });
 
-    it('offers a reload without resuming drawing when the old scene program is invalid', () => {
+    it('offers a reload when the Three.js scene lost its context', () => {
       setContainerRoot(undefined);
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ programs: { dots: { program: {} } } } as never);
-      renderer.gl = { isProgram: () => false } as never;
+      renderer.threeHost = {} as never;
       internals().onContextLost_({ preventDefault: vi.fn() });
       internals().onContextRestore_();
       expect(renderer.isContextLost).toBe(true);
@@ -249,6 +248,7 @@ describe('WebGLRenderer gates x7', () => {
 
     const freshRenderer = async (nodeEnv: boolean) => {
       vi.resetModules();
+      vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: async () => ({ dots: { forget: vi.fn() } }) }));
       vi.doMock('@app/engine/utils/isThisNode', () => ({ isThisNode: () => nodeEnv }));
       const fatalSpy = vi.fn();
 
@@ -264,6 +264,7 @@ describe('WebGLRenderer gates x7', () => {
     };
 
     afterEach(() => {
+      vi.doUnmock('@app/engine/rendering/three/three-backend');
       vi.doUnmock('@app/engine/utils/isThisNode');
       vi.doUnmock('@app/engine/rendering/show-fatal-error');
       vi.resetModules();

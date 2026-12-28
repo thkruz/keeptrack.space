@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Hero spacecraft meshes unavailable, falling back to the generic models: {error}",
       "meshVariantsUnavailable": "Procedural mesh variants unavailable, falling back to the free archetypes: {error}",
       "colorCruncherUpdateDropped": "ColorCruncher dynamic update dropped: {error}",
-      "hoverPickDisabled": "Satellite hover-pick disabled: WebGL readPixels not supported in this browser ({error}). Click-to-select still works.",
+      "hoverPickDisabled": "Satellite hover and click selection are disabled ({error}).",
       "earthInitFailed": "Error initializing the Earth: {error}",
       "textureLoadFailed": "Failed to load texture: {url}",
       "solarSystemPackUnavailable": "Solar System Pack unavailable, falling back to the built-in bodies: {error}",

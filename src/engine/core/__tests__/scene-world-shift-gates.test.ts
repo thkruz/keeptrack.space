@@ -347,7 +347,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
   describe('clear', () => {
     let gl: any;
-    let renderer: any;
     let saved: Record<string, unknown>;
 
     beforeEach(() => {
@@ -362,8 +361,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       scene.gl_ = gl;
       scene.frameBuffers = { gpuPicking: 'pick', godrays: 'rays' };
       scene.clearColorOverride = null;
-      renderer = { shouldRenderPicking: true };
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer);
       saved = { isDisableGpuPicking: sm.isDisableGpuPicking, isDisableGodrays: sm.isDisableGodrays };
     });
 
@@ -371,14 +368,14 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       Object.assign(sm, saved);
     });
 
-    it('clears picking, godrays and the canvas in that order', () => {
+    it('clears godrays and the canvas without a full-size picking pass', () => {
       sm.isDisableGpuPicking = false;
       sm.isDisableGodrays = false;
 
       scene.clear();
 
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual(['pick', 'rays', null]);
-      expect(gl.clear).toHaveBeenCalledTimes(3);
+      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual(['rays', null]);
+      expect(gl.clear).toHaveBeenCalledTimes(2);
     });
 
     it('skips the picking clear when picking is disabled or idle', () => {
@@ -389,7 +386,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
 
       gl.bindFramebuffer.mockClear();
       sm.isDisableGpuPicking = false;
-      renderer.shouldRenderPicking = false;
       scene.clear();
       expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
     });

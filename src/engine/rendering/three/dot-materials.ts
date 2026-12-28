@@ -132,7 +132,7 @@ interface Placed {
 }
 
 /**
- * Shaders of the dots, a port of dots-shaders-base.ts and of the picking shader in dots-manager.ts. WebGPU draws points
+ * Shaders of the dots, including the ID pass. WebGPU draws points
  * only one pixel wide, so every dot is a square made of four corners.
  *
  * All four corners have the same depth, so it is set per corner and the graphics card can skip hidden dots early.

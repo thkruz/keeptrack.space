@@ -11,10 +11,13 @@ export interface EngineTarget {
   height: number;
 }
 
-/** Marks a render target of three.js that writes into textures of the engine. They are stored bottom row first. */
-const engineTargets = new WeakSet<object>();
+/** The camera and depth resolve agree on bottom-first storage, including native HDR scenery. */
+const bottomFirst = new WeakSet<object>();
 
-export const isEngineTarget = (target: object | null | undefined): boolean => Boolean(target && engineTargets.has(target));
+export const markBottomFirst = (target: THREE.RenderTarget): void => {
+  bottomFirst.add(target);
+};
+export const isBottomFirstTarget = (target: object | null | undefined): boolean => Boolean(target && bottomFirst.has(target));
 
 /** Lets three.js draw into framebuffers that the engine made. The engine keeps owning the textures. */
 export class EngineTargets {
@@ -47,7 +50,7 @@ export class EngineTargets {
 
     target.texture = this.attachment_(color, 'image', width, height);
     target.texture.type = THREE.HalfFloatType;
-    engineTargets.add(target);
+    markBottomFirst(target);
     if (!depth) {
       return target;
     }

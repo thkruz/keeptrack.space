@@ -88,7 +88,7 @@ export class DotLayer {
    * @param frame number of the frame; positions are sent once per frame. Null sends them now.
    * @returns false while the shaders are being prepared, or after a failure reported to the host.
    */
-  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean, target: ThreeView['target'] = null, debugIds = false): boolean {
+  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean, debugIds = false): boolean {
     // A cold shader in one pane must not expose picks from a previous frame.
     if (frame === null || frame !== this.pickFrame_) {
       this.pickViews_ = [];
@@ -112,8 +112,8 @@ export class DotLayer {
     this.update_(data, view.count, frame, extension);
     profiler.endCpu(CpuStage.dotBuffers);
 
-    const pane = view.pane ?? (target ? { x: 0, y: 0, width: target.width, height: target.height } : this.host_.canvasRect);
-    const threeView: ThreeView = { projection: view.matrix, view: IDENTITY, pane: view.pane, stage: GpuStage.dots, target };
+    const pane = view.pane ?? this.host_.canvasRect;
+    const threeView: ThreeView = { projection: view.matrix, view: IDENTITY, pane: view.pane, stage: GpuStage.dots };
 
     materials.uniforms.set(view, pane, null);
     if (!this.isWarm_(dots, threeView) || !this.isWarm_(ids, threeView, this.getPickTarget_())) {

@@ -443,8 +443,10 @@ export class ThreeHost {
   }
 
   /** Hands over what the engine has drawn so far. */
-  private share_({ target }: ThreeView): void {
-    if (target) {
+  private share_({ target, nativeTarget }: ThreeView): void {
+    if (nativeTarget) {
+      this.layer_?.flush();
+    } else if (target) {
       this.layer_?.shareFramebuffer(target.framebuffer);
     } else {
       this.layer_?.shareCanvas();

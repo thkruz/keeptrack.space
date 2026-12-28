@@ -204,16 +204,16 @@ describe('Scene.renderBackground', () => {
   });
 
   describe('scenery target', () => {
-    it('activates the target and draws into its framebuffer', () => {
+    it('activates HDR without handing a framebuffer to legacy consumers', () => {
       scene.beginSceneryTarget_.mockReturnValue(true);
-      scene.sceneryTarget = { framebuffer: 'sceneryFb', jitter: null, setFrame: vi.fn() };
+      scene.sceneryTarget = { renderTarget: 'sceneryTarget', jitter: null, setFrame: vi.fn() };
       scene.renderBackground(renderer, camera());
 
       expect(scene.sceneryTarget.setFrame).toHaveBeenCalledTimes(1);
       expect(scene.isSceneryTargetActive_).toBe(true);
-      expect(renderer.postProcessingManager.curBuffer).toBe('sceneryFb');
+      expect(renderer.postProcessingManager.curBuffer).toBeNull();
       expect(calls).toContain('godrays.composite');
-      expect(calls).toContain('skybox:sceneryFb');
+      expect(calls).toContain('skybox:null');
     });
 
     it('deactivates a stale target when the new pass does not begin one', () => {
@@ -282,12 +282,12 @@ describe('Scene.renderBackground', () => {
     it('skips the whole sun chain when the sun is off screen', () => {
       sunPotentiallyVisible = false;
       scene.beginSceneryTarget_.mockReturnValue(true);
-      scene.sceneryTarget = { framebuffer: 'sceneryFb', jitter: null, setFrame: vi.fn() };
+      scene.sceneryTarget = { renderTarget: 'sceneryTarget', jitter: null, setFrame: vi.fn() };
       scene.renderBackground(renderer, camera());
 
       expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.') || c.endsWith('.occlusion'))).toBe(false);
       expect(scene.godrays.isSunPotentiallyVisible).toHaveBeenCalledWith('proj', 'view');
-      expect(calls).toContain('skybox:sceneryFb');
+      expect(calls).toContain('skybox:null');
     });
   });
 

@@ -25,7 +25,6 @@ import { DotEditLog } from './dot-edits';
 import { DotStatus } from './dots-shaders-base';
 import type { DotMode, DotShape, DotView } from './three/dot-types';
 import { getDotLayer } from './three/dots';
-import type { ThreeView } from './three/three-host';
 import { WebGLRenderer } from './webgl-renderer';
 
 declare module '@app/engine/core/interfaces' {
@@ -121,7 +120,7 @@ export class DotsManager {
   lastUpdateSimTime = 0;
 
   /** Submit a pane to Three.js. The layer owns both the color and ID passes. */
-  draw(matrix: mat4, target: ThreeView['target']): void {
+  draw(matrix: mat4): void {
     const layer = getDotLayer();
 
     if (!layer) {
@@ -153,7 +152,6 @@ export class DotsManager {
       (this.dotShape_ ??= DotsManager.createDotShape_(this.settings_.satShader)),
       pane ? viewports.frame : null,
       !isCapturing && !settingsManager.isDisableGpuPicking,
-      target,
       this.debugShowPicking
     );
 

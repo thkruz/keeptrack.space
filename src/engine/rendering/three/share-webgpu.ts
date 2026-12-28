@@ -1,6 +1,6 @@
 import type { WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import type { WebGPURenderer } from 'three/webgpu';
-import { isEngineTarget } from './engine-targets';
+import { isBottomFirstTarget } from './engine-targets';
 
 /** The three.js release whose private functions are replaced below. Must equal `three` in package.json. */
 export const SUPPORTED_THREE_REVISION = '188';
@@ -17,7 +17,7 @@ interface RenderObject {
 
 const isCanvasPass = (context: RenderContext): boolean => context.textures === null;
 /** Our canvas and our framebuffers are stored bottom row first; what three.js makes itself is not. */
-const isStoredBottomFirst = (context: RenderContext): boolean => isCanvasPass(context) || isEngineTarget(context.renderTarget);
+const isStoredBottomFirst = (context: RenderContext): boolean => isCanvasPass(context) || isBottomFirstTarget(context.renderTarget);
 
 const replace = (owner: object, name: string, make: (original: Fn) => Fn): void => {
   const original = (owner as Record<string, unknown>)[name];

@@ -93,7 +93,7 @@ export class SceneryLayer {
   begin(view: ThreeView): void {
     this.scene.clear();
     this.view_ = view;
-    const { width, height } = view.target ?? view.pane ?? this.host_.canvasRect;
+    const { width, height } = view.nativeTarget ?? view.target ?? view.pane ?? this.host_.canvasRect;
 
     this.pictureSize_.value.set(width, height);
   }
@@ -109,7 +109,7 @@ export class SceneryLayer {
     if (!entry || entry.program.hasFailed) {
       return false;
     }
-    const place: Place = view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget || view.target ? 'target' : 'canvas';
 
     this.update_(entry, part);
     if (!entry.program.ready.has(place)) {
@@ -147,7 +147,7 @@ export class SceneryLayer {
 
       return false;
     }
-    const place: Place = view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget || view.target ? 'target' : 'canvas';
 
     const { program } = entry;
 
@@ -186,8 +186,8 @@ export class SceneryLayer {
     const { width, height } = canvas;
     const view: ThreeView =
       'framebuffer' in canvas
-        ? { ...outer, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } }
-        : { ...outer, nativeTarget: canvas };
+        ? { ...outer, nativeTarget: undefined, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } }
+        : { ...outer, pane: null, target: null, nativeTarget: canvas };
 
     this.update_(entry, part);
     if (!entry.program.ready.has('painting')) {

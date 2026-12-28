@@ -452,11 +452,6 @@ export class Scene {
     return plan ? { width: plan.width, height: plan.height } : { width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
   }
 
-  /** Framebuffer the background and atmosphere draw into: the scenery target while it is active, else the canvas (null). */
-  private sceneryFramebuffer_(): WebGLFramebuffer | null {
-    return this.isSceneryTargetActive_ ? (this.sceneryTarget?.framebuffer ?? null) : null;
-  }
-
   /**
    * Start the scenery target for this pass when a hook wants it and the mode supports it. Disabled for
    * multi-pane layouts (each pane would need its own scissored resolve), for the planetarium and
@@ -477,8 +472,6 @@ export class Scene {
     const clearColor = this.clearColorOverride ?? camera.clearColorOverride ?? [0, 0, 0, 1];
 
     if (!this.sceneryTarget.begin(hook, clearColor, ServiceLocator.getRenderer()?.isCapturing === true)) {
-      this.gl_.bindFramebuffer(this.gl_.FRAMEBUFFER, null);
-
       return false;
     }
     this.earth.isHdrSceneTarget = true;
@@ -523,7 +516,7 @@ export class Scene {
     }
     const { jitter } = this.sceneryTarget;
 
-    this.isModelInScenery_ = !!this.sceneryTarget.engineTarget && jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
+    this.isModelInScenery_ = !!this.sceneryTarget.renderTarget && jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
     this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer, camera));
     if (jitter) {
       this.steadyMatrices_ = { camera, projection: camera.projectionMatrix, view: renderer.projectionCameraMatrix };
@@ -612,7 +605,7 @@ export class Scene {
 
   /** Same view, drawn into the scenery target while it is active. */
   private sceneryView_(camera: Camera, stage: string): ThreeView {
-    return { ...Scene.threeView_(camera, stage), target: this.isSceneryTargetActive_ ? (this.sceneryTarget?.engineTarget ?? null) : null };
+    return { ...Scene.threeView_(camera, stage), nativeTarget: this.isSceneryTargetActive_ ? (this.sceneryTarget?.renderTarget ?? undefined) : undefined };
   }
 
   averageDrawTime = 0;
@@ -685,19 +678,14 @@ export class Scene {
 
     this.isSceneryTargetActive_ = false;
     if (!settingsManager.isDrawLess) {
-      profiler.beginGpu(GpuStage.sceneryTarget);
       this.isSceneryTargetActive_ = this.beginSceneryTarget_(camera);
       this.prepareSceneryFrame_(renderer, camera);
-      profiler.endGpu(GpuStage.sceneryTarget);
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    }
-
-    if (!settingsManager.isDrawLess) {
+      renderer.postProcessingManager.curBuffer = null;
       this.drawBackgroundBodies_(renderer, camera, isSecondaryPass);
     }
 
-    // Atmosphere and aurora (renderOpaque) still belong to the scenery target while it is active.
-    renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
+    // Native scenery targets travel with the view. Legacy overlay hooks always see the canvas.
+    renderer.postProcessingManager.curBuffer = null;
   }
 
   /** Record this frame's time (capped at 100 ms) in the 150-sample window and refresh the average. */
@@ -1029,7 +1017,7 @@ export class Scene {
     }
 
     // Draw Dots (dots + GPU picking are timed inside DotsManager.draw)
-    dotsManagerInstance.draw(renderer.projectionCameraMatrix, this.isSceneryTargetActive_ ? (this.sceneryTarget?.engineTarget ?? null) : null);
+    dotsManagerInstance.draw(renderer.projectionCameraMatrix);
 
     // Draw Satellite Labels (GPU-rendered)
     const satLabelManager = ServiceLocator.getSatLabelManager();

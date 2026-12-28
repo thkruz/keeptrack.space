@@ -20,9 +20,9 @@ describe('drawManager', () => {
   });
   // Should process getScreenCoords
   it('process_get_screen_coords', () => {
-    expect(() => dotsManagerInstance.draw(mat4.create(), <WebGLFramebuffer>(<unknown>null))).not.toThrow();
+    expect(() => dotsManagerInstance.draw(mat4.create())).not.toThrow();
     dotsManagerInstance.isReady = true;
-    expect(() => dotsManagerInstance.draw(mat4.create(), <WebGLFramebuffer>(<unknown>null))).not.toThrow();
+    expect(() => dotsManagerInstance.draw(mat4.create())).not.toThrow();
     settingsManager.cruncherReady = true;
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
 
@@ -33,7 +33,7 @@ describe('drawManager', () => {
         maxSize: 1,
       } as unknown as WebGLProgram,
     };
-    expect(() => dotsManagerInstance.draw(mat4.create(), <WebGLFramebuffer>(<unknown>null))).not.toThrow();
+    expect(() => dotsManagerInstance.draw(mat4.create())).not.toThrow();
   });
 
   // Should process updatePositionBuffer

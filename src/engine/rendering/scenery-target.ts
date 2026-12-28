@@ -1,11 +1,13 @@
-/** Shared HDR color and depth attachments for engine overlays and Three.js. Three.js owns all postprocessing. */
+/** Three.js owns both HDR attachments, from the first scenery pass through depth resolve. */
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { GpuStage } from '@app/engine/utils/frame-profiler';
 import { mat4 } from 'gl-matrix';
+import * as THREE from 'three/webgpu';
 import { DepthManager } from './depth-manager';
 import type { SceneryExposureSettings, SceneryFocusSettings, SceneryTemporalSettings } from './scenery-passes';
 import { halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
 import { getEffectLayer, registerThreeEffect } from './three/effects';
-import type { EngineTarget } from './three/engine-targets';
+import { markBottomFirst } from './three/engine-targets';
 import { getSceneryLayer } from './three/scenery';
 import { SCENERY_FINISH, type SceneryFinishInput } from './three/scenery-finish-types';
 import type { SceneryPart, SceneryValue } from './three/scenery-types';
@@ -43,7 +45,7 @@ export interface SceneryTargetHook {
   threeLook: { kind: string; values(): Record<string, SceneryValue>; onDrawn?(): void };
 }
 
-export type SceneryTargetStatus = 'idle' | 'active' | 'unsupported' | 'incomplete' | 'error';
+export type SceneryTargetStatus = 'idle' | 'active' | 'unsupported' | 'error';
 
 export interface SceneryAttachmentPlan {
   /** Size the scenery is drawn at. */
@@ -96,10 +98,7 @@ export const findFloatColorExtension = (gl: Pick<WebGL2RenderingContext, 'getExt
 
 interface Resources {
   plan: SceneryAttachmentPlan;
-  color: WebGLTexture;
-  depth: WebGLTexture;
-  framebuffer: WebGLFramebuffer;
-  engineTarget: EngineTarget;
+  target: THREE.RenderTarget;
 }
 
 /** Sub-pixel offsets before the sequence repeats, at full size. A smaller picture needs more to cover each pixel. */
@@ -122,7 +121,7 @@ export class SceneryTarget {
   private previousFrame_: SceneryFrame | null = null;
   private jitterIndex_ = 0;
   private jitterPixels_: [number, number] = [0, 0];
-  private canvasViewport_: Int32Array | null = null;
+
   /** Keeps the three.js steps and their look from frame to frame. */
   private readonly threeOwner_ = {};
   private readonly onContextRestored_ = (): void => {
@@ -136,14 +135,9 @@ export class SceneryTarget {
     canvas?.addEventListener?.('webglcontextrestored', this.onContextRestored_);
   }
 
-  /** The framebuffer the scenery renders into, or null when the target is not allocated. */
-  get framebuffer(): WebGLFramebuffer | null {
-    return this.res_?.framebuffer ?? null;
-  }
-
-  /** The framebuffer with its textures, for three.js. The same object until the target is allocated again. */
-  get engineTarget(): EngineTarget | null {
-    return this.res_?.engineTarget ?? null;
+  /** Shared by scenery and the temporal model pass until the canvas resolve. */
+  get renderTarget(): THREE.RenderTarget | null {
+    return this.res_?.target ?? null;
   }
 
   get plan(): SceneryAttachmentPlan | null {
@@ -162,13 +156,14 @@ export class SceneryTarget {
     this.frame_ = frame;
   }
 
-  /** False once the target gave up (no float format, incomplete framebuffer, shader failure). */
+  /** False once the target gave up (no float format, allocation or shader failure). */
   get isUsable(): boolean {
-    return !this.failed_;
+    return this.isContextRestored_ || !this.failed_;
   }
 
   /** Allows another attempt after the owner changed something (a new hook, a restored context). */
   reset(): void {
+    this.isContextRestored_ = false;
     this.release_();
     this.releaseThree_();
     this.failed_ = false;
@@ -176,18 +171,21 @@ export class SceneryTarget {
     this.status = 'idle';
   }
 
-  /**
-   * Bind the target and clear it. Returns false (and leaves the default framebuffer bound) when the
-   * target cannot be used this frame; the caller then renders the frame the plain way.
-   */
+  /** Clear the native target once. Each subsequent pass selects it through its ThreeView. */
   begin(hook: SceneryTargetHook, clearColor: ArrayLike<number>, isSingleFrame = false): boolean {
     const gl = this.gl_;
 
-    if (this.failed_ || gl.isContextLost()) {
+    if (gl.isContextLost()) {
       return false;
     }
 
-    this.dropObjectsIfContextRestored_();
+    if (this.isContextRestored_) {
+      this.reset();
+    }
+    if (this.failed_) {
+      return false;
+    }
+
     // A capture measures one frame: nothing in it may depend on the frames before.
     const settings = isSingleFrame ? { ...hook.getSettings(), temporal: null, exposure: null } : hook.getSettings();
     const plan = planSceneryAttachments(gl.drawingBufferWidth, gl.drawingBufferHeight, SCENERY_BLOOM_LEVELS, settings.temporal?.renderScale);
@@ -204,22 +202,29 @@ export class SceneryTarget {
       this.previousFrame_ = null;
       return false;
     }
-    const res = this.res_ as Resources;
-
+    const host = ServiceLocator.getRenderer()?.threeHost;
+    const target = this.renderTarget;
+    if (!host || !target) {
+      return false;
+    }
+    try {
+      const { renderer } = host;
+      if (
+        !host.use(GpuStage.sceneryTarget, () => {
+          renderer.setRenderTarget(target);
+          renderer.setClearColor(new THREE.Color(clearColor[0], clearColor[1], clearColor[2]), clearColor[3]);
+          renderer.clear(true, true, false);
+        })
+      ) {
+        return false;
+      }
+    } catch (error) {
+      this.fail_('error', String(error));
+      return false;
+    }
     this.settings_ = settings;
     this.frame_ = null;
     this.advanceJitter_(plan);
-    this.canvasViewport_ = null;
-    if (plan.width !== plan.outputWidth || plan.height !== plan.outputHeight) {
-      this.canvasViewport_ = gl.getParameter(gl.VIEWPORT) as Int32Array | null;
-      gl.viewport(0, 0, plan.width, plan.height);
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, res.framebuffer);
-    gl.colorMask(true, true, true, true);
-    gl.depthMask(true);
-    gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.status = 'active';
 
     return true;
@@ -244,11 +249,7 @@ export class SceneryTarget {
     }
   }
 
-  /**
-   * Run the bloom chain and the hook's resolve, writing colour and depth to the default
-   * framebuffer. Draw state that the chain touches is restored; depth write, depth function and
-   * blend factors go back to the engine baseline (see saveState_).
-   */
+  /** Resolve color and depth to the canvas before drawing unjittered satellite overlays. */
   resolve(hook: SceneryTargetHook): void {
     const res = this.res_;
 
@@ -256,12 +257,9 @@ export class SceneryTarget {
       return;
     }
 
-    const saved = this.saveState_();
-
-    if (!saved) {
+    if (this.gl_.isContextLost()) {
       return;
     }
-
     try {
       const effects = getEffectLayer();
       const scenery = getSceneryLayer();
@@ -278,8 +276,8 @@ export class SceneryTarget {
       } else {
         this.fail_('error', 'Three.js scenery display failed');
       }
-    } finally {
-      this.restoreState_(saved);
+    } catch (error) {
+      this.fail_('error', String(error));
     }
   }
 
@@ -334,11 +332,11 @@ export class SceneryTarget {
 
   private input_(res: Resources, settings: SceneryTargetSettings, motion: SceneryReprojection | null): SceneryFinishInput {
     const isBloom = settings.bloomIntensity > 0 && res.plan.bloom.length > 0;
-    const { plan, color, depth } = res;
+    const { plan, target } = res;
     const frame = this.frame_;
     return {
-      color,
-      depth,
+      color: target.texture,
+      depth: target.depthTexture!,
       width: plan.width,
       height: plan.height,
       outputWidth: plan.outputWidth,
@@ -370,55 +368,8 @@ export class SceneryTarget {
     this.release_();
   }
 
-  private dropObjectsIfContextRestored_(): void {
-    if (this.isContextRestored_) {
-      this.isContextRestored_ = false;
-      this.release_();
-      this.releaseThree_();
-    }
-  }
-
   private ensureAllocated_(plan: SceneryAttachmentPlan): boolean {
     return isSamePlan(this.res_?.plan ?? null, plan) || this.allocate_(plan);
-  }
-
-  private saveState_() {
-    const gl = this.gl_;
-
-    // Context loss between begin and resolve can invalidate the viewport before the canvas event.
-    const viewport = this.canvasViewport_ ?? (gl.getParameter(gl.VIEWPORT) as Int32Array | null);
-
-    if (!viewport) {
-      return null;
-    }
-
-    return {
-      viewport,
-      scissor: gl.isEnabled(gl.SCISSOR_TEST),
-      blend: gl.isEnabled(gl.BLEND),
-      depthTest: gl.isEnabled(gl.DEPTH_TEST),
-      cull: gl.isEnabled(gl.CULL_FACE),
-      activeTexture: gl.getParameter(gl.ACTIVE_TEXTURE) as number,
-    };
-  }
-
-  private restoreState_(s: NonNullable<ReturnType<SceneryTarget['saveState_']>>): void {
-    const gl = this.gl_;
-
-    gl.viewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
-    const toggle = (cap: number, on: boolean) => (on ? gl.enable(cap) : gl.disable(cap));
-
-    toggle(gl.SCISSOR_TEST, s.scissor);
-    toggle(gl.BLEND, s.blend);
-    toggle(gl.DEPTH_TEST, s.depthTest);
-    toggle(gl.CULL_FACE, s.cull);
-    gl.depthMask(true);
-    gl.depthFunc(gl.LEQUAL);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.activeTexture(s.activeTexture);
-    gl.bindVertexArray(null);
-    gl.useProgram(null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   private fail_(status: SceneryTargetStatus, reason: string): void {
@@ -437,84 +388,38 @@ export class SceneryTarget {
   }
 
   private release_(): void {
-    const gl = this.gl_;
-    const res = this.res_;
-
     this.previousFrame_ = null;
-    if (!res) {
-      return;
-    }
-    try {
-      gl.deleteFramebuffer(res.framebuffer);
-      gl.deleteTexture(res.color);
-      gl.deleteTexture(res.depth);
-    } catch {
-      // The context may already be gone; nothing left to free.
-    }
+    this.res_?.target.dispose();
     this.res_ = null;
   }
 
-  private makeTexture_(width: number, height: number, internalFormat: number): WebGLTexture {
-    const gl = this.gl_;
-    const tex = gl.createTexture() as WebGLTexture;
-
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, internalFormat, width, height);
-    const filter = internalFormat === gl.DEPTH_COMPONENT24 ? gl.NEAREST : gl.LINEAR;
-
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    return tex;
-  }
-
   private allocate_(plan: SceneryAttachmentPlan): boolean {
-    const gl = this.gl_;
-
     this.release_();
-
-    if (!findFloatColorExtension(gl)) {
+    const gpu = ServiceLocator.getRenderer()?.threeHost?.isWebGpu;
+    if (!gpu && !findFloatColorExtension(this.gl_)) {
       this.fail_('unsupported', 'neither EXT_color_buffer_float nor EXT_color_buffer_half_float is available');
-
       return false;
     }
-
-    const prevTex = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
-    const prevFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
-
     try {
-      while (gl.getError() !== gl.NO_ERROR) {
-        // Drain errors that other code left behind so the check below is ours.
-      }
-
-      const color = this.makeTexture_(plan.width, plan.height, gl.RGBA16F);
-      const depth = this.makeTexture_(plan.width, plan.height, gl.DEPTH_COMPONENT24);
-      const framebuffer = gl.createFramebuffer() as WebGLFramebuffer;
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
-      const mainStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-      const isComplete = mainStatus === gl.FRAMEBUFFER_COMPLETE;
-      this.res_ = { plan, color, depth, framebuffer, engineTarget: { framebuffer, color, depth, width: plan.width, height: plan.height } };
-      const glError = gl.getError();
-
-      if (!isComplete || glError !== gl.NO_ERROR) {
-        this.fail_('incomplete', `framebuffer status ${mainStatus}, gl error ${glError}`);
-
-        return false;
-      }
+      const depth = new THREE.DepthTexture(plan.width, plan.height, gpu ? THREE.FloatType : THREE.UnsignedIntType);
+      depth.name = 'Scenery depth';
+      depth.minFilter = depth.magFilter = THREE.NearestFilter;
+      const target = new THREE.RenderTarget(plan.width, plan.height, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        depthTexture: depth,
+        depthBuffer: true,
+        stencilBuffer: false,
+        samples: 0,
+        generateMipmaps: false,
+      });
+      target.texture.name = 'Scenery HDR';
+      markBottomFirst(target);
+      this.res_ = { plan, target };
+      return true;
     } catch (error) {
-      this.fail_('error', error instanceof Error ? error.message : String(error));
-
+      this.fail_('error', String(error));
       return false;
-    } finally {
-      gl.bindTexture(gl.TEXTURE_2D, prevTex);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, prevFbo);
     }
-
-    return true;
   }
 }

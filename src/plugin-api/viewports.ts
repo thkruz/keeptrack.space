@@ -19,6 +19,7 @@ export interface ViewportPaneView {
 
 /** What a plugin may read and change on the viewport layout. */
 export interface ViewportControl {
+  readonly viewports: readonly ViewportPaneView[];
   readonly layout: ViewportLayout;
   /** Main/secondary split; the setter clamps to the allowed range. */
   splitFraction: number;

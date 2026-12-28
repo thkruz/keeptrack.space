@@ -1305,7 +1305,12 @@ export class Earth {
     const isEarthCenterBody = settingsManager.centerBody === SolarBody.Earth;
     const zoom = camera.zoomLevel();
 
+    const manager = ServiceLocator.getViewportManager();
+    const panes = manager?.isMultiViewActive() ? manager.viewports.filter((pane) => pane.isVisible) : null;
+    const pass = panes?.find((pane) => pane.camera === camera);
+
     this.surfaceOverlays_.drawAll({
+      pane: pass && panes ? { id: pass.id, visible: panes.map(({ id }) => id) } : undefined,
       gl,
       targetFramebuffer: tgtBuffer,
       projectionMatrix: camera.projectionMatrix,
@@ -1316,8 +1321,8 @@ export class Earth {
       cameraPosition: cameraPositionFromView(camera.matrixWorldInverse),
       cameraType: camera.cameraType,
       logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
-      drawingBufferWidth: ServiceLocator.getScene().scenerySize.width,
-      drawingBufferHeight: ServiceLocator.getScene().scenerySize.height,
+      drawingBufferWidth: pass?.rect.width ?? ServiceLocator.getScene().scenerySize.width,
+      drawingBufferHeight: pass?.rect.height ?? ServiceLocator.getScene().scenerySize.height,
       lighting: {
         ...buildSurfaceLighting(settingsManager, this.lightDirection, {
           zoomLevel: isEarthCenterBody ? (zoom / 2) ** (1 / 2) : 1.0,

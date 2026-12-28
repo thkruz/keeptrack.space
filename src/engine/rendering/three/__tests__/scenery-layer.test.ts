@@ -150,6 +150,22 @@ describe('SceneryLayer', () => {
     });
   });
 
+  it('keeps atlas rows upright and releases the texture with its part', async () => {
+    const { layer, host } = setup();
+    const canvas = { width: 256, height: 256 } as HTMLCanvasElement;
+    const glyph = { ...part(1, 'picture-look'), pictures: { map: { source: null, canvas } } };
+    await prepareParts(layer, [glyph]);
+    const { fragmentNode } = (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as unknown as { fragmentNode: { value: THREE.Texture } };
+    const texture = fragmentNode.value;
+    expect(texture).toBeInstanceOf(THREE.CanvasTexture);
+    expect(texture.image).toBe(canvas);
+    expect(texture.flipY).toBe(false);
+    const dispose = vi.spyOn(texture, 'dispose');
+    layer.remove(glyph.owner);
+    layer.remove(glyph.owner);
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
   it('smooths a picture that arrives later', async () => {
     const { layer, host } = setup();
 

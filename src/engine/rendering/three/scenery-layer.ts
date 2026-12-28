@@ -229,6 +229,7 @@ export class SceneryLayer {
       this.free_(() => {
         this.releaseGeometry_(entry);
         if (!entry.program.isShared) {
+          entry.program.params.dispose();
           entry.program.material.dispose();
         }
       });
@@ -254,7 +255,10 @@ export class SceneryLayer {
     const program = this.families_.get(family);
 
     this.families_.delete(family);
-    this.free_(() => program?.material.dispose());
+    this.free_(() => {
+      program?.params.dispose();
+      program?.material.dispose();
+    });
   }
 
   /**

@@ -1236,6 +1236,25 @@ describe('Earth with three.js', () => {
     expect(parts()[0]).toMatchObject({ owner: earth.surfaceScenery, kind: 'mine', options: { choices: { isSoft: true } }, values: { extra: 4, camera: [0, 0, 9000] } });
   });
 
+  it('gives the shadow of the Moon to both engines and to the overlays, each in its own frame', () => {
+    const shadow = earth['moonShadow_'];
+
+    shadow.update(new Date('2027-08-02T10:06:38Z'));
+    expect(shadow.moon[3]).toBeGreaterThan(1700);
+    earth['drawSurfaceWithThree_']();
+    expect(parts()[0].values).toMatchObject({ eclipseSun: shadow.sun, eclipseMoon: shadow.moon });
+
+    mat4.fromTranslation(earth['modelViewMatrix_'], [1000, 2000, -3000]);
+    earth.surfaceMesh = { material: { uniforms: { uEclipseSun: 'uEclipseSun', uEclipseMoon: 'uEclipseMoon' } } } as never;
+    earth['setSurfaceUniforms_'](rec.gl);
+    const moved = ([x, y, z, radius]: number[]) => [x + 1000, y + 2000, z - 3000, radius];
+
+    expect(named(rec.calls, 'uniform4f')).toEqual([
+      ['uniform4f', 'uEclipseSun', ...moved(shadow.sun)],
+      ['uniform4f', 'uEclipseMoon', ...moved(shadow.moon)],
+    ]);
+  });
+
   it('leaves the surface to the shader of a plugin that has no look, on top of what waits', () => {
     earth.surfaceScenery = { kind: null };
 

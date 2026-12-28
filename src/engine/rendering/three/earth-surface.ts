@@ -1,8 +1,9 @@
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 import { abs, clamp, Discard, dot, Fn, float, fwidth, If, max, min, mix, mod, normalize, pow, select, smoothstep, step, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { cloudOpacityOf, directionOfUv, evolvedCover, grayGround, paintedCloudLight, raisedSunShade, reliefNormal } from './earth-nodes';
+import { eclipseSunlight } from './fx/eclipse';
+import { bodyNormal, fromBodyCenter as fromCenter, bodyUv as surfaceUv } from './fx/planets/nodes';
 import type { Float, SceneryParams, Vec2, Vec3, Vec4 } from './scenery-params';
-import { bodyNormal, fromCenter, surfaceUv } from './scenery-surface';
 
 /** Same constants as the surface shader in draw-manager/earth.ts, where the reasons are. */
 const AMBIENT_LIGHT = 0.1;
@@ -23,8 +24,10 @@ export interface EarthGround {
   normal: Vec3;
   toCamera: Vec3;
   toSun: Vec3;
-  /** Light of the Sun on flat ground, 0 to 1 */
+  /** Light of the Sun on flat ground, 0 to 1. Less in the shadow of the Moon. */
   diffuse: Float;
+  /** Part of the Sun's light that the Moon lets through, 0 to 1. `diffuse` already has it; a glint of its own needs it. */
+  sunLeft: Float;
 }
 
 /** Places where a plugin can change the surface. */
@@ -73,6 +76,12 @@ const gridLines = (uv: Vec2): Float => {
   return max(grid, equatorAndGreenwich);
 };
 
+/**
+ * Part of the Sun's light that the Moon lets through at a place, from the middle of the Earth (km). For every look of the
+ * Earth that adds up its own light. The part needs the values `eclipseSun` and `eclipseMoon`. Call it inside `Fn`.
+ */
+export const sunlightLeft = (p: SceneryParams, point: Vec3): Float => eclipseSunlight({ point, sun: p.vec4('eclipseSun'), moon: p.vec4('eclipseMoon') });
+
 /** Same look as `surfaceFrag` in draw-manager/earth.ts. */
 export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): Vec4 => {
   const point = fromCenter();
@@ -102,8 +111,13 @@ export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): V
       bent.assign(reliefNormal(p.picture('relief'), n, point, uv, p.float('reliefScale').mul(RELIEF_HEIGHT_KM)));
       ground.assign(max(dot(bent, sun), 0).mul(smoothstep(0, 0.05, diffuse)));
     });
+    // The night lights keep the plain light: it stands for the height of the Sun.
+    const sunLeft = sunlightLeft(p, point).toVar() as unknown as Float;
+    const sunlight = diffuse.mul(sunLeft).toVar() as unknown as Float;
+
+    ground.mulAssign(sunLeft);
     const day = p.picture('day').sample(uv).rgb.toVar() as unknown as Vec3;
-    const color = p.picture('shine').sample(uv).rgb.mul(diffuse).mul(SHINE).toVar() as unknown as Vec3;
+    const color = p.picture('shine').sample(uv).rgb.mul(sunlight).mul(SHINE).toVar() as unknown as Vec3;
 
     If(isNightAsDay.lessThan(0.5), () => {
       const lights = steps.nightLights ? steps.nightLights(diffuse) : vec3(pow(diffuse.oneMinus(), 2));
@@ -116,7 +130,7 @@ export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): V
       color.addAssign(day.mul(max(ground, shade.mul(NIGHT_AS_DAY_SUN_COSINE)).mul(1 + AMBIENT_LIGHT)));
     });
     if (steps.ground) {
-      color.assign(steps.ground({ color, day, uv, point, normal: n, toCamera, toSun: sun, diffuse: diffuse as unknown as Float }));
+      color.assign(steps.ground({ color, day, uv, point, normal: n, toCamera, toSun: sun, diffuse: sunlight, sunLeft }));
     }
 
     // Clouds hide the ground under them. They fade out when the camera is low.
@@ -125,7 +139,7 @@ export const earthSurface = (p: SceneryParams, steps: EarthSurfaceSteps = {}): V
       const map = p.picture('clouds');
       const cover = evolvedCover(p, map, directionOfUv(cloudUv).toVar(), map.sample(cloudUv).r.toVar());
 
-      color.assign(mix(color, vec3(paintedCloudLight(diffuse as unknown as Float, isNightAsDay)), cloudOpacityOf(cover).mul(p.float('cloudOpacity'))));
+      color.assign(mix(color, vec3(paintedCloudLight(sunlight, isNightAsDay)), cloudOpacityOf(cover).mul(p.float('cloudOpacity'))));
     });
     if (steps.finish) {
       color.assign(steps.finish(color));

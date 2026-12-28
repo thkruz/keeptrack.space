@@ -178,8 +178,10 @@ export interface EarthGround {
   normal: Vec3;
   toCamera: Vec3;
   toSun: Vec3;
-  /** Light of the Sun on flat ground, 0 to 1 */
+  /** Light of the Sun on flat ground, 0 to 1. Less in the shadow of the Moon. */
   diffuse: Float;
+  /** Part of the Sun's light that the Moon lets through, 0 to 1. `diffuse` already has it; a glint of its own needs it. */
+  sunLeft: Float;
 }
 
 /** Places where a plugin can change the surface. */
@@ -198,6 +200,8 @@ export interface EarthSurfaceSteps {
 export interface SceneryTools {
   /** The Earth with its map, relief, night lights and clouds. `steps` change parts of it. */
   earthSurface(p: SceneryParams, steps?: EarthSurfaceSteps): Vec4;
+  /** Part of the Sun's light that the Moon lets through at a place, from the middle of the Earth (km). Call it inside `Fn`. */
+  sunlightLeft(p: SceneryParams, point: Vec3): Float;
   bodyNormal(): Vec3;
   /** Place on the surface, from the middle of the body */
   fromCenter(): Vec3;

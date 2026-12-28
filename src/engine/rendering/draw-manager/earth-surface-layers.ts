@@ -45,6 +45,12 @@ export interface EarthSurfaceLighting {
   readonly politicalTexture?: WebGLTexture | null;
   /** Border overlay strength 0..1 at this camera altitude (political-map-fade.ts); multiply its alpha by it. */
   readonly politicalFade?: number;
+  /**
+   * The shadow of the Moon: centers of the Sun and the Moon from the middle of the Earth in world axes (km), and their
+   * radii (km) in w. The radius of the Moon is 0 while its shadow misses the Earth. Shade with `ECLIPSE_GLSL`
+   * (eclipse-glsl.ts) or `eclipseSunlight` (three/fx/eclipse).
+   */
+  readonly eclipse?: { readonly sun: readonly number[]; readonly moon: readonly number[] };
 }
 
 /** Everything an overlay needs to draw on the surface in step with the base mesh. */

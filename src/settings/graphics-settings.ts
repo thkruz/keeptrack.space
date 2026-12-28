@@ -180,7 +180,7 @@ export class GraphicsSettings {
    * Determines whether or not to draw the day/night terminator line and subsolar
    * point marker on the flat (equirectangular) map view.
    */
-  isDrawFlatMapTerminator = true;
+  isDrawFlatMapTerminator = false;
 
   // Sun Settings
   sunTextureQuality: SunTextureQuality;

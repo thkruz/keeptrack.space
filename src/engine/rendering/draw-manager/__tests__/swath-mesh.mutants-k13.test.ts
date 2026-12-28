@@ -2,6 +2,7 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SWATH_UNLIT_ALPHA_SCALE, SwathColors, SwathMesh } from '@app/engine/rendering/draw-manager/swath-mesh';
+import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 import type { SurfaceLayer } from '../../three/surface-layer';
@@ -28,12 +29,57 @@ describe('Three.js swath ribbons', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('skips empty and flat-map ribbons', () => {
-    mesh.draw(layer);
-    mesh.setGeometry(verts(4), 4, [{ first: 0, count: 4, kind: 'nadir', lit: true }]);
-    ServiceLocator.getMainCamera().cameraType = CameraType.FLAT_MAP;
+  it('wraps Earth-fixed swaths across both map edges and keeps the globe geometry intact', () => {
+    const camera = ServiceLocator.getMainCamera();
+    camera.cameraType = CameraType.FLAT_MAP;
+    camera.flatMapPanX = 0;
     mesh.draw(layer);
     expect(surface).not.toHaveBeenCalled();
+    const width = 2 * Math.PI * RADIUS_OF_EARTH;
+    const points = new Float32Array([-6378, 100, 0, -6378, 100, 100, -6378, -100, 0, -6378, -100, 100]);
+    mesh.setGeometry(points, 4, [{ first: 0, count: 4, kind: 'nadir', lit: false }]);
+    mesh.draw(layer);
+    expect(surface).toHaveBeenCalledOnce();
+    const [flat, options] = surface.mock.calls[0];
+    expect(options.matrix).toBeUndefined();
+    const seams = new Set();
+    for (let i = 0; i < flat.indices.length; i += 3) {
+      const xs = [0, 1, 2].map((k) => flat.vertices[3 * flat.indices[i + k]]);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(210);
+      seams.add(Math.round((xs[0] * 2) / width));
+    }
+    expect(seams.has(-1) && seams.has(1)).toBe(true);
+    expect(flat.colors[3]).toBeCloseTo(colors.nadir[3] * SWATH_UNLIT_ALPHA_SCALE);
+    camera.flatMapPanX = width * 2;
+    mesh.draw(layer);
+    expect(surface.mock.calls[1][0]).toBe(flat);
+    expect(surface.mock.calls[1][1].shift[0]).toBeCloseTo(width * 2);
+    camera.cameraType = CameraType.DEFAULT;
+    mesh.draw(layer);
+    expect(surface.mock.calls[2][0].vertices).toEqual(points);
+    mesh.clearGeometry();
+    expect(release).toHaveBeenCalledWith(flat);
+  });
+
+  it.each([-1, 1])('closes a swath around pole %s at the map boundary', (sign) => {
+    const camera = ServiceLocator.getMainCamera();
+    camera.cameraType = CameraType.FLAT_MAP;
+    camera.flatMapPanX = 0;
+    const z = sign * 6356;
+    mesh.setGeometry(new Float32Array([100, 0, z, -50, 87, z, -50, -87, z]), 3, [{ first: 0, count: 3, kind: 'nadir', lit: true }]);
+    mesh.draw(layer);
+    const shape = surface.mock.calls[0][0];
+    const width = 2 * Math.PI * RADIUS_OF_EARTH;
+    let edge = 0;
+    for (let i = 0; i < shape.indices.length; i += 3) {
+      const tri = [0, 1, 2].map((k) => 3 * shape.indices[i + k]);
+      const xs = tri.map((k) => shape.vertices[k]);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(width / 2);
+      for (const k of tri) {
+        edge = Math.max(edge, sign * shape.vertices[k + 1]);
+      }
+    }
+    expect(edge).toBeCloseTo(width / 4, 1);
   });
 
   it('bounds vertex count and reuses the CPU array for a smaller ribbon', () => {

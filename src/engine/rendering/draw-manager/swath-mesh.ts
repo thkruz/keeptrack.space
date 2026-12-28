@@ -6,6 +6,8 @@ import { liftToEllipsoid } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import type { SurfaceLayer } from '../three/surface-layer';
 import type { SurfaceShape } from '../three/surface-types';
+import { projectSwath } from './flat-map-swath';
+import { MAP_WIDTH } from './flat-map-vertices';
 import { SurfaceMesh } from './surface-mesh';
 
 /** Which strip a draw range belongs to: the nadir swath or the field of regard. */
@@ -58,7 +60,7 @@ export const liftSurfacePoint = (x: number, y: number, z: number, liftKm: number
  * Static ground-swath ribbon: Earth-fixed (ECEF) triangle strips, built on demand by
  * {@link SwathMeshFactory} and rotated to the inertial render frame by the current GMST.
  * The Three.js layer reuses the indexed geometry until the path or colors change.
- * Hidden in flat-map mode.
+ * Flat views reuse a separately projected ribbon.
  */
 export class SwathMesh extends SurfaceMesh {
   /** Uint16 index space caps a mesh at 65k vertices; the plan keeps each well under it. */
@@ -71,6 +73,7 @@ export class SwathMesh extends SurfaceMesh {
   colors: SwathColors;
 
   private capacity_ = 0;
+  private flatShape_: SurfaceShape | null = null;
   private shape_: SurfaceShape | null = null;
   private owner_: SurfaceLayer | null = null;
   /** The two colors that `shape_` was built with */
@@ -123,6 +126,10 @@ export class SwathMesh extends SurfaceMesh {
   private releaseShape_(): void {
     if (this.shape_) {
       this.owner_?.release(this.shape_);
+      if (this.flatShape_) {
+        this.owner_?.release(this.flatShape_);
+        this.flatShape_ = null;
+      }
       this.owner_ = null;
       this.shape_ = null;
     }
@@ -158,12 +165,20 @@ export class SwathMesh extends SurfaceMesh {
   }
 
   draw(surfaces: SurfaceLayer): void {
-    if (!this.isLoaded_ || this.vertexCount === 0 || ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP) {
+    if (!this.isLoaded_ || this.vertexCount === 0) {
+      return;
+    }
+    const camera = ServiceLocator.getMainCamera();
+    const shape = this.toShape_(surfaces);
+    if (camera.cameraType === CameraType.FLAT_MAP) {
+      this.flatShape_ ??= projectSwath(shape);
+      const offset = Math.round(camera.flatMapPanX / MAP_WIDTH) * MAP_WIDTH;
+      surfaces.surface(this.flatShape_, { color: WHITE, shift: [offset, 0, 0] });
       return;
     }
     const gmst = ServiceLocator.getTimeManager().gmst;
     const worldShift = Scene.getInstance().worldShift;
 
-    surfaces.surface(this.toShape_(surfaces), { color: WHITE, matrix: mat4.fromZRotation(this.matrix_, gmst), shift: worldShift, isPulled: true });
+    surfaces.surface(shape, { color: WHITE, matrix: mat4.fromZRotation(this.matrix_, gmst), shift: worldShift, isPulled: true });
   }
 }

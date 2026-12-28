@@ -4,6 +4,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { crossTrackEdgesInto, lookHalfAngleForSwathWidth } from '@ootk/src/main';
 import type { SurfaceLayer } from '../three/surface-layer';
+import { flatMapReferenceX, MAP_WIDTH, writeFlatMapVertices } from './flat-map-vertices';
 import { SurfaceMesh } from './surface-mesh';
 import { liftSurfacePoint } from './swath-mesh';
 
@@ -13,7 +14,7 @@ const EARTH_ROTATION_RAD_PER_SEC_ = 7.2921159e-5;
 /**
  * Instantaneous imaging fan: one triangle from the satellite to the two nadir-swath edges,
  * recomputed every frame from the dot position and velocity with no allocation (same
- * world-shifted float64 path as ConeMesh). Hidden in flat-map mode.
+ * world-shifted float64 path as ConeMesh). On the map its footprint is a cross-track line.
  */
 export class SwathFanMesh extends SurfaceMesh {
   /** Catalog id of the satellite the fan follows. */
@@ -27,6 +28,9 @@ export class SwathFanMesh extends SurfaceMesh {
   /** False until update() has produced a valid triangle. */
   isValid = false;
 
+  private readonly flatEdges_ = new Float32Array(6);
+  private readonly span_ = new Float32Array(12);
+  private static readonly SPAN_INDICES = [0, 1, 2, 2, 1, 3];
   private readonly edges_ = new Float64Array(6);
 
   constructor(objId: number, halfAngleRad: number, liftKm: number, color: [number, number, number, number]) {
@@ -101,9 +105,34 @@ export class SwathFanMesh extends SurfaceMesh {
   }
 
   draw(surfaces: SurfaceLayer): void {
-    if (!this.isLoaded_ || !this.isValid || ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP) {
+    if (!this.isLoaded_ || !this.isValid) {
+      return;
+    }
+    const camera = ServiceLocator.getMainCamera();
+    if (camera.cameraType === CameraType.FLAT_MAP) {
+      this.drawSpan_(surfaces, camera.flatMapZoom);
       return;
     }
     surfaces.fill(this.vertices_, this.indices_, this.color);
+  }
+  private drawSpan_(surfaces: SurfaceLayer, zoom: number): void {
+    const gmst = ServiceLocator.getTimeManager().gmst;
+    const reference = flatMapReferenceX(this.edges_[0], this.edges_[1], gmst);
+    const [x, y, , u, v] = writeFlatMapVertices(this.edges_, gmst, reference, this.flatEdges_);
+    const length = Math.hypot(u - x, v - y);
+    if (!length) {
+      return;
+    }
+
+    // Give the projected fan a visible thickness even when the satellite is directly overhead.
+    const scale = MAP_WIDTH / (1000 * zoom * length);
+    const dx = (y - v) * scale;
+    const dy = (u - x) * scale;
+    const [r, g, b, a] = this.color;
+    const color = [r, g, b, Math.min(1, 4 * a)];
+    for (const offset of [-MAP_WIDTH, MAP_WIDTH, 0]) {
+      this.span_.set([x + offset + dx, y + dy, 2, u + offset + dx, v + dy, 2, x + offset - dx, y - dy, 2, u + offset - dx, v - dy, 2]);
+      surfaces.fill(this.span_, SwathFanMesh.SPAN_INDICES, color);
+    }
   }
 }

@@ -55,7 +55,7 @@
         "howToUse": "Seleziona un satellite e attiva il livello Fascia al suolo. Scegli una preimpostazione o inserisci larghezza della fascia o campo visivo, inclinazione massima fuori nadir ed elevazione solare minima. Le impostazioni vengono ricordate per ogni satellite.",
         "tip1": "Le preimpostazioni sono illustrative, non specifiche pubblicate di alcun sensore reale.",
         "tip2": "Il riempimento del campo di puntamento segue anche il livello di qualità del menu Grafica (Medio e superiori).",
-        "flatMap": "La fascia è nascosta nella modalità mappa piana."
+        "flatMap": "Sulla mappa piana, una linea luminosa indica la larghezza di ripresa attuale nella fascia."
       }
     }
   }

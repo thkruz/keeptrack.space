@@ -21,7 +21,7 @@ describe('SwathFanMesh.draw', () => {
     const fan = new SwathFanMesh(1, 0.1, 0, [0.1, 0.2, 0.3, 0.4]);
     fan.init();
     fan.isValid = true;
-    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType } as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType, flatMapPanX: 0, flatMapZoom: 1 } as never);
     const fill = vi.fn();
     return { fan, fill, layer: { fill } as unknown as SurfaceLayer };
   };
@@ -50,10 +50,16 @@ describe('SwathFanMesh.draw', () => {
     expect(fill).not.toHaveBeenCalled();
   });
 
-  it('draws nothing on the flat map', () => {
+  it('projects the instantaneous cross-track span on the flat map', () => {
     const { fan, fill, layer } = make(CameraType.FLAT_MAP);
+    vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: Math.PI / 2 } as never);
+    fan['edges_'].set([100, 6378, 0, -100, 6378, 0]);
     fan.draw(layer);
-    expect(fill).not.toHaveBeenCalled();
+    expect(fill).toHaveBeenCalled();
+    const vertices = fill.mock.calls[0][0];
+    expect(vertices[0]).toBeCloseTo(-100, 0);
+    expect(vertices[3]).toBeCloseTo(100, 0);
+    expect(vertices[1]).not.toBe(vertices[7]);
   });
 
   it('queues one triangle from the current positions', () => {

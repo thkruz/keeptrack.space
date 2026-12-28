@@ -55,7 +55,7 @@
         "howToUse": "Wählen Sie einen Satelliten und schalten Sie die Ebene Bodenstreifen ein. Wählen Sie eine Voreinstellung oder geben Sie Streifenbreite oder Sichtfeld, die maximale Neigung aus Nadir und die minimale Sonnenhöhe ein. Die Einstellungen werden pro Satellit gespeichert.",
         "tip1": "Voreinstellungen sind illustrativ und keine veröffentlichten Spezifikationen eines realen Sensors.",
         "tip2": "Die Field-of-Regard-Füllung folgt auch der Qualitätsstufe im Grafikmenü (ab Mittel).",
-        "flatMap": "Im Flachkartenmodus wird der Streifen ausgeblendet."
+        "flatMap": "Auf der flachen Karte markiert eine helle Linie die aktuelle Aufnahmebreite im Streifen."
       }
     }
   }

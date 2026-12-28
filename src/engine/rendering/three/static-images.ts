@@ -31,23 +31,34 @@ export class StaticImages {
     hosts.set(gl, { renderer, device });
   }
 
+  static anisotropy(gl: WebGL2RenderingContext): number {
+    return Math.max(1, hosts.get(gl)?.renderer.getMaxAnisotropy() ?? 1);
+  }
+
+  /** Use the same orientation and filtering for decoded bitmaps and material images. */
+  static configure(gl: WebGL2RenderingContext, texture: THREE.Texture, image: ImageBitmap | HTMLImageElement): void {
+    const width = 'naturalWidth' in image ? image.naturalWidth || image.width : image.width;
+    const height = 'naturalHeight' in image ? image.naturalHeight || image.height : image.height;
+    const pot = THREE.MathUtils.isPowerOfTwo(width) && THREE.MathUtils.isPowerOfTwo(height);
+    texture.image = image;
+    texture.flipY = false;
+    texture.generateMipmaps = pot;
+    texture.minFilter = pot ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.userData.pixelWidth = width;
+    texture.wrapS = texture.wrapT = pot ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    texture.anisotropy = pot ? StaticImages.anisotropy(gl) : 1;
+    texture.needsUpdate = true;
+  }
+
   private static async upload_(gl: WebGL2RenderingContext, bitmap: ImageBitmap, checkMemory: boolean): Promise<THREE.Texture> {
     const host = hosts.get(gl);
     if (!host || gl.isContextLost()) {
       throw new Error('Three.js renderer unavailable');
     }
     const { renderer, device } = host;
-    const pot = THREE.MathUtils.isPowerOfTwo(bitmap.width) && THREE.MathUtils.isPowerOfTwo(bitmap.height);
     const texture = new THREE.Texture(bitmap);
-    texture.flipY = false;
-    texture.generateMipmaps = pot;
-    texture.minFilter = pot ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
-    texture.userData.pixelWidth = bitmap.width;
-    if (pot) {
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = Math.max(1, renderer.getMaxAnisotropy());
-    }
-    texture.needsUpdate = true;
+    StaticImages.configure(gl, texture, bitmap);
     try {
       if (!device) {
         resetThreeState(renderer);

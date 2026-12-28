@@ -158,6 +158,7 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
   /** The coverage texture the painted clouds use (red channel, equirectangular, repeats in u). */
   cloudTexture: Texture;
   /** Borrow the upload only for the developer reference renderer. */
+  referencePoliticalTexture?: () => WebGLTexture | null;
   referenceCloudTexture?: () => WebGLTexture;
   /** The painted clouds' drift: subtract from u. Derived from simulation time. */
   cloudPosition: number;
@@ -174,7 +175,7 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
    * The political map overlay (RGBA, same uv as the surface; rgb times alpha is added to the surface colour),
    * or null while the political map is off. A cloud layer can use it to keep the borders visible through clouds.
    */
-  politicalTexture: WebGLTexture | null;
+  politicalTexture: Texture | null;
   /** Strength of the border overlay at this camera altitude (political-map-fade.ts); 0 when the texture is null. */
   politicalFade: number;
 }
@@ -276,7 +277,7 @@ export class Earth {
     [EarthBumpTextureQuality.HIGH]: null,
   };
   /** Vector-rasterized country borders (Natural Earth GeoJSON, auto-LOD). Null until first rasterization. */
-  get politicalTexture(): WebGLTexture | null {
+  get politicalTexture(): Texture | null {
     return PoliticalMap.getInstance().texture;
   }
   textureClouds: Record<EarthCloudTextureQuality, Texture | null> = {
@@ -331,11 +332,11 @@ export class Earth {
   private static readonly AURORA_ALTITUDE_KM_ = 120;
   /**
    * Generic equirectangular coverage overlay. This is an inert engine hook: it does
-   * nothing until a plugin (e.g. CoverageAnalysis Pro) creates a single-channel
+   * nothing until a plugin (e.g. CoverageAnalysis Pro) creates a two-channel
    * coverage texture and feeds it in via {@link setCoverageOverlay}. The texture's
-   * red channel is treated as a normalized 0..1 value the shader maps to a color ramp.
+   * red channel holds normalized dwell and its green channel marks excluded cells.
    */
-  coverageTexture: WebGLTexture | null = null;
+  coverageTexture: Texture | null = null;
   isDrawCoverageOverlay = false;
   coverageOverlayOpacity = 0.6;
   imageCache: Record<string, HTMLImageElement> = {};
@@ -539,7 +540,7 @@ export class Earth {
    * to turn the overlay off. The overlay owner (a plugin) is responsible for the
    * texture's lifetime; Earth only binds and samples it.
    */
-  setCoverageOverlay(texture: WebGLTexture | null, enabled: boolean, opacity?: number): void {
+  setCoverageOverlay(texture: Texture | null, enabled: boolean, opacity?: number): void {
     this.coverageTexture = texture;
     this.isDrawCoverageOverlay = enabled && !!texture;
     if (typeof opacity === 'number') {
@@ -913,6 +914,7 @@ export class Earth {
     }
 
     try {
+      const politicalTexture = this.activePoliticalTexture_();
       this.cloudLayerHook.draw({
         ...this.layerContext_(gl, tgtBuffer),
         cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
@@ -922,7 +924,8 @@ export class Earth {
         cloudTimeDays: this.cloudTimeDays_,
         cloudEvolutionStrength: settingsManager.cloudEvolutionStrength ?? 0,
         cloudOpacity: this.cloudOpacity_,
-        politicalTexture: this.activePoliticalTexture_(),
+        politicalTexture,
+        referencePoliticalTexture: () => (politicalTexture ? StaticImages.reference(gl, politicalTexture) : null),
         politicalFade: this.politicalFade_,
       });
     } catch (error) {
@@ -938,7 +941,7 @@ export class Earth {
   }
 
   /** The border overlay for plugins, or null while it is off or faded out at this altitude. */
-  private activePoliticalTexture_(): WebGLTexture | null {
+  private activePoliticalTexture_(): Texture | null {
     return settingsManager.isDrawPoliticalMap && this.politicalFade_ > 0 ? this.politicalTexture : null;
   }
 
@@ -1188,7 +1191,7 @@ export class Earth {
   }
 
   /** The picture each part of the surface shader reads this frame, in the order of its texture units */
-  private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', Texture | WebGLTexture | null> {
+  private surfacePictures_(): Record<'day' | 'night' | 'relief' | 'shine' | 'borders' | 'clouds' | 'coverage', Texture | null> {
     const sm = settingsManager;
     const none = this.placeholders_;
     const nightKey = sm.earthTextureStyle + sm.earthNightTextureQuality;

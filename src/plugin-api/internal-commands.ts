@@ -485,7 +485,7 @@ export function clearSwath(): void {
  * Show (or clear with null) the coverage overlay texture on the earth surface shader, with an optional opacity 0..1.
  * First-party coverage analysis only. Returns false before the earth exists. RangeError for an opacity outside 0..1.
  */
-export function setEarthCoverageOverlay(texture: WebGLTexture | null, opacity?: number): boolean {
+export function setEarthCoverageOverlay(texture: import('three/webgpu').DataTexture | null, opacity?: number): boolean {
   if (typeof opacity !== 'undefined' && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1)) {
     throw new RangeError(`setEarthCoverageOverlay: opacity must be in [0, 1], got ${String(opacity)}`);
   }
@@ -544,7 +544,7 @@ export interface EarthMapTextures {
   /** Night texture for the current style and quality, or null while it loads. */
   readonly night: import('three/webgpu').Texture | null;
   /** Political boundaries texture, or null when off. */
-  readonly political: WebGLTexture | null;
+  readonly political: import('three/webgpu').Texture | null;
   /** Direction to the sun. Live typed-readonly reference, updated each frame. */
   readonly lightDirection: ArrayLike<number>;
 }

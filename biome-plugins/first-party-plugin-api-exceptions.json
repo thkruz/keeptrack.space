@@ -397,6 +397,7 @@
         "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
         "kind": "earth-shader",
         "symbols": [
+          "createCoverageTexture",
           "setEarthCoverageOverlay"
         ],
         "reason": "First-party graphics hook: coverage analysis draws its coverage texture on the earth surface shader."
@@ -728,14 +729,6 @@
         "symbols": [
           "CustomMesh",
           "SurfaceShape"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
-        "file": "src/plugins-pro/coverage-analysis/coverage-analysis.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },

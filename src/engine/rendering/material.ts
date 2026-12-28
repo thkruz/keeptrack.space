@@ -1,4 +1,5 @@
 import { vec3 } from 'gl-matrix';
+import type { Texture } from 'three/webgpu';
 import { v4 as uuidv4 } from 'uuid';
 
 export const GLSL1 = '100';
@@ -23,8 +24,8 @@ export class Material {
   fragmentShader: string;
   gl: WebGL2RenderingContext;
   glslVersion?: GLSLVersion;
-  map: WebGLTexture | null = null;
-  alphaMap: WebGLTexture | null = null;
+  map: Texture | null = null;
+  alphaMap: Texture | null = null;
   static id = -1;
   ambient?: vec3;
   diffuse?: vec3;

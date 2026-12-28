@@ -108,40 +108,6 @@ export abstract class GlUtils {
   }
 
   /**
-   * Binds an image to a texture.
-   */
-  public static bindImageToTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, img: HTMLImageElement): void {
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-
-    if (GlUtils.isPowerOf2(img.width) && GlUtils.isPowerOf2(img.height)) {
-      // Yes, it's a power of 2. Generate mips. Set up trilinear filtering (mipmap + linear)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-      // Repeat the texture if it's a power of 2
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-
-      const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-
-      if (ext) {
-        const maxAnisotropy = gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-
-        gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, maxAnisotropy);
-      }
-
-      // Generate mipmaps
-      gl.generateMipmap(gl.TEXTURE_2D);
-    } else {
-      // Not a power of 2 (valid in WebGL2, so no warning). Turn off mips and set wrapping to clamp to edge
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    }
-  }
-
-  /**
    * Calculates the normals for a 3d mesh.
    * @param vertices
    * @returns

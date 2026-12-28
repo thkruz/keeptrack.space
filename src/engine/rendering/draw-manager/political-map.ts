@@ -1,6 +1,8 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { CanvasTexture, RepeatWrapping } from 'three/webgpu';
+import { StaticImages } from '../three/static-images';
 
 /** One country from the slimmed Natural Earth data (see scripts/slim-natural-earth.ts). */
 export interface PoliticalCountry {
@@ -69,7 +71,7 @@ export class PoliticalMap {
   private countries_: PoliticalCountry[] | null = null;
   private isFetching_ = false;
   private isFailed_ = false;
-  private texture_: WebGLTexture | null = null;
+  private texture_: CanvasTexture<RasterJob['canvas']> | null = null;
   /** Fully rasterized equirect canvas, kept for 2D consumers (stereo map). */
   private canvas_: HTMLCanvasElement | OffscreenCanvas | null = null;
   private job_: RasterJob | null = null;
@@ -82,7 +84,7 @@ export class PoliticalMap {
   }
 
   /** Borders texture, or null until the first rasterization completes. */
-  get texture(): WebGLTexture | null {
+  get texture(): CanvasTexture<RasterJob['canvas']> | null {
     return this.texture_;
   }
 
@@ -327,27 +329,10 @@ export class PoliticalMap {
       return;
     }
 
-    const texture = gl.createTexture();
-
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, job.canvas as TexImageSource);
-
-    // Power-of-2 canvas: repeat across the antimeridian, mipmap + anisotropy for stable lines.
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-
-    if (ext) {
-      gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-    }
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-
+    const texture = new CanvasTexture(job.canvas);
+    texture.flipY = false;
+    texture.wrapS = RepeatWrapping;
+    texture.anisotropy = StaticImages.anisotropy(gl);
     this.texture_ = texture;
   }
 }

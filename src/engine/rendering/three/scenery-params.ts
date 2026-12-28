@@ -80,6 +80,8 @@ const holderFor = (value: SceneryValue): Settable['value'] => {
 export class SceneryParams {
   private readonly values_ = new Map<string, Settable>();
   private readonly pictures_ = new Map<string, PictureNode>();
+  // Only canvases supplied as pixels need a local texture. Native pictures belong to their producer.
+  private readonly ownedCanvases_ = new Map<PictureNode, THREE.Texture>();
   private copies_: { geometry: THREE.InstancedBufferGeometry; numbers: THREE.InstancedInterleavedBuffer; version: number | null } | null = null;
 
   constructor(
@@ -120,19 +122,20 @@ export class SceneryParams {
   }
 
   dispose(): void {
-    for (const node of this.pictures_.values()) {
-      if (node.value instanceof THREE.CanvasTexture) {
-        node.value.dispose();
-      }
+    for (const texture of this.ownedCanvases_.values()) {
+      texture.dispose();
     }
+    this.ownedCanvases_.clear();
   }
 
   private setPicture_(node: PictureNode, { source, isLayers, canvas, native, premultiplyAlpha }: SceneryPicture): void {
-    if (node.value instanceof THREE.CanvasTexture) {
-      if (node.value.image === canvas) {
+    const owned = this.ownedCanvases_.get(node);
+    if (owned) {
+      if (owned.image === canvas && !native) {
         return;
       }
-      node.value.dispose();
+      owned.dispose();
+      this.ownedCanvases_.delete(node);
     }
     if (native) {
       node.value = native;
@@ -143,6 +146,7 @@ export class SceneryParams {
       // Atlas rows start at the top. Glyph UVs already account for that convention.
       texture.flipY = false;
       texture.premultiplyAlpha = premultiplyAlpha ?? false;
+      this.ownedCanvases_.set(node, texture);
       node.value = texture;
       return;
     }

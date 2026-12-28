@@ -42,7 +42,7 @@ export interface EarthSurfaceLighting {
   /** `settingsManager.cloudEvolutionStrength` (0 = off). */
   readonly cloudEvolutionStrength?: number;
   /** The political map overlay (RGBA, same uv as the surface), or null while it is off; an overlay that covers the surface adds it back. */
-  readonly politicalTexture?: WebGLTexture | null;
+  readonly politicalTexture?: import('three/webgpu').Texture | null;
   /** Border overlay strength 0..1 at this camera altitude (political-map-fade.ts); multiply its alpha by it. */
   readonly politicalFade?: number;
 }

@@ -159,6 +159,17 @@ describe('SceneryLayer', () => {
     });
   });
 
+  it('keeps shared canvas textures alive across redraws and removal', async () => {
+    const { layer } = setup();
+    const source = new THREE.CanvasTexture({ width: 4096, height: 2048 } as HTMLCanvasElement);
+    const dispose = vi.spyOn(source, 'dispose');
+    const borders = { ...part(1, 'picture-look'), pictures: { map: { source } } };
+    await prepareParts(layer, [borders]);
+    await prepareParts(layer, [borders]);
+    layer.remove(borders.owner);
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
   it('keeps atlas rows upright and releases the texture with its part', async () => {
     const { layer, host } = setup();
     const canvas = { width: 256, height: 256 } as HTMLCanvasElement;

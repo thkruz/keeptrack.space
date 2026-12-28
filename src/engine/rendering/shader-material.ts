@@ -1,5 +1,6 @@
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { DataTexture, type Texture } from 'three/webgpu';
 import { Material, MaterialParameters } from './material';
+import { StaticImages } from './three/static-images';
 
 export interface ShaderMaterialParameters extends MaterialParameters {
   uniforms?: Record<string, WebGLUniformLocation> | undefined;
@@ -11,9 +12,9 @@ export interface ShaderMaterialParameters extends MaterialParameters {
   lights?: boolean;
   clipping?: boolean;
   fog?: boolean;
-  map?: WebGLTexture | null;
+  map?: Texture | null;
   image?: HTMLImageElement;
-  alphaMap?: WebGLTexture;
+  alphaMap?: Texture;
   alphaImage?: HTMLImageElement;
   textureType?: 'flat' | 'image';
   extensions?: {
@@ -43,43 +44,27 @@ export class ShaderMaterial extends Material {
 
     this.vertexShader = parameters?.vertexShader || '';
     this.fragmentShader = parameters?.fragmentShader || '';
-    this.map = parameters?.map || null;
-    this.alphaMap = parameters?.alphaMap || null;
-
-    if (this.map) {
-      if (parameters?.textureType === 'flat') {
-        this.initFlatTexture(this.map);
-      }
-      if (parameters?.textureType === 'image') {
-        if (!parameters?.image) {
-          throw new Error('Image is required when map is provided');
-        }
-        GlUtils.bindImageToTexture(this.gl, this.map, parameters.image);
-      }
-    }
-
-    if (this.alphaMap) {
-      if (parameters?.textureType === 'flat') {
-        this.initFlatTexture(this.alphaMap);
-      }
-      if (parameters?.textureType === 'image') {
-        if (!parameters?.alphaImage) {
-          throw new Error('Alpha image is required when alphaMap is provided');
-        }
-        GlUtils.bindImageToTexture(this.gl, this.alphaMap, parameters.alphaImage);
-      }
-    }
+    const type = parameters?.textureType;
+    this.map = this.picture_(parameters?.map, type, parameters?.image, 'Image is required when map is provided');
+    this.alphaMap = this.picture_(parameters?.alphaMap, type, parameters?.alphaImage, 'Alpha image is required when alphaMap is provided');
   }
 
-  initFlatTexture(texture: WebGLTexture) {
-    const gl = this.gl;
-
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    // RGBA format already includes alpha channel, so this accounts for alpha.
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.drawingBufferWidth, gl.drawingBufferHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  private picture_(map: Texture | null | undefined, type: ShaderMaterialParameters['textureType'], image: HTMLImageElement | undefined, missing: string): Texture | null {
+    if (!map) {
+      return null;
+    }
+    if (type === 'flat') {
+      const { drawingBufferWidth: width, drawingBufferHeight: height } = this.gl;
+      const flat = new DataTexture(new Uint8Array(width * height * 4), width, height);
+      flat.needsUpdate = true;
+      return flat;
+    }
+    if (type === 'image') {
+      if (!image) {
+        throw new Error(missing);
+      }
+      StaticImages.configure(this.gl, map, image);
+    }
+    return map;
   }
 }

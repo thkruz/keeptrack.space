@@ -116,6 +116,7 @@ export { registerDotExtension } from '@app/engine/rendering/three/dots';
 export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
 export { getEffectLayer, registerThreeEffect } from '@app/engine/rendering/three/effects';
 export type { PreparePass, ThreeEffect } from '@app/engine/rendering/three/fx/effect';
+export { createCoverageTexture } from '@app/engine/rendering/three/overlay-textures';
 export { getSceneryLayer, registerSceneryLook } from '@app/engine/rendering/three/scenery';
 export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scenery-finish';
 export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';

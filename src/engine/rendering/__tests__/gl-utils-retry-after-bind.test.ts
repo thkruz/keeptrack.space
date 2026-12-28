@@ -1,6 +1,7 @@
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
+import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ShaderMaterial } from '../shader-material';
 
 const parse = (resp: Response | null) => (StaticImages as unknown as { parseRetryAfterMs_: (r: Response | null) => number | null }).parseRetryAfterMs_(resp);
 
@@ -41,61 +42,25 @@ describe('StaticImages.parseRetryAfterMs_', () => {
   });
 });
 
-describe('GlUtils.bindImageToTexture', () => {
-  const makeGl = (ext: unknown) =>
-    ({
-      bindTexture: vi.fn(),
-      texImage2D: vi.fn(),
-      texParameteri: vi.fn(),
-      texParameterf: vi.fn(),
-      generateMipmap: vi.fn(),
-      getExtension: vi.fn(() => ext),
-      getParameter: vi.fn(() => 16),
-      TEXTURE_2D: 1,
-      RGBA: 2,
-      UNSIGNED_BYTE: 3,
-      LINEAR_MIPMAP_LINEAR: 4,
-      LINEAR: 5,
-      REPEAT: 6,
-      CLAMP_TO_EDGE: 7,
-      TEXTURE_WRAP_S: 8,
-      TEXTURE_WRAP_T: 9,
-      TEXTURE_MIN_FILTER: 10,
-      TEXTURE_MAG_FILTER: 11,
-    }) as unknown as WebGL2RenderingContext;
-
-  const img = (w: number, h: number) => ({ width: w, height: h }) as HTMLImageElement;
-
-  it('builds mipmaps and applies anisotropy for power-of-two images', () => {
-    const gl = makeGl({ MAX_TEXTURE_MAX_ANISOTROPY_EXT: 100, TEXTURE_MAX_ANISOTROPY_EXT: 200 });
-    const tex = {} as WebGLTexture;
-
-    GlUtils.bindImageToTexture(gl, tex, img(256, 128));
-
-    expect(gl.bindTexture).toHaveBeenCalledWith(1, tex);
-    expect(gl.texParameteri).toHaveBeenCalledWith(1, 10, 4);
-    expect(gl.texParameteri).toHaveBeenCalledWith(1, 8, 6);
-    expect(gl.texParameterf).toHaveBeenCalledWith(1, 200, 16);
-    expect(gl.generateMipmap).toHaveBeenCalledWith(1);
+describe('ShaderMaterial pictures', () => {
+  const gl = {} as WebGL2RenderingContext;
+  it('uses the supplied color and alpha textures and samples each according to its image size', () => {
+    const map = new THREE.Texture(),
+      alphaMap = new THREE.Texture();
+    const image = { width: 64, height: 32 } as HTMLImageElement,
+      alphaImage = { width: 31, height: 11 } as HTMLImageElement;
+    const material = new ShaderMaterial(gl, { map, alphaMap, image, alphaImage, textureType: 'image' });
+    expect(material.map).toBe(map);
+    expect(material.alphaMap).toBe(alphaMap);
+    expect(map.image).toBe(image);
+    expect(alphaMap.image).toBe(alphaImage);
+    expect(map).toMatchObject({ flipY: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    expect(alphaMap).toMatchObject({ flipY: false, wrapS: THREE.ClampToEdgeWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    expect(map.version).toBeGreaterThan(0);
+    expect(alphaMap.version).toBeGreaterThan(0);
   });
-
-  it('skips anisotropy when the extension is missing', () => {
-    const gl = makeGl(null);
-
-    GlUtils.bindImageToTexture(gl, {} as WebGLTexture, img(64, 64));
-
-    expect(gl.texParameterf).not.toHaveBeenCalled();
-    expect(gl.generateMipmap).toHaveBeenCalled();
-  });
-
-  it('clamps and skips mipmaps for non power-of-two images', () => {
-    const gl = makeGl(null);
-
-    GlUtils.bindImageToTexture(gl, {} as WebGLTexture, img(100, 64));
-
-    expect(gl.generateMipmap).not.toHaveBeenCalled();
-    expect(gl.texParameteri).toHaveBeenCalledWith(1, 8, 7);
-    expect(gl.texParameteri).toHaveBeenCalledWith(1, 9, 7);
-    expect(gl.texParameteri).toHaveBeenCalledWith(1, 10, 5);
+  it('rejects a missing color or alpha source', () => {
+    expect(() => new ShaderMaterial(gl, { map: new THREE.Texture(), textureType: 'image' })).toThrow('Image is required');
+    expect(() => new ShaderMaterial(gl, { alphaMap: new THREE.Texture(), textureType: 'image' })).toThrow('Alpha image is required');
   });
 });

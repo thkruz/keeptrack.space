@@ -176,6 +176,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/graphics/aurora-volume/aurora-volume-hook.ts",
+      "pattern": "^three/webgpu$",
+      "reason": "The aurora hook owns the Three.js render targets and data textures shared by its passes.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/graphics/aurora-volume/aurora-looks.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is the three.js shader code of the aurora. It is loaded only while three.js draws the Earth.",
@@ -816,14 +822,6 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/santa-tracker/santa-tracker.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
         "file": "src/plugins-pro/seismic-activity/seismic-activity-felt-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -1057,10 +1055,9 @@
         "file": "src/plugins-pro/santa-tracker/santa-renderer.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager",
           "registerSceneryLook"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries. It also registers Santa's marker with three.js."
+        "reason": "Registers the Santa marker with the Three.js scenery layer."
       },
       {
         "file": "src/plugins-pro/shared/graphics/cloud-layer-2d/cloud-layer-2d-hook.ts",

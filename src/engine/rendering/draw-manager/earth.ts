@@ -157,9 +157,6 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
   cameraAltitudeKm: number;
   /** The coverage texture the painted clouds use (red channel, equirectangular, repeats in u). */
   cloudTexture: Texture;
-  /** Borrow the upload only for the developer reference renderer. */
-  referencePoliticalTexture?: () => WebGLTexture | null;
-  referenceCloudTexture?: () => WebGLTexture;
   /** The painted clouds' drift: subtract from u. Derived from simulation time. */
   cloudPosition: number;
   /** Simulation time in days since the Unix epoch (input of the cloud evolution function). */
@@ -914,18 +911,15 @@ export class Earth {
     }
 
     try {
-      const politicalTexture = this.activePoliticalTexture_();
       this.cloudLayerHook.draw({
         ...this.layerContext_(gl, tgtBuffer),
         cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
         cloudTexture: texture,
-        referenceCloudTexture: () => StaticImages.reference(gl, texture),
         cloudPosition: this.cloudPosition_,
         cloudTimeDays: this.cloudTimeDays_,
         cloudEvolutionStrength: settingsManager.cloudEvolutionStrength ?? 0,
         cloudOpacity: this.cloudOpacity_,
-        politicalTexture,
-        referencePoliticalTexture: () => (politicalTexture ? StaticImages.reference(gl, politicalTexture) : null),
+        politicalTexture: this.activePoliticalTexture_(),
         politicalFade: this.politicalFade_,
       });
     } catch (error) {

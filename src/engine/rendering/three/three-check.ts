@@ -1,12 +1,12 @@
 /**
- * Draws known shapes with three.js and with engine-style shaders into one frame, reads the pixels back and compares them
- * with what must be there. `three-host.spec.ts` runs it on both backends. A new three.js version must pass before it is
+ * Draws known shapes with Three.js, interleaving shader depth with CPU reference depths, and compares readback pixels
+ * with known colors. `three-host.spec.ts` runs it on both backends. A new three.js version must pass before it is
  * accepted, because `share-webgpu.ts` replaces private functions of three.js.
  */
 import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { mat4 } from 'gl-matrix';
-import { Fn, float, ivec2, mix, mrt, step, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, float, ivec2, mix, mrt, positionGeometry, step, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { registerThreeEffect } from './effects';
 import type { EngineTarget } from './engine-targets';
@@ -52,7 +52,7 @@ const GRAY: Rgb = [0.2, 0.2, 0.2];
 const CELLS: Cell[] = [
   { name: 'three.js shape at the top left', quads: [{ when: 'three', distance: 1000, color: RED }], expected: RED },
   {
-    name: 'engine shape hides a three.js shape behind it',
+    name: 'reference shape hides a three.js shape behind it',
     quads: [
       { when: 'before', distance: 1000, color: GREEN },
       { when: 'three', distance: 1000.5, color: RED },
@@ -60,7 +60,7 @@ const CELLS: Cell[] = [
     expected: GREEN,
   },
   {
-    name: 'three.js shape covers an engine shape behind it',
+    name: 'three.js shape covers a reference shape behind it',
     quads: [
       { when: 'before', distance: 1000, color: GREEN },
       { when: 'three', distance: 999.5, color: BLUE },
@@ -68,7 +68,7 @@ const CELLS: Cell[] = [
     expected: BLUE,
   },
   {
-    name: 'later engine shape covers a three.js shape behind it',
+    name: 'later reference shape covers a three.js shape behind it',
     quads: [
       { when: 'three', distance: 1000, color: BLUE },
       { when: 'after', distance: 999.5, color: GREEN },
@@ -76,7 +76,7 @@ const CELLS: Cell[] = [
     expected: GREEN,
   },
   {
-    name: 'three.js shape hides a later engine shape behind it',
+    name: 'three.js shape hides a later reference shape behind it',
     quads: [
       { when: 'three', distance: 1000, color: BLUE },
       { when: 'after', distance: 1000.5, color: GREEN },
@@ -103,77 +103,6 @@ const corners = (index: number, distance: number, spread: number, isTurned = fal
   const [a, b] = isTurned ? [right, left] : [left, right];
 
   return new Float32Array([a, bottom, -distance, b, bottom, -distance, b, top, -distance, a, bottom, -distance, b, top, -distance, a, top, -distance]);
-};
-
-const VERTEX = `#version 300 es
-precision highp float;
-in vec3 a_position;
-uniform mat4 u_projection;
-void main(void) { gl_Position = u_projection * vec4(a_position, 1.0); }`;
-
-const COPY_VERTEX = `#version 300 es
-void main(void) { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`;
-
-const COPY_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D u_picture;
-uniform vec2 u_corner;
-out vec4 fragColor;
-void main(void) { fragColor = vec4(texelFetch(u_picture, ivec2(gl_FragCoord.xy - u_corner), 0).rgb, 1.0); }`;
-
-const fragment = (): string => `#version 300 es
-precision highp float;
-uniform vec3 u_color;
-uniform float logDepthBufFC;
-out vec4 fragColor;
-void main(void) {
-  ${DepthManager.getLogDepthFragCode()}
-  fragColor = vec4(u_color, 1.0);
-}`;
-
-/** Draws the way engine code does, with the state it finds. */
-const createEnginePainter = (gl: WebGL2RenderingContext) => {
-  const program = gl.createProgram()!;
-
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, fragment()],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(`Check shader: ${gl.getProgramInfoLog(program)}`);
-  }
-  const vao = gl.createVertexArray();
-  const buffer = gl.createBuffer();
-
-  return {
-    draw: (positions: Float32Array, color: Rgb, projection: mat4, factor: number): void => {
-      const location = gl.getAttribLocation(program, 'a_position');
-
-      gl.useProgram(program);
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(gl.getUniformLocation(program, 'u_projection'), false, projection);
-      gl.uniform3fv(gl.getUniformLocation(program, 'u_color'), color);
-      gl.uniform1f(gl.getUniformLocation(program, 'logDepthBufFC'), factor);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      gl.bindVertexArray(null);
-    },
-    dispose: (): void => {
-      gl.deleteBuffer(buffer);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
-    },
-  };
 };
 
 const readPixels = async (gl: WebGL2RenderingContext, x: number, y: number, width: number, height: number): Promise<Uint8Array> => {
@@ -229,37 +158,26 @@ const deleteEngineTarget = (gl: WebGL2RenderingContext, { framebuffer, color, de
   gl.deleteTexture(depth);
 };
 
-/** Copies the target to the pane, so that both backends are read the same way. */
-const copyToPane = (gl: WebGL2RenderingContext, target: EngineTarget): void => {
-  const program = gl.createProgram()!;
-  const vao = gl.createVertexArray();
-
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, COPY_VERTEX],
-    [gl.FRAGMENT_SHADER, COPY_FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
-  gl.disable(gl.DEPTH_TEST);
-  gl.useProgram(program);
-  gl.bindVertexArray(vao);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, target.color);
-  gl.uniform1i(gl.getUniformLocation(program, 'u_picture'), 0);
-  gl.uniform2f(gl.getUniformLocation(program, 'u_corner'), PANE.x, PANE.y);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindTexture(gl.TEXTURE_2D, null);
-  gl.bindVertexArray(null);
-  gl.enable(gl.DEPTH_TEST);
-  gl.deleteVertexArray(vao);
-  gl.deleteProgram(program);
+/** WebGPU render attachments start at the top, WebGL attachments at the bottom. */
+const copyToPane = (host: ThreeHost, target: EngineTarget): (() => void) => {
+  const scene = new THREE.Scene();
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  const material = new THREE.NodeMaterial();
+  material.depthTest = false;
+  material.depthWrite = false;
+  material.side = THREE.DoubleSide;
+  const picture = new EngineTextures(host.isWebGpu).get(target.color);
+  material.vertexNode = vec4(positionGeometry, 1);
+  material.fragmentNode = vec4(texture(picture, host.isWebGpu ? uv().flipY() : uv()).rgb, 1);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  host.render(scene, { projection: mat4.create(), view: mat4.create(), pane: PANE, isFlatMap: true, stage: 'three-check' });
+  return () => {
+    material.dispose();
+    geometry.dispose();
+    picture.dispose();
+  };
 };
 
 type CheckedView = 'perspective' | 'flat' | 'engine target';
@@ -268,35 +186,27 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
   const isOrthographic = kind === 'flat';
   const projection = mat4.create();
   const spread = (distance: number) => (isOrthographic ? 1000 : distance);
-  const { near, far, logDepthBufFC } = DepthManager.getConfig();
+  const { near, far } = DepthManager.getConfig();
 
   if (isOrthographic) {
     mat4.ortho(projection, -1000, 1000, -1000, 1000, 0, 4000);
   } else {
     mat4.perspective(projection, Math.PI / 2, 1, near, far);
   }
-  const painter = createEnginePainter(gl);
+  let releaseCopy: (() => void) | undefined;
   const target = kind === 'engine target' ? createEngineTarget(gl, SIZE, SIZE) : null;
-  const scene = new THREE.Scene();
-  const paint = (when: When) => {
-    CELLS.forEach((cell, index) => {
-      for (const quad of cell.quads.filter((q) => q.when === when)) {
-        painter.draw(corners(index, quad.distance, spread(quad.distance)), quad.color, projection, isOrthographic ? 0 : logDepthBufFC);
-      }
-    });
-  };
-
+  const passes = { before: new THREE.Scene(), three: new THREE.Scene(), after: new THREE.Scene() };
   CELLS.forEach((cell, index) => {
-    for (const quad of cell.quads.filter((q) => q.when === 'three')) {
+    for (const quad of cell.quads) {
       const geometry = new THREE.BufferGeometry();
       const material = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(...quad.color), side: quad.side ?? THREE.DoubleSide });
-
       geometry.setAttribute('position', new THREE.BufferAttribute(corners(index, quad.distance, spread(quad.distance), quad.isTurned), 3));
-      material.depthNode = host.depth.logDepth();
+      // Reference passes use constant CPU depths, independent of the shader under test.
+      const expectedDepth = isOrthographic ? quad.distance / 4000 : DepthManager.encodeDepth(quad.distance);
+      material.depthNode = quad.when === 'three' ? host.depth.logDepth() : float(expectedDepth);
       const mesh = new THREE.Mesh(geometry, material);
-
       mesh.frustumCulled = false;
-      scene.add(mesh);
+      passes[quad.when].add(mesh);
     }
   });
 
@@ -321,14 +231,17 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
       gl.viewport(0, 0, SIZE, SIZE);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     }
-    paint('before');
-    host.render(scene, { projection, view: mat4.create(), pane, target, isFlatMap: isOrthographic, stage: 'three-check' });
-    paint('after');
+    for (const scene of Object.values(passes)) {
+      host.render(scene, { projection, view: mat4.create(), pane, target, isFlatMap: isOrthographic, stage: 'three-check' });
+    }
     const box = gl.getParameter(target ? gl.VIEWPORT : gl.SCISSOR_BOX) as Int32Array;
     const isPaneKept = [...box].join() === [pane?.x ?? 0, pane?.y ?? 0, SIZE, SIZE].join();
 
     if (target) {
-      copyToPane(gl, target);
+      // The engine reads from its current framebuffer, even after a Three.js canvas draw.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
+      releaseCopy = copyToPane(host, target);
     }
 
     gl.disable(gl.SCISSOR_TEST);
@@ -350,15 +263,17 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
     ];
   } finally {
     if (target) {
+      releaseCopy?.();
       deleteEngineTarget(gl, target);
     }
-    painter.dispose();
-    scene.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.geometry.dispose();
-        (object.material as THREE.Material).dispose();
-      }
-    });
+    for (const scene of Object.values(passes)) {
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          (object.material as THREE.Material).dispose();
+        }
+      });
+    }
   }
 };
 

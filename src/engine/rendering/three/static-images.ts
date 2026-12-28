@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { GraphicsStartup } from '../graphics-startup';
 import { getInjectedFailure, updateTextureStatus } from '../texture-load-registry';
-import { GlTexture } from '../webgpu/gl-objects';
 import { resetThreeState } from './share-webgl';
 
 /** Retry policy for transient texture-fetch failures. */
@@ -22,7 +21,6 @@ interface Host {
   renderer: UploadRenderer;
   device?: GPUDevice;
 }
-const references = new WeakMap<THREE.Texture, GlTexture>();
 const hosts = new WeakMap<WebGLRenderingContext, Host>();
 
 /** Static images are uploaded before publication, so decoded bitmaps can be closed immediately. */
@@ -89,33 +87,6 @@ export class StaticImages {
     }
   }
 
-  /** Borrow the native handle for the cloud diagnostic. */
-  static reference(gl: WebGL2RenderingContext, texture: THREE.Texture): WebGLTexture {
-    const host = hosts.get(gl);
-    if (!host) {
-      throw new Error('Three.js renderer unavailable');
-    }
-    const backend = host.renderer.backend as unknown as { get(key: THREE.Texture): { textureGPU: WebGLTexture; texture: GPUTexture } };
-    const data = backend.get(texture);
-    if (!host.device) {
-      return data.textureGPU;
-    }
-    const existing = references.get(texture);
-    if (existing && existing.gpu === data.texture) {
-      return existing;
-    }
-    const handle = new GlTexture();
-    handle.gpu = data.texture;
-    handle.width = data.texture.width;
-    handle.height = data.texture.height;
-    handle.levels = data.texture.mipLevelCount;
-    handle.target = gl.TEXTURE_2D;
-    handle.minFilter = texture.generateMipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR;
-    handle.wrapS = handle.wrapT = texture.wrapS === THREE.RepeatWrapping ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-    handle.anisotropy = texture.anisotropy;
-    references.set(texture, handle);
-    return handle;
-  }
   /**
    * Init a texture and load an image.
    *

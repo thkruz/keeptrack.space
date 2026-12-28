@@ -6,7 +6,7 @@ import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fakeGl = { isContextLost: () => false } as WebGL2RenderingContext;
-const renderer = { initTexture: vi.fn(), resetState: vi.fn(), backend: { get: vi.fn() }, getMaxAnisotropy: () => 8 };
+const renderer = { initTexture: vi.fn(), resetState: vi.fn(), backend: {}, getMaxAnisotropy: () => 8 };
 
 function makeResponse(status: number, headers: Record<string, string> = {}): Response {
   return new Response('', { status, headers });
@@ -68,16 +68,11 @@ function makeBodyFailureResponse(): Response {
 }
 
 describe('StaticImages.load retry policy', () => {
-  it.each([true, false])('reuses the native image and a stable diagnostic handle on WebGPU=%s', async (gpu) => {
+  it.each([true, false])('reuses the native image on WebGPU=%s', async (gpu) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse()));
-    const raw = { width: 3, height: 5, mipLevelCount: 1 };
-    renderer.backend.get.mockReturnValue({ texture: raw, textureGPU: raw });
     StaticImages.attach(fakeGl, renderer as never, gpu ? ({} as GPUDevice) : undefined);
     const texture = await StaticImages.load(fakeGl, 'map.png');
     expect(new EngineTextures(gpu).get(texture)).toBe(texture);
-    const handle = StaticImages.reference(fakeGl, texture);
-    expect(gpu ? (handle as { gpu: unknown }).gpu : handle).toBe(raw);
-    expect(StaticImages.reference(fakeGl, texture)).toBe(handle);
   });
 
   beforeEach(() => {

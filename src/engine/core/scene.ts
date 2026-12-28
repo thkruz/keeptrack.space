@@ -588,7 +588,7 @@ export class Scene {
     profiler.endGpu(GpuStage.overlay);
 
     profiler.beginGpu(GpuStage.transparent);
-    this.renderTransparent(renderer, camera);
+    this.renderTransparent(renderer);
     profiler.endGpu(GpuStage.transparent);
 
     const host = renderer.threeHost;
@@ -1220,9 +1220,10 @@ export class Scene {
     return !settingsManager.modelsOnSatelliteViewOverride && (isCloseEnough || hasDeepSpaceSatCentered);
   }
 
-  renderTransparent(renderer: WebGLRenderer, camera: Camera): void {
+  renderTransparent(renderer: WebGLRenderer): void {
+    const surfaces = renderer.threeHost?.surfaces;
     // Skip 3D transparent objects when plugin requests it (e.g. flat map mode)
-    if (this.isSceneryOnly || EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
+    if (!surfaces || this.isSceneryOnly || EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
       return;
     }
 
@@ -1230,14 +1231,14 @@ export class Scene {
 
     if (focus.primaryId > -1) {
       if (this.searchBox.hasValidPose) {
-        this.searchBox.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+        this.searchBox.draw(surfaces);
       }
       if (this.primaryCovBubble.hasValidPose) {
-        this.primaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+        this.primaryCovBubble.draw(surfaces);
       }
     }
     if (focus.secondaryId > -1 && this.secondaryCovBubble.hasValidPose) {
-      this.secondaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+      this.secondaryCovBubble.draw(surfaces);
     }
   }
 
@@ -1332,9 +1333,6 @@ export class Scene {
         moon.init(this.gl_);
       }
 
-      if (!settingsManager.isDisableSearchBox) {
-        this.searchBox.init(this.gl_);
-      }
       if (!settingsManager.isDisableSkybox) {
         this.skybox.init(this.gl_);
       }

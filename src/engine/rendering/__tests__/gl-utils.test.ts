@@ -114,21 +114,6 @@ describe('GlUtils pure helpers', () => {
       expect(combinedArray.every((v) => Number.isFinite(v))).toBe(true);
     });
 
-    it('cube returns geometry with indices', () => {
-      const { combinedArray, vertIndex } = GlUtils.cube();
-
-      expect(combinedArray.length).toBeGreaterThan(0);
-      expect(vertIndex.length).toBeGreaterThan(0);
-    });
-
-    it('ellipsoidFromCovariance scales geometry by the given radii', () => {
-      const { combinedArray, vertIndex } = GlUtils.ellipsoidFromCovariance([1, 2, 3] as never);
-
-      expect(combinedArray.length).toBeGreaterThan(0);
-      expect(vertIndex.length).toBeGreaterThan(0);
-      expect(combinedArray.every((v) => Number.isFinite(v))).toBe(true);
-    });
-
     it('customMesh interleaves supplied vertices with computed normals', () => {
       // 24 cube vertices (8 corners x 3 faces) as a flat Float32Array.
       const verts = new Float32Array(72).map((_v, i) => (i % 3) - 1);

@@ -586,7 +586,7 @@ export class SatSelection {
     const primaryCovBubble = ServiceLocator.getScene().primaryCovBubble;
 
     primaryCovBubble.setColor([1, 0, 0, 0.3]);
-    primaryCovBubble.setRadii(ServiceLocator.getRenderer().gl, radii);
+    primaryCovBubble.setRadii(radii);
   }
 
   private updateSecondaryCovBubble_(sat: Satellite): void {
@@ -597,7 +597,7 @@ export class SatSelection {
     const secondaryCovBubble = ServiceLocator.getScene().secondaryCovBubble;
 
     secondaryCovBubble.setColor([0, 0, 1, 0.4]);
-    secondaryCovBubble.setRadii(ServiceLocator.getRenderer().gl, radii);
+    secondaryCovBubble.setRadii(radii);
   }
 
   /** TLE-derived covariance ellipsoid radii, falling back to the capped default on failure. */

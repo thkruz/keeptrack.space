@@ -889,7 +889,9 @@ export class WebGLRenderer {
 
     if (primaryId !== -1) {
       const timeManagerInstance = ServiceLocator.getTimeManager();
-      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
+      // The orbital axes need current velocity as well as position.
+      const mode = sceneInstance.searchBox.isVisible || sceneInstance.primaryCovBubble.isVisible ? GetSatType.DEFAULT : GetSatType.POSITION_ONLY;
+      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, mode) as Satellite | MissileObject;
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the shader's
       // (currentGmst - cruncherGmst) rotation; following the raw value centered the
@@ -923,7 +925,7 @@ export class WebGLRenderer {
        * every frame, so the line inherently matches the dot in every camera mode.
        */
 
-      sceneInstance.searchBox.update(primarySat, timeManagerInstance.selectedDate);
+      sceneInstance.searchBox.update(primarySat);
 
       sceneInstance.primaryCovBubble.update(primarySat);
     } else {
@@ -956,8 +958,8 @@ export class WebGLRenderer {
       return;
     }
 
-    // Fetch with POSITION_ONLY so the position is current (same as primary)
-    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, GetSatType.POSITION_ONLY);
+    const mode = settingsManager.isDrawCovarianceEllipsoid ? GetSatType.DEFAULT : GetSatType.POSITION_ONLY;
+    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, mode);
 
     if (!secondarySat) {
       return;

@@ -272,8 +272,8 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('renderTransparent', () => {
-    const camera = { projectionMatrix: 'proj', matrixWorldInverse: 'view' } as any;
-    const renderer = { postProcessingManager: { curBuffer: 'buf' } } as any;
+    const surfaces = {};
+    const renderer = { threeHost: { surfaces } } as any;
     let draws: Record<string, ReturnType<typeof vi.spyOn>>;
 
     const arrange = (selected: { selectedSat: number; secondarySat: number } | null, poses: { box: boolean; primary: boolean; secondary: boolean }) => {
@@ -294,7 +294,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       arrange({ selectedSat: 1, secondarySat: 2 }, { box: true, primary: true, secondary: true });
       vi.spyOn(EventBus.getInstance().methods, 'shouldSkipTransparentObjects').mockReturnValue(true);
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
       expect(draws.primary).not.toHaveBeenCalled();
@@ -303,7 +303,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws nothing when the select-sat plugin is absent', () => {
       arrange(null, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
     });
@@ -311,17 +311,17 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws the search box and primary bubble for a selected satellite', () => {
       arrange({ selectedSat: 3, secondarySat: -1 }, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
-      expect(draws.box).toHaveBeenCalledWith('proj', 'view', 'buf');
-      expect(draws.primary).toHaveBeenCalledWith('proj', 'view', 'buf');
+      expect(draws.box).toHaveBeenCalledWith(surfaces);
+      expect(draws.primary).toHaveBeenCalledWith(surfaces);
       expect(draws.secondary).not.toHaveBeenCalled();
     });
 
     it('skips shapes without a valid pose', () => {
       arrange({ selectedSat: 3, secondarySat: -1 }, { box: false, primary: false, secondary: false });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
       expect(draws.primary).not.toHaveBeenCalled();
@@ -330,16 +330,16 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws the secondary bubble when a secondary satellite is selected', () => {
       arrange({ selectedSat: -1, secondarySat: 5 }, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
-      expect(draws.secondary).toHaveBeenCalledWith('proj', 'view', 'buf');
+      expect(draws.secondary).toHaveBeenCalledWith(surfaces);
       expect(draws.box).not.toHaveBeenCalled();
     });
 
     it('skips the secondary bubble without a valid pose', () => {
       arrange({ selectedSat: -1, secondarySat: 5 }, { box: true, primary: true, secondary: false });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.secondary).not.toHaveBeenCalled();
     });

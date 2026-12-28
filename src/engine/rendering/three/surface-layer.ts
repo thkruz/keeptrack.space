@@ -50,6 +50,12 @@ export class SurfaceLayer {
     return this.order_ === 0;
   }
 
+  /** Each overlay needs its own shape identity so two selections can have different transforms. */
+  createSelectionShape(kind: 'box' | 'ellipsoid'): SurfaceShape {
+    const geometry = kind === 'box' ? new THREE.BoxGeometry(2, 2, 2) : new THREE.SphereGeometry(1, 24, 12);
+    return { vertices: geometry.getAttribute('position').array as Float32Array, indices: geometry.getIndex()!.array as Uint16Array, version: 0 };
+  }
+
   /** The arrays are copied, so the caller may change them right after. */
   fill(vertices: Float32Array, indices: ArrayLike<number>, color: Rgba, { isOnTop = false, isPulled = false }: FillOptions = {}): void {
     if (vertices.length === 0 || indices.length === 0) {

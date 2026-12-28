@@ -276,7 +276,7 @@ export class Earth {
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
   private glowDirection_ = 1;
   private glowNumber_ = 0;
-  private modelViewMatrix_: mat4;
+  private modelViewMatrix_: mat4 = mat4.create();
   private readonly normalMatrix_: mat3 = mat3.create();
   textureDay: Record<string, WebGLTexture> = {
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),

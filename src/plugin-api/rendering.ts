@@ -14,6 +14,7 @@
 
 // Load order: the celestial bodies must evaluate before the model resolver (a module cycle otherwise leaves CelestialBody undefined).
 import '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
+import { ECLIPSE_GLSL as eclipseGlsl } from '@app/engine/rendering/draw-manager/eclipse-glsl';
 
 export { type GenericShapeContext, type MeshVariantPack, ModelResolver, type NamedSpacecraftPattern, SatelliteModels } from '@app/app/rendering/mesh/model-resolver';
 export { OrbitPreview } from '@app/app/rendering/orbit-preview';
@@ -51,7 +52,7 @@ export {
  * `main` and multiply direct sunlight with the result. A Moon with radius 0 costs one test. In three.js, use
  * `eclipseSunlight` of `@keeptrack/plugin-api/three-fx`.
  */
-export { ECLIPSE_GLSL } from '@app/engine/rendering/draw-manager/eclipse-glsl';
+export const ECLIPSE_GLSL: string = eclipseGlsl;
 export { GodraySamples } from '@app/engine/rendering/draw-manager/godray-samples';
 export { NIGHT_AS_DAY_GLSL, NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
 export { PAINTED_CLOUDS_GLSL, paintedCloudOpacity } from '@app/engine/rendering/draw-manager/painted-clouds-glsl';

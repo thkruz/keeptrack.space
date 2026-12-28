@@ -4266,6 +4266,7 @@
 @keeptrack/plugin-api/rendering DotsService.positionData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering DotsService.updateSizeBuffer :: (bufferLen?: number) => void
 @keeptrack/plugin-api/rendering DotsService.velocityData :: readonly ReadonlyFloat32Array
+@keeptrack/plugin-api/rendering ECLIPSE_GLSL :: value string
 @keeptrack/plugin-api/rendering EarthBumpTextureQuality :: enum {OFF = 'off', LOW = '256', MEDIUM = '4k', HIGH = '8k'}
 @keeptrack/plugin-api/rendering EarthCloudTextureQuality :: enum {OFF = 'off', POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '8k'}
 @keeptrack/plugin-api/rendering EarthDayTextureQuality :: enum {POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '16k'}
@@ -4700,6 +4701,7 @@
 @keeptrack/plugin-api/three EarthGround.diffuse :: Float
 @keeptrack/plugin-api/three EarthGround.normal :: Vec3
 @keeptrack/plugin-api/three EarthGround.point :: Vec3
+@keeptrack/plugin-api/three EarthGround.sunLeft :: Float
 @keeptrack/plugin-api/three EarthGround.toCamera :: Vec3
 @keeptrack/plugin-api/three EarthGround.toSun :: Vec3
 @keeptrack/plugin-api/three EarthGround.uv :: Vec2
@@ -4826,6 +4828,7 @@
 @keeptrack/plugin-api/three SceneryTools.raisedSunCosine :: (cosine: Float, floorCosine: Float) => Float
 @keeptrack/plugin-api/three SceneryTools.raisedSunShade :: (bent: Vec3, n: Vec3, sun: Vec3) => Float
 @keeptrack/plugin-api/three SceneryTools.reliefNormal :: (heights: PictureNode, n: Vec3, point: Vec3, uv: Vec2, scale: Float) => Vec3
+@keeptrack/plugin-api/three SceneryTools.sunlightLeft :: (p: SceneryParams, point: Vec3) => Float
 @keeptrack/plugin-api/three SceneryTools.surfaceUv :: () => Vec2
 @keeptrack/plugin-api/three SceneryValue :: type number | ArrayLike<number>
 @keeptrack/plugin-api/three SurfaceFinish :: type 'plain' | 'jupiter' | 'mars' | 'moon' | 'saturn'
@@ -4899,6 +4902,22 @@
 @keeptrack/plugin-api/three-fx DepthOfFieldInput.subject :: number
 @keeptrack/plugin-api/three-fx DepthOfFieldOptions :: interface
 @keeptrack/plugin-api/three-fx DepthOfFieldOptions.viewDepth :: (depth: Float) => Float
+@keeptrack/plugin-api/three-fx ECLIPSE_CRESCENT_DIMMING :: value number
+@keeptrack/plugin-api/three-fx EclipseBodies :: interface
+@keeptrack/plugin-api/three-fx EclipseBodies.moon :: Triple
+@keeptrack/plugin-api/three-fx EclipseBodies.moonRadiusKm :: number
+@keeptrack/plugin-api/three-fx EclipseBodies.sun :: Triple
+@keeptrack/plugin-api/three-fx EclipseBodies.sunRadiusKm :: number
+@keeptrack/plugin-api/three-fx EclipseShadowInput :: interface
+@keeptrack/plugin-api/three-fx EclipseShadowInput.moon :: Vec4
+@keeptrack/plugin-api/three-fx EclipseShadowInput.point :: Vec3
+@keeptrack/plugin-api/three-fx EclipseShadowInput.sun :: Vec4
+@keeptrack/plugin-api/three-fx FinishInput :: interface
+@keeptrack/plugin-api/three-fx FinishInput.lit :: Vec3
+@keeptrack/plugin-api/three-fx FinishInput.normal :: Vec3
+@keeptrack/plugin-api/three-fx FinishInput.rings :: PlanetRingShadow
+@keeptrack/plugin-api/three-fx FinishInput.toCamera :: Vec3
+@keeptrack/plugin-api/three-fx FinishInput.toSun :: Vec3
 @keeptrack/plugin-api/three-fx Float :: object type
 @keeptrack/plugin-api/three-fx Float.__TypeScript_NODE_TYPE__ :: "float"
 @keeptrack/plugin-api/three-fx Float.abs :: () => Node<"float">
@@ -5283,6 +5302,8 @@
 @keeptrack/plugin-api/three-fx Int.xx :: readonly Node<"ivec2">
 @keeptrack/plugin-api/three-fx Int.xxx :: readonly Node<"ivec3">
 @keeptrack/plugin-api/three-fx Int.xxxx :: readonly Node<"ivec4">
+@keeptrack/plugin-api/three-fx MOON_RADIUS_KM :: value 1737.4
+@keeptrack/plugin-api/three-fx PLANET_FINISHES :: value Readonly<Record<PlanetFinish, (input: FinishInput) => Vec3>>
 @keeptrack/plugin-api/three-fx Picture :: class
 @keeptrack/plugin-api/three-fx Picture.load :: (texel: Texel) => Vec4
 @keeptrack/plugin-api/three-fx Picture.sample :: (uv: Vec2) => Vec4
@@ -5293,9 +5314,75 @@
 @keeptrack/plugin-api/three-fx PictureInput.isBottomFirst :: boolean
 @keeptrack/plugin-api/three-fx PictureInput.texture :: THREE.Texture<unknown, THREE.TextureEventMap>
 @keeptrack/plugin-api/three-fx PictureInput.width :: number
+@keeptrack/plugin-api/three-fx PlanetAirInput :: interface
+@keeptrack/plugin-api/three-fx PlanetAirInput.camera :: Vec3
+@keeptrack/plugin-api/three-fx PlanetAirInput.dayColor :: Vec3
+@keeptrack/plugin-api/three-fx PlanetAirInput.edgeColor :: Vec3
+@keeptrack/plugin-api/three-fx PlanetAirInput.forward :: Float
+@keeptrack/plugin-api/three-fx PlanetAirInput.opticalDepth :: Float
+@keeptrack/plugin-api/three-fx PlanetAirInput.pole :: Vec3
+@keeptrack/plugin-api/three-fx PlanetAirInput.radiusKm :: Float
+@keeptrack/plugin-api/three-fx PlanetAirInput.scaleHeightKm :: Float
+@keeptrack/plugin-api/three-fx PlanetAirInput.stretch :: Float
+@keeptrack/plugin-api/three-fx PlanetAirInput.toSun :: Vec3
+@keeptrack/plugin-api/three-fx PlanetAirInput.twilightColor :: Vec3
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput :: interface
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput.camera :: Vec3
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput.map :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput.opacity :: Float
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput.tint :: Vec3
+@keeptrack/plugin-api/three-fx PlanetCloudDeckInput.toSun :: Vec3
+@keeptrack/plugin-api/three-fx PlanetFinish :: type 'plain' | 'jupiter' | 'mars' | 'moon' | 'saturn'
+@keeptrack/plugin-api/three-fx PlanetHeights :: interface
+@keeptrack/plugin-api/three-fx PlanetHeights.kind :: "heights"
+@keeptrack/plugin-api/three-fx PlanetHeights.picture :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetHeights.radiusKm :: Float
+@keeptrack/plugin-api/three-fx PlanetHeights.scaleKm :: Float
+@keeptrack/plugin-api/three-fx PlanetPicture :: interface
+@keeptrack/plugin-api/three-fx PlanetPicture.bias :: (amount: number) => PlanetPicture & Vec4
+@keeptrack/plugin-api/three-fx PlanetPicture.depth :: (layer: THREE.Node<"int">) => PlanetPicture & Vec4
+@keeptrack/plugin-api/three-fx PlanetPicture.grad :: (dx: Vec2, dy: Vec2) => PlanetPicture & Vec4
+@keeptrack/plugin-api/three-fx PlanetPicture.load :: (texel: THREE.Node<"ivec2">) => PlanetPicture & Vec4
+@keeptrack/plugin-api/three-fx PlanetPicture.sample :: (uv: Vec2) => PlanetPicture & Vec4
+@keeptrack/plugin-api/three-fx PlanetPicture.size :: (level: THREE.Node<"int">) => THREE.Node<"ivec2">
+@keeptrack/plugin-api/three-fx PlanetRingShadow :: interface
+@keeptrack/plugin-api/three-fx PlanetRingShadow.hasRings :: Float
+@keeptrack/plugin-api/three-fx PlanetRingShadow.opacity :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetRingShadow.pole :: Vec3
+@keeptrack/plugin-api/three-fx PlanetRingShadow.radiiKm :: Vec2
+@keeptrack/plugin-api/three-fx PlanetRingShadow.ringRadiiKm :: Vec2
+@keeptrack/plugin-api/three-fx PlanetRingsInput :: interface
+@keeptrack/plugin-api/three-fx PlanetRingsInput.camera :: Vec3
+@keeptrack/plugin-api/three-fx PlanetRingsInput.map :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetRingsInput.opacity :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetRingsInput.pole :: Vec3
+@keeptrack/plugin-api/three-fx PlanetRingsInput.radiiKm :: Vec2
+@keeptrack/plugin-api/three-fx PlanetRingsInput.toSun :: Vec3
+@keeptrack/plugin-api/three-fx PlanetSlopes :: interface
+@keeptrack/plugin-api/three-fx PlanetSlopes.kind :: "slopes"
+@keeptrack/plugin-api/three-fx PlanetSlopes.picture :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetSlopes.pole :: Vec3
+@keeptrack/plugin-api/three-fx PlanetSlopes.scale :: Float
+@keeptrack/plugin-api/three-fx PlanetSlopes.tiles :: PlanetTiles
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput :: interface
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.camera :: Vec3
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.finish :: PlanetFinish
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.map :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.mapTiles :: PlanetTiles & { isGray?: boolean; }
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.quality :: "low" | "medium" | "high" | "ultra" | "potato"
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.relief :: PlanetHeights | PlanetSlopes
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.rings :: PlanetRingShadow
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.tint :: Vec3
+@keeptrack/plugin-api/three-fx PlanetSurfaceInput.toSun :: Vec3
+@keeptrack/plugin-api/three-fx PlanetTiles :: interface
+@keeptrack/plugin-api/three-fx PlanetTiles.gutter :: Float
+@keeptrack/plugin-api/three-fx PlanetTiles.layersUp :: Float
+@keeptrack/plugin-api/three-fx PlanetTiles.table :: PlanetPicture
+@keeptrack/plugin-api/three-fx PlanetTiles.tiles :: PlanetPicture
 @keeptrack/plugin-api/three-fx PreparePass :: object type
 @keeptrack/plugin-api/three-fx QUALITY_LEVELS :: value readonly ["potato", "low", "medium", "high", "ultra"]
 @keeptrack/plugin-api/three-fx QualityLevel :: type (typeof QUALITY_LEVELS)[number]
+@keeptrack/plugin-api/three-fx SUN_RADIUS_KM :: value 695700
 @keeptrack/plugin-api/three-fx SceneDepth :: interface
 @keeptrack/plugin-api/three-fx SceneDepth.fromDistance :: (distance: Float) => Float
 @keeptrack/plugin-api/three-fx SceneDepth.toDistance :: (depth: Float) => Float
@@ -5542,6 +5629,36 @@
 @keeptrack/plugin-api/three-fx Texel.yyy :: readonly Node<"ivec3">
 @keeptrack/plugin-api/three-fx Texel.yyyx :: readonly Node<"ivec4">
 @keeptrack/plugin-api/three-fx Texel.yyyy :: readonly Node<"ivec4">
+@keeptrack/plugin-api/three-fx ThinPlanetRingsInput :: interface
+@keeptrack/plugin-api/three-fx ThinPlanetRingsInput.planetRadiusKm :: Float
+@keeptrack/plugin-api/three-fx ThinPlanetRingsInput.rings :: ReadonlyArray<ThinRing>
+@keeptrack/plugin-api/three-fx ThinPlanetRingsInput.toSun :: Vec3
+@keeptrack/plugin-api/three-fx ThinRing :: object type
+@keeptrack/plugin-api/three-fx ThinRing.[Symbol.iterator] :: () => ArrayIterator<number>
+@keeptrack/plugin-api/three-fx ThinRing.[Symbol.unscopables] :: readonly { readonly [x: number]: boolean; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }
+@keeptrack/plugin-api/three-fx ThinRing.at :: (index: number) => number
+@keeptrack/plugin-api/three-fx ThinRing.concat :: { (...items: Array<ConcatArray<number>>): Array<number>; (...items: Array<number | ConcatArray<number>>): Array<number>; }
+@keeptrack/plugin-api/three-fx ThinRing.entries :: () => ArrayIterator<[number, number]>
+@keeptrack/plugin-api/three-fx ThinRing.every :: { <S extends number>(predicate: (value: number, index: number, array: ReadonlyArray<number>) => value is S, thisArg?: any): this is readonly S[]; (predicate: (value: number, index: number, array: ReadonlyArray<number>) => unknown, thisArg?: any): boolean; }
+@keeptrack/plugin-api/three-fx ThinRing.filter :: { <S extends number>(predicate: (value: number, index: number, array: ReadonlyArray<number>) => value is S, thisArg?: any): Array<S>; (predicate: (value: number, index: number, array: ReadonlyArray<number>) => unknown, thisArg?: any): Array<number>; }
+@keeptrack/plugin-api/three-fx ThinRing.find :: { <S extends number>(predicate: (value: number, index: number, obj: ReadonlyArray<number>) => value is S, thisArg?: any): S; (predicate: (value: number, index: number, obj: ReadonlyArray<number>) => unknown, thisArg?: any): number; }
+@keeptrack/plugin-api/three-fx ThinRing.findIndex :: (predicate: (value: number, index: number, obj: ReadonlyArray<number>) => unknown, thisArg?: any) => number
+@keeptrack/plugin-api/three-fx ThinRing.flat :: <A, D extends number = 1>(this: A, depth?: D) => Array<FlatArray<A, D>>
+@keeptrack/plugin-api/three-fx ThinRing.flatMap :: <U, This = undefined>(callback: (this: This, value: number, index: number, array: Array<number>) => U | ReadonlyArray<U>, thisArg?: This) => Array<U>
+@keeptrack/plugin-api/three-fx ThinRing.forEach :: (callbackfn: (value: number, index: number, array: ReadonlyArray<number>) => void, thisArg?: any) => void
+@keeptrack/plugin-api/three-fx ThinRing.includes :: (searchElement: number, fromIndex?: number) => boolean
+@keeptrack/plugin-api/three-fx ThinRing.indexOf :: (searchElement: number, fromIndex?: number) => number
+@keeptrack/plugin-api/three-fx ThinRing.join :: (separator?: string) => string
+@keeptrack/plugin-api/three-fx ThinRing.keys :: () => ArrayIterator<number>
+@keeptrack/plugin-api/three-fx ThinRing.lastIndexOf :: (searchElement: number, fromIndex?: number) => number
+@keeptrack/plugin-api/three-fx ThinRing.map :: <U>(callbackfn: (value: number, index: number, array: ReadonlyArray<number>) => U, thisArg?: any) => Array<U>
+@keeptrack/plugin-api/three-fx ThinRing.reduce :: { (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => U, initialValue: U): U; }
+@keeptrack/plugin-api/three-fx ThinRing.reduceRight :: { (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: ReadonlyArray<number>) => U, initialValue: U): U; }
+@keeptrack/plugin-api/three-fx ThinRing.slice :: (start?: number, end?: number) => Array<number>
+@keeptrack/plugin-api/three-fx ThinRing.some :: (predicate: (value: number, index: number, array: ReadonlyArray<number>) => unknown, thisArg?: any) => boolean
+@keeptrack/plugin-api/three-fx ThinRing.toLocaleString :: { (): string; (locales: string | string[], options?: Intl.NumberFormatOptions & Intl.DateTimeFormatOptions): string; }
+@keeptrack/plugin-api/three-fx ThinRing.toString :: () => string
+@keeptrack/plugin-api/three-fx ThinRing.values :: () => ArrayIterator<number>
 @keeptrack/plugin-api/three-fx ThreeEffect :: interface
 @keeptrack/plugin-api/three-fx ThreeEffect.dispose :: () => void
 @keeptrack/plugin-api/three-fx ThreeEffect.prepare :: (pass: PreparePass) => Promise<void>
@@ -7674,12 +7791,26 @@
 @keeptrack/plugin-api/three-fx Vec4.zzzx :: readonly Node<"vec4">
 @keeptrack/plugin-api/three-fx Vec4.zzzy :: readonly Node<"vec4">
 @keeptrack/plugin-api/three-fx Vec4.zzzz :: readonly Node<"vec4">
+@keeptrack/plugin-api/three-fx bodyNormal :: value () => Vec3
+@keeptrack/plugin-api/three-fx bodyUv :: value () => Vec2
+@keeptrack/plugin-api/three-fx eclipseMissKm :: value ({ sun, moon, sunRadiusKm, moonRadiusKm }: EclipseBodies, center: Triple, radiusKm: number) => number
+@keeptrack/plugin-api/three-fx eclipseSunlight :: value ({ point, sun, moon }: EclipseShadowInput) => Float
+@keeptrack/plugin-api/three-fx fromBodyCenter :: value () => Vec3
 @keeptrack/plugin-api/three-fx godRaysColor :: value ({ picture, uv, pixel, sunPosition, resolution, sunRadius, hdrBoost }: GodRaysNodes) => THREE.Node<"vec4">
 @keeptrack/plugin-api/three-fx lightTarget :: value () => THREE.RenderTarget
 @keeptrack/plugin-api/three-fx passUv :: value () => Vec2
 @keeptrack/plugin-api/three-fx pickByQuality :: value <T>(level: QualityLevel, values: Partial<Record<QualityLevel, T>>) => T
 @keeptrack/plugin-api/three-fx pictureOf :: value ({ texture, width, height }: THREE.RenderTarget) => PictureInput
+@keeptrack/plugin-api/three-fx planetAir :: value (input: PlanetAirInput) => Vec4
+@keeptrack/plugin-api/three-fx planetCloudDeck :: value ({ map, toSun, camera, tint, opacity }: PlanetCloudDeckInput) => Vec4
+@keeptrack/plugin-api/three-fx planetRings :: value ({ map, opacity: opacityMap, toSun, camera, pole, radiiKm: radii }: PlanetRingsInput) => Vec4
+@keeptrack/plugin-api/three-fx planetSurface :: value (input: PlanetSurfaceInput) => Vec4
+@keeptrack/plugin-api/three-fx planetTileAt :: value ({ tiles: pictures, table, gutter, layersUp }: PlanetTiles, uv: Vec2) => Vec4
+@keeptrack/plugin-api/three-fx ringOpticalDepth :: value (opacity: Float) => Float
 @keeptrack/plugin-api/three-fx sunDiscColor :: value ({ picture, uv, normal, lightDirection, textureBlend, time, isTexture }: SunDiscNodes) => THREE.Node<"vec4">
+@keeptrack/plugin-api/three-fx sunlightLeft :: value (point: Triple, { sun, moon, sunRadiusKm, moonRadiusKm }: EclipseBodies) => number
+@keeptrack/plugin-api/three-fx sunlightLeftAt :: value (ratio: number, apart: number) => number
+@keeptrack/plugin-api/three-fx thinPlanetRings :: value ({ rings, toSun, planetRadiusKm: planet }: ThinPlanetRingsInput) => Vec4
 @keeptrack/plugin-api/worker ApproachMinimum :: interface
 @keeptrack/plugin-api/worker ApproachMinimum.missKm :: number
 @keeptrack/plugin-api/worker ApproachMinimum.tcaMs :: number

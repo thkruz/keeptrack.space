@@ -12,7 +12,7 @@ import type { SceneryCanvas, SceneryPart } from '../scenery-types';
 import type { ThreeView } from '../three-host';
 
 const VIEW = { projection: [], view: [], pane: null, stage: 'test' } as unknown as ThreeView;
-const TARGET = { width: 8, height: 4 } as unknown as ThreeView['target'];
+const TARGET = { width: 8, height: 4 } as unknown as ThreeView['nativeTarget'];
 const SHAPE = { vertices: new Float32Array(24), indices: new Uint16Array([0, 1, 2]) };
 const LOOK: SceneryLookMaker = () => ({ blend: 'mixed', color: vec4(1, 1, 1, float(1)) as unknown as THREE.Node<'vec4'> });
 
@@ -27,6 +27,7 @@ const setup = (compile: () => Promise<void> = () => Promise.resolve()) => {
   const host = {
     isWebGpu: false,
     depth: new DepthNodes(false),
+    readScenery: vi.fn(),
     canvasRect: { width: 100, height: 50 },
     compile: vi.fn(compile),
     render: vi.fn((scene: THREE.Scene) => {
@@ -91,7 +92,7 @@ describe('SceneryLayer', () => {
   });
 
   describe('paint', () => {
-    const CANVAS = { framebuffer: {}, texture: {}, width: 16, height: 9 } as Extract<SceneryCanvas, { framebuffer: WebGLFramebuffer }>;
+    const CANVAS = new THREE.RenderTarget(16, 9, { depthBuffer: false });
     const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart, canvas: SceneryCanvas = CANVAS) => {
       for (let i = 0; i < 4; i++) {
         layer.begin(VIEW);
@@ -136,7 +137,7 @@ describe('SceneryLayer', () => {
       expect(drawn).toEqual([[7], [1]]);
       const views = (host.render.mock.calls as unknown as [THREE.Scene, ThreeView][]).map(([, view]) => view);
 
-      expect(views[0].target).toEqual({ framebuffer: CANVAS.framebuffer, color: CANVAS.texture, depth: null, width: 16, height: 9 });
+      expect(views[0].nativeTarget).toBe(CANVAS);
       expect(views[1]).toBe(VIEW);
     });
 
@@ -248,7 +249,7 @@ describe('SceneryLayer', () => {
     const planet = part(1);
 
     await prepareParts(layer, [planet]);
-    layer.begin({ ...VIEW, target: TARGET });
+    layer.begin({ ...VIEW, nativeTarget: TARGET });
 
     expect(layer.add(planet)).toBe(false);
   });

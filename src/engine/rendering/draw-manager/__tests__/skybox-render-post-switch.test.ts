@@ -3,44 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { vi } from 'vitest';
-import { PostProcessingManager } from '../post-processing';
 import { MilkyWayTextureQuality, SkyBoxSphere } from '../skybox-sphere';
-
-describe('PostProcessingManager.switchFrameBuffer', () => {
-  const make = () => {
-    const pp = new PostProcessingManager();
-
-    pp['frameBufferInfos'] = {
-      one: { frameBuffer: 'ONE' },
-      two: { frameBuffer: 'TWO' },
-    } as never;
-
-    return pp;
-  };
-
-  it('makes buffer two current and buffer one secondary when starting from one', () => {
-    const pp = make();
-
-    pp.curBuffer = 'ONE' as never;
-    pp.switchFrameBuffer();
-
-    expect(pp.curBuffer).toBe('TWO');
-    expect(pp.secBuffer).toBe('ONE');
-  });
-
-  it('makes buffer one current when starting from anything else, and ping-pongs back', () => {
-    const pp = make();
-
-    pp.curBuffer = null;
-    pp.switchFrameBuffer();
-    expect(pp.curBuffer).toBe('ONE');
-    expect(pp.secBuffer).toBe('TWO');
-
-    pp.switchFrameBuffer();
-    expect(pp.curBuffer).toBe('TWO');
-    expect(pp.secBuffer).toBe('ONE');
-  });
-});
 
 describe('SkyBoxSphere', () => {
   const use = vi.fn();

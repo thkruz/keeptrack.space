@@ -4,16 +4,15 @@
  * accepted, because `share-webgpu.ts` replaces private functions of three.js.
  */
 import { DepthManager } from '@app/engine/rendering/depth-manager';
-import { asWebGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import { mat4 } from 'gl-matrix';
 import { Fn, float, ivec2, mix, mrt, positionGeometry, step, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { registerThreeEffect } from './effects';
-import type { EngineTarget } from './engine-targets';
 import type { PreparePass, ThreeEffect } from './fx/effect';
-import { depthTexture, EngineTextures } from './model-textures';
+import { depthTexture } from './model-textures';
 import { registerSceneryLook } from './scenery';
 import type { Vec4 } from './scenery-params';
+import { markBottomFirst } from './target-orientation';
 import type { ThreeHost } from './three-host';
 
 export interface CheckRow {
@@ -105,18 +104,7 @@ const corners = (index: number, distance: number, spread: number, isTurned = fal
   return new Float32Array([a, bottom, -distance, b, bottom, -distance, b, top, -distance, a, bottom, -distance, b, top, -distance, a, top, -distance]);
 };
 
-const readPixels = async (gl: WebGL2RenderingContext, x: number, y: number, width: number, height: number): Promise<Uint8Array> => {
-  const out = new Uint8Array(width * height * 4);
-  const layer = asWebGpu(gl);
-
-  if (!layer) {
-    gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, out);
-  } else if (!(await layer.readPixelsAsync(x, y, width, height, gl.UNSIGNED_BYTE, out))) {
-    throw new Error('The pixels could not be read back');
-  }
-
-  return out;
-};
+const readPixels = (host: ThreeHost, x: number, y: number, width: number, height: number) => host.readCanvas({ x, y, width, height });
 
 const compare = (name: string, expected: Rgb, pixels: Uint8Array, offset: number): CheckRow => {
   const wanted = expected.map((v) => Math.round(v * 255));
@@ -125,50 +113,25 @@ const compare = (name: string, expected: Rgb, pixels: Uint8Array, offset: number
   return { name, expected: wanted, actual, isOk: wanted.every((v, i) => Math.abs(v - actual[i]) <= 1) };
 };
 
-const createEngineTarget = (gl: WebGL2RenderingContext, width: number, height: number): EngineTarget => {
-  const make = (internalFormat: number, format: number, type: number): WebGLTexture => {
-    const texture = gl.createTexture()!;
-
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    return texture;
-  };
-
-  gl.getExtension('EXT_color_buffer_float');
-  const color = make(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
-  const depth = make(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
-  const framebuffer = gl.createFramebuffer()!;
-
-  gl.bindTexture(gl.TEXTURE_2D, null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
-
-  return { framebuffer, color, depth, width, height };
+const makeTarget = (host: ThreeHost, size: number) => {
+  const target = new THREE.RenderTarget(size, size, {
+    type: THREE.HalfFloatType,
+    depthTexture: new THREE.DepthTexture(size, size, host.isWebGpu ? THREE.FloatType : THREE.UnsignedIntType),
+  });
+  markBottomFirst(target);
+  return target;
 };
 
-const deleteEngineTarget = (gl: WebGL2RenderingContext, { framebuffer, color, depth }: EngineTarget): void => {
-  gl.deleteFramebuffer(framebuffer);
-  gl.deleteTexture(color);
-  gl.deleteTexture(depth);
-};
-
-/** WebGPU render attachments start at the top, WebGL attachments at the bottom. */
-const copyToPane = (host: ThreeHost, target: EngineTarget): (() => void) => {
+const copyToPane = (host: ThreeHost, target: THREE.RenderTarget): (() => void) => {
   const scene = new THREE.Scene();
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.NodeMaterial();
   material.depthTest = false;
   material.depthWrite = false;
   material.side = THREE.DoubleSide;
-  const picture = new EngineTextures(host.isWebGpu).get(target.color);
+  const picture = target.texture;
   material.vertexNode = vec4(positionGeometry, 1);
-  material.fragmentNode = vec4(texture(picture, host.isWebGpu ? uv().flipY() : uv()).rgb, 1);
+  material.fragmentNode = vec4(texture(picture, uv().flipY()).rgb, 1);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   scene.add(mesh);
@@ -176,11 +139,10 @@ const copyToPane = (host: ThreeHost, target: EngineTarget): (() => void) => {
   return () => {
     material.dispose();
     geometry.dispose();
-    picture.dispose();
   };
 };
 
-type CheckedView = 'perspective' | 'flat' | 'engine target';
+type CheckedView = 'perspective' | 'flat' | 'HDR target';
 
 const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: CheckedView): Promise<CheckRow[]> => {
   const isOrthographic = kind === 'flat';
@@ -194,7 +156,7 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
     mat4.perspective(projection, Math.PI / 2, 1, near, far);
   }
   let releaseCopy: (() => void) | undefined;
-  const target = kind === 'engine target' ? createEngineTarget(gl, SIZE, SIZE) : null;
+  const target = kind === 'HDR target' ? makeTarget(host, SIZE) : undefined;
   const passes = { before: new THREE.Scene(), three: new THREE.Scene(), after: new THREE.Scene() };
   CELLS.forEach((cell, index) => {
     for (const quad of cell.quads) {
@@ -227,29 +189,26 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
 
     if (target) {
       gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-      gl.viewport(0, 0, SIZE, SIZE);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      host.use('three-check', () => {
+        host.renderer.setRenderTarget(target);
+        host.renderer.clear();
+      });
     }
     for (const scene of Object.values(passes)) {
-      host.render(scene, { projection, view: mat4.create(), pane, target, isFlatMap: isOrthographic, stage: 'three-check' });
+      host.render(scene, { projection, view: mat4.create(), pane, nativeTarget: target, isFlatMap: isOrthographic, stage: 'three-check' });
     }
-    const box = gl.getParameter(target ? gl.VIEWPORT : gl.SCISSOR_BOX) as Int32Array;
-    const isPaneKept = [...box].join() === [pane?.x ?? 0, pane?.y ?? 0, SIZE, SIZE].join();
-
     if (target) {
-      // The engine reads from its current framebuffer, even after a Three.js canvas draw.
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(PANE.x, PANE.y, SIZE, SIZE);
       releaseCopy = copyToPane(host, target);
     }
+    const box = gl.getParameter(gl.SCISSOR_BOX) as Int32Array;
+    const isPaneKept = [...box].join() === [PANE.x, PANE.y, SIZE, SIZE].join();
 
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     const full = SIZE + PANE.x;
-    const pixels = await readPixels(gl, 0, PANE.y, full, SIZE);
+    const pixels = await readPixels(host, 0, PANE.y, full, SIZE);
     const cell = SIZE / COUNT;
-    const label = { perspective: '', flat: 'flat view: ', 'engine target': 'engine target: ' }[kind];
+    const label = { perspective: '', flat: 'flat view: ', 'HDR target': 'HDR target: ' }[kind];
 
     return [
       ...CELLS.map(({ name, expected }, index) => {
@@ -264,7 +223,7 @@ const checkView = async (host: ThreeHost, gl: WebGL2RenderingContext, kind: Chec
   } finally {
     if (target) {
       releaseCopy?.();
-      deleteEngineTarget(gl, target);
+      target.dispose();
     }
     for (const scene of Object.values(passes)) {
       scene.traverse((object) => {
@@ -316,33 +275,30 @@ const checkRenderTarget = async (host: ThreeHost): Promise<CheckRow> => {
 };
 
 /** three.js must read a depth picture that the engine made, also the first time it meets it. */
-const checkEngineDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow> => {
-  const texture = gl.createTexture()!;
-  const framebuffer = gl.createFramebuffer();
+const checkTargetDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => {
+  const target = makeTarget(host, 2);
   const geometry = new THREE.BufferGeometry();
   const material = new THREE.NodeMaterial();
   const scene = new THREE.Scene();
 
   try {
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2, 2, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
-    gl.drawBuffers([gl.NONE]);
-    gl.readBuffer(gl.NONE);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, 2, 2);
-    gl.clearDepth(0.25);
+    host.use('three-check', () => {
+      const r = host.renderer;
+      r.setRenderTarget(target);
+      const before = r.getClearDepth();
+      r.setClearColor(new THREE.Color(2, 0.5, 0.25), 1);
+      r.setClearDepth(0.25);
+      try {
+        r.clear();
+      } finally {
+        r.setClearDepth(before);
+      }
+    });
+    host.scenery.begin({ projection: mat4.create(), view: mat4.create(), nativeTarget: target, pane: null, stage: 'three-check' });
+    const sample = host.scenery.readPixels(Int32Array.of(0, 0, 2, 2), true);
+    host.scenery.finish();
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.clearDepth(1);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-
-    const depth = depthTexture(new EngineTextures(host.isWebGpu).get(texture, 'depth')).load(ivec2(1, 1));
+    const depth = depthTexture(target.depthTexture!).load(ivec2(1, 1));
 
     geometry.setAttribute('position', new THREE.BufferAttribute(corners(4, 1000, 1000), 3));
     material.fragmentNode = vec4(depth, depth.add(0.5), 0, 1);
@@ -356,12 +312,21 @@ const checkEngineDepth = async (host: ThreeHost, gl: WebGL2RenderingContext): Pr
 
     host.render(scene, { projection: mat4.perspective(mat4.create(), Math.PI / 2, 1, near, far), view: mat4.create(), pane: PANE, stage: 'three-check' });
     gl.disable(gl.SCISSOR_TEST);
-    const pixels = await readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1);
+    const pixels = await readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1);
 
-    return compare('depth picture of the engine is read by three.js', [0.25, 0.75, 0], pixels, 0);
+    const expected = [2, 0.5, 0.25, 1];
+    const actual = Array.from(await sample);
+    return [
+      compare('native HDR depth is sampled by three.js', [0.25, 0.75, 0], pixels, 0),
+      {
+        name: 'HDR readback preserves highlights across rows',
+        expected: [...expected, ...expected, ...expected, ...expected],
+        actual,
+        isOk: actual.length === 16 && actual.every((v, i) => v === expected[i % 4]),
+      },
+    ];
   } finally {
-    gl.deleteFramebuffer(framebuffer);
-    gl.deleteTexture(texture);
+    target.dispose();
     geometry.dispose();
     material.dispose();
   }
@@ -457,10 +422,10 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
       isDrawn = draw();
     }
     gl.disable(gl.SCISSOR_TEST);
-    const read = (up: number) => readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE * up, 1, 1);
+    const read = (up: number) => readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE * up, 1, 1);
     const high = read(0.75);
     const low = read(0.25);
-    const outside = readPixels(gl, 10, 60, 1, 1);
+    const outside = readPixels(host, 10, 60, 1, 1);
     const rows = [
       compare('effect: upper half of its pictures', [0.75, 0, 0.25], await high, 0),
       compare('effect: lower half of its pictures', [0, 0.75, 0.25], await low, 0),
@@ -470,7 +435,7 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
     gl.clearColor(...GRAY, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     host.effects.run(EFFECT_KIND, owner, 0.5, 'three-check');
-    rows.push(compare('effect: the canvas is shown when an effect comes last', GRAY, await readPixels(gl, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1), 0));
+    rows.push(compare('effect: the canvas is shown when an effect comes last', GRAY, await readPixels(host, PANE.x + SIZE / 2, PANE.y + SIZE / 2, 1, 1), 0));
 
     return rows;
   } finally {
@@ -483,8 +448,8 @@ const checkEffect = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise
 export const checkThree = async (host: ThreeHost, gl: WebGL2RenderingContext): Promise<CheckRow[]> => [
   ...(await checkView(host, gl, 'perspective')),
   ...(await checkView(host, gl, 'flat')),
-  ...(await checkView(host, gl, 'engine target')),
+  ...(await checkView(host, gl, 'HDR target')),
   await checkRenderTarget(host),
-  await checkEngineDepth(host, gl),
+  ...(await checkTargetDepth(host, gl)),
   ...(await checkEffect(host, gl)),
 ];

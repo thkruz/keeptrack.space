@@ -51,15 +51,7 @@ export interface SceneryCopies {
   moving?: number;
 }
 
-/** A picture of the engine without depth, which a look fills. Its framebuffer holds only this texture. */
-export type SceneryCanvas =
-  | RenderTarget
-  | {
-      framebuffer: WebGLFramebuffer;
-      texture: WebGLTexture;
-      width: number;
-      height: number;
-    };
+export type SceneryCanvas = RenderTarget;
 
 /** Something that is drawn behind the dots and lines: the sky, a planet, its rings or its air. */
 export interface SceneryPart {

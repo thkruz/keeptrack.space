@@ -6,7 +6,7 @@
  *
  * Differences from a real WebGL2 context, all of them inherent to WebGPU:
  * - The GPU cannot be read synchronously. `readPixels` into memory returns the newest finished read of the same area and
- *   starts another one; `readPixelsAsync` gives exact results; reads into a PIXEL_PACK_BUFFER work as in WebGL.
+ *   starts another one; reads into a PIXEL_PACK_BUFFER work as in WebGL.
  * - The canvas only holds a picture until the browser has shown it. Call `present()` right before copying the canvas.
  */
 import {
@@ -506,18 +506,16 @@ export class WebGpuGlContext {
   }
 
   /** Submits everything drawn so far, so that another renderer on this device can draw on top and resolve the canvas. */
-  shareCanvas(): void {
+  shareCanvas(forReadback = false): void {
     this.ensureCanvasTarget_();
     this.settleClears_(this.canvasTarget_);
+    // A read starts before the next Three.js pass can resolve the multisampled color.
+    if (forReadback) {
+      this.resolveCanvas_();
+    }
     this.schedulePresent_();
     this.flush();
     this.isResolveNeeded_ = false;
-  }
-
-  /** The same for a framebuffer of ours that the other renderer draws into. */
-  shareFramebuffer(framebuffer: WebGLFramebuffer): void {
-    this.settleClears_(framebuffer as unknown as GlFramebuffer);
-    this.flush();
   }
 
   private describeTarget_(target: GlFramebuffer): PassTarget | null {
@@ -2523,7 +2521,7 @@ export class WebGpuGlContext {
   /**
    * WebGPU cannot wait for the GPU, so a direct read delivers the last finished read of exactly this area and starts the
    * next one. Before the first one finishes, and for any other area, it delivers zeros: old pixels of another place
-   * would be a wrong answer. Use readPixelsAsync, or a pixel pack buffer with a fence, when one exact read is needed.
+   * would be a wrong answer. Use a pixel pack buffer with a fence, when one exact read is needed.
    */
   readPixels(x: number, y: number, width: number, height: number, _format: number, type: number, out: ArrayBufferView | number): void {
     if (typeof out === 'number') {
@@ -2578,17 +2576,6 @@ export class WebGpuGlContext {
   }
 
   private readonly pendingReads_ = new Set<Promise<void>>();
-
-  /** An exact read of the picture as it is at the time of the call. */
-  async readPixelsAsync(x: number, y: number, width: number, height: number, type: number, out: ArrayBufferView): Promise<boolean> {
-    const bytes = await this.readArea_(x, y, width, height, type);
-
-    if (bytes) {
-      bytesOf(out).set(bytes.subarray(0, out.byteLength));
-    }
-
-    return Boolean(bytes);
-  }
 
   fenceSync(): FenceSync {
     const sync: FenceSync = { isSignaled: false };

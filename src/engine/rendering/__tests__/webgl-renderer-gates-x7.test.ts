@@ -4,7 +4,6 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { DepthManager } from '@app/engine/rendering/depth-manager';
-import { PostProcessingManager } from '@app/engine/rendering/draw-manager/post-processing';
 import * as graphicsStartup from '@app/engine/rendering/graphics-startup';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -214,7 +213,6 @@ describe('WebGLRenderer gates x7', () => {
       vi.spyOn(renderer, 'resizeCanvas').mockImplementation(() => undefined);
       vi.spyOn(renderer, 'updatePMatrix').mockImplementation(() => undefined);
       vi.spyOn(DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
-      vi.spyOn(PostProcessingManager.prototype, 'init').mockImplementation(() => undefined);
     });
 
     it('wires canvas context listeners, uses the GL mock and builds post processing', async () => {
@@ -229,7 +227,6 @@ describe('WebGLRenderer gates x7', () => {
       expect(renderer.domElement).toBe(canvas);
       expect(add.mock.calls.map((c) => c[0])).toEqual(['webglcontextlost', 'webglcontextrestored']);
       expect(DepthManager.setupDepthBuffer).toHaveBeenCalledWith(gl);
-      expect(renderer.postProcessingManager).toBeInstanceOf(PostProcessingManager);
     });
 
     it('debounces resize events into a single resizeCanvas call after 100 ms', async () => {
@@ -283,7 +280,6 @@ describe('WebGLRenderer gates x7', () => {
       const { fresh, fatalSpy } = await freshRenderer(false);
 
       vi.spyOn((await import('@app/engine/rendering/depth-manager')).DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
-      vi.spyOn((await import('@app/engine/rendering/draw-manager/post-processing')).PostProcessingManager.prototype, 'init').mockImplementation(() => undefined);
       const gl = await fresh.glInit();
 
       expect(gl).toBe(global.mocks.glMock);

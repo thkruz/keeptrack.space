@@ -1,6 +1,6 @@
 import type { WebGpuGlContext } from '@app/engine/rendering/webgpu/webgpu-gl-context';
 import type { WebGPURenderer } from 'three/webgpu';
-import { isBottomFirstTarget } from './engine-targets';
+import { isBottomFirstTarget } from './target-orientation';
 
 /** The three.js release whose private functions are replaced below. Must equal `three` in package.json. */
 export const SUPPORTED_THREE_REVISION = '188';

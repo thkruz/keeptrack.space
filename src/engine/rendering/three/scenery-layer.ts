@@ -9,7 +9,7 @@ import { getSceneryLookLoader } from './scenery';
 import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
 import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
-import type { PaneRect, ThreeView } from './three-host';
+import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 
 const NO_MATRIX = new THREE.Matrix4();
 
@@ -26,7 +26,7 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
-interface SceneryHost extends ModelHost {
+interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery'> {
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
   readonly effects?: Pick<EffectLayer, 'get'>;
 }
@@ -85,6 +85,12 @@ export class SceneryLayer {
     }
   }
 
+  /** Snapshot the viewport before the active pass resolves. */
+  readPixels(viewport: Int32Array, hdr: boolean): Promise<Float32Array> {
+    const [x, y, width, height] = viewport;
+    return this.host_.readScenery({ x, y, width, height }, hdr);
+  }
+
   /** The outer pass remains active while a weather effect renders offscreen. */
   get activeView(): ThreeView | null {
     return this.view_;
@@ -93,7 +99,7 @@ export class SceneryLayer {
   begin(view: ThreeView): void {
     this.scene.clear();
     this.view_ = view;
-    const { width, height } = view.nativeTarget ?? view.target ?? view.pane ?? this.host_.canvasRect;
+    const { width, height } = view.nativeTarget ?? view.pane ?? this.host_.canvasRect;
 
     this.pictureSize_.value.set(width, height);
   }
@@ -109,7 +115,7 @@ export class SceneryLayer {
     if (!entry || entry.program.hasFailed) {
       return false;
     }
-    const place: Place = view.nativeTarget || view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget ? 'target' : 'canvas';
 
     this.update_(entry, part);
     if (!entry.program.ready.has(place)) {
@@ -147,7 +153,7 @@ export class SceneryLayer {
 
       return false;
     }
-    const place: Place = view.nativeTarget || view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget ? 'target' : 'canvas';
 
     const { program } = entry;
 
@@ -183,11 +189,7 @@ export class SceneryLayer {
     if (!entry || entry.program.hasFailed) {
       return false;
     }
-    const { width, height } = canvas;
-    const view: ThreeView =
-      'framebuffer' in canvas
-        ? { ...outer, nativeTarget: undefined, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } }
-        : { ...outer, pane: null, target: null, nativeTarget: canvas };
+    const view: ThreeView = { ...outer, pane: null, nativeTarget: canvas };
 
     this.update_(entry, part);
     if (!entry.program.ready.has('painting')) {
@@ -198,7 +200,7 @@ export class SceneryLayer {
     const size = this.pictureSize_.value;
     const { x, y } = size;
 
-    size.set(width, height);
+    size.set(canvas.width, canvas.height);
     this.painting_.add(entry.mesh);
     try {
       this.host_.render(this.painting_, view);

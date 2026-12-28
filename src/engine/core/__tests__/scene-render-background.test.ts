@@ -80,7 +80,6 @@ describe('Scene.renderBackground', () => {
     renderer = {
       dt: 16,
       projectionCameraMatrix: 'pcm',
-      postProcessingManager: { curBuffer: 'initial' },
       meshManager: {
         addOccluder: vi.fn(() => {
           calls.push('mesh.occlusion');
@@ -179,7 +178,6 @@ describe('Scene.renderBackground', () => {
       expect(scene.isEarthSurfaceDrawnInBackground_).toBe(false);
       expect(calls).toEqual(['perf']);
       expect(scene.beginSceneryTarget_).not.toHaveBeenCalled();
-      expect(renderer.postProcessingManager.curBuffer).toBe('initial');
     });
 
     it.each(['a custom background', 'draw-less mode'])('forgets the model the globe drew in its scenery, for %s', (mode) => {
@@ -199,7 +197,6 @@ describe('Scene.renderBackground', () => {
 
       expect(scene.beginSceneryTarget_).not.toHaveBeenCalled();
       expect(calls).toEqual(['perf']);
-      expect(renderer.postProcessingManager.curBuffer).toBeNull();
     });
   });
 
@@ -211,7 +208,6 @@ describe('Scene.renderBackground', () => {
 
       expect(scene.sceneryTarget.setFrame).toHaveBeenCalledTimes(1);
       expect(scene.isSceneryTargetActive_).toBe(true);
-      expect(renderer.postProcessingManager.curBuffer).toBeNull();
       expect(calls).toContain('godrays.composite');
       expect(calls).toContain('skybox:null');
     });
@@ -221,7 +217,6 @@ describe('Scene.renderBackground', () => {
       scene.renderBackground(renderer, camera());
 
       expect(scene.isSceneryTargetActive_).toBe(false);
-      expect(renderer.postProcessingManager.curBuffer).toBeNull();
     });
   });
 

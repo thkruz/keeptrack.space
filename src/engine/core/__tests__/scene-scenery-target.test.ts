@@ -134,7 +134,7 @@ describe('Scene scenery target', () => {
   });
 
   describe('endSceneryTarget_', () => {
-    const renderer = () => ({ postProcessingManager: { curBuffer: { x: 1 } } }) as any;
+    const renderer = () => ({}) as any;
 
     it('does nothing while inactive', () => {
       const r = renderer();
@@ -142,7 +142,6 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = false;
       scene.endSceneryTarget_(r);
       expect(target.resolve).not.toHaveBeenCalled();
-      expect(r.postProcessingManager.curBuffer).toEqual({ x: 1 });
     });
 
     it('resolves, deactivates and resets the buffer', () => {
@@ -154,7 +153,6 @@ describe('Scene scenery target', () => {
       expect(target.resolve).toHaveBeenCalledWith(hook);
       expect(scene.isSceneryTargetActive_).toBe(false);
       expect(scene.earth.isHdrSceneTarget).toBe(false);
-      expect(r.postProcessingManager.curBuffer).toBeNull();
     });
 
     it('deactivates without resolving when the hook is gone', () => {

@@ -7,10 +7,10 @@ import { DepthManager } from './depth-manager';
 import type { SceneryExposureSettings, SceneryFocusSettings, SceneryTemporalSettings } from './scenery-passes';
 import { halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
 import { getEffectLayer, registerThreeEffect } from './three/effects';
-import { markBottomFirst } from './three/engine-targets';
 import { getSceneryLayer } from './three/scenery';
 import { SCENERY_FINISH, type SceneryFinishInput } from './three/scenery-finish-types';
 import type { SceneryPart, SceneryValue } from './three/scenery-types';
+import { markBottomFirst } from './three/target-orientation';
 
 registerThreeEffect<SceneryFinishInput>(SCENERY_FINISH, async () => (await import('./three/scenery-finish')).makeSceneryFinish);
 

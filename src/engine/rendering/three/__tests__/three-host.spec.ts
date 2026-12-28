@@ -117,7 +117,7 @@ test.describe('three.js beside the engine', () => {
 
       expect(result.isWebGpu, `the engine runs on ${backend}`).toBe(backend === 'webgpu');
       expect(result.isHostWebGpu, 'three.js runs on the same graphics API').toBe(result.isWebGpu);
-      expect(result.rows?.length).toBe(39);
+      expect(result.rows?.length).toBe(40);
       expect(result.rows?.filter((row) => !row.isOk)).toEqual([]);
       expectCleanBoot(page);
     });

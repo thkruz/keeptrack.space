@@ -234,22 +234,13 @@ export function presentMainCanvas(): void {
   asWebGpu(getMainGlContext())?.present();
 }
 
-/**
- * The main view's pixels (RGBA, bottom row first) as drawn when this is called. WebGL2 waits for the GPU; WebGPU delivers
- * them a moment later.
- */
+/** Main canvas RGBA bytes, bottom row first, captured at the time of the call. */
 export async function readMainViewPixels(width: number, height: number): Promise<Uint8Array> {
-  const gl = requireMainGl();
-  const pixels = new Uint8Array(width * height * 4);
-  const webGpu = asWebGpu(gl);
-
-  if (!webGpu) {
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  } else if (!(await webGpu.readPixelsAsync(0, 0, width, height, gl.UNSIGNED_BYTE, pixels))) {
-    throw new Error('The main view could not be read');
+  const host = ServiceLocator.getRenderer()?.threeHost;
+  if (!host) {
+    throw new Error('The main view is unavailable');
   }
-
-  return pixels;
+  return host.readCanvas({ x: 0, y: 0, width, height });
 }
 
 /** Which graphics API draws the main view. */
@@ -263,9 +254,9 @@ export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
   return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
 }
 
-/** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
-export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
-  return ServiceLocator.getRenderer()?.postProcessingManager?.curBuffer ?? null;
+/** Compatibility for first-party canvas hooks. Offscreen passes now carry their own Three.js target. */
+export function getMainPostProcessingBuffer(): null {
+  return null;
 }
 
 /** The main camera while a first-party plugin steers it (see {@link borrowMainCamera}). */

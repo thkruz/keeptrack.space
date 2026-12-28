@@ -22,7 +22,6 @@ import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { DepthManager } from './depth-manager';
-import { PostProcessingManager } from './draw-manager/post-processing';
 import { ExclusiveViewSlot } from './exclusive-view';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
@@ -79,7 +78,6 @@ export class WebGLRenderer {
   projectionCameraMatrix: mat4;
   /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
   steadyProjectionCameraMatrix: mat4 | null = null;
-  postProcessingManager: PostProcessingManager;
   readonly exclusiveView = new ExclusiveViewSlot();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
@@ -390,9 +388,6 @@ export class WebGLRenderer {
 
     DepthManager.setupDepthBuffer(gl);
     this.updatePMatrix();
-
-    this.postProcessingManager = new PostProcessingManager();
-    this.postProcessingManager.init(gl);
 
     if (!this.threeHost && !isThisNode()) {
       this.threeHost = await createThreeHost(gl, () => {

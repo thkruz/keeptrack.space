@@ -197,7 +197,7 @@ export class Engine {
     const exclusive = this.renderer.exclusiveView;
 
     if (exclusive?.active) {
-      exclusive.render(this.renderer.gl, this.renderer.postProcessingManager.curBuffer, this.timeManager.simulationTimeObj);
+      exclusive.render(this.renderer.gl, null, this.timeManager.simulationTimeObj);
       profiler.monitorFrameGpuEnd();
       profiler.endCpu(CpuStage.drawSubmit);
       profiler.frameEnd();

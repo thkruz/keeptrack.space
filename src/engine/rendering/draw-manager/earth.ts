@@ -472,8 +472,8 @@ export class Earth {
 
   private layerContext_(gl: WebGL2RenderingContext): EarthLayerContext {
     const view = getSceneryLayer()?.activeView;
-    const rect = view?.nativeTarget ?? view?.target ?? view?.pane;
-    const pane = view?.nativeTarget || view?.target ? null : view?.pane;
+    const rect = view?.nativeTarget ?? view?.pane;
+    const pane = view?.nativeTarget ? null : view?.pane;
     return {
       gl,
       viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? gl.drawingBufferWidth, rect?.height ?? gl.drawingBufferHeight]),

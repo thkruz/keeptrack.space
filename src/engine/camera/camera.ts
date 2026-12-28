@@ -384,16 +384,6 @@ export class Camera {
     return type === CameraType.PLANETARIUM || type === CameraType.FPS || type === CameraType.ASTRONOMY;
   }
 
-  /**
-   * TODO: This should be moved to another class
-   */
-  static earthHitTest(gl: WebGL2RenderingContext, gpuPickingFrameBuffer: WebGLFramebuffer, pickReadPixelBuffer: Float32Array, x: number, y: number): boolean {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, gpuPickingFrameBuffer);
-    gl.readPixels(x, gl.drawingBufferHeight - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pickReadPixelBuffer);
-
-    return pickReadPixelBuffer[0] === 0 && pickReadPixelBuffer[1] === 0 && pickReadPixelBuffer[2] === 0;
-  }
-
   autoRotate(val?: boolean): void {
     if (settingsManager.autoRotateSpeed === 0) {
       settingsManager.autoRotateSpeed = 0.0075;

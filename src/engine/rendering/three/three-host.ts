@@ -6,7 +6,6 @@ import { DepthNodes, keepInDepthRange } from './depth-nodes';
 import { DotLayer } from './dot-layer';
 import { DrawOrder } from './draw-order';
 import { EffectLayer } from './effect-layer';
-import { type EngineTarget, EngineTargets } from './engine-targets';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
 import { EngineTextures } from './model-textures';
@@ -37,9 +36,7 @@ export interface ThreeView {
   view: mat4;
   /** The pane being drawn, or null for the whole canvas */
   pane: PaneRect | null;
-  /** Draws into this framebuffer of the engine instead of the canvas. There are no panes then. */
-  target?: EngineTarget | null;
-  /** A Three.js pass that draws offscreen while preserving the enclosing engine target. */
+  /** A Three.js pass that draws offscreen instead of drawing to the canvas. */
   nativeTarget?: THREE.RenderTarget;
   /** The flat map uses plain depth. Every other view, the polar view too, uses the logarithmic depth. */
   isFlatMap?: boolean;
@@ -82,7 +79,6 @@ export class ThreeHost {
   readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
   private readonly layer_: WebGpuGlContext | null;
-  private readonly targets_: EngineTargets;
   private readonly camera_ = new THREE.Camera();
   private timer_: THREE.GPUTimer | null = null;
   private width_ = 0;
@@ -98,7 +94,6 @@ export class ThreeHost {
     StaticImages.attach(gl_, renderer, this.layer_?.device);
     this.isWebGpu = this.layer_ !== null;
     this.textures = new EngineTextures(this.isWebGpu);
-    this.targets_ = new EngineTargets(renderer, this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
     this.overlay_.matrixAutoUpdate = false;
@@ -220,7 +215,7 @@ export class ThreeHost {
 
   private draw_(scene: THREE.Scene, view: ThreeView): void {
     const { layer_: layer, renderer } = this;
-    const target = view.nativeTarget ?? (view.target ? this.targets_.get(view.target) : null);
+    const target = view.nativeTarget ?? null;
 
     this.share_(view);
     this.setCamera_(view);
@@ -249,7 +244,7 @@ export class ThreeHost {
       resetThreeState(renderer);
       draw();
     } finally {
-      restoreEngineGlState(this.gl_, view.pane, view.target);
+      restoreEngineGlState(this.gl_, view.pane);
       profiler.endGpu(view.stage);
     }
   }
@@ -300,7 +295,7 @@ export class ThreeHost {
   private restoreSceneryState_(): void {
     if (!this.isWebGpu) {
       const view = this.scenery.activeView;
-      restoreEngineGlState(this.gl_, view?.pane ?? null, view?.target);
+      restoreEngineGlState(this.gl_, view?.pane ?? null);
     }
   }
 
@@ -322,6 +317,77 @@ export class ThreeHost {
   }
 
   /** The whole canvas */
+
+  /** Copy immediately, before the next pass can overwrite the canvas. Both shared canvases store row zero at the bottom. */
+  async readCanvas({ x, y, width, height }: PaneRect): Promise<Uint8Array> {
+    this.validateRead_({ x, y, width, height }, this.canvasRect);
+    // An opaque WebGL default framebuffer cannot be copied into RGBA with copyTexSubImage2D.
+    // Import its canvas as a texture instead. WebGPU already has a resolved RGBA canvas.
+    const copy = this.layer_ ? new THREE.FramebufferTexture(width, height) : new THREE.CanvasTexture(this.gl_.canvas);
+    copy.generateMipmaps = false;
+    copy.minFilter = THREE.NearestFilter;
+    const target = new THREE.RenderTarget(copy.image.width, copy.image.height, { depthBuffer: false });
+    target.texture = copy;
+    let pending: Promise<Uint8Array> | undefined;
+    try {
+      this.layer_?.shareCanvas(true);
+      this.use('Canvas readback', () => {
+        if (copy instanceof THREE.FramebufferTexture) {
+          // Three needs a render context for the copy. Leave the source untouched.
+          const pass = new THREE.Scene();
+          pass.onBeforeRender = () => this.renderer.copyFramebufferToTexture(copy, new THREE.Vector2(x, y));
+          this.renderer.autoClear = false;
+          this.renderer.render(pass, this.camera_);
+          pending = this.renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height) as Promise<Uint8Array>;
+        } else {
+          this.renderer.initTexture(copy);
+          pending = this.renderer.readRenderTargetPixelsAsync(target, x, y, width, height) as Promise<Uint8Array>;
+        }
+      });
+      if (!pending) {
+        throw new Error('Canvas readback unavailable');
+      }
+      const data = await pending;
+      if (!(data instanceof Uint8Array) || data.length !== width * height * 4) {
+        throw new Error('Invalid canvas readback');
+      }
+      return data;
+    } finally {
+      copy.dispose();
+      target.dispose();
+    }
+  }
+
+  /** Sample the active scenery pass before it resolves. Preserve highlights above one. */
+  async readScenery(rect: PaneRect, hdr: boolean): Promise<Float32Array> {
+    if (!hdr) {
+      return Float32Array.from(await this.readCanvas(rect), (value) => value / 255);
+    }
+    const target = this.scenery.activeView?.nativeTarget;
+    if (!target || target.texture.type !== THREE.HalfFloatType) {
+      throw new Error('No active HDR scenery target');
+    }
+    this.validateRead_(rect, target);
+    let pending: Promise<ArrayBufferView> | undefined;
+    this.use('HDR readback', () => {
+      pending = this.renderer.readRenderTargetPixelsAsync(target, rect.x, rect.y, rect.width, rect.height);
+    });
+    if (!pending) {
+      throw new Error('HDR readback unavailable');
+    }
+    const data = await pending;
+    if (!(data instanceof Uint16Array) || data.length !== rect.width * rect.height * 4) {
+      throw new Error('Invalid HDR readback');
+    }
+    return Float32Array.from(data, THREE.DataUtils.fromHalfFloat);
+  }
+
+  private validateRead_({ x, y, width, height }: PaneRect, size: Pick<PaneRect, 'width' | 'height'>): void {
+    if (![x, y, width, height].every(Number.isInteger) || width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > size.width || y + height > size.height) {
+      throw new RangeError('Read outside the picture');
+    }
+  }
+
   get canvasRect(): PaneRect {
     return { x: 0, y: 0, width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
   }
@@ -369,7 +435,7 @@ export class ThreeHost {
    * Prepares the shaders of an object that {@link render} will draw later. The browser compiles them in the background.
    * @param target for {@link renderAndRead}; by default the target of the view
    */
-  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? (view.target ? this.targets_.get(view.target) : null)): Promise<void> {
+  compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? null): Promise<void> {
     const { layer_: layer, renderer } = this;
 
     this.share_(view);
@@ -384,7 +450,7 @@ export class ThreeHost {
     } finally {
       renderer.setRenderTarget(null);
       if (!layer) {
-        restoreEngineGlState(this.gl_, view.pane, view.target);
+        restoreEngineGlState(this.gl_, view.pane);
       }
     }
   }
@@ -443,11 +509,9 @@ export class ThreeHost {
   }
 
   /** Hands over what the engine has drawn so far. */
-  private share_({ target, nativeTarget }: ThreeView): void {
+  private share_({ nativeTarget }: ThreeView): void {
     if (nativeTarget) {
       this.layer_?.flush();
-    } else if (target) {
-      this.layer_?.shareFramebuffer(target.framebuffer);
     } else {
       this.layer_?.shareCanvas();
     }

@@ -59,7 +59,6 @@ describe('Scene.renderOpaque', () => {
     renderer = {
       projectionCameraMatrix: 'pcm',
       domElement: { height: 900 },
-      postProcessingManager: { curBuffer: 'buf' },
       meshManager: { drawWithThree: vi.fn(() => calls.push('mesh')) },
     };
 
@@ -93,7 +92,7 @@ describe('Scene.renderOpaque', () => {
     scene.renderOpaque(renderer, camera());
 
     expect(calls.filter((c) => c !== 'labels.update')).toEqual(['earth.draw', 'endScenery', 'dots', 'orbits', 'lines', 'markers']);
-    expect(scene.earth.draw).toHaveBeenCalledWith('buf');
+    expect(scene.earth.draw).toHaveBeenCalledWith(null);
     expect(scene.earth.drawAtmospherePass).not.toHaveBeenCalled();
   });
 
@@ -176,7 +175,7 @@ describe('Scene.renderOpaque', () => {
     scene.isEarthSurfaceDrawnInBackground_ = true;
     scene.renderOpaque(renderer, camera(type));
 
-    expect(scene.earth.drawAtmosphereOnly).toHaveBeenCalledWith('buf');
+    expect(scene.earth.drawAtmosphereOnly).toHaveBeenCalledWith(null);
     expect(scene.earth.drawAtmospherePass).not.toHaveBeenCalled();
     expect(scene.earth.draw).not.toHaveBeenCalled();
   });
@@ -185,8 +184,8 @@ describe('Scene.renderOpaque', () => {
     scene.isEarthSurfaceDrawnInBackground_ = true;
     scene.renderOpaque(renderer, camera());
 
-    expect(scene.earth.drawAtmospherePass).toHaveBeenCalledWith('buf', 2.0);
-    expect(scene.earth.drawAuroraPass).toHaveBeenCalledWith('buf');
+    expect(scene.earth.drawAtmospherePass).toHaveBeenCalledWith(null, 2.0);
+    expect(scene.earth.drawAuroraPass).toHaveBeenCalledWith(null);
     expect(scene.earth.draw).not.toHaveBeenCalled();
   });
 
@@ -201,7 +200,7 @@ describe('Scene.renderOpaque', () => {
       expect(scene.countryLabels.update).toHaveBeenCalledWith(12345, expect.any(Number));
       expect(scene.countryLabels.draw).toHaveBeenCalledTimes(1);
       expect((scene.countryLabels.draw as any).mock.calls[0][0]).toBe('pcm');
-      expect((scene.countryLabels.draw as any).mock.calls[0][3]).toBe('buf');
+      expect((scene.countryLabels.draw as any).mock.calls[0][3]).toBeNull();
     });
 
     it('is off when the setting is off', () => {

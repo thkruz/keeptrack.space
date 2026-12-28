@@ -1,5 +1,4 @@
 import type { WebGPURenderer } from 'three/webgpu';
-import type { EngineTarget } from './engine-targets';
 import type { PaneRect } from './three-host';
 
 /** Pictures that one shader can always read in WebGL2 */
@@ -28,11 +27,11 @@ export const resetThreeState = (renderer: Pick<WebGPURenderer, 'resetState' | 'b
  * Sets the WebGL state that the engine's draw code expects to find, after three.js has used the context. Covers what
  * three.js changes: `WebGLState.js` in three.js lists it.
  */
-export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect | null, target: EngineTarget | null = null): void => {
+export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect | null): void => {
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.useProgram(null);
   // Engine shaders may draw before one of their pictures has loaded. They must then find nothing, not a picture of three.js
   // that can be the one they draw into. Backwards, so that unit 0 is the active one afterwards.
@@ -65,7 +64,7 @@ export const restoreEngineGlState = (gl: WebGL2RenderingContext, pane: PaneRect 
     gl.scissor(pane.x, pane.y, pane.width, pane.height);
     gl.enable(gl.SCISSOR_TEST);
   } else {
-    gl.viewport(0, 0, target?.width ?? gl.drawingBufferWidth, target?.height ?? gl.drawingBufferHeight);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.disable(gl.SCISSOR_TEST);
   }
 };

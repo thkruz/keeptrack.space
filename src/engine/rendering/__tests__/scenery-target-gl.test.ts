@@ -2,8 +2,8 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SceneryTarget, type SceneryTargetHook } from '../scenery-target';
-import { isBottomFirstTarget } from '../three/engine-targets';
 import { SCENERY_FINISH } from '../three/scenery-finish-types';
+import { isBottomFirstTarget } from '../three/target-orientation';
 
 const three = vi.hoisted(() => ({ effects: null as unknown, scenery: null as unknown }));
 

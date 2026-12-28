@@ -290,11 +290,18 @@ export class ThreeHost {
       resetThreeState(renderer);
       run();
     } finally {
-      restoreEngineGlState(this.gl_, null);
+      this.restoreSceneryState_();
       profiler.endGpu(stage);
     }
 
     return true;
+  }
+
+  private restoreSceneryState_(): void {
+    if (!this.isWebGpu) {
+      const view = this.scenery.activeView;
+      restoreEngineGlState(this.gl_, view?.pane ?? null, view?.target);
+    }
   }
 
   /** Like {@link compile}, for a pass of an effect that has its own camera and render target. */
@@ -310,7 +317,7 @@ export class ThreeHost {
       return checkShaders(renderer.compileAsync(object, camera));
     } finally {
       renderer.setRenderTarget(null);
-      this.restoreEngineState(null);
+      this.restoreSceneryState_();
     }
   }
 

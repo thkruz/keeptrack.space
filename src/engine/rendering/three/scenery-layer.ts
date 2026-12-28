@@ -85,6 +85,11 @@ export class SceneryLayer {
     }
   }
 
+  /** The outer pass remains active while a weather effect renders offscreen. */
+  get activeView(): ThreeView | null {
+    return this.view_;
+  }
+
   begin(view: ThreeView): void {
     this.scene.clear();
     this.view_ = view;
@@ -232,6 +237,7 @@ export class SceneryLayer {
         this.releaseGeometry_(entry);
         if (!entry.program.isShared) {
           entry.program.params.dispose();
+          entry.program.look.dispose?.();
           entry.program.material.dispose();
         }
       });
@@ -259,6 +265,7 @@ export class SceneryLayer {
     this.families_.delete(family);
     this.free_(() => {
       program?.params.dispose();
+      program?.look.dispose?.();
       program?.material.dispose();
     });
   }

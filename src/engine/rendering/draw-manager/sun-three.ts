@@ -39,16 +39,3 @@ export const modelOccluder = ({ geometry, layout }: ModelArrays, matrix: ArrayLi
 
   return { shape: { vertices, stride: layout.stride / Float32Array.BYTES_PER_ELEMENT, indices }, matrix: occluderMatrix(matrix) };
 };
-
-/** three.js leaves its own framebuffer and viewport behind. The engine needs the ones it had. */
-export const keepingGlTarget = <T>(gl: WebGL2RenderingContext, draw: () => T): T => {
-  const framebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
-  const [x, y, width, height] = gl.getParameter(gl.VIEWPORT) as Int32Array;
-
-  try {
-    return draw();
-  } finally {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.viewport(x, y, width, height);
-  }
-};

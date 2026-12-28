@@ -224,6 +224,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/shared/graphics/weather-textures.ts",
+      "pattern": "^three/webgpu$",
+      "reason": "Weather map, lookup table and clipmap textures for Three.js.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/shared/graphics/map-tiles.ts",
       "pattern": "^three/webgpu$",
       "reason": "Three.js texture arrays and incremental mip uploads for streamed maps.",

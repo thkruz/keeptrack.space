@@ -5,6 +5,11 @@ import { EngineTextures } from '../model-textures';
 const engineTexture = (gpu: object | null) => ({ gpu, minFilter: 0x2601, magFilter: 0x2601, wrapS: 0x2901, wrapT: 0x812f, anisotropy: 1 }) as unknown as WebGLTexture;
 
 describe('EngineTextures', () => {
+  it('hands a single-level attachment to GPU copies by identity', () => {
+    const gpu = { mipLevelCount: 1 };
+    const source = new EngineTextures(true).get(engineTexture(gpu)) as THREE.ExternalTexture;
+    expect(source.sourceTexture).toBe(gpu);
+  });
   it('shows black for a WebGPU texture that has no picture, and the picture as soon as it is there', () => {
     const textures = new EngineTextures(true);
     const source = engineTexture(null);

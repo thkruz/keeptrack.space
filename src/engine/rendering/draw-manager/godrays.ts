@@ -6,7 +6,6 @@ import { getEffectLayer, registerThreeEffect } from '../three/effects';
 import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
 import type { ThreeView } from '../three/three-host';
 import { Sun, type SunEffectInput, type SunOccluder, type SunSurface, type SunView } from './sun';
-import { keepingGlTarget } from './sun-three';
 
 registerThreeEffect('sunRays', async () => (await import('../three/god-rays-look')).sunRaysEffect);
 registerSceneryLook('sunRays', async () => (await import('../three/god-rays-look')).sunRaysLook);
@@ -36,7 +35,7 @@ registerSceneryLook('sunRays', async () => (await import('../three/god-rays-look
 
 export class Godrays {
   private sun_: Sun;
-  private gl_: WebGL2RenderingContext;
+
   private isLoaded_ = false;
   /** Draw the disc, occluders and radial composite with the Three.js effect layer. */
   drawWithThree(view: SunView, sun: SunSurface, occluders: SunOccluder[]): boolean {
@@ -54,12 +53,12 @@ export class Godrays {
     const { width, height } = ServiceLocator.getScene().scenerySize;
     const input: SunEffectInput = { width, height, projection: view.projection, view: view.view, sun, occluders };
 
-    return keepingGlTarget(this.gl_, () => {
+    scenery.begin(view as ThreeView);
+    try {
       if (!effects.run('sunRays', this, input, view.stage)) {
         return false;
       }
-      scenery.begin(view as ThreeView);
-      const isDrawn = scenery.add({
+      return scenery.add({
         owner: this,
         kind: 'sunRays',
         shape: null,
@@ -70,11 +69,9 @@ export class Godrays {
           hdrBoost: ServiceLocator.getScene().sunHdrBoost,
         },
       });
-
+    } finally {
       scenery.finish();
-
-      return isDrawn;
-    });
+    }
   }
 
   /** Radius of the disc on the screen: 0.02 far away, up to 1 close by. */
@@ -85,8 +82,7 @@ export class Godrays {
     return Math.min(Math.max((RADIUS_OF_SUN / distanceFromSun) * 6250, 0.02), 1.0);
   }
 
-  init(gl: WebGL2RenderingContext, sun: Sun): void {
-    this.gl_ = gl;
+  init(_gl: WebGL2RenderingContext, sun: Sun): void {
     this.sun_ = sun;
 
     this.isLoaded_ = true;

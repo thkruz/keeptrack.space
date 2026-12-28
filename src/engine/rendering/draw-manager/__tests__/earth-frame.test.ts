@@ -284,7 +284,10 @@ describe('Earth cloud layer', () => {
       settingsManager.cloudEvolutionStrength = 0.3;
       settingsManager.isDrawPoliticalMap = false;
       vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ matrixWorldInverse: view, getCamPosEarthCentered: () => [WGS84_A_KM + 500, 0, 0] } as never);
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: projection } as never);
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({
+        projectionCameraMatrix: projection,
+        threeHost: { scenery: { activeView: { pane: { x: 123, y: 45, width: 560, height: 350 } } } },
+      } as never);
     });
 
     afterEach(() => {
@@ -298,7 +301,7 @@ describe('Earth cloud layer', () => {
       expect(rec.calls).toHaveLength(0);
     });
 
-    it('hands the hook the frame state and restores GL state afterwards', () => {
+    it('hands the hook the frame state and leaves GL state to the host', () => {
       const target = {} as WebGLFramebuffer;
 
       earth['drawCloudLayer_'](rec.gl, target);
@@ -307,7 +310,7 @@ describe('Earth cloud layer', () => {
 
       expect(ctx).toMatchObject({
         gl: rec.gl,
-        targetFramebuffer: target,
+        viewport: Int32Array.of(123, 45, 560, 350),
         projectionMatrix: projection,
         lightDirection: [0, 1, 0],
         cloudTexture: texture,
@@ -321,13 +324,13 @@ describe('Earth cloud layer', () => {
       });
       expect(ctx.cameraAltitudeKm).toBeCloseTo(500, 6);
       expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
-      expect(named(rec.calls, 'bindVertexArray')).toEqual([['bindVertexArray', null]]);
-      expect(named(rec.calls, 'disable')).toEqual([['disable', 'BLEND']]);
-      expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
-      expect(named(rec.calls, 'activeTexture')).toEqual([['activeTexture', 'TEXTURE0']]);
+      expect(named(rec.calls, 'bindVertexArray')).toEqual([]);
+      expect(named(rec.calls, 'disable')).toEqual([]);
+      expect(named(rec.calls, 'depthMask')).toEqual([]);
+      expect(named(rec.calls, 'activeTexture')).toEqual([]);
     });
 
-    it('turns the layer off for good and warns when the hook throws, still restoring GL state', () => {
+    it('turns the layer off for good and warns when the hook throws, leaving GL state to the host', () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
       hook.draw.mockImplementation(() => {
@@ -338,7 +341,7 @@ describe('Earth cloud layer', () => {
 
       expect(earth['cloudLayerFailed_']).toBe(true);
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
+      expect(named(rec.calls, 'depthMask')).toEqual([]);
       expect(earth.isCloudLayerReplacingPaintedClouds()).toBe(false);
       earth['drawCloudLayer_'](rec.gl, null);
       expect(hook.draw).toHaveBeenCalledTimes(1);
@@ -384,13 +387,13 @@ describe('Earth aurora hook', () => {
 
     const ctx = hook.draw.mock.calls[0][0];
 
-    expect(ctx).toMatchObject({ gl: rec.gl, targetFramebuffer: target, projectionMatrix: projection, lightDirection: [0, 1, 0] });
+    expect(ctx).toMatchObject({ gl: rec.gl, viewport: expect.any(Int32Array), projectionMatrix: projection, lightDirection: [0, 1, 0] });
     expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
     expect(shell).not.toHaveBeenCalled();
-    expect(named(rec.calls, 'bindFramebuffer').at(-1)).toEqual(['bindFramebuffer', 'FRAMEBUFFER', target]);
-    expect(named(rec.calls, 'bindVertexArray')).toEqual([['bindVertexArray', null]]);
-    expect(named(rec.calls, 'disable')).toEqual([['disable', 'BLEND']]);
-    expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
+    expect(named(rec.calls, 'bindFramebuffer')).toEqual([]);
+    expect(named(rec.calls, 'bindVertexArray')).toEqual([]);
+    expect(named(rec.calls, 'disable')).toEqual([]);
+    expect(named(rec.calls, 'depthMask')).toEqual([]);
   });
 
   it('leaves the picture to the shell when it is idle or missing', () => {
@@ -422,7 +425,7 @@ describe('Earth aurora hook', () => {
     expect(shell).toHaveBeenCalledTimes(1);
     expect(earth.auroraHook).toBeNull();
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(named(rec.calls, 'depthMask')).toEqual([['depthMask', true]]);
+    expect(named(rec.calls, 'depthMask')).toEqual([]);
   });
 });
 
@@ -798,7 +801,7 @@ describe('Earth with three.js', () => {
 
     earth.atmosphereScenery = { kind: 'air', prepare };
     expect(earth['drawAtmosphereWithThree_'](rec.gl, target, false)).toBe(true);
-    expect(named(rec.calls, 'bindFramebuffer')).toEqual([['bindFramebuffer', 'FRAMEBUFFER', target]]);
+    expect(named(rec.calls, 'bindFramebuffer')).toEqual([]);
     expect(layer.flush.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[0]);
     expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(layer.add.mock.invocationCallOrder[0]);
     expect(parts()[0]).toMatchObject({ kind: 'air', options: { choices: { isDepthTested: false } }, values: { haze: 2 }, pictures: { scene: { source: scene } } });

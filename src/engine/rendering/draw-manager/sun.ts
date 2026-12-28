@@ -35,7 +35,6 @@ import type { Texture } from 'three/webgpu';
 import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
 import type { ThreeView } from '../three/three-host';
 import { skySphere } from './sky-sphere';
-import { keepingGlTarget } from './sun-three';
 
 registerSceneryLook('sunDisc', async () => (await import('../three/god-rays-look')).sunDiscLook);
 export enum SunTextureQuality {
@@ -124,9 +123,9 @@ export class Sun {
     }
     const { shape, matrix, picture, size, lightDirection, textureBlend, time, isTexture } = surface;
 
-    return keepingGlTarget(this.gl_, () => {
-      layer.begin(view as ThreeView);
-      const isDrawn = layer.add({
+    layer.begin(view as ThreeView);
+    try {
+      return layer.add({
         owner: this,
         kind: 'sunDisc',
         shape: shape as { vertices: Float32Array; indices: Uint16Array | Uint32Array },
@@ -134,11 +133,9 @@ export class Sun {
         values: { size, lightDirection, textureBlend, time, isTexture: isTexture ? 1 : 0 },
         pictures: { sun: { source: picture } },
       });
-
+    } finally {
       layer.finish();
-
-      return isDrawn;
-    });
+    }
   }
 
   /** What three.js needs to show the Sun in this frame. Null while something of it is missing. */

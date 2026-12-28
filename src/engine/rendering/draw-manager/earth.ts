@@ -97,9 +97,9 @@ export interface EarthAtmosphereScenery {
   dispose?(gl: WebGL2RenderingContext): void;
   /**
    * More numbers and pictures. When it exists, everything behind the atmosphere is drawn first, so that it can copy
-   * the picture. The target is bound then.
+   * the picture with a Three.js viewport texture.
    */
-  prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
+  prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, Texture | null> };
 }
 
 /** Per-frame positions in the translated render frame, in km. */
@@ -132,8 +132,8 @@ export interface EarthAtmosphereBindContext {
 /** Per-frame values the engine hands to a plugin that draws its own layer on the Earth. Positions are in the render frame, in km. */
 export interface EarthLayerContext {
   gl: WebGL2RenderingContext;
-  /** Framebuffer the surface was drawn into (null = canvas). Already bound when `draw` runs. */
-  targetFramebuffer: WebGLFramebuffer | null;
+  /** Pixel rectangle of the active scenery pass, including split views. */
+  viewport: Int32Array;
   /** projection x view, the matrix the surface shader receives as `projectionMatrix`. */
   projectionMatrix: ArrayLike<number>;
   /** The same without the sub-pixel offset of temporal antialiasing, for a layer that averages its own frames. */
@@ -179,10 +179,7 @@ export interface EarthCloudLayerContext extends EarthLayerContext {
 
 /**
  * Optional hook by which a plugin draws the aurora, after the atmosphere, in place of the built-in shell. It is asked even
- * while `settingsManager.isDrawAurora` is off, so `isActive()` must check that. The hook owns its GL state and must leave no
- * VAO bound; the engine restores blending off and depth writes on after `draw`.
- *
- * `draw` must call `getSceneryLayer()?.flush()` before it draws without three.js.
+ * while `settingsManager.isDrawAurora` is off, so `isActive()` must check that. The hook queues parts on the active Three.js scenery layer.
  */
 export interface EarthAuroraHook {
   /** True when the hook draws the aurora this frame (it replaces the shell). */
@@ -193,10 +190,7 @@ export interface EarthAuroraHook {
 /**
  * Optional hook by which a plugin draws its own cloud layer after the surface and its overlays, and
  * before the atmosphere. While `isActive()` is true the surface shader skips its painted clouds and
- * the surface overlays are told no clouds are drawn. The hook owns its GL state and must leave
- * no VAO bound; the engine restores blending off and depth writes on after `draw`.
- *
- * `draw` must call `getSceneryLayer()?.flush()` before it draws without three.js: until then the surface may only be collected.
+ * the surface overlays are told no clouds are drawn. The hook queues parts on the active Three.js scenery layer.
  */
 export interface EarthCloudLayerHook {
   /** True when the hook draws the clouds this frame (it replaces the painted ones). */
@@ -429,8 +423,8 @@ export class Earth {
   }
 
   /** The volume or forecast plugin gets first choice, then the additive shell. */
-  drawAuroraPass(tgtBuffer: WebGLFramebuffer | null) {
-    if (settingsManager.isEarthGrayScale || this.drawAuroraHook_(tgtBuffer) || !this.auroraMesh || !settingsManager.isDrawAurora) {
+  drawAuroraPass(_tgtBuffer: WebGLFramebuffer | null) {
+    if (settingsManager.isEarthGrayScale || this.drawAuroraHook_() || !this.auroraMesh || !settingsManager.isDrawAurora) {
       return;
     }
 
@@ -450,7 +444,7 @@ export class Earth {
   }
 
   /** Let the plugin draw the aurora. False when there is none, it is off, or it just failed (the shell draws instead). */
-  private drawAuroraHook_(tgtBuffer: WebGLFramebuffer | null): boolean {
+  private drawAuroraHook_(): boolean {
     const gl = this.gl_;
 
     if (!this.auroraHook) {
@@ -460,8 +454,7 @@ export class Earth {
       if (!this.auroraHook.isActive()) {
         return false;
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-      this.auroraHook.draw(this.layerContext_(gl, tgtBuffer));
+      this.auroraHook.draw(this.layerContext_(gl));
 
       return true;
     } catch (error) {
@@ -469,12 +462,6 @@ export class Earth {
       errorManagerInstance.warn('Aurora failed to draw; using the built-in one', error);
 
       return false;
-    } finally {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-      gl.bindVertexArray(null);
-      gl.disable(gl.BLEND);
-      gl.depthMask(true);
-      gl.activeTexture(gl.TEXTURE0);
     }
   }
 
@@ -483,10 +470,13 @@ export class Earth {
     return this.modelViewMatrix_;
   }
 
-  private layerContext_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): EarthLayerContext {
+  private layerContext_(gl: WebGL2RenderingContext): EarthLayerContext {
+    const view = getSceneryLayer()?.activeView;
+    const rect = view?.target ?? view?.pane;
+    const pane = view?.target ? null : view?.pane;
     return {
       gl,
-      targetFramebuffer: tgtBuffer,
+      viewport: new Int32Array([pane?.x ?? 0, pane?.y ?? 0, rect?.width ?? gl.drawingBufferWidth, rect?.height ?? gl.drawingBufferHeight]),
       projectionMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
       steadyProjectionMatrix: ServiceLocator.getRenderer().steadyProjectionCameraMatrix ?? ServiceLocator.getRenderer().projectionCameraMatrix,
       modelMatrix: this.modelViewMatrix_,
@@ -903,7 +893,7 @@ export class Earth {
     return this.activeCloudLayerTexture_() !== null && (this.cloudLayerHook?.isReady?.() ?? true);
   }
 
-  private drawCloudLayer_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null): void {
+  private drawCloudLayer_(gl: WebGL2RenderingContext, _tgtBuffer: WebGLFramebuffer | null): void {
     const texture = this.activeCloudLayerTexture_();
 
     if (!texture || !this.cloudLayerHook) {
@@ -912,7 +902,7 @@ export class Earth {
 
     try {
       this.cloudLayerHook.draw({
-        ...this.layerContext_(gl, tgtBuffer),
+        ...this.layerContext_(gl),
         cameraAltitudeKm: getCameraAltitudeAboveEllipsoid(ServiceLocator.getMainCamera().getCamPosEarthCentered()),
         cloudTexture: texture,
         cloudPosition: this.cloudPosition_,
@@ -926,11 +916,6 @@ export class Earth {
       // One failure turns the layer off for good: the painted clouds come back on the next frame.
       this.cloudLayerFailed_ = true;
       errorManagerInstance.warn('Earth cloud layer failed to draw; using the painted clouds', error);
-    } finally {
-      gl.bindVertexArray(null);
-      gl.disable(gl.BLEND);
-      gl.depthMask(true);
-      gl.activeTexture(gl.TEXTURE0);
     }
   }
 
@@ -988,8 +973,8 @@ export class Earth {
   }
 
   private atmosphereScenery_: EarthAtmosphereScenery | null = null;
-  /** One part with the depth test and one without */
-  private atmosphereOwners_ = [{}, {}];
+  /** One part per depth mode and framebuffer format */
+  private atmosphereOwners_ = [{}, {}, {}, {}];
 
   /** The two depth modes own separate materials but share one ellipsoid. */
   set atmosphereScenery(scenery: EarthAtmosphereScenery | null) {
@@ -1004,7 +989,7 @@ export class Earth {
     if (this.gl_) {
       this.atmosphereScenery_?.dispose?.(this.gl_);
     }
-    this.atmosphereOwners_ = [{}, {}];
+    this.atmosphereOwners_ = [{}, {}, {}, {}];
     this.atmosphereScenery_ = scenery;
     if (scenery) {
       this.buildAtmosphereMesh();
@@ -1013,7 +998,7 @@ export class Earth {
     }
   }
 
-  private drawAtmosphereWithThree_(gl: WebGL2RenderingContext, tgtBuffer: WebGLFramebuffer | null, isDepthTested: boolean): boolean {
+  private drawAtmosphereWithThree_(gl: WebGL2RenderingContext, _tgtBuffer: WebGLFramebuffer | null, isDepthTested: boolean): boolean {
     const layer = getSceneryLayer();
     const scenery = this.atmosphereScenery_;
     const shape = this.atmosphereMesh?.geometry.sceneryShape;
@@ -1025,16 +1010,17 @@ export class Earth {
     }
     if (scenery.prepare) {
       layer.flush();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
     }
     const ctx = this.atmosphereContext_();
     const own = scenery.prepare?.(gl, ctx);
+    // The WebGL canvas has no alpha. Its copy must use RGB, unlike the HDR target and WebGPU.
+    const rgbCanvas = !ctx.isHdrTarget && ServiceLocator.getRenderer().threeHost?.isWebGpu === false;
     const place = bodyPlace(this.modelViewMatrix_, NO_OFFSET, this.lightDirection as unknown as vec3);
 
     return layer.add({
-      owner: this.atmosphereOwners_[Number(isDepthTested)],
+      owner: this.atmosphereOwners_[Number(isDepthTested) + 2 * Number(rgbCanvas)],
       kind: scenery.kind,
-      options: { choices: { ...scenery.choices, isDepthTested } },
+      options: { choices: { ...scenery.choices, isDepthTested, ...(rgbCanvas && { rgbCanvas }) } },
       shape,
       ...place,
       values: {

@@ -89,7 +89,8 @@ export class EngineTextures {
   }
 
   private wrap_(held: object, source: WebGLTexture, kind: 'image' | 'layers' | 'depth'): THREE.ExternalTexture {
-    const isWhole = !this.isWebGpu_ || isMipFilter((source as unknown as GlTexture).minFilter);
+    // A framebuffer copy needs the actual GPUTexture. Single-level attachments already expose only level zero.
+    const isWhole = !this.isWebGpu_ || (held as GPUTexture).mipLevelCount === 1 || isMipFilter((source as unknown as GlTexture).minFilter);
     const wrapper = new THREE.ExternalTexture((isWhole ? held : largestOnly(held as GPUTexture)) as never);
 
     if (kind === 'layers') {

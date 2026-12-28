@@ -1,6 +1,5 @@
-import { keepingGlTarget, modelOccluder, occluderMatrix } from '@app/engine/rendering/draw-manager/sun-three';
+import { modelOccluder, occluderMatrix } from '@app/engine/rendering/draw-manager/sun-three';
 import { mat4 } from 'gl-matrix';
-import { vi } from 'vitest';
 
 describe('The Sun with three.js', () => {
   it('shrinks a black body about the origin and then shifts it, as the occlusion shader does', () => {
@@ -26,25 +25,5 @@ describe('The Sun with three.js', () => {
   it('refuses a model without a copy of its vertices', () => {
     expect(modelOccluder({}, mat4.create())).toBeNull();
     expect(modelOccluder({ geometry: { indices: new Uint16Array(3) }, layout: { stride: 32 } }, mat4.create())).toBeNull();
-  });
-
-  it('puts back the framebuffer and viewport of the engine, also after an error', () => {
-    const framebuffer = {} as WebGLFramebuffer;
-    const gl = {
-      FRAMEBUFFER_BINDING: 1,
-      VIEWPORT: 2,
-      FRAMEBUFFER: 3,
-      getParameter: (name: number) => (name === 1 ? framebuffer : new Int32Array([4, 5, 640, 480])),
-      bindFramebuffer: vi.fn(),
-      viewport: vi.fn(),
-    };
-
-    expect(() =>
-      keepingGlTarget(gl as unknown as WebGL2RenderingContext, () => {
-        throw new Error('lost');
-      })
-    ).toThrow('lost');
-    expect(gl.bindFramebuffer).toHaveBeenCalledWith(3, framebuffer);
-    expect(gl.viewport).toHaveBeenCalledWith(4, 5, 640, 480);
   });
 });

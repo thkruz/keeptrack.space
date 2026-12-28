@@ -40,6 +40,8 @@ import type { SceneryOptions } from './scenery-types';
 export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'alpha' | 'tint';
 
 export interface SceneryLook {
+  /** Release any pictures owned by the look itself. */
+  dispose?(): void;
   color: Vec4;
   blend: SceneryBlend;
   /** Leaves the alpha of the canvas as it is, for looks whose alpha is not their opacity */

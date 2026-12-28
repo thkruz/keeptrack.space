@@ -348,6 +348,12 @@
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file draws a cloud layer with three.js. It is loaded only while three.js draws the Earth.",
       "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/shared/graphics/cloud-shadow-nodes.ts",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "Shared Three.js nodes for shading the base map and streamed terrain.",
+      "category": "graphics-hook"
     }
   ],
   "ossShared": {
@@ -708,19 +714,8 @@
         "file": "src/plugins-pro/aurora/aurora-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "BufferAttribute",
           "CustomMesh",
-          "DepthManager",
-          "SurfaceShape",
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
-        "file": "src/plugins-pro/aurora/aurora.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
+          "SurfaceShape"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -771,17 +766,7 @@
         "file": "src/plugins-pro/natural-events/natural-events-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "CustomMesh",
-          "DepthManager",
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
-        "file": "src/plugins-pro/natural-events/natural-events.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
+          "CustomMesh"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -797,17 +782,7 @@
         "file": "src/plugins-pro/overflight/overflight-zone-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "CustomMesh",
-          "DepthManager",
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
-        "file": "src/plugins-pro/overflight/overflight.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
+          "CustomMesh"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -837,20 +812,10 @@
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
       {
-        "file": "src/plugins-pro/reentries/reentries-pro.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
         "file": "src/plugins-pro/reentries/reentry-impact-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "CustomMesh",
-          "DepthManager",
-          "requireMainGl"
+          "CustomMesh"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -866,17 +831,7 @@
         "file": "src/plugins-pro/seismic-activity/seismic-activity-felt-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "CustomMesh",
-          "DepthManager",
-          "requireMainGl"
-        ],
-        "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
-      },
-      {
-        "file": "src/plugins-pro/seismic-activity/seismic-activity.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "requireMainGl"
+          "CustomMesh"
         ],
         "reason": "First-party graphics hook: this plugin builds or draws GL resources on the main view, so it needs the real WebGL context or canvas that the public renderer service no longer exposes."
       },
@@ -1113,7 +1068,6 @@
         "file": "src/plugins-pro/reentries/text-glyph-mesh.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager",
           "SurfaceShape",
           "getSurfaceLayer"
         ],
@@ -1153,7 +1107,6 @@
         "symbols": [
           "EarthCloudLayerContext",
           "EarthCloudLayerHook",
-          "NativeGpu",
           "getEffectLayer",
           "getNativeGpu",
           "getSceneryLayer"
@@ -1267,12 +1220,12 @@
         "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
       },
       {
-        "file": "src/plugins-pro/tiled-earth/tile-gl.ts",
+        "file": "src/plugins-pro/shared/graphics/cloud-shadow-nodes.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "WebGlProgramHelper"
+          "SceneryLookMaker"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "Shared Three.js shadow sampling uses the scenery material parameters."
       },
       {
         "file": "src/plugins-pro/shared/graphics/aurora-volume/aurora-looks.ts",
@@ -1412,7 +1365,13 @@
       {
         "file": "src/plugins-pro/shared/graphics/cloud-trial.ts",
         "kind": "cloud",
-        "symbols": ["cancelGraphicsTrial", "failGraphicsTrial", "hasGraphicsTrialFailed", "passGraphicsTrial", "startGraphicsTrial"],
+        "symbols": [
+          "cancelGraphicsTrial",
+          "failGraphicsTrial",
+          "hasGraphicsTrialFailed",
+          "passGraphicsTrial",
+          "startGraphicsTrial"
+        ],
         "reason": "First-party graphics: tells the renderer which cloud effect is being tried, so a graphics failure turns that effect off for the session and not WebGPU as a whole; renderer startup state, not community API."
       },
       {

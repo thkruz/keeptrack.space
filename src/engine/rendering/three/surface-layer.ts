@@ -57,11 +57,11 @@ export class SurfaceLayer {
   }
 
   /** The arrays are copied, so the caller may change them right after. */
-  fill(vertices: Float32Array, indices: ArrayLike<number>, color: Rgba, { isOnTop = false, isPulled = false }: FillOptions = {}): void {
+  fill(vertices: Float32Array, indices: ArrayLike<number>, color: Rgba, { isOnTop = false, isPulled = false, isGround = false }: FillOptions = {}): void {
     if (vertices.length === 0 || indices.length === 0) {
       return;
     }
-    const material = this.materials_.get('fill', isOnTop, isPulled);
+    const material = this.materials_.get('fill', isOnTop, isPulled, undefined, isGround);
 
     if (this.openMaterial_ !== material) {
       this.openBatch_(material);
@@ -221,7 +221,7 @@ export class SurfaceLayer {
       image.generateMipmaps = false;
       image.minFilter = THREE.LinearFilter;
     }
-    const mesh = new THREE.Mesh(geometry, this.materials_.get(kind, options.isOnTop ?? false, options.isPulled ?? false, image ?? undefined));
+    const mesh = new THREE.Mesh(geometry, this.materials_.get(kind, options.isOnTop ?? false, options.isPulled ?? false, image ?? undefined, options.isGround));
     const data: SurfaceData = { color: new THREE.Vector4(), coverageA: new THREE.Vector4(), coverageB: new THREE.Vector4() };
 
     mesh.userData = data;

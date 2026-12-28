@@ -19,6 +19,8 @@ export interface SurfaceShape {
 }
 
 export interface FillOptions {
+  /** Ground fills sit above streamed terrain, while the globe still hides the far side. */
+  isGround?: boolean;
   /** Drawn over everything, without a depth test */
   isOnTop?: boolean;
   /** Pulled slightly toward the camera, for shapes that lie on another surface */

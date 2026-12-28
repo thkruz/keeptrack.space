@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.4.2](https://github.com/thkruz/keeptrack.space/compare/v14.4.1...v14.4.2)
+
+- perf(startup): :zap: defer optional downloads until the tracker opens [`93d6a87`](https://github.com/thkruz/keeptrack.space/commit/93d6a87fd1e4d8c08915fed8a72b97d62925f8e0)
+
 #### [v14.4.1](https://github.com/thkruz/keeptrack.space/compare/v14.4.0...v14.4.1)
 
 - Merge pull request #1722 for 14.4.1 satellite bookmark recovery [`d2eb0bd`](https://github.com/thkruz/keeptrack.space/commit/d2eb0bdb492b225fb17b34d90207ad034af964c2)

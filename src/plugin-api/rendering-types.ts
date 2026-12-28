@@ -29,6 +29,7 @@ export const ViewportLayout = {
   SINGLE: 'single',
   SPLIT_HORIZONTAL: 'split-h',
   PIP: 'pip',
+  QUAD: 'quad',
 } as const;
 export type ViewportLayout = (typeof ViewportLayout)[keyof typeof ViewportLayout];
 

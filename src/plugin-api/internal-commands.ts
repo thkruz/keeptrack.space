@@ -312,8 +312,12 @@ const BORROWED_CAMERA_TYPE = 40 as CameraType;
  * the origin set with {@link BorrowedCamera.setOrigin} (row 0 right, row 1 forward, row 2 up; km). The engine keeps the projection.
  * Unlike a public camera mode, the origin moves, which is what keeps meter-size objects exact at orbital distances.
  */
-export function borrowMainCamera(aim: (viewMatrix: mat4) => void): BorrowedCamera {
-  const camera = ServiceLocator.getMainCamera();
+export function borrowMainCamera(aim: (viewMatrix: mat4) => void, paneId?: string): BorrowedCamera {
+  const camera = paneId === undefined ? ServiceLocator.getMainCamera() : ServiceLocator.getViewportManager()?.viewports.find((pane) => pane.id === paneId)?.camera;
+
+  if (!camera) {
+    throw new Error(`Camera pane missing: ${paneId}`);
+  }
 
   camera.registerCameraModeDelegate(BORROWED_CAMERA_TYPE, {
     draw: () => aim(camera.matrixWorldInverse),

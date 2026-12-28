@@ -53,7 +53,7 @@ export class ViewportManager {
 
   /** Returns to single layout and drops all state (used by tests and teardown). */
   reset(): void {
-    this.destroySecondary_();
+    this.trimPanes_(1);
     this.layout_ = ViewportLayout.SINGLE;
     this.splitFraction_ = 0.5;
     this.insets = { left: 0, right: 0, bottom: 0, top: 0 };
@@ -168,12 +168,17 @@ export class ViewportManager {
 
     this.ensureMainViewport(mainCamera);
 
-    if (layout === ViewportLayout.SINGLE) {
-      this.destroySecondary_();
-    } else {
+    const count = layout === ViewportLayout.QUAD ? 4 : layout === ViewportLayout.SINGLE ? 1 : 2;
+
+    this.trimPanes_(count);
+    if (count > 1) {
       const secondary = this.getSecondaryViewport() ?? this.createSecondary_();
 
-      if (layout === ViewportLayout.PIP) {
+      if (layout === ViewportLayout.QUAD) {
+        while (this.viewports_.length < count) {
+          this.createSecondary_();
+        }
+      } else if (layout === ViewportLayout.PIP) {
         this.configurePipCamera_(secondary.camera);
       } else if (opts?.secondaryCameraType !== undefined) {
         this.applySecondaryCameraType_(secondary.camera, opts.secondaryCameraType);
@@ -282,44 +287,46 @@ export class ViewportManager {
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    for (const viewport of this.viewports_) {
-      if (!viewport.isVisible) {
-        continue;
-      }
-
-      const camera = viewport.camera;
-
-      profiler.addCounter(CounterStage.viewportPasses, 1);
-      this.activePass_ = viewport;
-      ServiceLocator.setActiveRenderCamera(camera);
-      try {
-        this.applyPassViewport(gl);
-        // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
-        // Update-time transforms (Earth model matrix, mesh positions) baked the
-        // frame's resolved shift once; every pass must use that same value or
-        // draw-time consumers (dot shader offsets, camera eyes) desync from
-        // them. 2D projection shaders ignore the offset via their uniforms.
-
-        // Secondary perspective cameras rebuild their projection each pass
-        // (the renderer's updatePMatrix only maintains the main camera's).
-        // Delegate 2D modes overwrite this in camera.draw().
-        if (viewport !== mainViewport) {
-          camera.projectionMatrix = Camera.calculatePMatrix(gl, camera);
+    try {
+      for (const viewport of this.viewports_) {
+        if (!viewport.isVisible) {
+          continue;
         }
 
-        camera.draw(renderer.sensorPos);
-        renderer.render(scene, camera);
-      } finally {
-        ServiceLocator.setActiveRenderCamera(null);
-        this.activePass_ = null;
-      }
-    }
+        const camera = viewport.camera;
 
-    // Restore whole-canvas GL state and main-camera-derived globals for
-    // post-draw consumers (picking readback, worker culling, overlays)
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    renderer.projectionCameraMatrix = mat4.mul(mat4.create(), mainViewport.camera.projectionMatrix, mainViewport.camera.matrixWorldInverse);
+        profiler.addCounter(CounterStage.viewportPasses, 1);
+        this.activePass_ = viewport;
+        ServiceLocator.setActiveRenderCamera(camera);
+        try {
+          this.applyPassViewport(gl);
+          // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
+          // Update-time transforms (Earth model matrix, mesh positions) baked the
+          // frame's resolved shift once; every pass must use that same value or
+          // draw-time consumers (dot shader offsets, camera eyes) desync from
+          // them. 2D projection shaders ignore the offset via their uniforms.
+
+          // Secondary perspective cameras rebuild their projection each pass
+          // (the renderer's updatePMatrix only maintains the main camera's).
+          // Delegate 2D modes overwrite this in camera.draw().
+          if (viewport !== mainViewport) {
+            camera.projectionMatrix = Camera.calculatePMatrix(gl, camera);
+          }
+
+          camera.draw(renderer.sensorPos);
+          renderer.render(scene, camera);
+        } finally {
+          ServiceLocator.setActiveRenderCamera(null);
+          this.activePass_ = null;
+        }
+      }
+    } finally {
+      // Restore whole-canvas GL state and main-camera-derived globals for
+      // post-draw consumers (picking readback, worker culling, overlays)
+      gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      renderer.projectionCameraMatrix = mat4.mul(mat4.create(), mainViewport.camera.projectionMatrix, mainViewport.camera.matrixWorldInverse);
+    }
   }
 
   /**
@@ -400,7 +407,7 @@ export class ViewportManager {
       return this.getMainViewport();
     }
 
-    const glY = gl.drawingBufferHeight - canvasY;
+    const glY = gl.drawingBufferHeight - 1 - Math.floor(canvasY);
 
     // Iterate in reverse so overlays (PIP) win over the base pane
     for (let i = this.viewports_.length - 1; i >= 0; i--) {
@@ -431,9 +438,10 @@ export class ViewportManager {
     camera.state.zoomLevel = settingsManager.initZoomLevel ?? 0.6825;
     camera.state.zoomTarget = camera.state.zoomLevel;
 
-    const viewport = new Viewport('secondary', camera);
+    const id = ['main', 'secondary', 'third', 'fourth'][this.viewports_.length];
+    const viewport = new Viewport(id, camera);
 
-    this.viewports_ = [this.viewports_[0], viewport];
+    this.viewports_.push(viewport);
 
     return viewport;
   }
@@ -469,17 +477,13 @@ export class ViewportManager {
     }
   }
 
-  private destroySecondary_(): void {
-    const secondary = this.getSecondaryViewport();
-
-    if (!secondary) {
-      return;
+  private trimPanes_(count: number): void {
+    for (const pane of this.viewports_.splice(count)) {
+      pane.camera.deactivateModeDelegate();
     }
-
-    // Run the active mode delegate's onExit so static overrides
-    // (e.g. ColorSchemeManager.selectedColorOverride) don't leak
-    secondary.camera.deactivateModeDelegate();
-    this.viewports_ = this.viewports_.slice(0, 1);
+    this.capturedViewport_ = null;
+    this.hoveredViewport_ = null;
+    this.focusedViewportId_ = 'main';
   }
 
   private updateRects_(gl: WebGL2RenderingContext): void {
@@ -495,6 +499,19 @@ export class ViewportManager {
     const secondary = this.viewports_[1];
 
     switch (this.layout_) {
+      case ViewportLayout.QUAD: {
+        const left = Math.floor(usable.width / 2);
+        const top = Math.floor(usable.height / 2);
+        const bottom = usable.height - top;
+        const right = usable.width - left;
+        const { x, y } = usable;
+
+        mainViewport.rect = { x: x + left, y: y + bottom, width: right, height: top };
+        secondary.rect = { x, y, width: left, height: bottom };
+        this.viewports_[2].rect = { x, y: y + bottom, width: left, height: top };
+        this.viewports_[3].rect = { x: x + left, y, width: right, height: bottom };
+        break;
+      }
       case ViewportLayout.SPLIT_HORIZONTAL: {
         const gap = ViewportManager.DIVIDER_GAP_PX_;
         const splitX = Math.round(usable.width * this.splitFraction_);

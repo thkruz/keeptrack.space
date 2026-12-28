@@ -4,6 +4,7 @@ export enum ViewportLayout {
   SINGLE = 'single',
   SPLIT_HORIZONTAL = 'split-h',
   PIP = 'pip',
+  QUAD = 'quad',
 }
 
 /**

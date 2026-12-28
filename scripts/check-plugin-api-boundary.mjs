@@ -25,6 +25,8 @@ import ts from 'typescript-api';
 const ROOTS = ['src/plugins', 'src/plugins-pro'];
 const SKIP_FILE = /__tests__|node_modules|\.test\.ts$|\.spec\.ts$|\.d\.ts$/u;
 const FACADE = /^@keeptrack\/plugin-api(?:\/[\w./-]+)?$/u;
+/** Supplied by the app like ootk (plugin API 2.9.0). Addons and `three` itself stay out: they would add code to the main bundle. */
+const THREE_JS = /^three\/(?:webgpu|tsl)$/u;
 /** KLGS ground segment logic. Pro only: OSS checkouts do not fetch vendor/klgs. */
 const KLGS = /^@klgs\/passes\/[\w-]+$/u;
 const IMPORT_RE = /(?<![\w$.'"-])(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/gu;
@@ -386,7 +388,7 @@ export function classify(file, spec, ex) {
   if (spec === '@keeptrack/plugin-api/testing' && !ex.paths.some((p) => p.re.test(file))) {
     return { status: 'violation', reason: 'testing-kit-outside-tests' };
   }
-  if (FACADE.test(spec) || spec === 'ootk' || (file.startsWith('src/plugins-pro/') && KLGS.test(spec))) {
+  if (FACADE.test(spec) || spec === 'ootk' || THREE_JS.test(spec) || (file.startsWith('src/plugins-pro/') && KLGS.test(spec))) {
     return { status: 'ok', reason: 'facade' };
   }
   const pathExempt = ex.paths.find((p) => p.re.test(file));

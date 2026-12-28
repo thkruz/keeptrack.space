@@ -10,8 +10,8 @@ import { REPO_ROOT } from '../lib/paths';
  * The type closure of the public entry and each supported subpath: the declaration files an author's compile can load,
  * found by following imports from the emitted declarations (not everything the emit writes).
  *
- * `api-declaration-closure.allowlist.txt` lists the app modules (outside `src/plugin-api` and ootk) and the third-party
- * packages (other than ootk) still in that closure. It is a ratchet: a module in the closure that is not in the list
+ * `api-declaration-closure.allowlist.txt` lists the app modules (outside `src/plugin-api`, ootk and the base of three.js effects) and the third-party
+ * packages (other than ootk and three.js) still in that closure. It is a ratchet: a module in the closure that is not in the list
  * fails; a listed module that left the closure also fails until the list is regenerated, which only ever removes lines
  * (`UPDATE_API_CLOSURE=1`, refused when it would add one). Narrow the facade type instead of growing the list.
  */
@@ -21,10 +21,13 @@ const OOTK_PREFIX = 'src/engine/ootk/';
 
 const appModules = (c: DeclarationClosure): string[] => classifyDeclarations(c.files).appInternal.filter((f) => !f.startsWith('src/plugins-pro/')).sort();
 
+/** Libraries that plugins import themselves. The app supplies the only copy of each. */
+const SUPPORTED_LIBRARIES = new Set(['ootk', 'three']);
+
 /** Third-party packages the closure imports from non-ootk files. ootk's own dependencies are ootk's business. */
 const thirdParty = (c: DeclarationClosure): string[] =>
   Object.entries(c.external)
-    .filter(([name, files]) => name !== 'ootk' && files.some((f) => !f.startsWith(OOTK_PREFIX)))
+    .filter(([name, files]) => !SUPPORTED_LIBRARIES.has(name) && files.some((f) => !f.startsWith(OOTK_PREFIX)))
     .map(([name]) => `package:${name}`)
     .sort();
 
@@ -85,7 +88,7 @@ describe('public declaration closure', () => {
     expect(stale, 'left the closure: regenerate with UPDATE_API_CLOSURE=1').toEqual([]);
   });
 
-  it('loads types from no third-party package beyond ootk and the named exceptions', () => {
+  it('loads types from no third-party package beyond ootk, three.js and the named exceptions', () => {
     const packages = thirdParty(closure).filter((p) => !(p in THIRD_PARTY_EXCEPTIONS));
 
     expect(packages, 'new third-party package in the public type closure; narrow the facade type instead of adding an exception').toEqual([]);

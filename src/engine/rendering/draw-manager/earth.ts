@@ -66,7 +66,9 @@ import {
   EarthSpecTextureQuality,
   EarthTextureStyle,
 } from './earth-quality-enums';
-import { buildSurfaceLighting, cameraPositionFromView, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
+import { buildSurfaceLighting, cameraPositionFromView, type EarthEclipse, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
+import { ECLIPSE_GLSL } from './eclipse-glsl';
+import { MoonShadow } from './moon-shadow';
 import { NIGHT_AS_DAY_SUN_COSINE } from './night-as-day';
 import { PAINTED_CLOUDS_GLSL } from './painted-clouds-glsl';
 import { PoliticalMap } from './political-map';
@@ -107,6 +109,15 @@ export interface EarthAtmosphereScenery {
   prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
 }
 
+/** The Sun in scene axes (TEME, km). `Sun.eci` gives J2000, which is 0.38 degrees away from them in 2027. */
+const sunTeme = (time: Date): Vector3D<Kilometers> => {
+  const still = new Vector3D(0 as KilometersPerSecond, 0 as KilometersPerSecond, 0 as KilometersPerSecond);
+
+  return new J2000(new EpochUTC((time.getTime() / 1000) as Seconds), Sun.eci(time), still).toTEME().position;
+};
+
+const NO_BODY = [0, 0, 0, 0] as const;
+
 /** Per-frame values the engine hands to an {@link EarthAtmosphereRenderHook}. All positions are in the render (inertial, worldShift-translated) frame, in km. */
 export interface EarthAtmosphereBindContext {
   /** Unit vector toward the Sun, same frame as the shell vertices after modelViewMatrix. */
@@ -132,6 +143,8 @@ export interface EarthAtmosphereBindContext {
    * evaluates its per-sample Sun cosine with `nightAsDaySun` (night-as-day.ts), which leaves the lit side as it is.
    */
   minSunCosine: number;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /**
@@ -173,6 +186,8 @@ export interface EarthLayerContext {
   isHdrTarget: boolean;
   /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
   isSecondaryPane: boolean;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /** What an {@link EarthCloudLayerHook} gets on top of {@link EarthLayerContext}. */
@@ -268,7 +283,7 @@ export class Earth {
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
   private glowDirection_ = 1;
   private glowNumber_ = 0;
-  private modelViewMatrix_: mat4;
+  private modelViewMatrix_: mat4 = mat4.create();
   private readonly normalMatrix_: mat3 = mat3.create();
   textureDay: Record<string, WebGLTexture> = {
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: <WebGLTexture>(<unknown>null),
@@ -563,7 +578,12 @@ export class Earth {
       logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
       isHdrTarget: this.isHdrSceneTarget,
       isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
+      eclipse: this.airEclipse_(),
     };
+  }
+
+  private airEclipse_(): EarthEclipse | undefined {
+    return settingsManager.isDrawNightAsDay ? undefined : this.moonShadow_;
   }
 
   /**
@@ -735,6 +755,8 @@ export class Earth {
         uisDrawNightAsDay: <WebGLUniformLocation>(<unknown>null),
         uNightBrightness: <WebGLUniformLocation>(<unknown>null),
         uReliefExaggeration: <WebGLUniformLocation>(<unknown>null),
+        uEclipseSun: <WebGLUniformLocation>(<unknown>null),
+        uEclipseMoon: <WebGLUniformLocation>(<unknown>null),
       },
       vertexShader: this.shaders.surfaceVert,
       fragmentShader: this.shaders.surfaceFrag,
@@ -900,7 +922,7 @@ export class Earth {
    */
   update(): void {
     const gmst = ServiceLocator.getTimeManager().gmst;
-    const sunPos = Sun.eci(ServiceLocator.getTimeManager().simulationTimeObj);
+    const sunPos = sunTeme(ServiceLocator.getTimeManager().simulationTimeObj);
 
     if (this.isDrawOrbitPath && settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Moon) {
       this.drawFullOrbitPath();
@@ -923,6 +945,7 @@ export class Earth {
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, gmst);
     mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
+    this.moonShadow_.update(ServiceLocator.getTimeManager().simulationTimeObj);
     this.updateAuroraGlow_();
     this.updateCloudState_();
   }
@@ -1160,6 +1183,7 @@ export class Earth {
   }
 
   private surfaceScenery_: EarthSurfaceScenery = { kind: 'earth' };
+  private readonly moonShadow_ = new MoonShadow();
 
   /** What the surface looks like with three.js. A plugin that changes the surface shader sets its own. */
   get surfaceScenery(): EarthSurfaceScenery {
@@ -1221,6 +1245,8 @@ export class Earth {
       ...cloudEvolutionValues(this.cloudTimeDays_, sm.cloudEvolutionStrength ?? 0),
       borderOpacity: sm.isDrawPoliticalMap ? this.politicalFade_ : 0,
       coverageOpacity: this.isDrawCoverageOverlay ? this.coverageOverlayOpacity : 0,
+      eclipseSun: this.moonShadow_.sun,
+      eclipseMoon: this.moonShadow_.moon,
     };
   }
 
@@ -1335,6 +1361,7 @@ export class Earth {
         cloudEvolutionStrength: settingsManager.cloudEvolutionStrength ?? 0,
         politicalTexture: this.activePoliticalTexture_(),
         politicalFade: this.politicalFade_,
+        eclipse: this.moonShadow_,
       },
     });
   }
@@ -1387,6 +1414,8 @@ export class Earth {
         cameraAltitude: ctx.cameraAltitudeKm,
         minSunCosine: ctx.minSunCosine ?? 0,
         isHdr: Number(ctx.isHdrTarget),
+        eclipseSun: ctx.eclipse?.sun ?? NO_BODY,
+        eclipseMoon: ctx.eclipse?.moon ?? NO_BODY,
         ...own?.values,
       },
       pictures: Object.fromEntries(Object.entries(own?.pictures ?? {}).map(([name, source]) => [name, { source }])),
@@ -1467,6 +1496,14 @@ export class Earth {
     gl.uniform4fv(this.surfaceMesh.material.uniforms.uCloudPhase, cloudEvolutionPhase(this.cloudTimeDays_));
     gl.uniform1f(this.surfaceMesh.material.uniforms.uCloudEvolution, settingsManager.cloudEvolutionStrength ?? 0);
     gl.uniform3fv(this.surfaceMesh.material.uniforms.uLightDirection, this.lightDirection);
+    // The shader measures from the origin of the scene, not from the middle of the Earth.
+    const { sun, moon } = this.moonShadow_;
+    const x = this.modelViewMatrix_[12];
+    const y = this.modelViewMatrix_[13];
+    const z = this.modelViewMatrix_[14];
+
+    gl.uniform4f(this.surfaceMesh.material.uniforms.uEclipseSun, sun[0] + x, sun[1] + y, sun[2] + z, sun[3]);
+    gl.uniform4f(this.surfaceMesh.material.uniforms.uEclipseMoon, moon[0] + x, moon[1] + y, moon[2] + z, moon[3]);
     this.setSurfaceOptionUniforms_(gl);
   }
 
@@ -1503,6 +1540,7 @@ export class Earth {
       polarRadiusKm: WGS84_B_KM,
       isHdrTarget: this.isHdrSceneTarget,
       minSunCosine: settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0,
+      eclipse: this.airEclipse_(),
     };
   }
 
@@ -1825,6 +1863,8 @@ export class Earth {
     uniform float uisDrawNightAsDay;
     uniform float uNightBrightness;
     uniform float uReliefExaggeration;
+    uniform vec4 uEclipseSun;
+    uniform vec4 uEclipseMoon;
 
     in vec2 vUv;
     in vec3 vNormal;
@@ -1870,6 +1910,8 @@ export class Earth {
 
     ${PAINTED_CLOUDS_GLSL}
 
+    ${ECLIPSE_GLSL}
+
     void main(void) {
       float fragToLightAngle = dot( vNormal, uLightDirection ) * 0.5 + 0.5; //Remake -1 > 1 to 0 > 1
       vec3 fragToCamera = normalize(vVertToCamera);
@@ -1905,8 +1947,13 @@ export class Earth {
       }
 
       //................................................
+      // Shadow of the Moon. The night lights keep the plain light: it stands for the height of the Sun.
+      float sunLeft = eclipseSunlight(vWorldPos, uEclipseSun, uEclipseMoon);
+      reliefDiffuse *= sunLeft;
+
+      //................................................
       // Specular lighting
-      vec3 specLightColor = texture(uSpecMap, vUv).rgb * diffuse * 0.03;
+      vec3 specLightColor = texture(uSpecMap, vUv).rgb * diffuse * sunLeft * 0.03;
 
       //................................................
       // Final color
@@ -1948,7 +1995,7 @@ export class Earth {
       float cloudOpacity = paintedCloudOpacity(cloudDensity) * uCloudOpacity;
 
       // Clouds are white when sunlit, dark on the night side
-      vec3 litCloudColor = vec3(paintedCloudLight(diffuse, uisDrawNightAsDay));
+      vec3 litCloudColor = vec3(paintedCloudLight(diffuse * sunLeft, uisDrawNightAsDay));
 
       // Alpha blend: clouds replace surface proportionally to opacity
       // This naturally masks specular under clouds without double-counting

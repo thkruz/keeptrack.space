@@ -6,11 +6,11 @@
  *
  * The walk follows public members only (properties, accessors, call and construct signatures, index signatures,
  * type arguments, union and intersection members). Private and protected members, `#private` names and types
- * declared in lib, node_modules or the vendored ootk sources are not followed.
+ * declared in lib, node_modules or the vendored ootk sources, or in the shared base of three.js effects, are not followed.
  */
 import ts from 'typescript-api';
 
-const VENDORED = /[\\/](?:node_modules|ootk)[\\/]/u;
+const VENDORED = /[\\/](?:node_modules|ootk|rendering[\\/]three[\\/]fx)[\\/]/u;
 
 /** A forbidden class: the file it is declared in (suffix, `/` separators) and its name. */
 export interface ForbiddenClass {

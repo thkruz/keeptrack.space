@@ -233,6 +233,7 @@ export interface SuiteOptions {
   requirePlugins?: string[];
 }
 
+const SHADER_ERROR = /Error while parsing WGSL|pipeline creation failed|Shader Error|could not compile/iu;
 const matchesFilter = (name: string): boolean => FILTER.length === 0 || FILTER.some((f) => name.includes(f));
 
 /** Registers one test per scene plus a manifest test inside a describe tagged `@baseline @scene @local`. */
@@ -272,6 +273,14 @@ export function registerSceneSuite(options: SuiteOptions): void {
         const flaky = new Map((readManifest(options.manifestPath)[project]?.flaky ?? []).map((f) => [f.name, f.reason]));
 
         await page.setViewportSize({ width: VIEWPORTS.desktop.width, height: VIEWPORTS.desktop.height });
+        // The app falls back to a simpler look when a shader does not compile, so the picture alone can hide it.
+        const shaderErrors: string[] = [];
+
+        page.on('console', (message) => {
+          if (SHADER_ERROR.test(message.text())) {
+            shaderErrors.push(message.text());
+          }
+        });
         await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
@@ -299,6 +308,7 @@ export function registerSceneSuite(options: SuiteOptions): void {
         if (!still.stable) {
           testInfo.annotations.push({ type: 'unstable', description: `${shotName} never gave two identical shots in 15 s` });
         }
+        expect(shaderErrors, 'shaders that did not compile').toEqual([]);
         if (flaky.has(shotName) && !UPDATE) {
           testInfo.annotations.push({ type: 'flaky-not-compared', description: `${shotName}: ${flaky.get(shotName)}` });
 

@@ -110,7 +110,8 @@ export class FullPass {
     return pass(this.mesh_, this.camera_, target);
   }
 
-  draw(renderer: THREE.WebGPURenderer, target: THREE.RenderTarget): void {
+  /** @param target null draws into the canvas */
+  draw(renderer: THREE.WebGPURenderer, target: THREE.RenderTarget | null): void {
     const { autoClear } = renderer;
 
     renderer.autoClear = autoClear && !this.isAdded_;

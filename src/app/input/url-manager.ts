@@ -863,7 +863,22 @@ export abstract class UrlManager {
       return;
     }
 
-    ServiceLocator.getUiManager().toast(t7e('urlManager.satNotFound').replace('{val}', val.toUpperCase()), ToastMsgType.caution, true);
+    const message = t7e('urlManager.satNotFound').replace('{val}', val.toUpperCase());
+
+    // A bookmark can outlive the orbit. Keep the user in the tracker unless
+    // they explicitly choose to open the record for this exact catalog ID.
+    if (/^\d{1,9}$/u.test(val) && Number(val) > 0) {
+      ServiceLocator.getUiManager().toast(message, ToastMsgType.caution, true, {
+        label: t7e('pluginDrawer.modeCatalog'),
+        callback: () => {
+          window.open(`https://keeptrack.space/satellite/${Number(val)}`, '_blank', 'noopener,noreferrer');
+        },
+      });
+
+      return;
+    }
+
+    ServiceLocator.getUiManager().toast(message, ToastMsgType.caution, true);
   }
 
   /**

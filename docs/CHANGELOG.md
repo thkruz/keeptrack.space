@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.4.1](https://github.com/thkruz/keeptrack.space/compare/v14.4.0...v14.4.1)
+
+- fix(url): offer a catalog record when a satellite bookmark cannot open [`5b2a8bb`](https://github.com/thkruz/keeptrack.space/commit/5b2a8bb823c560e29461223c337a6776a7a8888c)
+
 #### [v14.4.0](https://github.com/thkruz/keeptrack.space/compare/v14.3.1...v14.4.0)
 
 - Release v14.4.0: a new renderer, a real sky, new planets and a contact plan [`#1635`](https://github.com/thkruz/keeptrack.space/pull/1635)

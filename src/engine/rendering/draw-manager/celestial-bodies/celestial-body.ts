@@ -416,14 +416,14 @@ export abstract class CelestialBody {
       Object.assign(place.values, { reliefScale: this.reliefScale_, radius: this.RADIUS });
     }
     if (this.canStreamMap_) {
-      const { color, slopes } = this.currentTiles_(this.gl_);
+      const { color, slopes } = this.currentTiles_();
 
-      pictures.mapTiles = { source: color.images, isLayers: true };
-      pictures.mapTable = { source: color.table };
+      pictures.mapTiles = { source: null, native: color.images, isLayers: true };
+      pictures.mapTable = { source: null, native: color.table };
       place.values.mapGutter = color.gutter;
       if (this.hasSlopeMap_) {
-        pictures.slopeTiles = { source: slopes.images, isLayers: true };
-        pictures.slopeTable = { source: slopes.table };
+        pictures.slopeTiles = { source: null, native: slopes.images, isLayers: true };
+        pictures.slopeTable = { source: null, native: slopes.table };
         Object.assign(place.values, { slopeGutter: slopes.gutter, slopeLayer: slopes.layersUp });
       }
     }
@@ -446,10 +446,10 @@ export abstract class CelestialBody {
   }
 
   /** The tiles to draw now, after asking for the ones that this view needs. */
-  private currentTiles_(gl: WebGL2RenderingContext): { color: TileTextures; slopes: TileTextures & { readonly layersUp: number } } {
+  private currentTiles_(): { color: TileTextures; slopes: TileTextures & { readonly layersUp: number } } {
     if (this.streamedMapHook_ !== streamedMapSource.hook) {
       this.streamedMapHook_ = streamedMapSource.hook;
-      this.streamedMap_ = this.streamedMapHook_?.(gl, this.getName()) ?? null;
+      this.streamedMap_ = this.streamedMapHook_?.(ServiceLocator.getRenderer().domElement, this.getName()) ?? null;
     }
     // A second pane shows what is loaded: two views asking in turn would cancel each other's downloads.
     if (this.streamedMap_ && !ServiceLocator.getViewportManager()?.isSecondaryRenderPass()) {
@@ -459,7 +459,7 @@ export abstract class CelestialBody {
         worldOffset: this.worldOffset,
       });
     }
-    this.emptyTiles_ ??= createEmptyTiles(gl);
+    this.emptyTiles_ ??= createEmptyTiles();
 
     return { color: this.streamedMap_?.color ?? this.emptyTiles_, slopes: this.streamedMap_?.slopes ?? { ...this.emptyTiles_, layersUp: 0 } };
   }

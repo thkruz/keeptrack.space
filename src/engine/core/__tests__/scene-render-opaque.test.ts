@@ -58,6 +58,7 @@ describe('Scene.renderOpaque', () => {
     scene.deepSpaceSatellites = {};
     renderer = {
       projectionCameraMatrix: 'pcm',
+      domElement: { height: 900 },
       postProcessingManager: { curBuffer: 'buf' },
       meshManager: { drawWithThree: vi.fn(() => calls.push('mesh')) },
     };
@@ -112,7 +113,7 @@ describe('Scene.renderOpaque', () => {
       scene.renderOpaque(renderer, camera());
 
       expect(scene.asteroidBelt.draw).toHaveBeenCalledTimes(1);
-      expect(scene.asteroidBelt.draw).toHaveBeenCalledWith('pcm', expect.anything(), [1, 2, 3], 'buf');
+      expect(scene.asteroidBelt.draw).toHaveBeenCalledWith(expect.anything(), [1, 2, 3], 900);
       expect(calls.filter((c) => c !== 'labels.update').slice(0, 4)).toEqual(['earth.draw', 'endScenery', 'belt', 'dots']);
     });
 

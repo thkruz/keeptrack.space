@@ -1,8 +1,9 @@
 import type { DotExtension as EngineDotExtension } from '@app/engine/rendering/three/dot-types';
+import type { EarthGround as EngineEarthGround } from '@app/engine/rendering/three/earth-surface';
 import type { EffectLayer as EngineEffectLayer } from '@app/engine/rendering/three/effect-layer';
 import type { EffectTools as EngineEffectTools } from '@app/engine/rendering/three/effect-types';
 import type { ThreeEffect } from '@app/engine/rendering/three/fx/effect';
-import type { SceneryFinish as EngineSceneryFinish } from '@app/engine/rendering/three/scenery-finish';
+import type { FinishView as EngineFinishView, SceneryFinish as EngineSceneryFinish } from '@app/engine/rendering/three/scenery-finish';
 import type { SceneryLayer as EngineSceneryLayer } from '@app/engine/rendering/three/scenery-layer';
 import type { SceneryLookMaker as EngineSceneryLookMaker, SceneryTools as EngineSceneryTools } from '@app/engine/rendering/three/scenery-looks';
 import type { SceneryParams as EngineSceneryParams } from '@app/engine/rendering/three/scenery-params';
@@ -198,9 +199,17 @@ export interface EarthSurfaceSteps {
 
 /** Shaders of the Earth that a look can use */
 export interface SceneryTools {
-  /** The Earth with its map, relief, night lights and clouds. `steps` change parts of it. */
+  /**
+   * The Earth with its map, relief, night lights and clouds. `steps` change parts of it. For the shadow of the Moon the part
+   * needs the values `eclipseSun` and `eclipseMoon`, see `sunlightLeft`. A missing value is an error that names it.
+   */
   earthSurface(p: SceneryParams, steps?: EarthSurfaceSteps): Vec4;
-  /** Part of the Sun's light that the Moon lets through at a place, from the middle of the Earth (km). Call it inside `Fn`. */
+  /**
+   * Part of the Sun's light that the Moon lets through at a place, 0 to 1. `point` is in km from the middle of the Earth.
+   * The part needs the values `eclipseSun` and `eclipseMoon`, four numbers each: the center of the body in km from the
+   * middle of the Earth, in the axes of `point`, and its radius in km in w. A radius of 0 for the moon turns the shadow
+   * off. A missing value is an error that names it. Call it inside `Fn`.
+   */
   sunlightLeft(p: SceneryParams, point: Vec3): Float;
   bodyNormal(): Vec3;
   /** Place on the surface, from the middle of the body */
@@ -373,6 +382,8 @@ assertFits_<Fits<EngineSurfaceLayer, SurfaceLayer>>();
 assertFits_<Fits<EngineSceneryParams, SceneryParams>>();
 assertFits_<Fits<EngineSceneryTools, SceneryTools>>();
 assertFits_<Fits<EngineSceneryFinish, SceneryFinish>>();
+assertFits_<Fits<EngineFinishView, FinishView>>();
+assertFits_<Fits<EngineEarthGround, EarthGround>>();
 assertFits_<Fits<EngineEffectTools, EffectTools>>();
 assertFits_<Fits<SceneryPart, EngineSceneryPart>>();
 assertFits_<Fits<SceneryLookMaker, EngineSceneryLookMaker>>();

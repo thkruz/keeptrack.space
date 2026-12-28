@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, posix, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '../../../../../..');
@@ -25,9 +25,25 @@ const isAllowed = (file: string, folder: string, source: string): boolean => {
   return source.startsWith('.') && !relative(folder, resolve(file, '..', source)).startsWith('..');
 };
 
+/** A relative path that leaves a folder and comes back into it breaks when the folder is copied to another place. */
+const isRoundabout = (file: string, source: string): boolean => {
+  if (!source.startsWith('.')) {
+    return false;
+  }
+  const direct = relative(resolve(file, '..'), resolve(file, '..', source)).replaceAll('\\', '/');
+
+  return posix.normalize(source).replace(/\/$/u, '') !== (direct || '.');
+};
+
 describe('three.js effects for other projects', () => {
   it('finds every way to import', () => {
     expect(importsOf("import a from 'a';\nimport 'b';\nexport * from \"c\";\nawait import('d');")).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('knows a roundabout path', () => {
+    const file = join(ROOT, 'fx', 'clouds', 'clouds.ts');
+
+    expect(['./a', '../kit', '..', '../clouds/a', '../../fx/clouds/a'].filter((source) => isRoundabout(file, source))).toEqual(['../clouds/a', '../../fx/clouds/a']);
   });
 
   it.each(FOLDERS)('%s imports only three.js, the shared base and itself', (folder) => {
@@ -36,7 +52,7 @@ describe('three.js effects for other projects', () => {
     expect(files.length).toBeGreaterThan(0);
     const wrong = files.flatMap((file) =>
       importsOf(readFileSync(file, 'utf8'))
-        .filter((source) => !isAllowed(file, folder, source))
+        .filter((source) => !isAllowed(file, folder, source) || isRoundabout(file, source))
         .map((source) => `${relative(ROOT, file)}: ${source}`)
     );
 

@@ -20,7 +20,7 @@
  */
 
 import type { Kilometers } from '@ootk/src/main';
-import type { Camera } from './camera';
+import type { Camera, GroundUnderCamera } from './camera';
 import { CameraType } from './camera-type';
 
 /** Below this part of a body's radius a drag follows the ground, not the whole body. Also the lowest height without a ground. */
@@ -32,16 +32,6 @@ const SLOWEST_DRAG = 2e-5;
 
 /** Zoom at the closest distance to a ground: some decimeters above it with the usual limits */
 export const LEAST_GROUND_ZOOM = 0.003;
-
-/** The ground under a camera that is close to a body. A plugin that draws such ground sets it before every frame. */
-export interface GroundUnderCamera {
-  /** Camera above the ground (km) */
-  height: number;
-  /** Radius of the body (km) */
-  radius: number;
-  /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
-  heightAt?(x: number, y: number, z: number): number;
-}
 
 type Place = ArrayLike<number>;
 

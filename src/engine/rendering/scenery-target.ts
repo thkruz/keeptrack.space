@@ -20,9 +20,10 @@
 
 import { GpuStage } from '@app/engine/utils/frame-profiler';
 import { mat4 } from 'gl-matrix';
+import type { DrawnGround } from '../camera/camera';
 import { DepthManager } from './depth-manager';
 import { ExposurePass, FocusPass, type PassTools, type SceneryExposureSettings, type SceneryFocusSettings, type SceneryTemporalSettings, TemporalPass } from './scenery-passes';
-import { type DrawnGround, halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
+import { halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
 import { getEffectLayer, registerThreeEffect } from './three/effects';
 import type { EngineTarget } from './three/engine-targets';
 import { getSceneryLayer } from './three/scenery';

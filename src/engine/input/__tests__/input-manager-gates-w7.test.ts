@@ -365,6 +365,26 @@ describe('InputManager gates W7', () => {
       }
     });
 
+    it('looks for stars around the camera and not around the Earth', () => {
+      const usualBody = settingsManager.centerBody;
+      const planet = [5e9, 0, 0];
+
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: planet.map((x) => -x), getBodyById: () => ({ position: planet, RADIUS: 60_000 }) } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: CameraType.FIXED_TO_EARTH, getCamPos: () => [100_000, 0, 0] } as never);
+      // Beside the planet, and behind it
+      const positionData = new Float32Array([0, 1e7, 0, -1e7, 0, 0]);
+
+      settingsManager.centerBody = SolarBody.Saturn;
+      try {
+        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData, starIndex1: 0, starIndex2: 1 } as never);
+        const isHidden = imAny.hiddenByCenterBody_(ServiceLocator.getMainCamera());
+
+        expect([isHidden(0), isHidden(1)]).toEqual([false, true]);
+      } finally {
+        settingsManager.centerBody = usualBody;
+      }
+    });
+
     it('lets a later, nearer sample of the same id win', () => {
       const buf = new Uint8Array(2 * 2 * 4);
 

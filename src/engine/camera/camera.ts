@@ -54,10 +54,9 @@ import { EventBusEvent } from '../events/event-bus-events';
 import { DepthManager } from '../rendering/depth-manager';
 import { CelestialBody } from '../rendering/draw-manager/celestial-bodies/celestial-body';
 import { Earth } from '../rendering/draw-manager/earth';
-import type { DrawnGround } from '../rendering/scenery-reprojection';
 import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
-import { type GroundUnderCamera, GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
+import { GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
 import { CameraType } from './camera-type';
@@ -102,6 +101,36 @@ export interface CameraViewportRect {
 
 export type CameraModeDelegateFactory = () => ICameraModeDelegate;
 
+/** The ground under a camera that is close to a body. A plugin that draws such ground sets it before every frame. */
+export interface GroundUnderCamera {
+  /** Camera above the ground (km) */
+  height: number;
+  /** Radius of the body (km) */
+  radius: number;
+  /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
+  heightAt?(x: number, y: number, z: number): number;
+}
+
+/** Moves the camera over ground that is close, with the mouse and the keys. */
+export interface GroundMover {
+  /** The mouse and keys move over the ground now */
+  readonly isOn: boolean;
+  readonly hasMouse: boolean;
+  isTouch: boolean;
+  press(key: string): boolean;
+  release(key: string): void;
+  takeMouse(canvas: HTMLCanvasElement): void;
+  update(camera: Camera, dt: number, viewHeight: number): boolean;
+}
+
+/** Ground close to the camera. In 32 bits the place of the camera would be centimeters off, which is many pixels near the ground. */
+export interface DrawnGround {
+  /** Camera from the middle of the body, in axes that turn with it (km, 64 bits) */
+  eye: readonly number[];
+  /** Turn from those axes to the scene, row-major 3x3 */
+  turn: readonly number[];
+}
+
 export class Camera {
   state = new CameraState();
   inputHandler = new CameraInputHandler(this);
@@ -121,7 +150,7 @@ export class Camera {
 
   /** Set while a plugin draws the ground close to the camera */
   ground: GroundUnderCamera | null = null;
-  readonly walk = new GroundWalk();
+  readonly walk: GroundMover = new GroundWalk();
   /** Set by a plugin when it draws that ground, for this frame only */
   drawnGround: DrawnGround | null = null;
 

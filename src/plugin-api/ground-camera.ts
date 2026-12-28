@@ -3,7 +3,8 @@
  * `@keeptrack/plugin-api/internal`: it is not part of the community plugin contract.
  */
 
-import { type GroundUnderCamera, moveZoomFloor } from '@app/engine/camera/camera-ground';
+import type { GroundUnderCamera } from '@app/engine/camera/camera';
+import { moveZoomFloor } from '@app/engine/camera/camera-ground';
 import { CameraType } from '@app/engine/camera/camera-type';
 import type { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';

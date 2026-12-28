@@ -839,7 +839,7 @@ export class InputManager {
     }
     const scene = ServiceLocator.getScene();
     const body = scene?.getBodyById(centerBody);
-    const { positionData } = ServiceLocator.getDotsManager();
+    const { positionData, starIndex1, starIndex2 } = ServiceLocator.getDotsManager();
 
     if (!body || !('RADIUS' in body) || !positionData) {
       return null;
@@ -854,7 +854,9 @@ export class InputManager {
       if (id * 3 + 3 > positionData.length) {
         return false;
       }
-      const dot = [0, 1, 2].map((i) => positionData[id * 3 + i] - body.position[i]);
+      // Stars are drawn around the camera, all other dots in the scene
+      const isStar = starIndex2 > starIndex1 && id >= starIndex1 && id <= starIndex2;
+      const dot = [0, 1, 2].map((i) => positionData[id * 3 + i] + (isStar ? eye[i] : -body.position[i]));
 
       return isBehindBody(eye, dot, shape);
     };

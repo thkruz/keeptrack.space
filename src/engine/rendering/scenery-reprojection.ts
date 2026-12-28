@@ -8,16 +8,10 @@
  * a 32-bit world position near a satellite 6800 km from the origin is only good to half a meter.
  */
 
+import type { DrawnGround } from '../camera/camera';
+
 /** Column-major 4x4 matrix, as gl-matrix and WebGL store it. */
 type Mat4Like = ArrayLike<number>;
-
-/** Ground close to the camera. In 32 bits the place of the camera would be centimeters off, which is many pixels near the ground. */
-export interface DrawnGround {
-  /** Camera from the middle of the body, in axes that turn with it (km, 64 bits) */
-  eye: readonly number[];
-  /** Turn from those axes to the scene, row-major 3x3 */
-  turn: readonly number[];
-}
 
 /** What the temporal pass needs to know about the frame being drawn. */
 export interface SceneryFrame {

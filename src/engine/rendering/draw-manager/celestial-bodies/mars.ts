@@ -75,22 +75,6 @@ export class Mars extends CelestialBody {
     return 'mars' as const;
   }
 
-  /**
-   * Mars is dusty, so its disk is more evenly bright than a smooth ball (Minnaert's law with k = 0.7), and the brightest
-   * plains are rolled off so automatic exposure does not turn them white.
-   */
-  protected get surfaceGlsl_(): string {
-    return `
-      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
-        float mu0 = max(dot(normal, toSun), 0.0);
-        float mu = max(dot(normal, toCamera), 0.05);
-        vec3 color = 0.8 * lit * pow(max(mu0 * mu, 0.02), -0.3);
-        float peak = max(color.r, max(color.g, color.b));
-        return color / (1.0 + 0.5 * peak * peak);
-      }
-    `;
-  }
-
   getTexturePath(): string {
     return `${settingsManager.installDirectory}textures/mars-viking${this.textureQuality}.webp`;
   }

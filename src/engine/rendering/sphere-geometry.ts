@@ -104,6 +104,7 @@ export class SphereGeometry extends BufferGeometry {
       widthSegments,
       heightSegments,
       attributes = {},
+      cpuOnly,
       isSkipTexture = false,
       phiStart = 0,
       phiLength = Math.PI * 2,
@@ -114,6 +115,7 @@ export class SphereGeometry extends BufferGeometry {
     }: SphereGeometryParams
   ) {
     super({
+      cpuOnly,
       type: 'SphereGeometry',
       attributes: {
         ...{

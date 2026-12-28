@@ -71,18 +71,9 @@ export class Jupiter extends CelestialBody {
     return 'jupiter' as const;
   }
 
-  /** Rolls off the white zones so automatic exposure does not burn out their cloud detail. */
-  protected get surfaceGlsl_(): string {
-    return `
-      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
-        float peak = max(lit.r, max(lit.g, lit.b));
-        return lit / (1.0 + 0.4 * peak * peak);
-      }
-    `;
-  }
-
   protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
     return new SphereGeometry(gl, {
+      cpuOnly: true,
       radius: this.RADIUS,
       ellipsoid: { a: Jupiter.EQUATORIAL_RADIUS_KM, b: Jupiter.POLAR_RADIUS_KM },
       widthSegments: 128,

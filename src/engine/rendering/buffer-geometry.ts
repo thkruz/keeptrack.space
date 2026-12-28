@@ -5,6 +5,8 @@ import { GlUtils } from './gl-utils';
 import type { SceneryShape } from './three/scenery-types';
 
 export interface GeometryParams {
+  /** Keep only the typed arrays when Three.js owns the GPU buffers. */
+  cpuOnly?: boolean;
   type?: string;
   attributes?: Record<string, BufferAttribute>;
 }
@@ -45,6 +47,7 @@ export class BufferGeometry {
    */
   localMvMatrix = mat4.create();
 
+  private readonly cpuOnly_: boolean;
   private shape_: Partial<SceneryShape> = {};
 
   /** Vertices and indices for three.js: replaced on each change. */
@@ -67,7 +70,8 @@ export class BufferGeometry {
   /**
    * Create a new instance of {@link BufferGeometry}
    */
-  constructor({ attributes, type = 'BufferGeometry' }: GeometryParams = {}) {
+  constructor({ attributes, cpuOnly = false, type = 'BufferGeometry' }: GeometryParams = {}) {
+    this.cpuOnly_ = cpuOnly;
     this.id = BufferGeometry.id++;
     this.uuid = uuidv4();
     this.type = type;
@@ -108,7 +112,7 @@ export class BufferGeometry {
   setCombinedBuffer(gl: WebGL2RenderingContext, array: number[] | Float32Array) {
     const vertices = array instanceof Float32Array ? array : new Float32Array(array);
 
-    this.combinedBuffer = GlUtils.createArrayBuffer(gl, vertices);
+    if (!this.cpuOnly_) this.combinedBuffer = GlUtils.createArrayBuffer(gl, vertices);
     this.keep_({ vertices });
   }
 
@@ -121,7 +125,7 @@ export class BufferGeometry {
 
     if (array instanceof Uint16Array || array instanceof Uint32Array) {
       this.indexType = array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-      this.index = GlUtils.createElementArrayBuffer(gl, array);
+      if (!this.cpuOnly_) this.index = GlUtils.createElementArrayBuffer(gl, array);
       this.keep_({ indices: array });
 
       return;
@@ -139,7 +143,7 @@ export class BufferGeometry {
     const indices = maxVal > 65535 ? new Uint32Array(array) : new Uint16Array(array);
 
     this.indexType = maxVal > 65535 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-    this.index = GlUtils.createElementArrayBuffer(gl, indices);
+    if (!this.cpuOnly_) this.index = GlUtils.createElementArrayBuffer(gl, indices);
     this.keep_({ indices });
   }
 

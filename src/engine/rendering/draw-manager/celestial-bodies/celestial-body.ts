@@ -13,39 +13,21 @@ import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { Planet } from '@app/engine/objects/planet';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
-import { GLSL3 } from '@app/engine/rendering/material';
-import { Mesh } from '@app/engine/rendering/mesh';
-import { ShaderMaterial } from '@app/engine/rendering/shader-material';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
-import { glsl } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TEME, TemeVec3, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
-import { mat3, mat4, vec3 } from 'gl-matrix';
+import { mat4, vec3 } from 'gl-matrix';
 import { DOT_HIDE_BODY_RADII } from '../../body-glyph';
-import { DepthManager } from '../../depth-manager';
 import { GlUtils } from '../../gl-utils';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
-import { RELIEF_NORMAL_GLSL } from '../relief-shading';
 import type { SunOccluder } from '../sun';
 import { occluderMatrix } from '../sun-three';
 import { sampleOrbitPath } from './orbit-path-samples';
 import { planetRotation } from './planet-orientation';
-import {
-  createEmptyTiles,
-  SLOPE_GLSL,
-  STREAMED_GRAY_MAP_GLSL,
-  STREAMED_MAP_GLSL,
-  STREAMED_MAP_UNIFORMS,
-  STREAMED_SLOPE_GLSL,
-  STREAMED_SLOPE_UNIFORMS,
-  type StreamedMap,
-  type StreamedMapHook,
-  streamedMapSource,
-  type TileTextures,
-} from './streamed-map';
+import { createEmptyTiles, type StreamedMap, type StreamedMapHook, streamedMapSource, type TileTextures } from './streamed-map';
 export const PlanetColors = {
   MERCURY: [0.59, 0.4, 0.6, 0.95] as rgbaArray,
   VENUS: [0.69, 0.47, 0.1, 0.95] as rgbaArray,
@@ -141,7 +123,6 @@ export abstract class CelestialBody {
   protected gl_: WebGL2RenderingContext;
   protected isLoaded_ = false;
   protected modelViewMatrix_ = null as unknown as mat4;
-  protected readonly normalMatrix_ = mat3.create();
 
   color = PlanetColors.EARTH;
   /** RGB tint applied to the texture in the fragment shader. Default [1,1,1] = no tint. */
@@ -154,7 +135,8 @@ export abstract class CelestialBody {
   get surfaceMatrix(): Readonly<mat4> | null {
     return this.modelViewMatrix_;
   }
-  mesh: Mesh;
+  protected geometry_: BufferGeometry;
+  protected map_: WebGLTexture | null = null;
   type: SpaceObjectType = SpaceObjectType.TERRESTRIAL_PLANET;
   planetObject: Planet | null = null;
   relativeSatPos: TemeVec3 = { x: 0 as Kilometers, y: 0 as Kilometers, z: 0 as Kilometers };
@@ -222,44 +204,15 @@ export abstract class CelestialBody {
     return false;
   }
 
-  private get colorGlsl_(): string {
-    if (!this.canStreamMap_) {
-      return 'vec3 surfaceColor(vec2 uv) { return texture(sampler, uv).rgb; }';
-    }
-
-    return this.isStreamedMapGray_ ? STREAMED_GRAY_MAP_GLSL : STREAMED_MAP_GLSL;
-  }
-
-  private get slopeGlsl_(): string {
-    if (!this.hasSlopeMap_) {
-      return '';
-    }
-
-    return this.canStreamMap_ ? STREAMED_SLOPE_GLSL : SLOPE_GLSL;
-  }
-
   private streamedMap_: StreamedMap | null = null;
   /** The hook that made {@link streamedMap_}; another hook, or none, makes it out of date. */
   private streamedMapHook_: StreamedMapHook | null = null;
   /** Stand-ins while there are no tiles: every sampler of a shader needs a texture. */
   private emptyTiles_: TileTextures | null = null;
 
-  /** The same last step for three.js, by name. */
+  /** Three.js surface lighting preset. */
   protected get surfaceFinish_(): 'plain' | 'jupiter' | 'mars' | 'moon' | 'saturn' {
     return 'plain';
-  }
-
-  /** Extra uniforms used by {@link surfaceGlsl_}. */
-  protected get surfaceUniforms_(): string[] {
-    return [];
-  }
-
-  /**
-   * Last step of the surface shader, replaceable per body: takes the lit color and returns what is drawn.
-   * All directions are unit vectors in scene axes.
-   */
-  protected get surfaceGlsl_(): string {
-    return 'vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) { return lit; }';
   }
 
   /**
@@ -268,6 +221,7 @@ export abstract class CelestialBody {
    */
   protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry | Promise<BufferGeometry> {
     return new SphereGeometry(gl, {
+      cpuOnly: true,
       radius: this.RADIUS,
       widthSegments: this.NUM_HEIGHT_SEGS,
       heightSegments: this.NUM_WIDTH_SEGS,
@@ -278,37 +232,8 @@ export abstract class CelestialBody {
     try {
       this.gl_ = gl;
       const [geometry, texture] = await Promise.all([this.createGeometry_(gl), GlUtils.initTexture(gl, this.getTexturePath())]);
-      const { vert, frag } = this.shaders;
-      const material = new ShaderMaterial(gl, {
-        uniforms: {
-          sampler: null as unknown as WebGLUniformLocation,
-          sunPos: null as unknown as WebGLUniformLocation,
-          tintColor: null as unknown as WebGLUniformLocation,
-          bumpMap: null as unknown as WebGLUniformLocation,
-          uReliefScale: null as unknown as WebGLUniformLocation,
-          // Slopes need no distances, and an unused uniform is an error on plain WebGL.
-          ...(this.hasSlopeMap_ ? {} : { uBodyRadius: null as unknown as WebGLUniformLocation }),
-          ...Object.fromEntries(
-            [...this.surfaceUniforms_, ...(this.canStreamMap_ ? STREAMED_MAP_UNIFORMS : []), ...(this.canStreamMap_ && this.hasSlopeMap_ ? STREAMED_SLOPE_UNIFORMS : [])].map(
-              (name) => [name, null as unknown as WebGLUniformLocation]
-            )
-          ),
-        },
-        map: texture,
-        vertexShader: vert,
-        fragmentShader: frag,
-        glslVersion: GLSL3,
-      });
-
-      this.mesh = new Mesh(gl, geometry, material, {
-        name: this.getName(),
-        precision: 'highp',
-        disabledUniforms: {
-          modelMatrix: true,
-          viewMatrix: true,
-        },
-      });
-      this.mesh.geometry.initVao(this.mesh.program);
+      this.geometry_ = geometry;
+      this.map_ = texture;
 
       EventBus.getInstance().on(EventBusEvent.onLinesCleared, () => {
         this.hideFullOrbitPath();
@@ -330,7 +255,7 @@ export abstract class CelestialBody {
 
     GlUtils.initTexture(gl, this.getTexturePath())
       .then((texture) => {
-        this.mesh.material.map = texture;
+        this.map_ = texture;
       })
       .catch((e) => {
         errorManagerInstance.warn(t7e('errorMsgs.Rendering.bodyTextureError').replace('{name}', this.getName()), e);
@@ -441,7 +366,7 @@ export abstract class CelestialBody {
     this.rotation = planetRotation(this.getName() as unknown as Body, simTime);
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null) {
     if (!this.isLoaded_) {
       return;
     }
@@ -449,28 +374,7 @@ export abstract class CelestialBody {
     if (this.pendingReliefPath_ && ServiceLocator.getMainCamera().getDistFromEntity(this.position) <= 100 * this.RADIUS) {
       this.loadBumpTexture_(this.gl_, this.pendingReliefPath_);
     }
-    if (this.drawWithThree_(sunPosition)) {
-      return;
-    }
-    const gl = this.gl_;
-
-    this.mesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    this.setUniforms_(gl, sunPosition);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    if (this.canStreamMap_) {
-      this.bindStreamedMap_(gl);
-    }
-    if (this.bumpTexture_) {
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, this.bumpTexture_);
-    }
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
-    gl.bindVertexArray(this.mesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(null);
+    this.drawWithThree_(sunPosition);
   }
 
   /** Rings and air: see-through, so drawn once every solid body of the scene is there to show behind them. */
@@ -478,10 +382,9 @@ export abstract class CelestialBody {
     // Most bodies have none.
   }
 
-  /** False when three.js is off or not ready for this body yet. */
   protected drawWithThree_(sunPosition: vec3): boolean {
     const scenery = getSceneryLayer();
-    const { sceneryShape: shape } = this.mesh.geometry;
+    const { sceneryShape: shape } = this.geometry_;
 
     if (!scenery || !shape || !this.modelViewMatrix_) {
       return false;
@@ -504,7 +407,7 @@ export abstract class CelestialBody {
   private sceneryPart_(shape: SceneryShape, sunPosition: vec3): SceneryPart {
     const extras = this.sceneryExtras_();
     const place = bodyPlace(this.modelViewMatrix_, this.worldOffset, sunPosition);
-    const pictures: Record<string, SceneryPicture> = { map: { source: this.mesh.material.map } };
+    const pictures: Record<string, SceneryPicture> = { map: { source: this.map_ } };
     const hasRelief = this.getBumpTexturePath_() !== null;
 
     Object.assign(place.values, { tint: this.tintColor });
@@ -561,37 +464,12 @@ export abstract class CelestialBody {
     return { color: this.streamedMap_?.color ?? this.emptyTiles_, slopes: this.streamedMap_?.slopes ?? { ...this.emptyTiles_, layersUp: 0 } };
   }
 
-  private bindStreamedMap_(gl: WebGL2RenderingContext): void {
-    const { uniforms } = this.mesh.material;
-    const { color, slopes } = this.currentTiles_(gl);
-
-    this.bindTiles_(gl, color, 3);
-    gl.uniform1i(uniforms.uMapTiles, 3);
-    gl.uniform1i(uniforms.uMapTable, 4);
-    gl.uniform1f(uniforms.uMapGutter, color.gutter);
-    if (this.hasSlopeMap_) {
-      this.bindTiles_(gl, slopes, 5);
-      gl.uniform1i(uniforms.uSlopeTiles, 5);
-      gl.uniform1i(uniforms.uSlopeTable, 6);
-      gl.uniform1f(uniforms.uSlopeGutter, slopes.gutter);
-      gl.uniform1f(uniforms.uSlopeLayer, slopes.layersUp);
-    }
-  }
-
-  /** Tiles go to the given texture unit, their table to the next. */
-  private bindTiles_(gl: WebGL2RenderingContext, tiles: TileTextures, unit: number): void {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tiles.images);
-    gl.activeTexture(gl.TEXTURE0 + unit + 1);
-    gl.bindTexture(gl.TEXTURE_2D, tiles.table);
-  }
-
   /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     if (!this.isLoaded_) {
       return true;
     }
-    const shape = this.mesh.geometry.sceneryShape;
+    const shape = this.geometry_.sceneryShape;
 
     if (!shape) {
       return false;
@@ -599,26 +477,6 @@ export abstract class CelestialBody {
     occluders.push({ shape: { ...shape, stride: 8 }, matrix: occluderMatrix(this.modelViewMatrix_, this.worldOffset) });
 
     return true;
-  }
-
-  protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
-    gl.uniformMatrix3fv(this.mesh.material.uniforms.normalMatrix, false, this.normalMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.modelViewMatrix, false, this.modelViewMatrix_);
-    gl.uniformMatrix4fv(this.mesh.material.uniforms.projectionMatrix, false, ServiceLocator.getRenderer().projectionCameraMatrix);
-    gl.uniform3fv(this.mesh.material.uniforms.sunPos, vec3.fromValues(sunPosition[0] * 100, sunPosition[1] * 100, sunPosition[2] * 100));
-    gl.uniform3fv(this.mesh.material.uniforms.worldOffset, this.worldOffset);
-    gl.uniform1f(this.mesh.material.uniforms.drawPosition, Math.sqrt(this.position[0] ** 2 + this.position[1] ** 2 + this.position[2] ** 2));
-    gl.uniform1i(this.mesh.material.uniforms.sampler, 0);
-    gl.uniform3fv(this.mesh.material.uniforms.cameraPosition, ServiceLocator.getMainCamera().getForwardVector());
-    gl.uniform1f(this.mesh.material.uniforms.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    gl.uniform3fv(this.mesh.material.uniforms.tintColor, this.tintColor);
-    if (this.mesh.material.uniforms.uReliefScale) {
-      gl.uniform1i(this.mesh.material.uniforms.bumpMap, 1);
-      gl.uniform1f(this.mesh.material.uniforms.uReliefScale, this.reliefScale_);
-      if (!this.hasSlopeMap_) {
-        gl.uniform1f(this.mesh.material.uniforms.uBodyRadius, this.RADIUS);
-      }
-    }
   }
 
   /** Place and attitude of this frame, for what is drawn around the body. Null before the first update. */
@@ -637,7 +495,7 @@ export abstract class CelestialBody {
     }
     this.updatePosition(simTime);
     this.updateOrbitPathForProximity_();
-    this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
+    this.modelViewMatrix_ = mat4.clone(this.geometry_.localMvMatrix);
     if (!Scene.getInstance().isCenteredOn(this.getName())) {
       const worldShift = Scene.getInstance().worldShift;
 
@@ -657,7 +515,6 @@ export abstract class CelestialBody {
     mat4.rotateX(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[0]);
     mat4.rotateY(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[1]);
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[2]);
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
     this.calculateRelativeSatPos();
 
@@ -746,87 +603,6 @@ export abstract class CelestialBody {
 
     planetObject.setHoverDotSize(gl, isVisible ? 1 : 0);
     planetObject.setPickable(gl, isVisible);
-  }
-
-  /** Built when the mesh is made, not with the object: what it holds can depend on what a subclass sets in its constructor. */
-  protected get shaders() {
-    return {
-      frag: glsl`
-      uniform sampler2D sampler;
-      uniform vec3 sunPos;
-      uniform vec3 tintColor;
-      uniform sampler2D bumpMap;
-      // Height (scene km) of a bump value of 1.0 with exaggeration, or only the exaggeration for slopes; 0 = no relief.
-      uniform float uReliefScale;
-      ${this.hasSlopeMap_ ? 'in vec3 v_pole;' : 'uniform float uBodyRadius;'}
-      in vec2 v_texcoord;
-      in vec3 v_normal;
-      in vec3 vVertToCamera;
-      out vec4 fragColor;
-
-      ${this.hasSlopeMap_ ? '' : RELIEF_NORMAL_GLSL}
-
-      ${this.surfaceGlsl_}
-
-      ${this.colorGlsl_}
-
-      ${this.slopeGlsl_}
-
-      void main(void) {
-        vec3 fragToCamera = normalize(vVertToCamera);
-        if (dot(fragToCamera, v_normal) < 0.0) {
-          discard;
-        }
-        vec3 lightDirection = sunPos - vec3(0.0,0.0,0.0);
-        lightDirection = normalize(lightDirection);
-        float lightFromBody = max(dot(v_normal, lightDirection), 0.0) * 1.0;
-
-        if (uReliefScale > 0.0) {
-          ${
-            this.hasSlopeMap_
-              ? `
-          vec3 smoothN = normalize(v_normal);
-          vec3 east = normalize(cross(v_pole, smoothN) + vec3(1.0e-9));
-          vec2 slope = surfaceSlope(v_texcoord) * uReliefScale;
-          vec3 reliefN = normalize(smoothN - slope.x * east - slope.y * cross(smoothN, east));`
-              : `
-          // Bump maps may be non-power-of-two (no mipmaps), so fade relief out
-          // as the map is minified instead of letting point samples shimmer.
-          vec2 bumpSize = vec2(textureSize(bumpMap, 0));
-          float texelsPerPixel = max(fwidth(v_texcoord.x) * bumpSize.x, fwidth(v_texcoord.y) * bumpSize.y);
-          float reliefFade = 1.0 - smoothstep(2.0, 6.0, texelsPerPixel);
-          // Sphere point rebuilt from the unit normal, not vViewPos: bodies sit far from
-          // the origin, where float32 positions step in ~0.03 km and their screen
-          // derivatives turn into row-aligned stripes at close zoom.
-          vec3 smoothN = normalize(v_normal);
-          vec3 reliefN = reliefNormal(smoothN, smoothN * uBodyRadius, v_texcoord, bumpMap, uReliefScale * reliefFade);`
-          }
-          // Smooth normal still owns the terminator so relief cannot light the night side.
-          lightFromBody = max(dot(reliefN, lightDirection), 0.0) * smoothstep(0.0, 0.05, lightFromBody);
-        }
-        vec3 litTexColor = surfaceColor(v_texcoord) * tintColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody);
-        fragColor = vec4(finishSurface(litTexColor, normalize(v_normal), fragToCamera, lightDirection), 1.0);
-        ${DepthManager.getLogDepthFragCode()}
-      }
-    `,
-      vert: glsl`
-      uniform float drawPosition;
-      out vec2 v_texcoord;
-      out vec3 v_normal;
-      out vec3 vVertToCamera;
-      ${this.hasSlopeMap_ ? 'out vec3 v_pole;' : ''}
-      void main(void) {
-        vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
-        worldPosition.xyz += worldOffset;
-        vVertToCamera = normalize(vec3(cameraPosition) - worldPosition.xyz);
-        v_texcoord = uv;
-        v_normal = normalMatrix * normal;
-        ${this.hasSlopeMap_ ? 'v_pole = normalMatrix * vec3(0.0, 0.0, 1.0);' : ''}
-        gl_Position = projectionMatrix * worldPosition;
-        ${DepthManager.getLogDepthVertCode()}
-      }
-    `,
-    };
   }
 
   /**

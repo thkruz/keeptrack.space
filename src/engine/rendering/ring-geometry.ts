@@ -28,9 +28,10 @@ export class RingGeometry extends BufferGeometry {
 
   constructor(
     gl: WebGL2RenderingContext,
-    { innerRadius, outerRadius, thetaSegments, phiSegments, attributes = {}, isSkipTexture = false, thetaStart = 0, thetaLength = Math.PI * 2 }: RingGeometryParams
+    { innerRadius, outerRadius, thetaSegments, phiSegments, attributes = {}, cpuOnly, isSkipTexture = false, thetaStart = 0, thetaLength = Math.PI * 2 }: RingGeometryParams
   ) {
     super({
+      cpuOnly,
       type: 'RingGeometry',
       attributes: {
         ...{

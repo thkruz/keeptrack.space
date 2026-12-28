@@ -88,7 +88,7 @@ const sky: SceneryLookMaker = (p) => {
   };
 };
 
-/** Same look as the shader in saturn-rings.ts. */
+/** Saturn's textured rings and the shadow cast by the planet. */
 const saturnRings: SceneryLookMaker = (p) => ({
   blend: 'covered',
   isDepthWritten: true,
@@ -135,7 +135,7 @@ const saturnRings: SceneryLookMaker = (p) => ({
   })() as unknown as Vec4,
 });
 
-/** Same look as the shader in uranus-rings.ts. `rings`: radius, drawn width and opacity of each ring. */
+/** Uranus rings use the radius, drawn width and optical depth of each band. */
 const thinRings: SceneryLookMaker = (p, { rings = [] }) => ({
   blend: 'mixed',
   color: Fn(() => {
@@ -161,7 +161,7 @@ const thinRings: SceneryLookMaker = (p, { rings = [] }) => ({
   })() as unknown as Vec4,
 });
 
-/** Same look as the shader in planet-atmosphere.ts. */
+/** Atmospheric scattering around a planet or moon, including an oblate limb. */
 const air: SceneryLookMaker = (p) => ({
   blend: 'covered',
   color: Fn(() => {

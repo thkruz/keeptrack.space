@@ -80,7 +80,7 @@ describe('CelestialBody.init success path', () => {
     }
   };
 
-  it('loads the colour texture, builds the mesh named after the body and marks the body loaded', async () => {
+  it('loads the surface texture without creating a legacy mesh or VAO', async () => {
     const body = makeBody(null);
     const initTexture = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
     const gl = {} as WebGL2RenderingContext;
@@ -91,9 +91,10 @@ describe('CelestialBody.init success path', () => {
     expect(body['gl_']).toBe(gl);
     expect(initTexture).toHaveBeenCalledTimes(1);
     expect(initTexture).toHaveBeenCalledWith(gl, 'tex.jpg');
-    expect(calls.material.mock.calls[0][1].map).toBe('TEX');
-    expect(calls.meshOpts.mock.calls[0][0]).toMatchObject({ name: SolarBody.Mars, precision: 'highp' });
-    expect(calls.initVao).toHaveBeenCalledWith('PROGRAM');
+    expect(calls.material).not.toHaveBeenCalled();
+    expect(calls.meshOpts).not.toHaveBeenCalled();
+    expect(calls.initVao).not.toHaveBeenCalled();
+    expect(body['map_']).toBe('TEX');
   });
 
   it('defers relief until approach and starts only one request across draws', async () => {

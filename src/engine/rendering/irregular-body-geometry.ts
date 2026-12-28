@@ -49,8 +49,9 @@ export class IrregularBodyGeometry extends BufferGeometry {
     return new IrregularBodyGeometry(gl, params, prepared);
   }
 
-  constructor(gl: WebGL2RenderingContext, { shape, widthSegments, heightSegments, attributes = {} }: IrregularBodyGeometryParams, prepared?: BodySurface) {
+  constructor(gl: WebGL2RenderingContext, { shape, widthSegments, heightSegments, attributes = {}, cpuOnly }: IrregularBodyGeometryParams, prepared?: BodySurface) {
     super({
+      cpuOnly,
       type: 'IrregularBodyGeometry',
       attributes: {
         ...{

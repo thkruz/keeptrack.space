@@ -27,7 +27,7 @@ import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { J2000, Kilometers, SpaceObjectType, Vector3D } from '@ootk/src/main';
-import { mat3, mat4, vec3 } from 'gl-matrix';
+import { mat4, vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
 import { j2000ToTemeRotation } from './orbit-path-samples';
 
@@ -121,6 +121,7 @@ export abstract class PlanetMoon extends CelestialBody {
     }
 
     return IrregularBodyGeometry.create(gl, {
+      cpuOnly: true,
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,
@@ -277,7 +278,7 @@ export abstract class PlanetMoon extends CelestialBody {
 
     this.updateOrbitPathForProximity_();
 
-    this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
+    this.modelViewMatrix_ = mat4.clone(this.geometry_.localMvMatrix);
 
     if (!Scene.getInstance().isCenteredOn(this.getName())) {
       // One small translate (the planet as drawn, plus the offset) rather than the base
@@ -292,7 +293,6 @@ export abstract class PlanetMoon extends CelestialBody {
     }
 
     mat4.multiply(this.modelViewMatrix_, this.modelViewMatrix_, this.bodyFixedRotation_(simTime, parentToMoonTeme));
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
     this.calculateRelativeSatPos();
     this.updateDotVisibility_();

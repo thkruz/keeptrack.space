@@ -60,10 +60,11 @@ export const ringOpticalDepth = (opacity: Float): Float => log(float(1).sub(min(
 /** Turns the lit color of the ground into what the camera sees. All directions are unit vectors in scene axes. */
 type Finish = (p: SceneryParams, lit: Vec3, normal: Vec3, toCamera: Vec3, toSun: Vec3) => Vec3;
 
-/** The reasons for each formula are with the bodies, in `surfaceGlsl_`. */
+/** Body-specific finishes applied after the surface lighting. */
 const FINISHES: Record<SurfaceFinish, Finish> = {
   plain: (_p, lit) => lit,
   jupiter: (_p, lit) => compress(lit, 0.4),
+  // Minnaert shading evens out the dusty Martian disk.
   mars: (_p, lit, normal, toCamera, toSun) => {
     const mu0 = max(dot(normal, toSun), 0);
     const mu = max(dot(normal, toCamera), 0.05);
@@ -76,6 +77,7 @@ const FINISHES: Record<SurfaceFinish, Finish> = {
       0.5
     );
   },
+  // Lommel-Seeliger scattering keeps the full Moon bright to the limb.
   moon: (_p, lit, normal, toCamera, toSun) => {
     const mu0 = max(dot(normal, toSun), 0);
     const mu = max(dot(normal, toCamera), 0);
@@ -118,7 +120,7 @@ const FINISHES: Record<SurfaceFinish, Finish> = {
   },
 };
 
-/** The tile at `uv`; alpha is 0 where none is loaded. Same lookup as `tileLookupGlsl` in streamed-map.ts. */
+/** The tile at `uv`; alpha is 0 where none is loaded. */
 const tileAt = (p: SceneryParams, name: string, uv: Vec2, layersUp: Float): Vec4 => {
   const table = p.picture(`${name}Table`);
   const gutter = p.float(`${name}Gutter`);
@@ -216,7 +218,7 @@ const normalFromSlopes = (p: SceneryParams, n: Vec3, uv: Vec2, hasTiles: boolean
   return normalize(n.sub(east.mul(slope.x)).sub(cross(n, east).mul(slope.y)));
 };
 
-/** Ground or cloud tops of a planet or moon. Same look as the surface shader in celestial-body.ts. */
+/** Ground or cloud tops of a planet or moon. */
 export const bodySurface = (p: SceneryParams, { finish = 'plain', relief = 'none', tiles = 'none' }: SceneryOptions): Vec4 =>
   Fn(() => {
     const uv = surfaceUv();

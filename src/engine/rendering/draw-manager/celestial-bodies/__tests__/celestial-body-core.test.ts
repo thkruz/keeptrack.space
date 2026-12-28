@@ -29,10 +29,6 @@ class TestBody extends CelestialBody {
     // not needed
   }
 
-  callSetUniforms(gl: WebGL2RenderingContext, sun: vec3) {
-    this.setUniforms_(gl, sun);
-  }
-
   callSuspend() {
     this.suspendFullOrbitPath_();
   }
@@ -94,122 +90,61 @@ describe('CelestialBody.init', () => {
   });
 });
 
-describe('CelestialBody draw and uniforms', () => {
-  const makeGl = () =>
-    ({
-      FRAMEBUFFER: 1,
-      DEPTH_TEST: 2,
-      TEXTURE0: 3,
-      TEXTURE1: 4,
-      TEXTURE_2D: 5,
-      TRIANGLES: 6,
-      UNSIGNED_SHORT: 7,
-      ELEMENT_ARRAY_BUFFER: 8,
-      bindFramebuffer: vi.fn(),
-      enable: vi.fn(),
-      depthMask: vi.fn(),
-      activeTexture: vi.fn(),
-      bindTexture: vi.fn(),
-      bindVertexArray: vi.fn(),
-      drawElements: vi.fn(),
-      useProgram: vi.fn(),
-      bindBuffer: vi.fn(),
-      uniformMatrix3fv: vi.fn(),
-      uniformMatrix4fv: vi.fn(),
-      uniform3fv: vi.fn(),
-      uniform1f: vi.fn(),
-      uniform1i: vi.fn(),
-    }) as unknown as WebGL2RenderingContext & Record<string, ReturnType<typeof vi.fn>>;
-
+describe('CelestialBody Three.js submission', () => {
+  const add = vi.fn();
   let body: TestBody;
-  let gl: ReturnType<typeof makeGl>;
-  const use = vi.fn();
-
   beforeEach(() => {
-    gl = makeGl();
     body = new TestBody();
-    body['gl_'] = gl;
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery: { add } } } as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [1, 2, 3] } as never);
+    add.mockReset();
+  });
+  afterEach(() => vi.restoreAllMocks());
+  it('skips unloaded bodies and frames without a pose', async () => {
+    body.draw(vec3.create());
+    body['geometry_'] = await body['createGeometry_']({} as never);
     body['isLoaded_'] = true;
-    body.position = [3, 4, 0];
-    body.relativeSatPos = { x: 1 as Kilometers, y: 2 as Kilometers, z: 3 as Kilometers };
+    body.draw(vec3.create());
+    expect(add).not.toHaveBeenCalled();
+  });
+  it('submits indexed geometry and normalized lighting without GL buffers even during shader warmup', async () => {
+    const gl = { createBuffer: vi.fn() };
+    body['geometry_'] = await body['createGeometry_'](gl as never);
     body['modelViewMatrix_'] = mat4.create();
-    body.mesh = {
-      program: { use },
-      material: { map: 'MAP', uniforms: { uReliefScale: 'RS', bumpMap: 'BM', sunPos: 'SP', worldOffset: 'WO', tintColor: 'TC' } },
-      geometry: { vao: 'VAO', indexLength: 42, getCombinedBuffer: () => 'COMB', getIndex: () => 'IDX' },
-    } as never;
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: mat4.create() } as never);
-    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [0, 0, 1] } as never);
-    use.mockClear();
+    body['map_'] = 'map' as never;
+    body['isLoaded_'] = true;
+    add.mockReturnValue(false);
+    body.draw([0, 0, 30]);
+    const part = add.mock.calls[0][0];
+    expect(part).toMatchObject({ kind: 'body', options: { relief: 'none' }, values: { sun: [0, 0, 1] }, pictures: { map: { source: 'map' } } });
+    expect(part.shape.indices).toHaveLength(96);
+    expect(gl.createBuffer).not.toHaveBeenCalled();
+    expect(body.addOccluder([])).toBe(true);
   });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    settingsManager.isDisableGodrays = false;
+  it('binds relief only for bodies with a height map', async () => {
+    body['geometry_'] = await body['createGeometry_']({} as never);
+    body['modelViewMatrix_'] = mat4.create();
+    body['isLoaded_'] = true;
+    body['getBumpTexturePath_'] = () => 'heights';
+    Object.assign(body, { reliefHeightKm_: 4 });
+    body.draw([0, 0, 1]);
+    expect(add.mock.calls[0][0].values.reliefScale).toBe(0);
+    body['bumpTexture_'] = 'bump' as never;
+    body.draw([0, 0, 1]);
+    expect(add.mock.calls[1][0]).toMatchObject({ options: { relief: 'heights' }, pictures: { relief: { source: 'bump' } } });
+    expect(add.mock.calls[1][0].values.reliefScale).toBeGreaterThan(0);
   });
-
-  it('draw is a no-op before load', () => {
-    body['isLoaded_'] = false;
-    body.draw(vec3.create(), null);
-    expect(use).not.toHaveBeenCalled();
-  });
-
-  it('draw issues the indexed draw call and skips texture unit 1 without a bump map', () => {
-    body.draw(vec3.fromValues(1, 1, 1), null);
-
-    expect(use).toHaveBeenCalledTimes(1);
-    expect(gl.drawElements).toHaveBeenCalledWith(6, 42, 7, 0);
-    expect(gl.activeTexture).not.toHaveBeenCalledWith(4);
-    expect(gl.bindTexture).toHaveBeenCalledWith(5, 'MAP');
-  });
-
-  it('draw binds the bump texture on unit 1 when present', () => {
-    body['bumpTexture_'] = 'BUMP' as never;
-    body.draw(vec3.fromValues(1, 1, 1), null);
-
-    expect(gl.activeTexture).toHaveBeenCalledWith(4);
-    expect(gl.bindTexture).toHaveBeenCalledWith(5, 'BUMP');
-  });
-
-  it('setUniforms_ scales the sun position and zeroes relief with no bump texture', () => {
-    body.callSetUniforms(gl, vec3.fromValues(1, 2, 3));
-
-    const sunCall = gl.uniform3fv.mock.calls.find((c) => c[0] === 'SP');
-
-    expect(Array.from(sunCall?.[1] as ArrayLike<number>)).toEqual([100, 200, 300]);
-    expect(gl.uniform3fv).toHaveBeenCalledWith('WO', [-1, -2, -3]);
-    expect(gl.uniform1f).toHaveBeenCalledWith(undefined, 5);
-    expect(gl.uniform1f).toHaveBeenCalledWith('RS', 0);
-    expect(gl.uniform1f).toHaveBeenCalledWith(undefined, 1000);
-  });
-
-  it('setUniforms_ applies relief scale when a bump texture is loaded', () => {
-    body['bumpTexture_'] = 'BUMP' as never;
-    (body as unknown as { reliefHeightKm_: number }).reliefHeightKm_ = 4;
-    settingsManager.terrainReliefExaggeration = 2;
-    body.callSetUniforms(gl, vec3.create());
-
-    expect(gl.uniform1f).toHaveBeenCalledWith('RS', 8);
-  });
-
-  it('setUniforms_ skips relief uniforms when the material has none', () => {
-    (body.mesh.material.uniforms as Record<string, unknown>).uReliefScale = undefined;
-    body.callSetUniforms(gl, vec3.create());
-
-    expect(gl.uniform1i).not.toHaveBeenCalledWith('BM', 1);
-  });
-
-  it('adds only loaded geometry to the Three.js occlusion pass', () => {
+  it('adds only loaded geometry to the occlusion pass', () => {
     const occluders: never[] = [];
-    body['isLoaded_'] = false;
     expect(body.addOccluder(occluders)).toBe(true);
     expect(occluders).toHaveLength(0);
     body['isLoaded_'] = true;
+    body['modelViewMatrix_'] = mat4.create();
+    body['geometry_'] = {} as never;
     expect(body.addOccluder(occluders)).toBe(false);
-    Object.assign(body.mesh.geometry, { sceneryShape: { vertices: new Float32Array(8), indices: new Uint16Array([0]) } });
+    Object.assign(body['geometry_'], { sceneryShape: { vertices: new Float32Array(8), indices: new Uint16Array([0]) } });
     expect(body.addOccluder(occluders)).toBe(true);
     expect(occluders).toHaveLength(1);
-    expect(gl.drawElements).not.toHaveBeenCalled();
   });
 });
 
@@ -274,7 +209,7 @@ describe('CelestialBody.update', () => {
     const body = new TestBody();
 
     body['isLoaded_'] = true;
-    body.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
+    body['geometry_'] = { localMvMatrix: mat4.create() } as never;
     body.position = [100, 0, 0];
     vi.spyOn(body, 'updatePosition').mockImplementation(() => undefined);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, 0, 0], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);

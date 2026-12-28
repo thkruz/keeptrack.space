@@ -87,8 +87,8 @@ export const moveZoomFloor = (camera: Camera, settings: { minZoomDistance: numbe
 };
 
 /** Below the first height (km) the camera moves over the ground like a person who looks around. Above the second it orbits again. */
-const WALK_BELOW = 3;
-const WALK_ENDS = 3.5;
+const WALK_BELOW = 10;
+const WALK_ENDS = 12;
 /** Speed over the ground (km/s): a part of the height each second, and never slower than a brisk walk */
 const SPEED_PER_HEIGHT = 0.8;
 const SLOWEST_WALK = 0.003;

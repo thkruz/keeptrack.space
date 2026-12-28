@@ -40,16 +40,16 @@ describe('walking over drawn ground', () => {
       },
     }) as unknown as Camera;
 
-  it('starts at 3 km and holds on a little above that', () => {
+  it('starts at 10 km and holds on a little above that', () => {
     const walk = new GroundWalk();
-    const camera = cameraAt(3.2);
+    const camera = cameraAt(11);
 
     expect(walk.update(camera, 16, 600)).toBe(false);
-    camera.ground!.height = 2.9;
+    camera.ground!.height = 9.9;
     expect(walk.update(camera, 16, 600)).toBe(true);
-    camera.ground!.height = 3.2;
+    camera.ground!.height = 11;
     expect(walk.update(camera, 16, 600)).toBe(true);
-    camera.ground!.height = 3.6;
+    camera.ground!.height = 12.1;
     expect(walk.update(camera, 16, 600)).toBe(false);
   });
 
@@ -81,7 +81,7 @@ describe('walking over drawn ground', () => {
     // Right turns to the right, up looks up.
     expect(camera.state.localRotateCurrent.roll).toBeCloseTo(roll + 0.06, 9);
     expect(camera.state.localRotateCurrent.pitch).toBeCloseTo(pitch + 0.03, 9);
-    camera.ground!.height = 4;
+    camera.ground!.height = 13;
     move(40, 0);
     expect(document.exitPointerLock).toHaveBeenCalled();
     expect(walk.hasMouse).toBe(false);

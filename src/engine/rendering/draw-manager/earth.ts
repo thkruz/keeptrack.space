@@ -66,7 +66,7 @@ import {
   EarthSpecTextureQuality,
   EarthTextureStyle,
 } from './earth-quality-enums';
-import { buildSurfaceLighting, cameraPositionFromView, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
+import { buildSurfaceLighting, cameraPositionFromView, type EarthEclipse, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
 import { ECLIPSE_GLSL } from './eclipse-glsl';
 import { MoonShadow } from './moon-shadow';
 import { NIGHT_AS_DAY_SUN_COSINE } from './night-as-day';
@@ -109,6 +109,8 @@ export interface EarthAtmosphereScenery {
   prepare?(gl: WebGL2RenderingContext, ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, WebGLTexture | null> };
 }
 
+const NO_BODY = [0, 0, 0, 0] as const;
+
 /** Per-frame values the engine hands to an {@link EarthAtmosphereRenderHook}. All positions are in the render (inertial, worldShift-translated) frame, in km. */
 export interface EarthAtmosphereBindContext {
   /** Unit vector toward the Sun, same frame as the shell vertices after modelViewMatrix. */
@@ -134,6 +136,8 @@ export interface EarthAtmosphereBindContext {
    * evaluates its per-sample Sun cosine with `nightAsDaySun` (night-as-day.ts), which leaves the lit side as it is.
    */
   minSunCosine: number;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /**
@@ -175,6 +179,8 @@ export interface EarthLayerContext {
   isHdrTarget: boolean;
   /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
   isSecondaryPane: boolean;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /** What an {@link EarthCloudLayerHook} gets on top of {@link EarthLayerContext}. */
@@ -565,7 +571,12 @@ export class Earth {
       logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
       isHdrTarget: this.isHdrSceneTarget,
       isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
+      eclipse: this.airEclipse_(),
     };
+  }
+
+  private airEclipse_(): EarthEclipse | undefined {
+    return settingsManager.isDrawNightAsDay ? undefined : this.moonShadow_;
   }
 
   /**
@@ -1396,6 +1407,8 @@ export class Earth {
         cameraAltitude: ctx.cameraAltitudeKm,
         minSunCosine: ctx.minSunCosine ?? 0,
         isHdr: Number(ctx.isHdrTarget),
+        eclipseSun: ctx.eclipse?.sun ?? NO_BODY,
+        eclipseMoon: ctx.eclipse?.moon ?? NO_BODY,
         ...own?.values,
       },
       pictures: Object.fromEntries(Object.entries(own?.pictures ?? {}).map(([name, source]) => [name, { source }])),
@@ -1518,6 +1531,7 @@ export class Earth {
       polarRadiusKm: WGS84_B_KM,
       isHdrTarget: this.isHdrSceneTarget,
       minSunCosine: settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0,
+      eclipse: this.airEclipse_(),
     };
   }
 

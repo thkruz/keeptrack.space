@@ -4,6 +4,8 @@ import { CatalogLoader } from '@app/app/data/catalog-loader';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
 import { SatCruncherThreadManager } from '@app/app/threads/sat-cruncher-thread-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -65,6 +67,24 @@ describe('CatalogLoader.load orchestration', () => {
     window.settingsManager = s as never;
     (globalThis as { settingsManager?: unknown }).settingsManager = s;
   };
+
+  it('defers optional organisation data until the scene is visible and starts it only once', async () => {
+    setSettings();
+    const splash = document.createElement('div');
+
+    splash.id = 'loading-screen';
+    document.body.prepend(splash);
+    try {
+      await CatalogLoader.load();
+      expect(parseSpy).toHaveBeenCalled();
+      expect(orgDataService.init).not.toHaveBeenCalled();
+      EventBus.getInstance().emit(EventBusEvent.splashScreenHidden);
+      EventBus.getInstance().emit(EventBusEvent.splashScreenHidden);
+      expect(orgDataService.init).toHaveBeenCalledTimes(1);
+    } finally {
+      splash.remove();
+    }
+  });
 
   it('loads the primary catalog by default and rewrites the api URL with format', async () => {
     setSettings({ limitSats: '25544' });

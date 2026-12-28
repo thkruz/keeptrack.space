@@ -1,10 +1,8 @@
-import { settingsManager } from '@app/engine/core/engine-settings';
 import { mat4 } from 'gl-matrix';
 import { v4 as uuidv4 } from 'uuid';
 import { BufferAttribute } from './buffer-attribute';
 import { GlUtils } from './gl-utils';
 import type { SceneryShape } from './three/scenery-types';
-import { isThreeWanted } from './three/three-backend';
 
 export interface GeometryParams {
   type?: string;
@@ -49,16 +47,13 @@ export class BufferGeometry {
 
   private shape_: Partial<SceneryShape> = {};
 
-  /** Vertices and indices for three.js: another object after a change, null when three.js is off. */
+  /** Vertices and indices for three.js: replaced on each change. */
   get sceneryShape(): { vertices: Float32Array; indices: Uint16Array | Uint32Array } | null {
     return this.shape_.vertices && this.shape_.indices ? (this.shape_ as SceneryShape) : null;
   }
 
-  /** The arrays take a few MB in all, so they are kept only when three.js needs them. */
   private keep_(part: Partial<SceneryShape>): void {
-    if (isThreeWanted(settingsManager?.isThreeEnabled ?? false)) {
-      this.shape_ = { ...this.shape_, ...part };
-    }
+    this.shape_ = { ...this.shape_, ...part };
   }
 
   static id = -1;

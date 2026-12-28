@@ -292,7 +292,7 @@ export class GraphicsSettings {
    * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
    */
   rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
-  /** Loads three.js beside the engine, for the parts that have moved to it. Off: the engine draws everything. */
+  /** @deprecated Kept for plugin compatibility. Three.js is required. */
   isThreeEnabled = true;
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context

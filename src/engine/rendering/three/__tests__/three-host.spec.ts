@@ -159,10 +159,9 @@ test.describe('three.js beside the engine', () => {
     expect(await page.evaluate(() => Boolean((window as unknown as AppWindow).keepTrack.api.getRenderer().threeHost))).toBe(true);
   });
 
-  test('is not loaded with ?three=0', async ({ page }) => {
+  test('ignores the obsolete ?three=0 switch', async ({ page }) => {
     await waitForAppReady(page, { query: 'three=0' });
 
-    expect(await page.evaluate(() => (window as unknown as AppWindow).keepTrack.api.getRenderer().threeHost)).toBeNull();
-    expect(await page.evaluate(() => (globalThis as unknown as { __THREE__?: string }).__THREE__)).toBeUndefined();
+    expect(await page.evaluate(() => (window as unknown as AppWindow).keepTrack.api.getRenderer().threeHost)).toBeTruthy();
   });
 });

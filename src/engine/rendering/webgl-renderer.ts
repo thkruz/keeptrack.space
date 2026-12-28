@@ -25,17 +25,15 @@ import { DepthManager } from './depth-manager';
 import { PostProcessingManager } from './draw-manager/post-processing';
 import { ExclusiveViewSlot } from './exclusive-view';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
-import { failGraphicsTrial, hasGraphicsTrialFailed } from './graphics-trial';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
-import { createThreeHost, isThreeWanted } from './three/three-backend';
+import { createThreeHost } from './three/three-backend';
 import type { ThreeHost } from './three/three-host';
 import { ViewportManager } from './viewport-manager';
 import { createWebGpuContext, isWebGpuWanted, rememberWebGpuFailed } from './webgpu/webgpu-backend';
 import { asWebGpu } from './webgpu/webgpu-gl-context';
 
 /** Marks in the tab that three.js broke while it drew. */
-const THREE_TRIAL = 'three';
 
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
@@ -49,9 +47,8 @@ export class WebGLRenderer {
   private contextLostRecoveryTimeoutId_: number | null = null;
   private static readonly CONTEXT_LOST_RECOVERY_TIMEOUT_MS = 5000;
 
-  /** three.js on the same canvas, or null when it is turned off or could not start. */
+  /** three.js on the same canvas, null before startup and in headless tests. */
   threeHost: ThreeHost | null = null;
-  private isThreeTried_ = false;
   private isListening_ = false;
   private watchedCanvas_: HTMLCanvasElement | null = null;
   private readonly contextLostListener_ = (e: Event): void => this.onContextLost_(e as WebGLContextEvent);
@@ -331,7 +328,6 @@ export class WebGLRenderer {
       this.forgetContextLoss_();
       this.replaceCanvas_();
       this.threeHost = null;
-      this.isThreeTried_ = false;
     }
     const gl = isThisNode() ? (global.mocks.glMock as WebGL2RenderingContext) : this.createWebGl2_();
 
@@ -346,10 +342,11 @@ export class WebGLRenderer {
       await this.setUpContext_(gl!);
     } catch (error) {
       if (!gl?.isContextLost?.()) {
+        this.isContextLost = true;
+        this.showReloadPrompt_();
         throw error;
       }
     }
-    // The setup can also end without an error: three.js reports its own failures as "no host".
     if (gl?.isContextLost?.()) {
       this.failWithoutWebGl2_('The WebGL 2 context was lost while KeepTrack set it up.');
     }
@@ -408,14 +405,13 @@ export class WebGLRenderer {
     this.postProcessingManager = new PostProcessingManager();
     this.postProcessingManager.init(gl);
 
-    // Later calls keep the host, and do not try again after a failure.
-    if (!this.isThreeTried_ && !isThisNode() && isThreeWanted(settingsManager.isThreeEnabled) && !hasGraphicsTrialFailed(THREE_TRIAL)) {
-      this.isThreeTried_ = true;
+    if (!this.threeHost && !isThisNode()) {
       this.threeHost = await createThreeHost(gl, () => {
-        this.threeHost = null;
-        // Lines, orbits and labels made for three.js have no buffers of their own, so they are missing from now on. Only a
-        // reload brings them back, and the engine then draws everything from the start.
-        failGraphicsTrial(THREE_TRIAL);
+        // Keep the failed host attached until reload so callers cannot switch to a partial scene.
+        this.isContextLost = true;
+        if (asWebGpu(gl)) {
+          rememberWebGpuFailed();
+        }
         this.showReloadPrompt_();
       });
     }
@@ -946,7 +942,7 @@ export class WebGLRenderer {
       /*
        * NOTE: the old alignOrbitSelectedObject whole-buffer shift (a GPU readback
        * plus CPU rewrite per frame) is gone: orbit buffers are anchor-relative and
-       * OrbitManager.writePathToGpu_ patches the head vertex onto the rendered dot
+       * OrbitManager.requestOrbit_ pins the head vertex onto the rendered dot
        * every frame, so the line inherently matches the dot in every camera mode.
        */
 

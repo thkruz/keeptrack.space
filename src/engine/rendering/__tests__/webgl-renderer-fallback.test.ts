@@ -16,12 +16,12 @@ const setup = async (options: {
   const fatal = vi.fn((_info: { technicalDetail?: string }) => {
     throw new Error('fatal');
   });
-  const three = vi.fn(options.three ?? (() => Promise.resolve(null)));
+  const three = vi.fn(options.three ?? (() => Promise.resolve('host')));
   const startup = vi.fn();
 
   vi.doMock('@app/engine/utils/isThisNode', () => ({ isThisNode: () => false }));
   vi.doMock('@app/engine/rendering/show-fatal-error', () => ({ showFatalError: fatal }));
-  vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: three, isThreeWanted: () => true }));
+  vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: three }));
   vi.doMock('@app/engine/rendering/graphics-startup', async (original) => ({
     ...(await original<object>()),
     GraphicsStartup: class {
@@ -94,8 +94,7 @@ describe('graphics start that goes wrong', () => {
         isLost = true;
         lose(first);
 
-        // The real function reports its failures this way, and never rejects.
-        return Promise.resolve(null);
+        return Promise.reject(new Error('lost'));
       },
     });
 
@@ -175,7 +174,7 @@ describe('graphics start that goes wrong', () => {
     expect(warn.mock.calls[0][0]).toContain('WebGL2');
   });
 
-  it('asks for a reload once three.js breaks, and leaves three.js out of the next load in the tab', async () => {
+  it('stops drawing a broken scene and requires three.js on reload', async () => {
     let breakThree: () => void = () => undefined;
     const three = (_gl: Host, onFailure: () => void) => {
       breakThree = onFailure;
@@ -188,15 +187,22 @@ describe('graphics start that goes wrong', () => {
     expect(renderer.threeHost).toBe('host');
     expect(document.querySelector('.kt-context-recovery')).toBeNull();
     breakThree();
-    expect(renderer.threeHost).toBeNull();
+    expect(renderer.threeHost).toBe('host');
     expect(document.querySelector('.kt-context-recovery button')).not.toBeNull();
-    // The engine goes on drawing: nothing is lost but the objects that three.js drew.
-    expect(renderer.isContextLost).toBe(false);
+    expect(renderer.isContextLost).toBe(true);
 
     const next = await setup({ three });
 
     await next.glInit();
-    expect(next.three).not.toHaveBeenCalled();
-    expect(next.renderer.threeHost).toBeFalsy();
+    expect(next.three).toHaveBeenCalledOnce();
+    expect(next.renderer.threeHost).toBe('host');
+  });
+
+  it('prompts for recovery if even the WebGL2 host fails', async () => {
+    const { glInit, renderer } = await setup({ three: () => Promise.reject(new Error('shader failed')) });
+
+    await expect(glInit()).rejects.toThrow('shader failed');
+    expect(renderer.isContextLost).toBe(true);
+    expect(document.querySelector('.kt-context-recovery button')).not.toBeNull();
   });
 });

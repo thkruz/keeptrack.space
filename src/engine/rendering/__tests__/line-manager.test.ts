@@ -12,8 +12,6 @@ import { vi } from 'vitest';
 
 describe('LineManager', () => {
   let lm: LineManager;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p = () => lm as any;
 
   beforeEach(() => {
     setupStandardEnvironment();
@@ -23,8 +21,11 @@ describe('LineManager', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('init builds a WebGL program', () => {
-    expect(lm.program).toBeDefined();
+  it('initializes without compiling a separate GL program', () => {
+    const create = vi.spyOn(ServiceLocator.getRenderer().gl, 'createProgram').mockClear();
+
+    new LineManager().init();
+    expect(create).not.toHaveBeenCalled();
   });
 
   describe('list management', () => {
@@ -198,7 +199,7 @@ describe('LineManager', () => {
       expect(() => lm.draw(mat4.create())).not.toThrow();
     });
 
-    it('draw runs the GL pipeline for present lines and prunes garbage', () => {
+    it('prunes garbage even before the host is ready', () => {
       const keep = new RefToRefLine([0, 0, 0], [1, 1, 1], LineColors.RED);
       const garbage = new RefToRefLine([0, 0, 0], [1, 1, 1], LineColors.RED);
 
@@ -207,11 +208,11 @@ describe('LineManager', () => {
       lm.add(garbage);
 
       const gl = ServiceLocator.getRenderer().gl;
-      const useProgramSpy = vi.spyOn(gl, 'useProgram');
+      const useProgramSpy = vi.spyOn(gl, 'useProgram').mockClear();
 
       lm.draw(mat4.create());
 
-      expect(useProgramSpy).toHaveBeenCalled();
+      expect(useProgramSpy).not.toHaveBeenCalled();
       // The garbage line was spliced out during draw.
       expect(lm.lines).not.toContain(garbage);
     });
@@ -222,167 +223,18 @@ describe('LineManager', () => {
       expect(() => lm.update()).not.toThrow();
     });
 
-    it('setWorldUniforms pushes camera/world uniforms', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniformSpy = vi.spyOn(gl, 'uniformMatrix4fv');
+    it.each([
+      [CameraType.FLAT_MAP, 'flat'],
+      [CameraType.POLAR_VIEW, 'polar'],
+    ])('requests the projected view %s without a world shift', (cameraType, mode) => {
+      const setView = vi.fn();
 
-      p().setWorldUniforms(mat4.create(), mat4.create());
-
-      expect(uniformSpy).toHaveBeenCalled();
-    });
-
-    it('setWorldUniforms covers the flat-map and polar-view branches', () => {
-      const camera = ServiceLocator.getMainCamera();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cam = camera as any;
-
-      cam.flatMapPanX = 0;
-
-      cam.cameraType = CameraType.FLAT_MAP;
-      expect(() => p().setWorldUniforms(mat4.create(), mat4.create())).not.toThrow();
-
-      cam.cameraType = CameraType.POLAR_VIEW;
-      expect(() => p().setWorldUniforms(mat4.create(), mat4.create())).not.toThrow();
-    });
-  });
-
-  describe('orbit batch', () => {
-    const anchors = (): [[number, number, number], [number, number, number], [number, number, number]] => [
-      [1, 2, 3],
-      [4, 5, 6],
-      [7, 8, 9],
-    ];
-
-    it('writes an unchanged colour, ECF flag and anchor mode once per batch, and every time outside one', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform4 = vi.spyOn(gl, 'uniform4fv');
-      uniform4.mockClear();
-      const uniform1i = vi.spyOn(gl, 'uniform1i');
-      uniform1i.mockClear();
-
-      p().beginOrbitBatch();
-      for (let i = 0; i < 5; i++) {
-        lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-        lm.setEcfMode(false);
-        lm.setAnchorUniforms(...anchors());
-      }
-      p().endOrbitBatch();
-
-      expect(uniform4).toHaveBeenCalledTimes(1);
-      // ECF flag once, anchor mode once
-      expect(uniform1i).toHaveBeenCalledTimes(2);
-
-      uniform4.mockClear();
-      uniform1i.mockClear();
-      for (let i = 0; i < 3; i++) {
-        lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-        lm.setEcfMode(false);
-        lm.setAnchorUniforms(...anchors());
-      }
-      expect(uniform4).toHaveBeenCalledTimes(3);
-      expect(uniform1i).toHaveBeenCalledTimes(6);
-    });
-
-    it('writes again when the colour or ECF flag changes inside a batch', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform4 = vi.spyOn(gl, 'uniform4fv');
-      uniform4.mockClear();
-      const uniform1i = vi.spyOn(gl, 'uniform1i');
-      uniform1i.mockClear();
-
-      p().beginOrbitBatch();
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.5]);
-      lm.setEcfMode(false);
-      lm.setEcfMode(true);
-      p().endOrbitBatch();
-
-      expect(uniform4).toHaveBeenCalledTimes(2);
-      expect(uniform1i).toHaveBeenCalledTimes(2);
-    });
-
-    it('a new batch starts from a clean cache', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform4 = vi.spyOn(gl, 'uniform4fv');
-      uniform4.mockClear();
-
-      p().beginOrbitBatch();
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-      p().endOrbitBatch();
-      p().beginOrbitBatch();
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-      p().endOrbitBatch();
-
-      expect(uniform4).toHaveBeenCalledTimes(2);
-    });
-
-    it('a new pass ends a batch that was never closed', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform4 = vi.spyOn(gl, 'uniform4fv');
-      uniform4.mockClear();
-
-      p().beginOrbitBatch();
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-      p().setWorldUniforms(mat4.create(), mat4.create());
-      uniform4.mockClear();
-      lm.setColorUniforms([0.1, 0.2, 0.3, 0.4]);
-
-      expect(uniform4).toHaveBeenCalledTimes(1);
-    });
-
-    it('sends the raw anchors only to the flat map and polar views', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform3 = vi.spyOn(gl, 'uniform3fv');
-      uniform3.mockClear();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cam = ServiceLocator.getMainCamera() as any;
-      const previousType = cam.cameraType;
-
-      cam.flatMapPanX = 0;
-      cam.cameraType = CameraType.DEFAULT;
-      p().setWorldUniforms(mat4.create(), mat4.create());
-      uniform3.mockClear();
-      lm.setAnchorUniforms(...anchors());
-      expect(uniform3).toHaveBeenCalledTimes(1);
-
-      cam.cameraType = CameraType.FLAT_MAP;
-      p().setWorldUniforms(mat4.create(), mat4.create());
-      uniform3.mockClear();
-      lm.setAnchorUniforms(...anchors());
-      expect(uniform3).toHaveBeenCalledTimes(3);
-      cam.cameraType = previousType;
-    });
-
-    it('sends the raw anchors in polar view', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const uniform3 = vi.spyOn(gl, 'uniform3fv');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cam = ServiceLocator.getMainCamera() as any;
-      const previousType = cam.cameraType;
-
-      try {
-        cam.cameraType = CameraType.POLAR_VIEW;
-        p().setWorldUniforms(mat4.create(), mat4.create());
-        uniform3.mockClear();
-        lm.setAnchorUniforms(...anchors());
-        expect(uniform3).toHaveBeenCalledTimes(3);
-      } finally {
-        cam.cameraType = previousType;
-      }
-    });
-
-    it('skips the buffer bind when the caller already bound it', () => {
-      const gl = ServiceLocator.getRenderer().gl;
-      const bind = vi.spyOn(gl, 'bindBuffer');
-      bind.mockClear();
-      const buffer = gl.createBuffer();
-
-      lm.setAttribsAndDrawLineStrip(buffer, 4);
-      expect(bind).toHaveBeenCalledTimes(1);
-
-      bind.mockClear();
-      lm.setAttribsAndDrawLineStrip(buffer, 4, true);
-      expect(bind).not.toHaveBeenCalled();
+      vi.spyOn(ServiceLocator.getRenderer(), 'threeHost', 'get').mockReturnValue({ lines: { setView } } as never);
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType, flatMapPanX: 4 } as never);
+      lm.setThreeView();
+      expect(setView).toHaveBeenCalledWith(expect.objectContaining({ mode, flatMapCenterX: 4 }));
+      expect(lm.passWorldOffset).toEqual([0, 0, 0]);
+      expect(lm.cameraAnchorWorldOffset).toEqual([0, 0, 0]);
     });
   });
 
@@ -400,7 +252,7 @@ describe('LineManager', () => {
       lm.createRef2Ref([2, 0, 0], [1, 1, 1], LineColors.RED);
       lm.createRef2Ref([3, 0, 0], [1, 1, 1], LineColors.RED);
       lm.lines[2].isGarbage = true;
-      const runBeforeDraw = vi.spyOn(lm, 'runBeforeDraw');
+      const runBeforeDraw = vi.spyOn(ServiceLocator.getRenderer().gl, 'drawArrays').mockClear();
 
       lm.draw(mat4.create());
 

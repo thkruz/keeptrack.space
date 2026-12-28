@@ -1,9 +1,5 @@
-import { settingsManager } from '@app/engine/core/engine-settings';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { DEG2RAD, ellipsoidRadiusAlong, Kilometers, liftToEllipsoid, llaRad2ecef, Radians } from '@ootk/src/main';
 import { vec4 } from 'gl-matrix';
-import { GlUtils } from '../gl-utils';
 import { Line, type LineDrawContext, type LinePath, type LineRequests } from './line';
 
 /** One vertex of a surface line, degrees. */
@@ -138,7 +134,6 @@ export function buildFillTriangles(center: SurfacePoint, ring: SurfacePoint[], l
  */
 export class SurfaceLine extends Line {
   private drawCalls_: { mode: 'strip' | 'lines'; first: number; count: number }[] = [];
-  private fillBuf_: WebGLBuffer | null = null;
   private fillCount_ = 0;
   private fillPoints_ = new Float32Array(0);
   /** The solid strips for three.js */
@@ -208,13 +203,6 @@ export class SurfaceLine extends Line {
     this.fillAlphaScale_ = fill?.alphaScale ?? SURFACE_FILL_ALPHA_SCALE;
     this.fillCount_ = tris.length / 4;
     this.fillPoints_ = new Float32Array(tris);
-    if (this.fillCount_ === 0 || getLineLayer()) {
-      return;
-    }
-    const gl = ServiceLocator.getRenderer().gl;
-
-    this.fillBuf_ ??= gl.createBuffer();
-    GlUtils.bindBufferDynamicDraw(gl, this.fillBuf_, this.fillPoints_);
   }
 
   update(): void {
@@ -228,7 +216,9 @@ export class SurfaceLine extends Line {
     const color = this.getDrawColor_();
     const options = { color, offset: passWorldOffset, isEarthFixed: true };
 
-    layer.triangles(this.fillPoints_, { ...options, color: [color[0], color[1], color[2], color[3] * this.fillAlphaScale_] });
+    if (this.fillPoints_.length > 0) {
+      layer.triangles(this.fillPoints_, { ...options, color: [color[0], color[1], color[2], color[3] * this.fillAlphaScale_] });
+    }
     for (const path of this.paths_) {
       layer.path(path, options);
     }
@@ -236,34 +226,5 @@ export class SurfaceLine extends Line {
     if (this.paths_.length === 0 && this.drawCalls_.length > 0) {
       layer.segments(this.points_, options);
     }
-  }
-
-  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
-    if (!this.isDraw_ || (this.drawCalls_.length === 0 && this.fillCount_ === 0)) {
-      return;
-    }
-
-    // ECEF vertices: force ECF mode with absolute vertices, then restore the pass-level mode.
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, 1);
-    gl.uniform1i(lineManager.uniforms_.u_anchorMode, 0);
-
-    if (this.fillCount_ > 0 && this.fillBuf_) {
-      const c = this.getDrawColor_();
-
-      gl.uniform4fv(lineManager.uniforms_.u_color, [c[0], c[1], c[2], c[3] * this.fillAlphaScale_]);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.fillBuf_);
-      gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, this.fillCount_);
-    }
-
-    gl.uniform4fv(lineManager.uniforms_.u_color, this.getDrawColor_());
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertBuf_);
-    gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
-
-    for (const call of this.drawCalls_) {
-      gl.drawArrays(call.mode === 'strip' ? gl.LINE_STRIP : gl.LINES, call.first, call.count);
-    }
-
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, settingsManager.isOrbitCruncherInEcf ? 1 : 0);
   }
 }

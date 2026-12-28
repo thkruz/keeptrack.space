@@ -522,13 +522,7 @@ describe('line-manager subclasses', () => {
       }
     }
 
-    const lineManager = () => {
-      const lm = new LineManager();
-
-      lm.init();
-
-      return lm;
-    };
+    const requests = () => ({ path: vi.fn(), segments: vi.fn(), triangles: vi.fn() });
 
     it('updateVertBuf records the path length from vec3 points', () => {
       const path = new TestPath();
@@ -539,7 +533,7 @@ describe('line-manager subclasses', () => {
         [7, 8, 9],
       ] as never);
 
-      expect((path as unknown as { pathLength_: number }).pathLength_).toBe(3);
+      expect((path as unknown as { points_: Float32Array }).points_.length / 4).toBe(3);
     });
 
     it('updateVertBuf accepts pre-built vec4 points', () => {
@@ -550,7 +544,7 @@ describe('line-manager subclasses', () => {
         [4, 5, 6, 1],
       ] as never);
 
-      expect((path as unknown as { pathLength_: number }).pathLength_).toBe(2);
+      expect((path as unknown as { points_: Float32Array }).points_.length / 4).toBe(2);
     });
 
     it('updateVertBufDirect sets the explicit point count', () => {
@@ -558,7 +552,7 @@ describe('line-manager subclasses', () => {
 
       path.updateVertBufDirect(new Float32Array([1, 2, 3, 1, 4, 5, 6, 1]), 2);
 
-      expect((path as unknown as { pathLength_: number }).pathLength_).toBe(2);
+      expect((path as unknown as { points_: Float32Array }).points_.length / 4).toBe(2);
     });
 
     it('validateColor throws for out-of-range channels', () => {
@@ -567,20 +561,20 @@ describe('line-manager subclasses', () => {
       expect(() => (path as unknown as { validateColor: (c: number[]) => void }).validateColor([2, 0, 0, 1])).toThrow('Invalid color');
     });
 
-    it('does not touch GL when the path is not set to draw', () => {
-      const gl = ServiceLocator.getRenderer().gl;
+    it('skips requests when the path is not set to draw', () => {
+      const layer = requests();
 
       vi.clearAllMocks();
       const path = new TestPath();
 
       (path as unknown as { isDraw_: boolean }).isDraw_ = false;
-      path.draw(gl, lineManager());
+      path.request(layer);
 
-      expect(gl.drawArrays).not.toHaveBeenCalled();
+      expect(layer.path).not.toHaveBeenCalled();
     });
 
     it('uses the scene world shift for an Earth-centered path', () => {
-      const gl = ServiceLocator.getRenderer().gl;
+      const layer = requests();
 
       vi.spyOn(Scene.getInstance(), 'getBodyById').mockReturnValue({ position: [1, 2, 3] } as never);
       const path = new TestPath();
@@ -589,13 +583,14 @@ describe('line-manager subclasses', () => {
         [1, 2, 3],
         [4, 5, 6],
       ] as never);
-      path.draw(gl, lineManager());
+      path.request(layer);
 
-      expect(gl.drawArrays).toHaveBeenCalledWith(gl.LINE_STRIP, 0, 2);
+      expect(layer.path.mock.calls[0][0].points).toHaveLength(8);
+      expect(layer.path.mock.calls[0][1].offset).toEqual(Scene.getInstance().worldShift ?? [0, 0, 0]);
     });
 
     it('uses the body position for a non-Earth-centered path', () => {
-      const gl = ServiceLocator.getRenderer().gl;
+      const layer = requests();
 
       vi.spyOn(Scene.getInstance(), 'getBodyById').mockReturnValue({ position: [10, 20, 30] } as never);
       const path = new TestPath(2, SolarBody.Moon);
@@ -604,13 +599,13 @@ describe('line-manager subclasses', () => {
         [1, 2, 3],
         [4, 5, 6],
       ] as never);
-      path.draw(gl, lineManager());
+      path.request(layer);
 
-      expect(gl.uniform3fv).toHaveBeenCalledWith(expect.anything(), [10, 20, 30]);
+      expect(layer.path.mock.calls[0][1].offset).toEqual([10, 20, 30]);
     });
 
     it('falls back to a zero world offset when not following the center body', () => {
-      const gl = ServiceLocator.getRenderer().gl;
+      const layer = requests();
 
       const path = new TestPath();
 
@@ -619,9 +614,9 @@ describe('line-manager subclasses', () => {
         [1, 2, 3],
         [4, 5, 6],
       ] as never);
-      path.draw(gl, lineManager());
+      path.request(layer);
 
-      expect(gl.uniform3fv).toHaveBeenCalledWith(expect.anything(), [0, 0, 0]);
+      expect(layer.path.mock.calls[0][1].offset).toEqual([0, 0, 0]);
     });
   });
 });

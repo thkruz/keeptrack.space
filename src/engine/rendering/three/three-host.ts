@@ -117,7 +117,7 @@ export class ThreeHost {
     try {
       return await ThreeHost.start_(gl, onFailure);
     } catch (error) {
-      // The engine goes on without three.js, on the same context.
+      // Restore state before propagating the startup failure.
       if (!asWebGpu(gl) && !gl.isContextLost()) {
         restoreEngineGlState(gl, null);
       }
@@ -204,7 +204,7 @@ export class ThreeHost {
       if (!this.gl_.isContextLost()) {
         this.hasFailed_ = true;
         // eslint-disable-next-line no-console
-        console.warn("three.js stopped working; the engine's own shaders draw from now on", error);
+        console.warn('Three.js stopped working. Reload to restart rendering.', error);
         this.onFailure_();
       }
     }

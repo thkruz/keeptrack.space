@@ -186,27 +186,34 @@ describe('country label atlas (row CL1)', () => {
     expect([e.v0, e.aspect]).toEqual([44 / 128, 2]);
   });
 
-  it('buildAtlas_ fills sorted entries and uploads the texture', () => {
+  it('buildAtlas_ sorts entries and replaces the canvas while retaining the sprite image', () => {
     class FakeOffscreenCanvas {
       getContext() {
         return stub();
       }
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
-    const mgr = new CountryLabelManager() as unknown as { gl_: unknown; atlasEntries_: { labelRank: number }[]; buildAtlas_: (c: PoliticalCountry[], l: string) => void };
-    const gl = stub() as { texImage2D: ReturnType<typeof vi.fn> };
+    const mgr = new CountryLabelManager() as unknown as {
+      atlasImage_: { canvas: OffscreenCanvas };
+      atlasEntries_: { labelRank: number }[];
+      buildAtlas_: (c: PoliticalCountry[], l: string) => void;
+    };
 
-    mgr.gl_ = gl;
     mgr.buildAtlas_([country('Minor', 10, 10, { labelRank: 8 }), country('Major')], 'en');
 
     expect(mgr.atlasEntries_.map((e) => e.labelRank)).toEqual([2, 8]);
-    expect(gl.texImage2D).toHaveBeenCalledTimes(1);
+    const image = mgr.atlasImage_;
+    const firstCanvas = image.canvas;
+
+    expect(firstCanvas).toBeInstanceOf(FakeOffscreenCanvas);
+    mgr.buildAtlas_([country('Major')], 'es');
+    expect(mgr.atlasImage_).toBe(image);
+    expect(image.canvas).not.toBe(firstCanvas);
   });
 
   it('buildAtlas_ does nothing without OffscreenCanvas or a 2D context', () => {
-    const mgr = new CountryLabelManager() as unknown as { gl_: unknown; atlasEntries_: unknown[]; buildAtlas_: (c: PoliticalCountry[], l: string) => void };
+    const mgr = new CountryLabelManager() as unknown as { atlasEntries_: unknown[]; buildAtlas_: (c: PoliticalCountry[], l: string) => void };
 
-    mgr.gl_ = stub();
     vi.stubGlobal('OffscreenCanvas', undefined);
     mgr.buildAtlas_([country('A')], 'en');
     vi.stubGlobal('OffscreenCanvas', function NoContextCanvas() {

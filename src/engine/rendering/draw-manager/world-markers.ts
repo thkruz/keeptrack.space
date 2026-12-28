@@ -2,10 +2,8 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DEG2RAD, Kilometers, llaRad2eci, Radians, Satellite, TemeVec3 } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
+import type { mat4 } from 'gl-matrix';
 import { CameraType } from '../../camera/camera-type';
-import { glsl } from '../../utils/development/formatter';
-import { DepthManager } from '../depth-manager';
 import type { SpriteLayer } from '../three/sprite-layer';
 import { getSpriteLayer } from '../three/sprites';
 
@@ -21,10 +19,7 @@ export const observerMarkerEci = (latDeg: number, lonDeg: number, gmst: number):
 /**
  * WorldMarkers — soft, depth-occluded sprites drawn at ECI positions.
  *
- * A tiny points pass that reuses the dots' ECI→clip transform (a_position + worldOffset,
- * projected by the projection·view·camera matrix, log-depth encoded) so markers share the
- * scene's depth and are correctly hidden behind the globe. It backs two companion-driven
- * features, both off in stock OSS:
+ * Three.js depth-tests markers against the scene. The companion uses two markers:
  *
  *  - "You are here": a green map-PIN glyph at settingsManager.observerMarkerLla (lat/lon,
  *    deg). Null → nothing drawn. The companion feeds the GPS observer via the embed bridge.
@@ -35,9 +30,6 @@ export const observerMarkerEci = (latDeg: number, lonDeg: number, gmst: number):
  * The pulse is a smooth sine (no sawtooth snap) to match the 2D map's smoothed pulse.
  */
 
-// 9 floats per marker vertex: position(3) + size(1) + color(4) + shape(1).
-const FLOATS_PER_MARKER = 9;
-const MAX_MARKERS = 2;
 const PULSE_PERIOD_MS = 2000;
 const SHAPE_GLOW = 0;
 const SHAPE_PIN = 1;
@@ -63,120 +55,15 @@ interface MarkerSpec {
 }
 
 export class WorldMarkers {
-  private gl_!: WebGL2RenderingContext;
-  private program_: WebGLProgram | null = null;
-  private vao_: WebGLVertexArrayObject | null = null;
-  private buffer_: WebGLBuffer | null = null;
-  private uPMvCamMatrix_: WebGLUniformLocation | null = null;
-  private uWorldOffset_: WebGLUniformLocation | null = null;
-  private uLogDepthBufFC_: WebGLUniformLocation | null = null;
-  private maxPointSize_ = 64;
+  private viewport_!: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>;
   private isLoaded_ = false;
-  private readonly data_ = new Float32Array(MAX_MARKERS * FLOATS_PER_MARKER);
-
-  private readonly vertShader_ = glsl`#version 300 es
-    precision highp float;
-    in vec3 a_position;
-    in float a_size;
-    in vec4 a_color;
-    in float a_shape;
-    uniform vec3 worldOffset;
-    uniform mat4 u_pMvCamMatrix;
-    uniform float logDepthBufFC;
-    out vec4 vColor;
-    out float vShape;
-
-    void main(void) {
-      vec3 eciPos = a_position + worldOffset;
-      gl_Position = u_pMvCamMatrix * vec4(eciPos, 1.0);
-      ${DepthManager.getLogDepthVertCode()}
-      gl_PointSize = a_size;
-      vColor = a_color;
-      vShape = a_shape;
-    }
-  `;
-
-  private readonly fragShader_ = glsl`#version 300 es
-    precision highp float;
-    in vec4 vColor;
-    in float vShape;
-    out vec4 fragColor;
-
-    // gl_PointCoord: (0,0) top-left .. (1,1) bottom-left; y increases DOWN the screen.
-    void main(void) {
-      vec2 p = gl_PointCoord;
-
-      if (vShape > 0.5) {
-        // ---- Map pin: teardrop head above, tip anchored at the sprite centre (the
-        // ground point), with a see-through hole in the head. Uses only the top half. ----
-        vec2 headC = vec2(0.5, 0.28);
-        float headR = 0.20;
-        vec2 tip = vec2(0.5, 0.5);
-        float dHead = length(p - headC) - headR;
-        float t = clamp((p.y - headC.y) / (tip.y - headC.y), 0.0, 1.0);
-        float halfW = headR * (1.0 - t);
-        float dBody = max(abs(p.x - 0.5) - halfW, max(headC.y - p.y, p.y - tip.y));
-        float d = min(dHead, dBody);
-        float pin = 1.0 - smoothstep(-0.02, 0.02, d);
-        float hole = smoothstep(0.06, 0.09, length(p - headC)); // transparent centre
-        float a = vColor.a * pin * hole;
-        if (a < 0.01) { discard; }
-        fragColor = vec4(vColor.rgb, a);
-      } else {
-        // ---- Soft radial glow: bright core, smooth falloff to a transparent rim. ----
-        vec2 pc = p * 2.0 - 1.0;
-        float glow = 1.0 - smoothstep(0.0, 1.0, length(pc));
-        glow = pow(glow, 1.6);
-        if (glow < 0.01) { discard; }
-        fragColor = vec4(vColor.rgb, vColor.a * glow);
-      }
-    }
-  `;
-
-  init(gl: WebGL2RenderingContext): void {
-    this.gl_ = gl;
-
-    const program = this.compileProgram_(gl, this.vertShader_, this.fragShader_);
-
-    if (!program) {
-      return;
-    }
-    this.program_ = program;
-
-    this.uPMvCamMatrix_ = gl.getUniformLocation(program, 'u_pMvCamMatrix');
-    this.uWorldOffset_ = gl.getUniformLocation(program, 'worldOffset');
-    this.uLogDepthBufFC_ = gl.getUniformLocation(program, 'logDepthBufFC');
-
-    const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array;
-
-    if (range?.length === 2 && range[1] > 0) {
-      this.maxPointSize_ = range[1];
-    }
-
-    this.vao_ = gl.createVertexArray();
-    this.buffer_ = gl.createBuffer();
-    gl.bindVertexArray(this.vao_);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer_);
-    gl.bufferData(gl.ARRAY_BUFFER, this.data_.byteLength, gl.DYNAMIC_DRAW);
-
-    const b = Float32Array.BYTES_PER_ELEMENT;
-    const stride = FLOATS_PER_MARKER * b;
-
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, stride, 3 * b);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 4 * b);
-    gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 8 * b);
-    gl.bindVertexArray(null);
-
+  init(viewport: Pick<WebGL2RenderingContext, 'drawingBufferWidth' | 'drawingBufferHeight'>): void {
+    this.viewport_ = viewport;
     this.isLoaded_ = true;
   }
 
-  draw(pMvCamMatrix: mat4, worldShift: [number, number, number], targetBuffer: WebGLFramebuffer | null): void {
-    if (!this.isLoaded_ || !this.program_) {
+  draw(_pMvCamMatrix: mat4, worldShift: [number, number, number], _targetBuffer: WebGLFramebuffer | null): void {
+    if (!this.isLoaded_) {
       return;
     }
 
@@ -190,58 +77,14 @@ export class WorldMarkers {
 
     if (layer) {
       this.requestSprites_(layer, markers, worldShift ?? [0, 0, 0]);
-
-      return;
     }
-
-    for (let i = 0; i < markers.length; i++) {
-      const m = markers[i];
-      const o = i * FLOATS_PER_MARKER;
-
-      this.data_[o] = m.x;
-      this.data_[o + 1] = m.y;
-      this.data_[o + 2] = m.z;
-      this.data_[o + 3] = Math.min(m.size, this.maxPointSize_);
-      this.data_[o + 4] = m.r;
-      this.data_[o + 5] = m.g;
-      this.data_[o + 6] = m.b;
-      this.data_[o + 7] = m.a;
-      this.data_[o + 8] = m.shape;
-    }
-
-    const gl = this.gl_;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targetBuffer);
-    gl.useProgram(this.program_);
-
-    gl.uniformMatrix4fv(this.uPMvCamMatrix_, false, pMvCamMatrix);
-    gl.uniform3fv(this.uWorldOffset_, worldShift ?? [0, 0, 0]);
-    gl.uniform1f(this.uLogDepthBufFC_, DepthManager.getConfig().logDepthBufFC);
-
-    // Alpha blend (solid pin + translucent glow), depth-tested against the globe (LEQUAL
-    // to match log depth) but not depth-writing — markers must not occlude the dots/mesh.
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(false);
-
-    gl.bindVertexArray(this.vao_);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer_);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data_.subarray(0, markers.length * FLOATS_PER_MARKER));
-    gl.drawArrays(gl.POINTS, 0, markers.length);
-    gl.bindVertexArray(null);
-
-    // Restore the shared defaults other passes assume.
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
   }
 
   /** Asks three.js for the markers. Like point sprites, they keep their size in pixels in a smaller pane. */
   private requestSprites_(layer: SpriteLayer, markers: MarkerSpec[], shift: [number, number, number]): void {
     const pane = ServiceLocator.getViewportManager()?.activePane;
-    const viewWidth = pane?.width ?? this.gl_.drawingBufferWidth;
-    const viewHeight = pane?.height ?? this.gl_.drawingBufferHeight;
+    const viewWidth = pane?.width ?? this.viewport_.drawingBufferWidth;
+    const viewHeight = pane?.height ?? this.viewport_.drawingBufferHeight;
 
     for (const { x, y, z, size, r, g, b, a, shape } of markers) {
       const sprites = layer.begin({ look: shape === SHAPE_PIN ? 'pin' : 'glow', depth: 'test' });
@@ -313,55 +156,5 @@ export class WorldMarkers {
       a: 0.95,
       shape: SHAPE_PIN,
     };
-  }
-
-  private compileProgram_(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: string): WebGLProgram | null {
-    const compile = (type: number, src: string): WebGLShader | null => {
-      const shader = gl.createShader(type);
-
-      if (!shader) {
-        return null;
-      }
-      gl.shaderSource(shader, src);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-
-        return null;
-      }
-
-      return shader;
-    };
-
-    const vert = compile(gl.VERTEX_SHADER, vertSrc);
-    const frag = compile(gl.FRAGMENT_SHADER, fragSrc);
-
-    if (!vert || !frag) {
-      return null;
-    }
-
-    const program = gl.createProgram();
-
-    if (!program) {
-      return null;
-    }
-    gl.attachShader(program, vert);
-    gl.attachShader(program, frag);
-    // Match the interleaved buffer layout (position/size/color/shape at 0/1/2/3).
-    gl.bindAttribLocation(program, 0, 'a_position');
-    gl.bindAttribLocation(program, 1, 'a_size');
-    gl.bindAttribLocation(program, 2, 'a_color');
-    gl.bindAttribLocation(program, 3, 'a_shape');
-    gl.linkProgram(program);
-    gl.deleteShader(vert);
-    gl.deleteShader(frag);
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-
-      return null;
-    }
-
-    return program;
   }
 }

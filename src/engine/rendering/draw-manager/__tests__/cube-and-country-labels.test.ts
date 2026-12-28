@@ -3,7 +3,6 @@ import { Scene } from '@app/engine/core/scene';
 import { DepthManager } from '@app/engine/rendering/depth-manager';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { CountryLabelManager } from '../country-label-manager';
 import { Box } from '../cube';
 
 const gl = () =>
@@ -74,71 +73,6 @@ describe('Box.draw', () => {
     box.draw(mat4.create(), mat4.create(), 'FB' as never);
 
     expect(g.bindFramebuffer).toHaveBeenCalledWith('FRAMEBUFFER', 'FB');
-    expect(g.uniform3fv).toHaveBeenCalledWith(null, [0, 0, 0]);
-  });
-});
-
-describe('CountryLabelManager.draw', () => {
-  beforeEach(() => {
-    vi.spyOn(DepthManager, 'getConfig').mockReturnValue({ logDepthBufFC: 1.5 } as never);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  const make = () => {
-    const m = new CountryLabelManager();
-    const g = gl();
-
-    (g as unknown as { drawingBufferWidth: number }).drawingBufferWidth = 1000;
-    (g as unknown as { drawingBufferHeight: number }).drawingBufferHeight = 500;
-    m['gl_'] = g;
-    m['isReady_'] = true;
-    m['instanceCount_'] = 4;
-    m['atlasTexture_'] = 'ATLAS' as never;
-    m['program_'] = 'PROG' as never;
-    m['vao_'] = 'VAO' as never;
-
-    return { m, g };
-  };
-
-  it.each([
-    ['not ready', (m: CountryLabelManager) => (m['isReady_'] = false)],
-    ['no instances', (m: CountryLabelManager) => (m['instanceCount_'] = 0)],
-    ['no atlas', (m: CountryLabelManager) => (m['atlasTexture_'] = null)],
-  ])('draws nothing when %s', (_name, breakIt) => {
-    const { m, g } = make();
-
-    breakIt(m);
-    m.draw(mat4.create(), null, 0, null);
-
-    expect(g.useProgram).not.toHaveBeenCalled();
-    expect(g.drawArraysInstanced).not.toHaveBeenCalled();
-  });
-
-  it('draws instanced quads sized from the drawing buffer, restoring depth mask and blend', () => {
-    const { m, g } = make();
-
-    m.draw(mat4.create(), [4, 5, 6], 0.75, 'FB' as never);
-
-    expect(g.bindFramebuffer).toHaveBeenCalledWith('FRAMEBUFFER', 'FB');
-    expect(g.uniform3fv).toHaveBeenCalledWith(null, [4, 5, 6]);
-    expect(g.uniform1f).toHaveBeenCalledWith(null, 0.75);
-    expect(g.uniform2f).toHaveBeenCalledWith(null, 1000, 500);
-    expect(g.uniform1f).toHaveBeenCalledWith(null, 1000 * 0.012);
-    expect(g.bindTexture).toHaveBeenCalledWith('TEXTURE_2D', 'ATLAS');
-    expect(g.drawArraysInstanced).toHaveBeenCalledWith('TRIANGLES', 0, 6, 4);
-    expect(g.depthMask).toHaveBeenNthCalledWith(1, false);
-    expect(g.depthMask).toHaveBeenLastCalledWith(true);
-    expect(g.disable).toHaveBeenCalledWith('BLEND');
-  });
-
-  it('uses a zero world offset when no world shift is supplied', () => {
-    const { m, g } = make();
-
-    m.draw(mat4.create(), null, 0, null);
-
     expect(g.uniform3fv).toHaveBeenCalledWith(null, [0, 0, 0]);
   });
 });

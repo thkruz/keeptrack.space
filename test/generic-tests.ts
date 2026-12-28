@@ -125,7 +125,7 @@ export const websiteInit = (plugin: KeepTrackPlugin) => {
   engine.init();
   engine.renderer.glInit();
   engine.scene.init({
-    gl: engine.renderer.gl,
+    graphics: engine.renderer.graphics!,
   });
   engine.camera.init();
   engine.timeManager.init();

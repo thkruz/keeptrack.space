@@ -4,7 +4,6 @@ import * as THREE from 'three/webgpu';
 import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
-import { EngineTextures } from './model-textures';
 import { getSceneryLookLoader } from './scenery';
 import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
@@ -65,7 +64,6 @@ export class SceneryLayer {
   private readonly painting_ = new THREE.Scene();
 
   private readonly looks_ = new Map<string, SceneryLookMaker>(Object.entries(SCENERY_LOOKS));
-  private readonly textures_: EngineTextures;
   private readonly entries_ = new WeakMap<object, Entry>();
   private readonly families_ = new WeakMap<object, Program>();
   private readonly indices_ = new WeakMap<SceneryShape['indices'], THREE.BufferAttribute>();
@@ -80,7 +78,6 @@ export class SceneryLayer {
   private readonly releases_: (() => void)[] = [];
 
   constructor(private readonly host_: SceneryHost) {
-    this.textures_ = new EngineTextures(host_.isWebGpu);
     for (const scene of [this.scene, this.painting_]) {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
@@ -406,7 +403,7 @@ export class SceneryLayer {
       return shared;
     }
     const isShared = part.family !== undefined;
-    const params = new SceneryParams(part, this.textures_, {
+    const params = new SceneryParams(part, {
       isWebGpu: this.host_.isWebGpu,
       isShared,
       pictureSize: this.pictureSize_ as unknown as Vec2,

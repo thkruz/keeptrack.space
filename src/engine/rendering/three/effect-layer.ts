@@ -3,7 +3,6 @@ import type * as THREE from 'three/webgpu';
 import type { EffectMaker, EffectTools } from './effect-types';
 import { getEffectLoader } from './effects';
 import type { ThreeEffect } from './fx/effect';
-import { EngineTextures } from './model-textures';
 import { checkShaders } from './shader-errors';
 
 interface EffectHost {
@@ -31,12 +30,9 @@ export class EffectLayer {
   private isPreparing_ = false;
 
   constructor(private readonly host_: EffectHost) {
-    const textures = new EngineTextures(host_.isWebGpu);
-
     this.tools_ = {
       isWebGpu: host_.isWebGpu,
       renderer: host_.renderer,
-      picture: (source, kind) => textures.get(source, kind),
       compileCompute: (nodes) => checkShaders(host_.renderer.compileComputeAsync(nodes)),
     };
   }

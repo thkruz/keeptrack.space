@@ -22,7 +22,7 @@ import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
 import { ExclusiveViewSlot } from './exclusive-view';
-import { graphicsFor } from './graphics-device';
+import { type GraphicsDevice, graphicsFor } from './graphics-device';
 import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
@@ -72,10 +72,8 @@ export class WebGLRenderer {
    *  Use this for all time calculations involving position and velocity
    */
   dtAdjusted: Milliseconds;
-  /**
-   * Main source of glContext for rest of the application
-   */
-  gl: WebGL2RenderingContext;
+  /** Only populated on the native WebGL2 backend. */
+  gl: WebGL2RenderingContext | null = null;
   private session_: WebGpuSession | null = null;
   isDrawOrbitsAbove: boolean;
   isPostProcessingResizeNeeded: boolean;
@@ -262,7 +260,7 @@ export class WebGLRenderer {
     }
   }
 
-  async glInit(): Promise<WebGL2RenderingContext> {
+  async glInit(): Promise<GraphicsDevice> {
     // Ensure the canvas is available
     this.domElement = <HTMLCanvasElement>getEl('keeptrack-canvas');
 
@@ -278,12 +276,11 @@ export class WebGLRenderer {
     this.listenOnce_();
 
     // Later calls reuse the context and must not wait for anything.
-    const isFirstCall = !this.gl;
-    if (!isFirstCall && this.session_) {
+    if (this.session_) {
       await this.setUpContext_(this.gl);
-      return this.gl;
+      return this.graphics!;
     }
-    if (isFirstCall && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
+    if (!this.gl && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
       const session = await createWebGpuSession(this.domElement, () => this.replaceCanvas_());
       if (session) {
         try {
@@ -291,30 +288,21 @@ export class WebGLRenderer {
             throw new Error('WebGPU device lost during startup');
           }
           this.session_ = session;
-          // Three.js starts directly on the claimed device. Older hooks receive a separate view afterwards.
           const host = await createThreeHost(session, () => this.hostFailed_());
           if (session.isContextLost()) {
             throw new Error('WebGPU device lost during setup');
           }
-          const { createCompatibilityContext } = await import('./webgpu/webgpu-gl-context');
-          const bridge = await createCompatibilityContext(session, settingsManager.installDirectory);
-          bridge.attachCanvas(
-            host.connectCanvas(bridge.device, {
-              flush: () => bridge.flush(),
-              flushCanvas: (resolve) => bridge.flushCanvas(resolve),
-              releaseCanvas: () => bridge.releaseCanvas(),
-            })
-          );
           this.threeHost = host;
-          await this.setUpContext_(bridge as unknown as WebGL2RenderingContext);
+          await this.setUpContext_(null);
           if (session.isContextLost()) {
             throw new Error('WebGPU device lost during setup');
           }
-          return this.gl;
+          return this.graphics!;
         } catch (error) {
           console.warn('WebGPU could not be set up; using WebGL2', error);
           rememberWebGpuFailed();
           this.session_ = null;
+          this.gl = null;
           session.device.destroy();
           this.forgetContextLoss_();
           this.replaceCanvas_();
@@ -344,7 +332,7 @@ export class WebGLRenderer {
       this.failWithoutWebGl2_('The WebGL 2 context was lost while KeepTrack set it up.');
     }
 
-    return gl!;
+    return this.graphics!;
   }
 
   private createWebGl2_(): WebGL2RenderingContext | null {
@@ -380,7 +368,7 @@ export class WebGLRenderer {
     });
   }
 
-  private async setUpContext_(gl: WebGL2RenderingContext): Promise<void> {
+  private async setUpContext_(gl: WebGL2RenderingContext | null): Promise<void> {
     this.listenToCanvas_(this.domElement);
     this.gl = gl;
     this.booting_ = true;
@@ -392,7 +380,7 @@ export class WebGLRenderer {
 
     this.updatePMatrix();
 
-    if (!this.threeHost && !isThisNode()) {
+    if (gl && !this.threeHost && !isThisNode()) {
       this.threeHost = await createThreeHost(gl, () => this.hostFailed_());
     }
   }
@@ -1028,10 +1016,6 @@ export class WebGLRenderer {
 
   getActiveMipmapLevel(): number {
     return this.threeHost?.renderer.getActiveMipmapLevel() ?? 0;
-  }
-
-  getContext(): WebGL2RenderingContext {
-    return this.gl;
   }
 
   private validateProjectionMatrix_() {

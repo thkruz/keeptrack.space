@@ -15,8 +15,8 @@ export class SunRaysEffect implements ThreeEffect<SunEffectInput> {
 
   private readonly depth_: DepthNodes;
 
-  constructor(private readonly tools_: EffectTools) {
-    this.depth_ = new DepthNodes(tools_.isWebGpu);
+  constructor(tools: EffectTools) {
+    this.depth_ = new DepthNodes(tools.isWebGpu);
   }
 
   update({ sun, projection, ...input }: SunEffectInput): void {
@@ -27,7 +27,7 @@ export class SunRaysEffect implements ThreeEffect<SunEffectInput> {
     this.rays.update({
       ...input,
       projection: flattened,
-      sun: { ...sun, picture: this.tools_.picture(sun.picture) },
+      sun,
       depthNode: (clip) => this.depth_.logDepth({ clip }),
     } satisfies GodRaysInput);
   }

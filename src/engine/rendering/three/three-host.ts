@@ -9,7 +9,6 @@ import { DrawOrder } from './draw-order';
 import { EffectLayer } from './effect-layer';
 import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
-import { EngineTextures } from './model-textures';
 import { SceneryLayer } from './scenery-layer';
 import { checkShaders } from './shader-errors';
 import { resetThreeState, restoreEngineGlState } from './share-webgl';
@@ -83,8 +82,6 @@ export class ThreeHost {
   readonly scenery: SceneryLayer;
   /** Effects that draw pictures of their own: clouds, light shafts, bloom */
   readonly effects: EffectLayer;
-  /** Lets a scene that belongs to a feature show textures that the engine loaded */
-  readonly textures: EngineTextures;
   readonly isWebGpu: boolean;
   private readonly session_: WebGpuSession | null;
   private commands_?: CanvasCommands;
@@ -120,7 +117,6 @@ export class ThreeHost {
     StaticImages.attach(this.graphics, renderer, this.session_?.device);
     this.isWebGpu = !!this.session_;
     this.canvas_ = new ThreeCanvas(renderer, this.session_?.samples ?? 0);
-    this.textures = new EngineTextures(this.isWebGpu);
     this.depth = new DepthNodes(this.isWebGpu);
     this.surfaces = new SurfaceLayer(this.depth);
     this.overlay_.matrixAutoUpdate = false;

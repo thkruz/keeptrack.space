@@ -234,9 +234,7 @@ export {
   getGraphicsApiName,
   getHostColorData,
   getMainCanvas,
-  getMainGlContext,
   getMainGraphics,
-  getMainPostProcessingBuffer,
   getNativeGpu,
   getSwathTargetId,
   isEarthReady,
@@ -253,7 +251,6 @@ export {
   reinitSkybox,
   renderHostFrame,
   requireMainCanvas,
-  requireMainGl,
   restoreOptionalScenery,
   setCloudAltitudeFade,
   setDebugMobilePicking,
@@ -273,6 +270,8 @@ export {
   stripLateOptionalScenery,
   suspendOptionalScenery,
 } from './internal-commands';
+/** WebGL2-only imports for the separate game edition. */
+export { getMainPostProcessingBuffer, requireMainGl } from './legacy-game-graphics';
 export { getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
 export { getHostRenderer } from './services-runtime';

@@ -1,7 +1,6 @@
 import { attribute, cameraProjectionMatrix, floor, positionGeometry, positionView, uniform, uniformTexture, varying, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { ThreeEffect } from './fx/effect';
-import type { EngineTextures } from './model-textures';
 import type { SceneryPart, SceneryPicture, SceneryValue } from './scenery-types';
 
 export type Float = THREE.Node<'float'>;
@@ -86,7 +85,6 @@ export class SceneryParams {
 
   constructor(
     private readonly part_: SceneryPart,
-    private readonly textures_: EngineTextures,
     private readonly frame_: SceneryFrame
   ) {
     for (const [name, value] of Object.entries(part_.values)) {
@@ -152,7 +150,7 @@ export class SceneryParams {
     }
     const none = isLayers ? WHITE_LAYERS : WHITE;
 
-    node.value = source ? this.textures_.get(source, isLayers ? 'layers' : 'image') : none;
+    node.value = source ?? none;
   }
 
   update({ values, pictures }: SceneryPart): void {

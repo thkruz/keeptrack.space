@@ -3,7 +3,6 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { DepthNodes } from '../depth-nodes';
 import type { ThreeEffect } from '../fx/effect';
-import { EngineTextures } from '../model-textures';
 import { registerSceneryLook } from '../scenery';
 import { SceneryLayer } from '../scenery-layer';
 import type { SceneryLookMaker } from '../scenery-looks';
@@ -492,7 +491,7 @@ describe('SceneryLayer', () => {
     const shown = { ...part(0), owner: {} };
     const effect = { dispose: vi.fn() } as unknown as ThreeEffect<unknown>;
     const make = (known: ThreeEffect<unknown> | null) =>
-      new SceneryParams(shown, new EngineTextures(false), { depth: host.depth, isWebGpu: false, effect: known } as unknown as ConstructorParameters<typeof SceneryParams>[2]);
+      new SceneryParams(shown, { depth: host.depth, isWebGpu: false, effect: known } as unknown as ConstructorParameters<typeof SceneryParams>[1]);
 
     expect(make(effect).effect()).toBe(effect);
     expect(() => make(null).effect()).toThrow('No effect is ready for the scenery "test-look"');

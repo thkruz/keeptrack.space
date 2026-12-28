@@ -5,7 +5,7 @@ import {
   followMoon,
   getEarthSurface,
   getGraphicsApiName,
-  getMainGlContext,
+  getMainGraphics,
   getNativeGpu,
   getSwathTargetId,
   isEarthReady,
@@ -26,6 +26,7 @@ import {
   setSwathParams,
   setSwathTarget,
 } from '../internal-commands';
+import { requireMainGl } from '../legacy-game-graphics';
 
 const makeEarth = () => ({
   atmosphereScenery: null as unknown,
@@ -44,7 +45,7 @@ describe('first-party graphics commands', () => {
   let earth: ReturnType<typeof makeEarth>;
   let scene: Record<string, unknown>;
   let swath: { targetId: number; setTarget: ReturnType<typeof vi.fn>; setParams: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
-  const gl = { tag: 'gl' };
+  const graphics = { tag: 'graphics' };
 
   beforeEach(() => {
     earth = makeEarth();
@@ -58,16 +59,23 @@ describe('first-party graphics commands', () => {
       swathFactory: swath,
     };
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(scene as never);
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics } as never);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
+  it('keeps raw GL unavailable to normal plugins even when WebGL2 is active', () => {
+    const renderer = { gl: {}, threeHost: { isWebGpu: false } };
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
+    expect(getGraphicsApiName()).toBe('webgl2');
+    expect(requireMainGl).toThrow(/game edition/u);
+  });
+
   it('presents and exposes the device through the active Three.js host', () => {
     const threeHost = { present: vi.fn(), isWebGpu: true, nativeGpu: {} };
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost, gl } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost, graphics } as never);
     presentMainCanvas();
     expect(threeHost.present).toHaveBeenCalledOnce();
     expect(getGraphicsApiName()).toBe('webgpu');
@@ -162,7 +170,7 @@ describe('first-party graphics commands', () => {
     expect(isEarthTextureLoaded('night', 'high')).toBe(false);
     expect(isMilkyWayTextureLoaded('high')).toBe(true);
     expect(isMilkyWayTextureLoaded('ultra')).toBe(false);
-    expect(getMainGlContext()).toBe(gl);
+    expect(getMainGraphics()).toBe(graphics);
   });
 
   it('isSecondaryPane follows the pane that is being drawn, and is false without split view', () => {

@@ -204,10 +204,10 @@ describe('WebGLRenderer gates x7', () => {
       const canvas = document.getElementById('keeptrack-canvas') as HTMLCanvasElement;
       const add = vi.spyOn(canvas, 'addEventListener');
 
-      const gl = await renderer.glInit();
+      const graphics = await renderer.glInit();
 
-      expect(gl).toBe(global.mocks.glMock);
-      expect(renderer.gl).toBe(gl);
+      expect(graphics).toBe(renderer.graphics);
+      expect(renderer.gl).toBe(global.mocks.glMock);
       expect(renderer.domElement).toBe(canvas);
       expect(add.mock.calls.map((c) => c[0])).toEqual(['webglcontextlost', 'webglcontextrestored']);
     });
@@ -262,9 +262,10 @@ describe('WebGLRenderer gates x7', () => {
       const getContext = vi.spyOn(canvas, 'getContext').mockReturnValue(global.mocks.glMock as never);
       const { fresh, fatalSpy } = await freshRenderer(false);
 
-      const gl = await fresh.glInit();
+      const graphics = await fresh.glInit();
 
-      expect(gl).toBe(global.mocks.glMock);
+      expect(graphics).toBe(fresh.graphics);
+      expect(fresh.gl).toBe(global.mocks.glMock);
       expect(getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ alpha: false, antialias: !mobile, stencil: false, powerPreference: 'high-performance' }));
       expect(fatalSpy).not.toHaveBeenCalled();
     });

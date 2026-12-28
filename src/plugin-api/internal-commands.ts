@@ -193,28 +193,12 @@ export function getMainGraphics() {
   return renderer?.graphics ?? null;
 }
 
-/** Legacy game hooks only. */
-export function getMainGlContext(): WebGL2RenderingContext | null {
-  return ServiceLocator.getRenderer()?.gl ?? null;
-}
-
 /**
  * Native WebGPU access for passes WebGL2 cannot express, or null when the app runs on WebGL2. A plugin that uses it must
  * keep a WebGL2 path (or draw nothing) for that case.
  */
 export function getNativeGpu(): NativeGpu | null {
   return ServiceLocator.getRenderer()?.threeHost?.nativeGpu ?? null;
-}
-
-/** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
-export function requireMainGl(): WebGL2RenderingContext {
-  const gl = getMainGlContext();
-
-  if (!gl) {
-    throw new Error('The WebGL renderer is not built yet');
-  }
-
-  return gl;
 }
 
 /** The main view's canvas element, or null before the renderer exists. */
@@ -227,7 +211,7 @@ export function requireMainCanvas(): HTMLCanvasElement {
   const canvas = getMainCanvas();
 
   if (!canvas) {
-    throw new Error('The WebGL renderer is not built yet');
+    throw new Error('The main canvas is not ready');
   }
 
   return canvas;
@@ -251,19 +235,12 @@ export async function readMainViewPixels(width: number, height: number): Promise
 }
 
 /** Which graphics API draws the main view. */
-export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
-  const renderer = ServiceLocator.getRenderer();
-  if (renderer?.threeHost) {
-    return renderer.threeHost.isWebGpu ? 'webgpu' : 'webgl2';
+export function getGraphicsApiName(): 'webgpu' | 'webgl2' | null {
+  const host = ServiceLocator.getRenderer()?.threeHost;
+  if (!host) {
+    return null;
   }
-  const gl = renderer?.gl;
-
-  return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
-}
-
-/** Compatibility for first-party canvas hooks. Offscreen passes now carry their own Three.js target. */
-export function getMainPostProcessingBuffer(): null {
-  return null;
+  return host.isWebGpu ? 'webgpu' : 'webgl2';
 }
 
 /** The main camera while a first-party plugin steers it (see {@link borrowMainCamera}). */

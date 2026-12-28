@@ -50,7 +50,7 @@ const setup = async (options: {
   vi.spyOn(Object.getPrototypeOf(first) as HTMLCanvasElement, 'getContext').mockReturnValue(webGl2 as never);
   const now = () => document.getElementById('keeptrack-canvas') as HTMLCanvasElement;
 
-  return { renderer, fatal, three, startup, first, now, glInit: () => renderer.glInit(first) };
+  return { renderer, fatal, three, startup, first, now, glInit: () => renderer.glInit() };
 };
 
 const lose = (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
@@ -137,30 +137,25 @@ describe('graphics start that goes wrong', () => {
     expect(info).toHaveBeenCalledOnce();
   });
 
-  it('starts Three.js before requesting the compatibility context and reuses both on repeated init', async () => {
+  it('starts and reuses the native WebGPU session without loading a GL adapter', async () => {
     const session = makeWebGpu();
-    const bridge = { device: session.device, attachCanvas: vi.fn(), flush: vi.fn(), flushCanvas: vi.fn(), releaseCanvas: vi.fn() };
-    const owner = { attachments: vi.fn(), requestPresent: vi.fn() };
-    const host = { connectCanvas: vi.fn((_device: unknown, _commands: Pick<typeof bridge, 'flush' | 'flushCanvas' | 'releaseCanvas'>) => owner) };
-    const createCompatibilityContext = vi.fn(async () => bridge);
-    vi.doMock('@app/engine/rendering/webgpu/webgpu-gl-context', () => ({ createCompatibilityContext }));
+    const host = { isWebGpu: true };
+    const loadAdapter = vi.fn(() => {
+      throw new Error('Unexpected GL adapter import');
+    });
+    vi.doMock('@app/engine/rendering/webgpu/webgpu-gl-context', loadAdapter);
     try {
-      const { glInit, three } = await setup({ webGpu: async () => session, three: async () => host });
-      await expect(glInit()).resolves.toBe(bridge);
-      await glInit();
+      const { glInit, renderer, three, first, now } = await setup({ webGpu: async () => session, three: async () => host });
+      const graphics = await glInit();
+      expect(loadAdapter).not.toHaveBeenCalled();
+      expect(graphics).toBe(renderer.graphics);
+      expect(await glInit()).toBe(graphics);
       expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
-      expect(three).toHaveBeenCalledBefore(createCompatibilityContext);
-      expect(host.connectCanvas).toHaveBeenCalledExactlyOnceWith(session.device, expect.any(Object));
-      expect(bridge.attachCanvas).toHaveBeenCalledExactlyOnceWith(owner);
-      const commands = host.connectCanvas.mock.calls[0][1];
-      expect(Object.keys(commands).sort()).toEqual(['flush', 'flushCanvas', 'releaseCanvas']);
-      commands.flush();
-      commands.flushCanvas(false);
-      commands.flushCanvas(true);
-      commands.releaseCanvas();
-      expect(bridge.flush).toHaveBeenCalledOnce();
-      expect(bridge.flushCanvas.mock.calls).toEqual([[false], [true]]);
-      expect(bridge.releaseCanvas).toHaveBeenCalledOnce();
+      expect(renderer.threeHost).toBe(host);
+      expect(renderer.gl).toBeNull();
+      expect(now()).toBe(first);
+      expect(session.device.destroy).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
     } finally {
       vi.doUnmock('@app/engine/rendering/webgpu/webgpu-gl-context');
     }

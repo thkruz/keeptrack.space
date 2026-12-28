@@ -27,6 +27,14 @@ const setup = (compile: () => Promise<void> = () => Promise.resolve()) => {
   const host = {
     isWebGpu: false,
     depth: new DepthNodes(false),
+    nativeGpu: null as import('../webgpu/webgpu-session').NativeGpu | null,
+    renderer: {
+      getContext: () => ({ getError: () => 0, OUT_OF_MEMORY: 1285 }),
+      initTexture: vi.fn(),
+      getMaxAnisotropy: () => 4,
+      resetState: vi.fn(),
+      backend: {} as THREE.WebGPURenderer['backend'],
+    },
     readScenery: vi.fn(),
     canvasRect: { width: 100, height: 50 },
     compile: vi.fn(compile),
@@ -76,6 +84,40 @@ const materialOf = async (kind: string, isAlphaKept = false) => {
 };
 
 describe('SceneryLayer', () => {
+  it('caps anisotropy and resets WebGL state once per batch', () => {
+    const { host, layer } = setup();
+    const texture = new THREE.Texture();
+    texture.anisotropy = 8;
+
+    layer.uploadTextures((upload) => {
+      upload(texture);
+      upload(new THREE.Texture());
+    });
+    expect(texture.anisotropy).toBe(4);
+    expect(host.renderer.initTexture).toHaveBeenCalledTimes(2);
+    expect(host.renderer.resetState).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks WebGPU allocations on the device and balances the scope on failure', async () => {
+    const { host, layer } = setup();
+    const device = { pushErrorScope: vi.fn(), popErrorScope: vi.fn().mockResolvedValue({}) };
+    host.nativeGpu = { device } as unknown as NonNullable<typeof host.nativeGpu>;
+    const full = vi.fn();
+    const texture = new THREE.Texture();
+    const release = vi.spyOn(texture, 'dispose');
+
+    host.renderer.initTexture.mockImplementationOnce(() => {
+      throw new Error('upload failed');
+    });
+    expect(() => layer.uploadTextures((upload) => upload(texture), full)).toThrow('upload failed');
+    await Promise.resolve();
+    expect(device.pushErrorScope).toHaveBeenCalledWith('out-of-memory');
+    expect(device.popErrorScope).toHaveBeenCalledTimes(1);
+    expect(full).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+    expect(host.renderer.resetState).not.toHaveBeenCalled();
+  });
+
   it('changes only the alpha with the blend "alpha"', async () => {
     const { blendSrc, blendDst, blendSrcAlpha, blendDstAlpha } = await materialOf('alpha');
 

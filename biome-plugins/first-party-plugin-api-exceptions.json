@@ -1238,9 +1238,10 @@
         "symbols": [
           "EarthSurfaceDrawContext",
           "cloudEvolutionValues",
+          "createTileTexture",
           "getSceneryLayer"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "The Earth surface hook binds native terrain textures to the shared tile material."
       },
       {
         "file": "src/plugins-pro/tiled-earth/tile-renderer.ts",
@@ -1248,9 +1249,11 @@
         "symbols": [
           "EarthSurfaceDrawContext",
           "EarthSurfaceOverlay",
+          "createGroundDetailTexture",
+          "createTileTexture",
           "getSceneryLayer"
         ],
-        "reason": "First-party graphics: draws with the GL building blocks (meshes, buffers, programs, shader materials, hook contexts) that the public rendering entry no longer carries."
+        "reason": "The tiled Earth cache creates native terrain textures and submits bounded upload batches to the scenery layer."
       },
       {
         "file": "src/plugins-pro/tiled-earth/tile-shaders.ts",

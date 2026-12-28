@@ -900,6 +900,9 @@ checkDeclaredPluginApi value
 clearSwath value
 cloudEvolutionValues value
 constructFirstPartyPlugin value
+createCoverageTexture value
+createGroundDetailTexture value
+createTileTexture value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value

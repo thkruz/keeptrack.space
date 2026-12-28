@@ -122,6 +122,7 @@ export type { FinishView, SceneryFinish } from '@app/engine/rendering/three/scen
 export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks';
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
+export { createGroundDetailTexture, createTileTexture } from '@app/engine/rendering/three/terrain-textures';
 export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';

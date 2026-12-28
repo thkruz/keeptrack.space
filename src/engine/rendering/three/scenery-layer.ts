@@ -9,6 +9,7 @@ import { getSceneryLookLoader } from './scenery';
 import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
 import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
+import { resetThreeState } from './share-webgl';
 import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 
 const NO_MATRIX = new THREE.Matrix4();
@@ -26,7 +27,8 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
-interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery'> {
+interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu'> {
+  readonly renderer: Pick<THREE.WebGPURenderer, 'getMaxAnisotropy' | 'initTexture' | 'resetState' | 'backend' | 'getContext'>;
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
   readonly effects?: Pick<EffectLayer, 'get'>;
 }
@@ -82,6 +84,46 @@ export class SceneryLayer {
     for (const scene of [this.scene, this.painting_]) {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
+    }
+  }
+
+  /** Eager uploads let the caller close decoded bitmaps immediately. Scope memory checks to one batch. */
+  uploadTextures(work: (upload: (texture: THREE.Texture) => void) => void, outOfMemory?: () => void): void {
+    const { renderer, nativeGpu } = this.host_;
+    const device = nativeGpu?.device;
+
+    if (!device) {
+      resetThreeState(renderer);
+    } else if (outOfMemory) {
+      device.pushErrorScope('out-of-memory');
+    }
+    try {
+      const max = Math.max(1, renderer.getMaxAnisotropy());
+
+      work((texture) => {
+        texture.anisotropy = Math.min(texture.anisotropy, max);
+        try {
+          renderer.initTexture(texture);
+        } catch (error) {
+          texture.dispose();
+          throw error;
+        }
+      });
+    } finally {
+      if (outOfMemory && device) {
+        void device.popErrorScope().then((error) => {
+          if (error) {
+            outOfMemory();
+          }
+        });
+      }
+    }
+    if (outOfMemory && !device) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+
+      if (gl.getError() === gl.OUT_OF_MEMORY) {
+        outOfMemory();
+      }
     }
   }
 

@@ -2,27 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExclusiveViewSlot } from '../exclusive-view';
 
 describe('exclusive view lifecycle', () => {
-  it('delivers host time and target, only resizes on changes, and releases once', () => {
+  it('delivers host time, only resizes on changes, and releases once', () => {
     const slot = new ExclusiveViewSlot();
     const view = { draw: vi.fn(), dispose: vi.fn(), resize: vi.fn() };
-    const target = {} as WebGLFramebuffer;
     const time = new Date(0);
-    const gl = { drawingBufferWidth: 400, drawingBufferHeight: 800 } as WebGL2RenderingContext;
+    const surface = { drawingBufferWidth: 400, drawingBufferHeight: 800 };
 
-    slot.render(gl, target, time);
+    slot.render(surface, time);
     expect(slot.active).toBe(false);
     const close = slot.acquire(view);
 
     expect(() => slot.acquire(view)).toThrow();
-    slot.render(gl, target, time);
-    slot.render(gl, target, time);
-    expect(view.draw).toHaveBeenCalledWith(gl, target, time);
+    slot.render(surface, time);
+    slot.render(surface, time);
+    expect(view.draw).toHaveBeenCalledWith(time);
     expect(view.resize).toHaveBeenCalledExactlyOnceWith(400, 800);
-    slot.render({ ...gl, drawingBufferWidth: 390 } as WebGL2RenderingContext, null, time);
+    slot.render({ ...surface, drawingBufferWidth: 390 }, time);
     expect(view.resize).toHaveBeenLastCalledWith(390, 800);
     close();
     close();
-    slot.render(gl, target, time);
+    slot.render(surface, time);
     expect(view.dispose).toHaveBeenCalledTimes(1);
     expect(view.draw).toHaveBeenCalledTimes(3);
     expect(slot.active).toBe(false);

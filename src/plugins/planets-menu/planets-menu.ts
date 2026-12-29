@@ -5,6 +5,7 @@ import {
   clearCameraPan,
   EventBus,
   EventBusEvent,
+  FeatureProviders,
   getEl,
   html,
   type IBottomIconConfig,
@@ -23,9 +24,15 @@ import {
   setBodyOrbitPathVisible,
   setCameraMode,
   settingsManager,
+  ToastMsgType,
   t7e,
+  toast,
   updateCameraSettings,
   useHighestQualityBodyTexture,
+  type WorldInfo,
+  type WorldKind,
+  type WorldRefusal,
+  type WorldVisitResult,
   zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
@@ -34,8 +41,12 @@ import { Kilometers, WGS84_A } from 'ootk';
 import {
   allBodies,
   asteroids,
+  type BodyCategory,
+  categoryOf,
   DWARF_PLANETS,
   displayGroups,
+  isEarthMoonOnly,
+  isInScope,
   isKnownBody,
   isPlanned,
   isSelectableBody,
@@ -48,6 +59,18 @@ import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
 import { getCatalog } from '@keeptrack/plugin-api';
 
+const WORLD_KINDS: Readonly<Record<BodyCategory, WorldKind>> = {
+  planets: 'planet',
+  dwarfPlanets: 'dwarf-planet',
+  asteroids: 'asteroid',
+  moons: 'moon',
+  otherCelestialBodies: 'star',
+};
+
+/** Mean radii (km) of the two worlds that the scene does not hold as bodies. */
+const EARTH_RADIUS_KM = 6371;
+const SUN_RADIUS_KM = 695700;
+
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
   dependencies_ = [];
@@ -55,6 +78,13 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   private t_(key: string): string {
     return t7e(`plugins.PlanetsMenuPlugin.${key}` as Parameters<typeof t7e>[0]);
+  }
+
+  readonly nameKey = isEarthMoonOnly() ? 'plugins.PlanetsMenuPlugin.earthMoon.name' : undefined;
+
+  /** A text that says less in a build about Earth and the Moon only */
+  private scoped_(key: string, earthMoonKey: string): string {
+    return this.t_(isEarthMoonOnly() ? `earthMoon.${earthMoonKey}` : key);
   }
 
   private isPlanetsDisabled_ = false;
@@ -85,7 +115,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   getBottomIconConfig(): IBottomIconConfig {
     return {
       elementName: 'menu-planets',
-      label: t7e('plugins.PlanetsMenuPlugin.bottomIconLabel'),
+      label: this.scoped_('bottomIconLabel', 'name'),
       image: planetPng,
       menuMode: [MenuMode.DISPLAY, MenuMode.ALL],
     };
@@ -94,7 +124,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   getSideMenuConfig(): ISideMenuConfig {
     return {
       elementName: 'planets-menu',
-      title: t7e('plugins.PlanetsMenuPlugin.title'),
+      title: this.scoped_('title', 'name'),
       html: this.buildSideMenuHtml_(),
       dragOptions: this.getDragOptions_(),
     };
@@ -102,32 +132,35 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   getHelpConfig(): IHelpConfig {
     return {
-      title: t7e('plugins.PlanetsMenuPlugin.title'),
+      title: this.scoped_('title', 'name'),
       sections: [
         {
           heading: t7e('help.overview'),
-          content: this.t_('help.overview'),
-          image: {
-            src: 'img/help/planets-menu/planets-menu.png',
-            alt: this.t_('help.imgAlt'),
-            caption: this.t_('help.imgCaption'),
-          },
+          content: this.scoped_('help.overview', 'overview'),
+          // The picture shows the full list.
+          image: isEarthMoonOnly()
+            ? undefined
+            : {
+                src: 'img/help/planets-menu/planets-menu.png',
+                alt: this.t_('help.imgAlt'),
+                caption: this.t_('help.imgCaption'),
+              },
         },
         {
           heading: t7e('help.howToUse'),
-          content: this.t_('help.howToUse'),
+          content: this.scoped_('help.howToUse', 'howToUse'),
         },
       ],
-      tips: [this.t_('help.tip1')],
+      tips: isEarthMoonOnly() ? [] : [this.t_('help.tip1')],
     };
   }
 
   getCommandPaletteCommands(): ICommandPaletteCommand[] {
-    const category = t7e('plugins.PlanetsMenuPlugin.bottomIconLabel');
+    const category = this.scoped_('bottomIconLabel', 'name');
     const commands: ICommandPaletteCommand[] = [
       {
         id: 'PlanetsMenuPlugin.toggleMenu',
-        label: this.t_('commands.toggleMenu'),
+        label: this.scoped_('commands.toggleMenu', 'toggleMenu'),
         category,
         callback: () => {
           if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
@@ -167,7 +200,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     return [
       {
         key: 'p',
-        description: this.t_('help.shortcutToggle'),
+        description: this.scoped_('help.shortcutToggle', 'toggleMenu'),
         callback: () => {
           if (keepTrackApi.getMainCamera().cameraType === CameraType.FPS) {
             return;
@@ -217,15 +250,21 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   }
 
   private buildSideMenuHtml_(): string {
+    const sections = displayGroups()
+      .map((group) => this.buildSectionHtml_(group.key, group.bodies))
+      .join('');
+
+    if (isEarthMoonOnly()) {
+      return sections;
+    }
+
     return html`
       <div class="planets-filter">
         <input id="planets-filter-input" type="text" class="planets-filter-input"
           placeholder="${this.t_('filterPlaceholder')}" autocomplete="off" spellcheck="false" />
       </div>
       <div id="planets-filter-empty" class="kt-note planets-filter-empty" style="display: none;">${this.t_('filterNoMatches')}</div>
-      ${displayGroups()
-        .map((group) => this.buildSectionHtml_(group.key, group.bodies))
-        .join('')}
+      ${sections}
     `;
   }
 
@@ -245,7 +284,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
     return html`
       <section class="kt-section">
-        <div class="kt-section-label">${this.t_(`sections.${sectionKey}`)}</div>
+        <div class="kt-section-label">${isEarthMoonOnly() ? this.t_('earthMoon.name') : this.t_(`sections.${sectionKey}`)}</div>
         <div class="planets-section-list">${rows}</div>
       </section>
     `;
@@ -301,9 +340,76 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     useHighestQualityBodyTexture(parent);
   }
 
+  /** False when {@link changePlanet} would refuse this body. */
+  canVisit(planetName: string): boolean {
+    return isSelectableBody(planetName as SolarBody);
+  }
+
+  /** Every world the menu knows, for the plugin API's `listWorlds`. */
+  private listWorlds_(): WorldInfo[] {
+    const parents = new Map<SolarBody, SolarBody>();
+    const primaries = [...PLANETS, ...DWARF_PLANETS, ...asteroids()];
+
+    for (const body of primaries) {
+      for (const moon of satellitesOf(body)) {
+        parents.set(moon, body);
+      }
+    }
+
+    return [...OTHER_CELESTIAL_BODIES, ...primaries, ...moons()].map((id) => ({
+      id,
+      name: this.bodyName_(id),
+      kind: WORLD_KINDS[categoryOf(id) ?? 'planets'],
+      parentId: id === SolarBody.Sun ? null : (parents.get(id) ?? SolarBody.Sun),
+      radiusKm: PlanetsMenuPlugin.radiusKm_(id),
+      canVisit: isSelectableBody(id) && !settingsManager.isDisablePlanets,
+    }));
+  }
+
+  private static radiusKm_(id: SolarBody): number | null {
+    if (id === SolarBody.Earth) {
+      return EARTH_RADIUS_KM;
+    }
+
+    return id === SolarBody.Sun ? SUN_RADIUS_KM : (keepTrackApi.getScene().getBody(id)?.radiusKm ?? null);
+  }
+
+  /** Why {@link changePlanet} would not go to this body, or null when it would. */
+  private static refusal_(id: SolarBody): WorldRefusal | null {
+    if (settingsManager.isDisablePlanets) {
+      return 'unavailable';
+    }
+    if (!isKnownBody(id)) {
+      return 'unknown';
+    }
+    if (!isSelectableBody(id)) {
+      return 'not-in-this-build';
+    }
+
+    return PlanetsMenuPlugin.radiusKm_(id) === null ? 'not-loaded' : null;
+  }
+
+  private goToWorld_(id: string): WorldVisitResult {
+    const reason = PlanetsMenuPlugin.refusal_(id as SolarBody);
+
+    if (reason) {
+      return { went: false, reason };
+    }
+    this.changePlanet(id as SolarBody);
+
+    return { went: true };
+  }
+
   changePlanet(planetName: SolarBody) {
     // Reject unknown bodies and bodies that are listed but not yet loaded.
     if (!isKnownBody(planetName) || isPlanned(planetName)) {
+      return;
+    }
+
+    // Old links, saved views and search can still ask for a body that this build does not go to.
+    if (!isInScope(planetName)) {
+      toast(this.t_('earthMoon.notHere').replace('{body}', this.bodyName_(planetName)), ToastMsgType.normal);
+
       return;
     }
 
@@ -403,6 +509,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   addHtml(): void {
     super.addHtml();
+    FeatureProviders.setWorlds({ list: () => this.listWorlds_(), goTo: (id) => this.goToWorld_(id) });
     this.isPlanetsDisabled_ = settingsManager.isDisablePlanets;
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.checkPlanetsDisabledState_.bind(this));

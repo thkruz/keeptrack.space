@@ -49,7 +49,12 @@ export class Picture {
   private readonly node_: TextureReader;
 
   constructor(first: THREE.Texture) {
-    this.node_ = new StoredRows(first) as unknown as TextureReader;
+    const node = new StoredRows(first);
+
+    // During shader warmup several pictures can share a placeholder. They need
+    // independent bindings when the first frame supplies their real textures.
+    node.mergeable = false;
+    this.node_ = node as unknown as TextureReader;
   }
 
   show({ texture, width, height, isBottomFirst = false }: PictureInput): void {
@@ -110,7 +115,8 @@ export class FullPass {
     return pass(this.mesh_, this.camera_, target);
   }
 
-  draw(renderer: THREE.WebGPURenderer, target: THREE.RenderTarget): void {
+  /** @param target null draws into the canvas */
+  draw(renderer: THREE.WebGPURenderer, target: THREE.RenderTarget | null): void {
     const { autoClear } = renderer;
 
     renderer.autoClear = autoClear && !this.isAdded_;

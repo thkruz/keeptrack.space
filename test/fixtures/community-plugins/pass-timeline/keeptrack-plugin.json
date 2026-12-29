@@ -7,7 +7,7 @@
   "author": "",
   "repository": "",
   "engine": ">=14.0.0 <15.0.0",
-  "pluginApi": "^2.0.0",
+  "pluginApi": "^3.0.0",
   "plugins": [
     {
       "configKey": "PassTimelinePlugin",

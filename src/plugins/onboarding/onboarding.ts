@@ -26,7 +26,7 @@ import {
 import checkCirclePng from '@public/img/icons/check-circle.png';
 import { buildBasicsRecapHtml } from './basics-recap';
 import { buildMissions, type ChecklistMission, MISSION_POWER_TOUR, sortMissionsForPersona, wireMissionAutoChecks } from './checklist';
-import { GetStartedCard } from './get-started-card';
+import { accountHintHtml, GetStartedCard } from './get-started-card';
 import {
   type ChapterId,
   createDefaultOnboardingState,
@@ -205,6 +205,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
       getMissions: () => sortMissionsForPersona(this.missions_, this.state_.persona),
       getState: () => this.state_,
       onLaunch: (missionId: string) => this.launchMission_(missionId),
+      isAccountNeeded: (mission) => this.needsMissionLogin_(mission),
       onDismiss: () => {
         this.state_.isCardDismissed = true;
         this.saveState_();
@@ -214,6 +215,16 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
     });
 
     wireMissionAutoChecks((missionId: string) => this.markMissionDone_(missionId));
+
+    // After the listeners that set the signed-in state, which the account hints read
+    const refreshAccountHints = () =>
+      setTimeout(() => {
+        this.card_?.render();
+        this.renderChecklistMenu_();
+      }, 0);
+
+    EventBus.getInstance().on(EventBusEvent.userLogin, refreshAccountHints);
+    EventBus.getInstance().on(EventBusEvent.userLogout, refreshAccountHints);
 
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, () => {
       this.applyDrawerPreset_();
@@ -1051,7 +1062,7 @@ export class OnboardingPlugin extends KeepTrackPlugin implements ICommandPalette
 
         return (
           `<button type="button" class="kt-action waves-effect kt-onboarding-mission${doneClass}" data-mission-id="${mission.id}">` +
-          `<span class="kt-action-label"><span class="kt-onboarding-mission-check">${isDone ? '&#x2713;' : ''}</span>${mission.label()}</span>` +
+          `<span class="kt-action-label"><span class="kt-onboarding-mission-check">${isDone ? '&#x2713;' : ''}</span><span>${mission.label()}${!isDone && this.needsMissionLogin_(mission) ? accountHintHtml() : ''}</span></span>` +
           '</button>'
         );
       })

@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { KM_PER_AU } from 'astronomy-engine';
@@ -65,9 +66,9 @@ export class Pluto extends DwarfPlanet {
     forwardScattering: 6,
   });
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init();
   }
 
   getName(): SolarBody {
@@ -106,10 +107,10 @@ export class Pluto extends DwarfPlanet {
     this.loadTexture();
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition);
   }
 }

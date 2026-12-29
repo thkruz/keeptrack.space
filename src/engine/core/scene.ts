@@ -3,6 +3,7 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody, ToastMsgType } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { RADIUS_OF_EARTH, RADIUS_OF_SUN } from '@app/engine/utils/constants';
 import { Milliseconds } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
@@ -53,15 +54,13 @@ import { SwathMeshFactory } from '../rendering/draw-manager/swath-mesh-factory';
 import { WorldMarkers } from '../rendering/draw-manager/world-markers';
 import { jitterMatrix, type SceneryFrame } from '../rendering/scenery-reprojection';
 import { SceneryTarget, SceneryTargetHook } from '../rendering/scenery-target';
-import { getDotLayer } from '../rendering/three/dots';
 import type { ThreeView } from '../rendering/three/three-host';
 import { WebGLRenderer } from '../rendering/webgl-renderer';
 import { errorManagerInstance } from '../utils/errorManager';
 import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
 import { ServiceLocator } from './service-locator';
 export interface SceneParams {
-  gl: WebGL2RenderingContext;
-  background?: WebGLTexture;
+  graphics: GraphicsDevice;
 }
 
 const BODY_BUCKETS_ = new Map<SolarBody, 'planets' | 'dwarfPlanets' | 'asteroids'>([
@@ -90,8 +89,7 @@ const BODY_BUCKETS_ = new Map<SolarBody, 'planets' | 'dwarfPlanets' | 'asteroids
 
 export class Scene {
   private static instance_: Scene;
-  private gl_: WebGL2RenderingContext;
-  background: WebGLTexture | null = null;
+  private graphics_: GraphicsDevice;
   skybox: SkyBoxSphere;
   isScene = true;
   earth: Earth;
@@ -146,10 +144,6 @@ export class Scene {
   swathFactory: SwathMeshFactory;
   /** The pizza box shaped search around a satellite. */
   searchBox: Box;
-  frameBuffers = {
-    gpuPicking: null as unknown as WebGLFramebuffer,
-    godrays: null as unknown as WebGLFramebuffer,
-  };
   /**
    * Optional off-screen scenery target (see scenery-target.ts). While the hook is set and enabled,
    * the background, atmosphere and aurora render into a floating-point target that is resolved to the
@@ -197,9 +191,8 @@ export class Scene {
   }
 
   init(params: SceneParams): void {
-    this.gl_ = params.gl;
+    this.graphics_ = params.graphics;
     this.wireSettingsListener_();
-    this.background = params.background ?? null;
 
     this.skybox = new SkyBoxSphere();
     this.earth = new Earth();
@@ -271,7 +264,6 @@ export class Scene {
     for (const deepSpaceSat of Object.values(this.deepSpaceSatellites)) {
       deepSpaceSat.update(simulationTime);
     }
-    this.skybox.update();
 
     ServiceLocator.getLineManager().update();
 
@@ -455,12 +447,7 @@ export class Scene {
   get scenerySize(): { width: number; height: number } {
     const plan = this.isSceneryTargetActive_ ? this.sceneryTarget?.plan : null;
 
-    return plan ? { width: plan.width, height: plan.height } : { width: this.gl_.drawingBufferWidth, height: this.gl_.drawingBufferHeight };
-  }
-
-  /** Framebuffer the background and atmosphere draw into: the scenery target while it is active, else the canvas (null). */
-  private sceneryFramebuffer_(): WebGLFramebuffer | null {
-    return this.isSceneryTargetActive_ ? (this.sceneryTarget?.framebuffer ?? null) : null;
+    return plan ? { width: plan.width, height: plan.height } : { width: this.graphics_.drawingBufferWidth, height: this.graphics_.drawingBufferHeight };
   }
 
   /**
@@ -479,12 +466,10 @@ export class Scene {
       return false;
     }
 
-    this.sceneryTarget ??= new SceneryTarget(this.gl_);
+    this.sceneryTarget ??= new SceneryTarget(this.graphics_);
     const clearColor = this.clearColorOverride ?? camera.clearColorOverride ?? [0, 0, 0, 1];
 
     if (!this.sceneryTarget.begin(hook, clearColor, ServiceLocator.getRenderer()?.isCapturing === true)) {
-      this.gl_.bindFramebuffer(this.gl_.FRAMEBUFFER, null);
-
       return false;
     }
     this.earth.isHdrSceneTarget = true;
@@ -507,9 +492,12 @@ export class Scene {
       return;
     }
     this.restoreSteadyMatrices_(renderer);
+    const camera = ServiceLocator.getMainCamera();
+
+    this.sceneryTarget?.setGround(camera.drawnGround);
+    camera.drawnGround = null;
     this.isSceneryTargetActive_ = false;
     this.earth.isHdrSceneTarget = false;
-    renderer.postProcessingManager.curBuffer = null;
     if (this.sceneryTarget && this.sceneryTargetHook) {
       const profiler = FrameProfiler.getInstance();
 
@@ -529,7 +517,7 @@ export class Scene {
     }
     const { jitter } = this.sceneryTarget;
 
-    this.isModelInScenery_ = jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
+    this.isModelInScenery_ = !!this.sceneryTarget.renderTarget && jitter !== null && this.isSatelliteModelWanted_(camera) && renderer.meshManager.isDrawable;
     this.sceneryTarget.setFrame(this.describeSceneryFrame_(renderer, camera));
     if (jitter) {
       this.steadyMatrices_ = { camera, projection: camera.projectionMatrix, view: renderer.projectionCameraMatrix };
@@ -546,13 +534,32 @@ export class Scene {
     return {
       viewProjection: renderer.projectionCameraMatrix,
       model: this.isModelInScenery_ ? { matrix: meshManager.mvMatrix_, radiusKm: model?.bounds?.radius ?? 0.1, key: `${id}:${model?.name}` } : null,
-      body:
-        settingsManager.centerBody === SolarBody.Earth
-          ? { matrix: camera.worldShiftOverride ? this.exactEarthMatrix_() : this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH }
-          : null,
+      body: this.describeCenteredWorld_(camera),
       riderRadiusKm: camera.riderRadiusKm,
       worldShift: [...this.worldShift],
     };
+  }
+
+  /** Without this, frames are averaged as if the ground of the centered world moved with the scene, and fine detail pulses. */
+  private describeCenteredWorld_(camera: Camera): SceneryFrame['body'] {
+    const key = settingsManager.centerBody;
+
+    if (key === SolarBody.Earth) {
+      return { matrix: camera.worldShiftOverride ? this.exactEarthMatrix_() : this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH, key };
+    }
+    const world = this.getBodyById(key);
+
+    if (!(world instanceof CelestialBody) || !world.worldMatrix) {
+      return null;
+    }
+    const matrix = Array.from(world.worldMatrix);
+
+    // The shaders add this offset after the matrix.
+    world.worldOffset.forEach((offset, axis) => {
+      matrix[12 + axis] += offset;
+    });
+
+    return { matrix, radiusKm: world.RADIUS, key };
   }
 
   /** The Earth's place in 64 bits. In the 32 bits of its own matrix, ground next to a moving origin is up to half a meter off, differently each frame. */
@@ -590,17 +597,20 @@ export class Scene {
     profiler.endGpu(GpuStage.overlay);
 
     profiler.beginGpu(GpuStage.transparent);
-    this.renderTransparent(renderer, camera);
+    this.renderTransparent(renderer);
     profiler.endGpu(GpuStage.transparent);
 
-    profiler.beginGpu(GpuStage.fov);
-    this.sensorFovFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.coneFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.frustumFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    this.swathFactory.drawAll(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer as WebGLBuffer);
-    profiler.endGpu(GpuStage.fov);
+    const host = renderer.threeHost;
+    if (host) {
+      profiler.beginGpu(GpuStage.fov);
+      this.sensorFovFactory.drawAll(host.surfaces);
+      this.coneFactory.drawAll(host.surfaces);
+      this.frustumFactory.drawAll(host.surfaces);
+      this.swathFactory.drawAll(host.surfaces);
+      profiler.endGpu(GpuStage.fov);
 
-    renderer.threeHost?.renderSurfaces(Scene.threeView_(camera, GpuStage.surfaces));
+      host.renderSurfaces(this.sceneryView_(camera, GpuStage.surfaces));
+    }
   }
 
   private static threeView_(camera: Camera, stage: string): ThreeView {
@@ -615,7 +625,7 @@ export class Scene {
 
   /** Same view, drawn into the scenery target while it is active. */
   private sceneryView_(camera: Camera, stage: string): ThreeView {
-    return { ...Scene.threeView_(camera, stage), target: this.isSceneryTargetActive_ ? (this.sceneryTarget?.engineTarget ?? null) : null };
+    return { ...Scene.threeView_(camera, stage), nativeTarget: this.isSceneryTargetActive_ ? (this.sceneryTarget?.renderTarget ?? undefined) : undefined };
   }
 
   averageDrawTime = 0;
@@ -688,20 +698,10 @@ export class Scene {
 
     this.isSceneryTargetActive_ = false;
     if (!settingsManager.isDrawLess) {
-      profiler.beginGpu(GpuStage.sceneryTarget);
       this.isSceneryTargetActive_ = this.beginSceneryTarget_(camera);
       this.prepareSceneryFrame_(renderer, camera);
-      this.godrays?.resize();
-      profiler.endGpu(GpuStage.sceneryTarget);
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    }
-
-    if (!settingsManager.isDrawLess) {
       this.drawBackgroundBodies_(renderer, camera, isSecondaryPass);
     }
-
-    // Atmosphere and aurora (renderOpaque) still belong to the scenery target while it is active.
-    renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
   }
 
   /** Record this frame's time (capped at 100 ms) in the 150-sample window and refresh the average. */
@@ -724,23 +724,23 @@ export class Scene {
 
     profiler.beginGpu(GpuStage.skybox);
     scenery?.begin(this.sceneryView_(camera, GpuStage.planets));
-    this.skybox.render(renderer.postProcessingManager.curBuffer);
+    this.skybox.render();
     profiler.endGpu(GpuStage.skybox);
 
-    this.drawCenterBodyBackground_(renderer);
+    this.drawCenterBodyBackground_();
     if (scenery) {
       // Before Earth, so that one pass of three.js draws everything. Depth sorts the two out.
-      this.drawMoonBackground_(renderer);
+      this.drawMoonBackground_();
     }
-    this.drawEarthBackground_(renderer, camera);
+    this.drawEarthBackground_(camera);
     scenery?.finish();
     if (!scenery) {
-      this.drawMoonBackground_(renderer);
+      this.drawMoonBackground_();
     }
     this.isAsteroidBeltDue_ = true;
 
     profiler.beginGpu(GpuStage.scenery);
-    // Whoever adds a part must call flush() before the next one draws with its own shaders.
+    // Whoever adds a part must call flush() before anything draws outside the scenery layer.
     scenery?.begin(this.sceneryView_(camera, GpuStage.planets));
     EventBus.getInstance().emit(EventBusEvent.drawOptionalScenery);
     scenery?.finish();
@@ -764,77 +764,22 @@ export class Scene {
 
       profiler.beginGpu(GpuStage.asteroidBelt);
       scenery?.begin(Scene.threeView_(camera, GpuStage.asteroidBelt));
-      this.asteroidBelt.draw(
-        renderer.projectionCameraMatrix,
-        ServiceLocator.getTimeManager().simulationTimeObj,
-        this.worldShift as [number, number, number],
-        renderer.postProcessingManager.curBuffer
-      );
+      this.asteroidBelt.draw(ServiceLocator.getTimeManager().simulationTimeObj, this.worldShift as [number, number, number], renderer.domElement.height);
       scenery?.finish();
       profiler.endGpu(GpuStage.asteroidBelt);
     }
   }
 
   private drawSunChain_(renderer: WebGLRenderer, camera: Camera): void {
-    // A dead/never-initialized godrays must degrade to the plain sun path —
-    // its stale framebuffer would otherwise swallow the sun entirely.
-    const fb = settingsManager.isDisableGodrays || !this.godrays ? null : this.frameBuffers.godrays;
-
-    // Off-screen sun gate: the sun/occlusion/godrays chain only reaches the
-    // canvas through the godrays composite, which emits rays solely for an
-    // on-screen sun. When godrays are live and the sun projects well outside
-    // the viewport the entire chain (a 132k-vert occlusion earth + a 40-tap
-    // fullscreen composite) is a visual no-op, so skip it. Only gated on the
-    // godrays path; the plain-sun path (fb === null) is already cheap.
-    const skipSunChain = fb !== null && !!this.godrays && !this.godrays.isSunPotentiallyVisible(camera.projectionMatrix, camera.matrixWorldInverse);
-
-    if (skipSunChain) {
-      // Match the non-skipped path's post-processing target so the skybox /
-      // earth draws below composite to the canvas identically.
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    } else {
-      this.drawSunAndGodrays_(renderer, camera, fb);
-    }
-  }
-
-  private drawSunAndGodrays_(renderer: WebGLRenderer, camera: Camera, fb: WebGLFramebuffer | null): void {
-    const profiler = FrameProfiler.getInstance();
-
-    if (renderer.threeHost && this.drawSunWithThree_(renderer, camera, fb !== null)) {
-      renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-
-      return;
-    }
-
-    // Draw the Sun to the Godrays Frame Buffer (or straight to the scenery target / canvas when godrays are off)
-    profiler.beginGpu(GpuStage.sun);
-    this.sun.draw(this.earth.lightDirection, fb ?? this.sceneryFramebuffer_());
-    profiler.endGpu(GpuStage.sun);
-
-    // Occlusion passes exist ONLY to mask the sun inside the godrays buffer.
-    // With godrays off/dead (fb === null) they must not run: binding the
-    // missing FBO falls back to the DEFAULT framebuffer and paints black
-    // occlusion meshes over the visible scene.
-    if (fb) {
-      this.drawSunOcclusion_(renderer, camera);
-    }
-
-    // Add the godrays effect to the godrays frame buffer and then apply it to the postprocessing buffer two.
-    // Null-safe: a throw here used to abort renderBackground before the earth/
-    // atmosphere draws below — one godrays failure blanked the atmosphere.
-    renderer.postProcessingManager.curBuffer = this.sceneryFramebuffer_();
-    profiler.beginGpu(GpuStage.godrays);
-    this.godrays?.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
-    profiler.endGpu(GpuStage.godrays);
-  }
-
-  /** False when the engine's own shaders have to draw the Sun. */
-  private drawSunWithThree_(renderer: WebGLRenderer, camera: Camera, hasRays: boolean): boolean {
+    const rays = !settingsManager.isDisableGodrays && this.godrays;
+    if (rays && !rays.isSunPotentiallyVisible(camera.projectionMatrix, camera.matrixWorldInverse)) return;
     const view = this.sceneryView_(camera, GpuStage.sun);
+    if (rays && this.drawRays_(renderer, camera, view)) return;
+    // An unavailable occluder or effect must not hide the solar disc.
+    this.sun.drawWithThree(view, this.earth.lightDirection);
+  }
 
-    if (!hasRays) {
-      return this.sun.drawWithThree(view, this.earth.lightDirection);
-    }
+  private drawRays_(renderer: WebGLRenderer, camera: Camera, view: ThreeView): boolean {
     const occluders: SunOccluder[] = [];
 
     if (!this.sunOccludingBodies_(camera).every((body) => body.addOccluder(occluders))) {
@@ -846,21 +791,6 @@ export class Scene {
     const sun = this.sun.surface(this.earth.lightDirection);
 
     return sun !== null && Boolean(this.godrays?.drawWithThree(view, sun, occluders));
-  }
-
-  private drawSunOcclusion_(renderer: WebGLRenderer, camera: Camera): void {
-    const profiler = FrameProfiler.getInstance();
-    const program = renderer?.postProcessingManager?.programs?.occlusion;
-
-    profiler.beginGpu(GpuStage.occlusion);
-    // Black meshes on top of the sun in the godrays frame buffer
-    for (const body of this.sunOccludingBodies_(camera)) {
-      body.drawOcclusion(camera.projectionMatrix, camera.matrixWorldInverse, program, this.frameBuffers.godrays);
-    }
-    if (this.isSatelliteModelBeforeSun_()) {
-      renderer.meshManager.drawOcclusion(camera.projectionMatrix, camera.matrixWorldInverse, program, this.frameBuffers.godrays);
-    }
-    profiler.endGpu(GpuStage.occlusion);
   }
 
   /** The center body, and the Moon when centered on Earth or Earth when centered on the Moon. */
@@ -876,7 +806,7 @@ export class Scene {
       companion = this.earth;
     }
 
-    return [isHidden || !centerBody?.drawOcclusion ? null : centerBody, companion].filter((body) => body !== null && body !== undefined);
+    return [isHidden || !centerBody?.addOccluder ? null : centerBody, companion].filter((body) => body !== null && body !== undefined);
   }
 
   private isSatelliteModelBeforeSun_(): boolean {
@@ -888,7 +818,7 @@ export class Scene {
   }
 
   /** The center body (when it is neither Earth nor the Sun) and the companions that share its neighbourhood. */
-  private drawCenterBodyBackground_(renderer: WebGLRenderer): void {
+  private drawCenterBodyBackground_(): void {
     const profiler = FrameProfiler.getInstance();
 
     if (settingsManager.isDisablePlanets) {
@@ -920,14 +850,14 @@ export class Scene {
     }
     profiler.beginGpu(GpuStage.planets);
     for (const body of bodies) {
-      this.getBodyById(body as SolarBody)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
+      this.getBodyById(body as SolarBody)?.draw(this.sun.position);
     }
     // Rings and air last: a moon must show through them.
     for (const body of bodies) {
       const entity = this.getBodyById(body as SolarBody);
 
       if (entity instanceof CelestialBody) {
-        entity.drawTranslucent(this.sun.position, renderer.postProcessingManager.curBuffer);
+        entity.drawTranslucent(this.sun.position);
       }
     }
     profiler.endGpu(GpuStage.planets);
@@ -937,7 +867,7 @@ export class Scene {
     return settingsManager.centerBody === SolarBody.Earth || settingsManager.centerBody === SolarBody.Moon;
   }
 
-  private drawEarthBackground_(renderer: WebGLRenderer, camera: Camera): void {
+  private drawEarthBackground_(camera: Camera): void {
     const profiler = FrameProfiler.getInstance();
 
     if (!this.isEarthOrMoonCentered_) {
@@ -952,20 +882,20 @@ export class Scene {
        * passes, paying the full fragment cost twice.
        */
       profiler.beginGpu(GpuStage.earthBackground);
-      this.earth.drawSurfacePass(renderer.postProcessingManager.curBuffer);
+      this.earth.drawSurfacePass();
       profiler.endGpu(GpuStage.earthBackground);
       this.isEarthSurfaceDrawnInBackground_ = true;
     }
   }
 
-  private drawMoonBackground_(renderer: WebGLRenderer): void {
+  private drawMoonBackground_(): void {
     if (!this.isEarthOrMoonCentered_) {
       return;
     }
     const profiler = FrameProfiler.getInstance();
 
     profiler.beginGpu(GpuStage.planets);
-    this.getBodyById(SolarBody.Moon)?.draw(this.sun.position, renderer.postProcessingManager.curBuffer);
+    this.getBodyById(SolarBody.Moon)?.draw(this.sun.position);
     profiler.endGpu(GpuStage.planets);
   }
 
@@ -1069,38 +999,28 @@ export class Scene {
     // before the Earth binds the political texture this frame.
     if (settingsManager.isDrawPoliticalMap || settingsManager.isDrawPoliticalLabels) {
       profiler.beginGpu(GpuStage.politicalMap);
-      PoliticalMap.getInstance().update(this.gl_);
+      PoliticalMap.getInstance().update(this.graphics_);
       profiler.endGpu(GpuStage.politicalMap);
     }
 
     renderer.threeHost?.scenery.begin(this.sceneryView_(camera, GpuStage.planets));
-    this.drawEarthOpaque_(renderer, camera);
+    this.drawEarthOpaque_(camera);
     renderer.threeHost?.scenery.finish();
     profiler.beginGpu(GpuStage.scenery);
-    // Whoever adds a part must call flush() before the next one draws with its own shaders.
+    // Whoever adds a part must call flush() before anything draws outside the scenery layer.
     renderer.threeHost?.scenery.begin(this.sceneryView_(camera, GpuStage.scenery));
     EventBus.getInstance().emit(EventBusEvent.drawSceneryModels);
     renderer.threeHost?.scenery.finish();
     profiler.endGpu(GpuStage.scenery);
 
     const isModelInScenery = this.isModelInScenery_;
-
-    if (isModelInScenery) {
-      const view = this.sceneryView_(camera, GpuStage.mesh);
-
-      // Without the target, three.js would draw on the canvas.
-      if (!(view.target && renderer.meshManager.drawWithThree(view, 'scenery'))) {
-        profiler.beginGpu(GpuStage.mesh);
-        renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, this.sceneryFramebuffer_(), 'scenery');
-        profiler.endGpu(GpuStage.mesh);
-      }
-    }
+    const drewModel = isModelInScenery && renderer.meshManager.drawWithThree(this.sceneryView_(camera, GpuStage.mesh), 'scenery');
 
     // Everything above is scenery. Resolve it (bloom, roll-off, depth copy) before the dots, orbits and lines draw to the canvas.
     this.endSceneryTarget_(renderer);
     // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
-    if (isModelInScenery && !renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh), 'depth')) {
-      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, null, 'depth');
+    if (drewModel) {
+      renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh), 'depth');
     }
     this.drawAsteroidBelt_(renderer, camera);
 
@@ -1113,28 +1033,28 @@ export class Scene {
     }
 
     // Draw Dots (dots + GPU picking are timed inside DotsManager.draw)
-    dotsManagerInstance.draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer);
+    dotsManagerInstance.draw(renderer.projectionCameraMatrix);
 
     // Draw Satellite Labels (GPU-rendered)
     const satLabelManager = ServiceLocator.getSatLabelManager();
 
     satLabelManager?.updatePositions();
     profiler.beginGpu(GpuStage.labels);
-    satLabelManager?.draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer);
+    satLabelManager?.draw(renderer.projectionCameraMatrix);
     profiler.endGpu(GpuStage.labels);
 
     profiler.beginGpu(GpuStage.orbits);
-    orbitManagerInstance.draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer, hoverManagerInstance, colorSchemeManagerInstance, camera);
+    orbitManagerInstance.draw(renderer.projectionCameraMatrix, hoverManagerInstance, colorSchemeManagerInstance, camera);
     profiler.endGpu(GpuStage.orbits);
 
     profiler.beginGpu(GpuStage.lines);
-    ServiceLocator.getLineManager().draw(renderer.projectionCameraMatrix, renderer.postProcessingManager.curBuffer);
+    ServiceLocator.getLineManager().draw(renderer.projectionCameraMatrix);
     profiler.endGpu(GpuStage.lines);
 
     // "You are here" + selected-sat glow markers (depth-occluded against the globe).
     // Cheap no-op unless observerMarkerLla / isDrawSelectionGlow are set (both off in OSS).
     profiler.beginGpu(GpuStage.worldMarkers);
-    this.worldMarkers.draw(renderer.projectionCameraMatrix, this.worldShift as [number, number, number], renderer.postProcessingManager.curBuffer);
+    this.worldMarkers.draw(renderer.projectionCameraMatrix, this.worldShift as [number, number, number]);
     profiler.endGpu(GpuStage.worldMarkers);
 
     this.drawCountryLabels_(renderer, camera);
@@ -1149,12 +1069,12 @@ export class Scene {
    * Earth for the opaque pass: skipped when a plugin owns it, atmosphere-only in ground view modes, shell-only when the
    * background already drew the surface, full draw otherwise. GPU timing lives inside Earth.draw.
    */
-  private drawEarthOpaque_(renderer: WebGLRenderer, camera: Camera): void {
+  private drawEarthOpaque_(camera: Camera): void {
     if (EventBus.getInstance().methods.shouldSkipEarthDraw()) {
       // Earth is drawn by plugin (e.g. 2D quad in renderBackground)
     } else if (settingsManager.isDrawEarth !== false) {
       if (camera.cameraType === CameraType.PLANETARIUM || camera.cameraType === CameraType.ASTRONOMY) {
-        this.earth.drawAtmosphereOnly(renderer.postProcessingManager.curBuffer);
+        this.earth.drawAtmosphereOnly();
       } else if (this.isEarthSurfaceDrawnInBackground_) {
         /*
          * Surface (+depth) already rendered in renderBackground — only the
@@ -1162,10 +1082,10 @@ export class Scene {
          * brightness of the legacy pipeline, which blended the shell twice
          * (once per pass): dst + src + src === dst + 2·src under SRC_ALPHA/ONE.
          */
-        this.earth.drawAtmospherePass(renderer.postProcessingManager.curBuffer, 2.0);
-        this.earth.drawAuroraPass(renderer.postProcessingManager.curBuffer);
+        this.earth.drawAtmospherePass(2.0);
+        this.earth.drawAuroraPass();
       } else {
-        this.earth.draw(renderer.postProcessingManager.curBuffer);
+        this.earth.draw();
       }
     }
   }
@@ -1187,22 +1107,14 @@ export class Scene {
       const profiler = FrameProfiler.getInstance();
 
       profiler.beginGpu(GpuStage.countryLabels);
-      this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst, renderer.postProcessingManager.curBuffer);
+      this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst);
       profiler.endGpu(GpuStage.countryLabels);
     }
   }
 
   private drawSelectedSatModel_(renderer: WebGLRenderer, camera: Camera): void {
-    const profiler = FrameProfiler.getInstance();
-
-    // Draw Satellite Model if a satellite is selected (or deep-space satellite is centered) and meshManager is loaded
     if (this.isSatelliteModelWanted_(camera)) {
-      if (!renderer.postProcessingManager.curBuffer && renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh))) {
-        return;
-      }
-      profiler.beginGpu(GpuStage.mesh);
-      renderer.meshManager.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
-      profiler.endGpu(GpuStage.mesh);
+      renderer.meshManager.drawWithThree(Scene.threeView_(camera, GpuStage.mesh));
     }
   }
 
@@ -1219,9 +1131,10 @@ export class Scene {
     return !settingsManager.modelsOnSatelliteViewOverride && (isCloseEnough || hasDeepSpaceSatCentered);
   }
 
-  renderTransparent(renderer: WebGLRenderer, camera: Camera): void {
+  renderTransparent(renderer: WebGLRenderer): void {
+    const surfaces = renderer.threeHost?.surfaces;
     // Skip 3D transparent objects when plugin requests it (e.g. flat map mode)
-    if (this.isSceneryOnly || EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
+    if (!surfaces || this.isSceneryOnly || EventBus.getInstance().methods.shouldSkipTransparentObjects()) {
       return;
     }
 
@@ -1229,62 +1142,20 @@ export class Scene {
 
     if (focus.primaryId > -1) {
       if (this.searchBox.hasValidPose) {
-        this.searchBox.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+        this.searchBox.draw(surfaces);
       }
       if (this.primaryCovBubble.hasValidPose) {
-        this.primaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+        this.primaryCovBubble.draw(surfaces);
       }
     }
     if (focus.secondaryId > -1 && this.secondaryCovBubble.hasValidPose) {
-      this.secondaryCovBubble.draw(camera.projectionMatrix, camera.matrixWorldInverse, renderer.postProcessingManager.curBuffer);
+      this.secondaryCovBubble.draw(surfaces);
     }
   }
 
   clear(camera?: Camera | null): void {
-    const gl = this.gl_;
-    /*
-     * NOTE: clearColor is set here because two different colors are used. If you set it during
-     * frameBuffer init then the wrong color will be applied (this can break gpuPicking)
-     */
-
-    /*
-     * With GPU picking disabled nothing writes OR reads the picking buffer
-     * (draws and readPixels are all gated), so skip its per-frame clear — a
-     * render-target switch per frame that tiled mobile GPUs pay dearly for.
-     * WebGL zero-initializes the attachment, so even a stray read decodes to
-     * "no object" (id -1). WP4 also skips the clear on idle frames (no picking
-     * draws this frame), leaving the last-rendered buffer intact for readback.
-     */
-    if (!settingsManager.isDisableGpuPicking && ServiceLocator.getRenderer().shouldRenderPicking && !getDotLayer()?.canPick) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.gpuPicking);
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    }
-
-    if (!settingsManager.isDisableGodrays) {
-      // Clear the godrays Frame Buffer
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffers.godrays);
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    }
-
-    // Switch back to the canvas. Scene-wide override wins, then the camera's own.
-    const clearColorOverride = this.clearColorOverride ?? camera?.clearColorOverride ?? null;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (clearColorOverride) {
-      gl.clearColor(...clearColorOverride);
-    }
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (clearColorOverride) {
-      gl.clearColor(0.0, 0.0, 0.0, 1.0);
-    }
-
-    /*
-     * Only needed when doing post processing - otherwise just stay where we are
-     * Setup Initial Frame Buffer for Offscreen Drawing
-     * gl.bindFramebuffer(gl.FRAMEBUFFER, postProcessingManager.curBuffer);
-     */
+    const color = this.clearColorOverride ?? camera?.clearColorOverride ?? undefined;
+    ServiceLocator.getRenderer()?.threeHost?.clearCanvas(ServiceLocator.getViewportManager()?.activePane ?? null, color);
   }
 
   getBodyById(solarBody: SolarBody): CelestialBody | Earth | null {
@@ -1306,55 +1177,43 @@ export class Scene {
 
   private async loadPlanetBodies_(): Promise<void> {
     for (const planet of Object.values(this.planets)) {
-      planet.init(this.gl_);
+      planet.init(this.graphics_);
     }
     for (const dwarfPlanet of Object.values(this.dwarfPlanets)) {
-      dwarfPlanet.init(this.gl_);
+      dwarfPlanet.init(this.graphics_);
     }
     for (const asteroid of Object.values(this.asteroids)) {
-      asteroid.init(this.gl_);
+      asteroid.init(this.graphics_);
     }
-
-    /*
-     * Always built, even with the belt currently switched off: the program and buffer are
-     * cheap, and this is what lets the setting be toggled live (the population itself is
-     * generated by the first draw that actually needs it). Absent entirely in a build
-     * that ships no dust field.
-     */
-    this.asteroidBelt?.init(this.gl_);
 
     // This doesn't belong under a disable planets flag
     await loadDeepSpaceSatelliteData(this.deepSpaceSatellites);
     for (const deepSpaceSat of Object.values(this.deepSpaceSatellites)) {
-      deepSpaceSat.init(this.gl_);
+      deepSpaceSat.init(this.graphics_);
     }
   }
 
   async loadScene(): Promise<void> {
     try {
-      this.earth.init(this.gl_);
-      this.worldMarkers.init(this.gl_);
-      this.countryLabels.init(this.gl_);
+      this.earth.init(this.graphics_);
+      this.worldMarkers.init(this.graphics_);
+      this.countryLabels.init(this.graphics_);
       EventBus.getInstance().emit(EventBusEvent.drawManagerLoadScene);
-      await this.sun.init(this.gl_);
+      await this.sun.init(this.graphics_);
 
-      if (!settingsManager.isDisableGodrays) {
-        ServiceLocator.getScene().godrays?.init(this.gl_, this.sun);
-      }
+      // This only connects the Sun. Three.js allocates the target on first use.
+      this.godrays?.init(this.sun);
 
       if (!settingsManager.isDisablePlanets) {
         await this.loadPlanetBodies_();
       }
 
       for (const moon of Object.values(this.moons)) {
-        moon.init(this.gl_);
+        moon.init(this.graphics_);
       }
 
-      if (!settingsManager.isDisableSearchBox) {
-        this.searchBox.init(this.gl_);
-      }
       if (!settingsManager.isDisableSkybox) {
-        this.skybox.init(this.gl_);
+        this.skybox.init(this.graphics_);
       }
     } catch (error) {
       errorManagerInstance.log(error);

@@ -55,7 +55,7 @@
         "howToUse": "Vyberte družici a zapněte vrstvu Pozemní pás. Zvolte předvolbu nebo zadejte šířku pásu či zorné pole, maximální vychýlení od nadiru a minimální výšku Slunce. Nastavení se pamatuje pro každou družici.",
         "tip1": "Předvolby jsou ilustrativní, nejsou to zveřejněné specifikace žádného skutečného senzoru.",
         "tip2": "Výplň pole dosahu se řídí i úrovní kvality v nabídce Grafika (od Střední výše).",
-        "flatMap": "V režimu ploché mapy je pás skrytý."
+        "flatMap": "Na ploché mapě označuje světlá čára aktuální šířku snímání v pásu."
       }
     }
   }

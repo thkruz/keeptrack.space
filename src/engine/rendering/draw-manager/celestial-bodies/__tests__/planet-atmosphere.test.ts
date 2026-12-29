@@ -1,5 +1,5 @@
 import { SolarBody } from '@app/engine/core/interfaces';
-import type { Mesh } from '@app/engine/rendering/mesh';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { AnalyticMoon, type PlanetMoonSpec } from '../analytic-moon';
@@ -34,28 +34,23 @@ describe('PlanetAtmosphere', () => {
     const worldMatrix = mat4.fromTranslation(mat4.create(), [1, 2, 3]);
     const body = { worldMatrix: null as mat4 | null, worldOffset: [-7, -8, -9] };
     const air = new PlanetAtmosphere(body as unknown as CelestialBody, AIR);
-    const gl = { uniformMatrix4fv: vi.fn(), uniform3fv: vi.fn() };
-    const names = new Proxy({}, { get: (_target, name) => name });
-
-    // Any other call on the graphics context does nothing.
-    air['gl_'] = new Proxy(gl, { get: (target, name) => target[name as keyof typeof gl] ?? (() => undefined) }) as unknown as WebGL2RenderingContext;
-    air['mesh_'] = { program: { use: () => undefined }, geometry: {}, material: { uniforms: names } } as unknown as Mesh;
-    air['isLoaded_'] = true;
-
-    air.draw(vec3.fromValues(1, 0, 0));
-    expect(gl.uniformMatrix4fv).not.toHaveBeenCalled();
-    body.worldMatrix = worldMatrix;
-    air.draw(vec3.fromValues(1, 0, 0));
-    expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('modelViewMatrix', false, worldMatrix);
-    // A selected satellite moves the body in the view; its air must move with it.
-    expect(gl.uniform3fv).toHaveBeenCalledWith('worldOffset', [-7, -8, -9]);
-  });
-
-  it('uses every uniform that it sets, or the mesh does not load on plain WebGL', () => {
-    const { frag, vert } = new PlanetAtmosphere({} as CelestialBody, AIR)['shaders'];
-
-    for (const name of ['uPole', 'uRadius', 'uStretch', 'uScaleHeight', 'uOpticalDepth', 'uDayColor', 'uTwilightColor', 'uEdgeColor', 'uForward']) {
-      expect(`${vert}${frag}`.split(name).length - 1, name).toBeGreaterThan(1);
+    const add = vi.fn();
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery: { add } } } as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [1, 2, 3] } as never);
+    try {
+      air.init({} as never);
+      air.draw(vec3.fromValues(1, 0, 0));
+      expect(add).not.toHaveBeenCalled();
+      body.worldMatrix = worldMatrix;
+      air.draw(vec3.fromValues(1, 0, 0));
+      expect(add.mock.calls[0][0]).toMatchObject({
+        kind: 'air',
+        matrix: worldMatrix,
+        offset: [-7, -8, -9],
+        values: { radius: 2575, scaleHeight: 65, opticalDepth: 0.9, forward: 0.6, edgeColor: AIR.dayColor },
+      });
+    } finally {
+      vi.restoreAllMocks();
     }
   });
 

@@ -105,7 +105,7 @@ const environmentBrdf = (f0: Vec3, rough: Float, nv: Float): Vec3 => {
 };
 
 /**
- * Metallic/roughness shading of satellite models, in view space: the same look as `mesh/pbr-shader.ts`. Parts reflect an
+ * Metallic/roughness shading of satellite models, in view space. Parts reflect an
  * analytical Earth against black space. All materials share one shader; the differences are in {@link ModelMaterialData}.
  */
 export class ModelMaterials {

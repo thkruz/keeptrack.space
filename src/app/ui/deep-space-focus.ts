@@ -16,14 +16,17 @@ import { Kilometers } from '@ootk/src/main';
 
 /** Min zoom distance for heliocentric / interplanetary framing (62 million km). */
 export const INTERPLANETARY_MIN_ZOOM = 62e6 as Kilometers;
-/** Max zoom distance for heliocentric / interplanetary framing (15 billion km). */
-export const INTERPLANETARY_MAX_ZOOM = 1.5e10 as Kilometers;
+/**
+ * Max zoom distance for heliocentric / interplanetary framing (80 billion km). Voyager 1 is about 26 billion km from the
+ * Sun in 2026, so this fits both in one picture.
+ */
+export const INTERPLANETARY_MAX_ZOOM = 8e10 as Kilometers;
 /**
  * Min zoom distance when centered on a deep-space probe (50 m). Probes render
  * a lifelike-scale 3D mesh (meters across) at their position, so the camera
  * must be able to dolly all the way down to it - the same way a selected
  * satellite can be inspected up close. Wheel zoom sensitivity is proportional
- * to zoom level, so the ride from 15 billion km down to 50 m stays smooth.
+ * to zoom level, so the ride from 80 billion km down to 50 m stays smooth.
  */
 export const PROBE_MIN_ZOOM = 0.05 as Kilometers;
 

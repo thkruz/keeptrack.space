@@ -23,185 +23,6 @@ describe('InputManager extracted helpers', () => {
     document.getElementById('j3-root')?.remove();
   });
 
-  /** isThisNode() reads process.release.name; fake a browser for the async read branch. */
-  const realReleaseName = process.release.name;
-  const setNode = (isNode: boolean) => {
-    Object.defineProperty(process.release, 'name', { value: isNode ? realReleaseName : '', configurable: true });
-  };
-
-  afterEach(() => setNode(true));
-
-  const pickBox = { x0: 1, y0: 2, size: 3, cx: 0, cy: 0 };
-  const makeGl = () => ({
-    FRAMEBUFFER: 1,
-    RGBA: 2,
-    UNSIGNED_BYTE: 3,
-    bindFramebuffer: vi.fn(),
-    readPixels: vi.fn(),
-    drawingBufferWidth: 100,
-    drawingBufferHeight: 50,
-  });
-  const dots = { pickReadPixelBuffer: new Uint8Array(4), lastPickDrawBox: { x0: 9, y0: 9, size: 1 } };
-
-  describe('getSatIdFromCoord', () => {
-    it('returns -1 without reading when picking is unsupported', () => {
-      imAny.isPickingSupported = false;
-
-      expect(im.getSatIdFromCoord(1, 1)).toBe(-1);
-      expect(imAny.forcePickRender_).toBe(false);
-    });
-
-    it('returns -1 when the read helper reports a failed read', () => {
-      const gl = makeGl();
-
-      imAny.isPickingSupported = true;
-      settingsManager.isDisableGpuPicking = false;
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getPickBox: () => pickBox } as never);
-      const read = vi.spyOn(imAny, 'readPickBox_').mockReturnValue(false);
-
-      expect(im.getSatIdFromCoord(5, 5)).toBe(-1);
-      expect(read).toHaveBeenCalled();
-      expect(imAny.forcePickRender_).toBe(true);
-    });
-
-    it('decodes against the buffered box but measures from the current cursor box', () => {
-      const gl = makeGl();
-      const buffered = { x0: 7, y0: 7, size: 3, cx: 1, cy: 1 };
-
-      imAny.isPickingSupported = true;
-      settingsManager.isDisableGpuPicking = false;
-      imAny.pickBufferBox_ = buffered;
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getPickBox: () => ({ ...pickBox, cx: 4, cy: 5 }) } as never);
-      vi.spyOn(imAny, 'readPickBox_').mockReturnValue(true);
-      const decode = vi.spyOn(imAny, 'decodePickBox_').mockReturnValue(42);
-
-      expect(im.getSatIdFromCoord(5, 5)).toBe(42);
-      expect(decode).toHaveBeenCalledWith({ x0: 7, y0: 7, size: 3, cx: 4, cy: 5 });
-    });
-  });
-
-  describe('readPickBox_', () => {
-    beforeEach(() => {
-      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ frameBuffers: { gpuPicking: {} } } as never);
-    });
-
-    it('does a sync read and records the box when async reads are not available', () => {
-      const gl = makeGl();
-
-      imAny.isAsyncWorking = false;
-
-      expect(imAny.readPickBox_(gl, pickBox, dots)).toBe(true);
-      expect(gl.readPixels).toHaveBeenCalledWith(1, 2, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, dots.pickReadPixelBuffer);
-      expect(imAny.pickBufferBox_).toBe(pickBox);
-      expect(imAny.pickBufferDrawBox_).toBe(dots.lastPickDrawBox);
-    });
-
-    it('starts an async read and skips the sync read when the buffer already answers for the pixel', () => {
-      const gl = makeGl();
-
-      setNode(false);
-      imAny.isAsyncWorking = true;
-      settingsManager.isDisableAsyncReadPixels = false;
-      const start = vi.spyOn(imAny, 'startAsyncPickRead_').mockImplementation(() => undefined);
-
-      vi.spyOn(imAny, 'isPixelBuffered_').mockReturnValue(true);
-      expect(imAny.readPickBox_(gl, pickBox, dots)).toBe(true);
-      expect(start).toHaveBeenCalledWith(gl, pickBox, dots, dots.lastPickDrawBox);
-      expect(gl.readPixels).not.toHaveBeenCalled();
-
-      vi.spyOn(imAny, 'isPixelBuffered_').mockReturnValue(false);
-      expect(imAny.readPickBox_(gl, pickBox, dots)).toBe(true);
-      expect(gl.readPixels).toHaveBeenCalledTimes(1);
-      setNode(true);
-    });
-
-    it('does a sync read when async reads are switched off by the setting', () => {
-      const gl = makeGl();
-
-      setNode(false);
-      imAny.isAsyncWorking = true;
-      settingsManager.isDisableAsyncReadPixels = true;
-      const start = vi.spyOn(imAny, 'startAsyncPickRead_');
-
-      expect(imAny.readPickBox_(gl, pickBox, dots)).toBe(true);
-      expect(start).not.toHaveBeenCalled();
-      expect(gl.readPixels).toHaveBeenCalledTimes(1);
-      settingsManager.isDisableAsyncReadPixels = false;
-      setNode(true);
-    });
-
-    it('disables picking and returns false when the sync read throws', () => {
-      const gl = makeGl();
-
-      gl.readPixels.mockImplementation(() => {
-        throw new Error('lost context');
-      });
-      imAny.isAsyncWorking = false;
-      const disable = vi.spyOn(imAny, 'disablePicking_').mockImplementation(() => undefined);
-
-      expect(imAny.readPickBox_(gl, pickBox, dots)).toBe(false);
-      expect(disable).toHaveBeenCalled();
-    });
-  });
-
-  describe('startAsyncPickRead_', () => {
-    it.each([true, false])('sets or clears the buffered boxes when the read landed is %s', async (didLand) => {
-      const gl = makeGl();
-      const draw = { x0: 0, y0: 0, size: 1, cx: 0, cy: 0 };
-
-      vi.spyOn(imAny, 'readPixelsAsync').mockResolvedValue(didLand);
-      imAny.startAsyncPickRead_(gl, pickBox, dots, draw);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(imAny.pickBufferBox_).toBe(didLand ? pickBox : null);
-      expect(imAny.pickBufferDrawBox_).toBe(didLand ? draw : null);
-    });
-  });
-
-  describe('getSatIdFromCoordNeighborhood', () => {
-    it('reports picking disabled when unsupported', () => {
-      imAny.isPickingSupported = false;
-
-      expect(im.getSatIdFromCoordNeighborhood(1, 1).patchData).toBe('(picking disabled)');
-    });
-
-    it('disables picking and reports it when the read throws', () => {
-      const gl = makeGl();
-
-      gl.readPixels.mockImplementation(() => {
-        throw new Error('boom');
-      });
-      imAny.isPickingSupported = true;
-      settingsManager.isDisableGpuPicking = false;
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
-      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ frameBuffers: { gpuPicking: {} } } as never);
-      const disable = vi.spyOn(imAny, 'disablePicking_').mockImplementation(() => undefined);
-
-      expect(im.getSatIdFromCoordNeighborhood(10, 10)).toEqual({ id: -1, offsetX: 0, offsetY: 0, hitCount: 0, patchData: '(picking disabled)' });
-      expect(disable).toHaveBeenCalled();
-    });
-
-    it('returns the closest hit from a successful read', () => {
-      const gl = makeGl();
-
-      imAny.isPickingSupported = true;
-      settingsManager.isDisableGpuPicking = false;
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
-      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ frameBuffers: { gpuPicking: {} } } as never);
-      gl.readPixels.mockImplementation((_x: number, _y: number, _w: number, _h: number, _f: number, _t: number, buf: Uint8Array) => {
-        buf[10 * 4] = 4; // row 0, col 10 -> id 3
-      });
-
-      const result = im.getSatIdFromCoordNeighborhood(10, 10);
-
-      expect(result.id).toBe(3);
-      expect(result.hitCount).toBe(1);
-    });
-  });
-
   describe('findClosestPatchHit_', () => {
     const put = (buf: Uint8Array, w: number, row: number, col: number, id: number) => {
       const v = id + 1;
@@ -307,7 +128,10 @@ describe('InputManager extracted helpers', () => {
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ searchHoverSatId: -1 } as never);
       settingsManager.isMobileModeEnabled = false;
       imAny.isPointerOverCanvas = true;
-      const pick = vi.spyOn(im, 'getSatIdFromCoord').mockReturnValue(77);
+      vi.spyOn(imAny, 'canPickWithThree_').mockReturnValue(true);
+      const pick = vi.spyOn(imAny, 'startThreeHoverPick_').mockImplementation(() => {
+        im.mouse.mouseSat = 77;
+      });
 
       imAny.lastUpdateTime = Date.now();
       imAny.mouse.mouseSat = 1;
@@ -436,8 +260,6 @@ describe('InputManager extracted helpers', () => {
       settingsManager.disableWindowTouchMove = true;
       settingsManager.disableDefaultContextMenu = true;
       settingsManager.startWithFocus = true;
-      settingsManager.isDisableAsyncReadPixels = true;
-      imAny.isAsyncWorking = true;
 
       im.init();
 
@@ -448,7 +270,6 @@ describe('InputManager extracted helpers', () => {
       expect(evt.preventDefault).toHaveBeenCalled();
       expect(evt.stopPropagation).toHaveBeenCalled();
       expect(document.getElementById('keeptrack-canvas')!.tabIndex).toBe(0);
-      expect(imAny.isAsyncWorking).toBe(false);
     });
   });
 });

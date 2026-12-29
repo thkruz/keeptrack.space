@@ -2,6 +2,7 @@
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Seconds, Vector3D } from '@ootk/src/main';
+import { dotsDouble } from '@test/environment/dots-double';
 import { vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { CelestialBody } from '../celestial-body';
@@ -45,10 +46,10 @@ describe('ChebyshevBody.draw', () => {
     const body = new TestCheb();
     const base = vi.spyOn(CelestialBody.prototype, 'draw').mockImplementation(() => undefined);
 
-    body.draw(vec3.create(), null);
+    body.draw(vec3.create());
     body['isLoaded_'] = true;
     settingsManager.isDisablePlanets = true;
-    body.draw(vec3.create(), null);
+    body.draw(vec3.create());
 
     expect(base).not.toHaveBeenCalled();
   });
@@ -59,9 +60,9 @@ describe('ChebyshevBody.draw', () => {
     const sun = vec3.fromValues(1, 2, 3);
 
     body['isLoaded_'] = true;
-    body.draw(sun, null);
+    body.draw(sun);
 
-    expect(base).toHaveBeenCalledWith(sun, null);
+    expect(base).toHaveBeenCalledWith(sun);
   });
 });
 
@@ -212,7 +213,7 @@ describe('DeepSpaceSatellite.update', () => {
     const positionData = new Float32Array(9);
     const draw = vi.spyOn(probe, 'drawFullOrbitPath').mockImplementation(() => undefined);
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData }) as never);
     probe.isDrawOrbitPath = true;
     probe.planetObject = { id: 1 } as never;
     probe.update(new Date());
@@ -225,7 +226,7 @@ describe('DeepSpaceSatellite.update', () => {
     const probe = make();
     const draw = vi.spyOn(probe, 'drawFullOrbitPath').mockImplementation(() => undefined);
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData: null } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData: null }) as never);
     probe.update(new Date());
     probe.update(new Date());
 
@@ -236,7 +237,7 @@ describe('DeepSpaceSatellite.update', () => {
     const probe = make();
     const positionData = new Float32Array(6);
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData }) as never);
     probe.planetObject = null;
     probe.update(new Date());
 

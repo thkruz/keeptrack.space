@@ -26,10 +26,7 @@ export class RingGeometry extends BufferGeometry {
   private sortedIndices: number[] = [];
   private readonly NUM_BUCKETS = 16;
 
-  constructor(
-    gl: WebGL2RenderingContext,
-    { innerRadius, outerRadius, thetaSegments, phiSegments, attributes = {}, isSkipTexture = false, thetaStart = 0, thetaLength = Math.PI * 2 }: RingGeometryParams
-  ) {
+  constructor({ innerRadius, outerRadius, thetaSegments, phiSegments, attributes = {}, isSkipTexture = false, thetaStart = 0, thetaLength = Math.PI * 2 }: RingGeometryParams) {
     super({
       type: 'RingGeometry',
       attributes: {
@@ -56,7 +53,6 @@ export class RingGeometry extends BufferGeometry {
         },
       },
     });
-    this.gl = gl;
     this.innerRadius = innerRadius;
     this.outerRadius = outerRadius;
     this.thetaSegments = Math.max(3, thetaSegments);
@@ -120,7 +116,7 @@ export class RingGeometry extends BufferGeometry {
       this.vertices_[i * 3 + 2] = combinedArray[i * stride + 2];
     }
 
-    this.setCombinedBuffer(this.gl, combinedArray);
+    this.setVertices(combinedArray);
   }
 
   /**
@@ -144,7 +140,7 @@ export class RingGeometry extends BufferGeometry {
     this.indices_ = new Uint16Array(index);
     this.sortedIndices = [...index];
 
-    this.setIndex(this.gl, index);
+    this.setIndices(index);
   }
 
   // --- Sorting and other methods remain unchanged ---
@@ -204,7 +200,7 @@ export class RingGeometry extends BufferGeometry {
   }
 
   private updateIndexBuffer(): void {
-    this.setIndex(this.gl, this.sortedIndices);
+    this.setIndices(this.sortedIndices);
   }
 
   getSortedIndices(): number[] {

@@ -1,6 +1,6 @@
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import type { PickBox } from '@app/engine/rendering/dots-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import {
   atan,
@@ -62,6 +62,8 @@ const NOWHERE = vec4(2, 2, 2, 1);
 export class DotUniforms {
   readonly matrix = uniform(new THREE.Matrix4());
   readonly offset = uniform(new THREE.Vector3());
+  /** What the 32-bit {@link offset} leaves out */
+  readonly offsetRest = uniform(new THREE.Vector3());
   readonly camera = uniform(new THREE.Vector3());
   /** Cosine and sine of how far the Earth turned since the positions were computed */
   readonly lateTurn = uniform(new THREE.Vector2(1, 0));
@@ -93,6 +95,7 @@ export class DotUniforms {
 
     this.matrix.value.fromArray(view.matrix as unknown as number[]);
     this.offset.value.fromArray(view.offset as number[]);
+    this.offsetRest.value.fromArray(Array.from(view.offset, (km) => km - Math.fround(km)));
     this.camera.value.fromArray(view.camera as number[]);
     this.lateTurn.value.set(Math.cos(late), Math.sin(late));
     this.positionGmst.value = view.positionGmst;
@@ -132,7 +135,7 @@ interface Placed {
 }
 
 /**
- * Shaders of the dots, a port of dots-shaders-base.ts and of the picking shader in dots-manager.ts. WebGPU draws points
+ * Shaders of the dots, including the ID pass. WebGPU draws points
  * only one pixel wide, so every dot is a square made of four corners.
  *
  * All four corners have the same depth, so it is set per corner and the graphics card can skip hidden dots early.
@@ -140,6 +143,8 @@ interface Placed {
 export class DotMaterials {
   readonly uniforms = new DotUniforms();
   private readonly position_ = attribute<'vec3'>('dotPosition', 'vec3');
+  /** What the 32-bit position leaves out (km) */
+  private readonly positionRest_ = attribute<'vec3'>('dotPositionRest', 'vec3');
   private readonly color_ = attribute<'vec4'>('dotColor', 'vec4');
   /** Status, glyph, pick flag */
   private readonly info_ = attribute<'vec4'>('dotInfo', 'vec4').mul(255);
@@ -329,12 +334,14 @@ export class DotMaterials {
   }
 
   private inSpace_(): Vec3Node {
-    const { offset, camera, lateTurn } = this.uniforms;
+    const { offset, offsetRest, camera, lateTurn } = this.uniforms;
     const p = this.position_;
     // Objects on the ground turn with the Earth between two updates of the positions.
     const ground = vec3(p.x.mul(lateTurn.x).sub(p.y.mul(lateTurn.y)), p.x.mul(lateTurn.y).add(p.y.mul(lateTurn.x)), p.z).add(offset);
+    // The two large numbers first: near the centered world they cancel, and the small rests still count.
+    const inOrbit = p.add(offset).add(this.positionRest_.add(offsetRest));
     // Stars are directions, so they stay around the camera.
-    const point = select(this.isStarIndex_(), p.add(camera), select(length(p).lessThan(GROUND_RADIUS_KM), ground, p.add(offset))).toVar();
+    const point = select(this.isStarIndex_(), p.add(camera), select(length(p).lessThan(GROUND_RADIUS_KM), ground, inOrbit)).toVar();
     const toCamera = camera.sub(point).toVar();
     const pull = min(length(toCamera).mul(this.shape_.depthPullFactor), this.shape_.depthPullMaxKm);
 
@@ -425,7 +432,7 @@ export class DotMaterials {
     return vec4(clip.xy.mul(crop.xy).add(crop.zw.mul(clip.w)), clip.zw);
   }
 
-  /** Same encoding as `DepthManager.getLogDepthVertCode()` */
+  /** Logarithmic depth encoding. */
   private withLogDepth_(clip: Vec4Node): Vec4Node {
     const { depthFactor } = this.uniforms;
     const w = clamp(clip.w, 1e-9, 1e20);

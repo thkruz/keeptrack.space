@@ -85,14 +85,11 @@ export class ColorSchemeManager {
     VisualMagnitudeColorScheme: new VisualMagnitudeColorScheme(),
   };
   private readonly DOTS_PER_CALC = 350;
-  private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
   private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
-  colorBuffer: WebGLBuffer | null = null;
-  colorBufferOneTime = false;
   // Colors are all 0-255
   colorData = new Float32Array(0);
   /** Clean color data before FOV fade overlay — used to avoid compounding alpha multiplication. */
@@ -118,8 +115,6 @@ export class ColorSchemeManager {
     sensor: true,
     inFOV: true,
   };
-  pickableBuffer: WebGLBuffer | null = null;
-  pickableBufferOneTime = false;
   pickableData = new Int8Array(0);
   /**
    * Bumped on every upload of {@link pickableData}, including partial updates.
@@ -180,8 +175,6 @@ export class ColorSchemeManager {
    * event re-creates everything for a new catalog.
    */
   resetForCatalogSwap(): void {
-    this.colorBufferOneTime = false;
-    this.pickableBufferOneTime = false;
     this.colorData = new Float32Array(0);
     this.pickableData = new Int8Array(0);
     this.isColorBufferDirty_ = true;
@@ -327,8 +320,7 @@ export class ColorSchemeManager {
     }
   }
 
-  init(renderer: WebGLRenderer, threadsRegistry?: WebWorkerThreadManager[]): void {
-    this.gl_ = renderer.gl;
+  init(_renderer: WebGLRenderer, threadsRegistry?: WebWorkerThreadManager[]): void {
     this.colorTheme =
       settingsManager.colors ??
       <ColorSchemeColorMap & ObjectTypeColorSchemeColorMap>{
@@ -352,21 +344,6 @@ export class ColorSchemeManager {
 
     this.loadHiddenLegendFlags_();
     this.resetObjectTypeFlags();
-    this.colorBuffer = renderer.gl.createBuffer();
-    this.pickableBuffer = renderer.gl.createBuffer();
-
-    /*
-     * `DotsManager.buffers` holds a copy of these references, taken once in setColorScheme.
-     * Creating fresh buffers here without re-pointing it leaves that copy addressing a buffer
-     * nothing reads, which is how per-dot pickability writes went silently nowhere.
-     */
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-
-    if (dotsManagerInstance?.buffers) {
-      dotsManagerInstance.buffers.color = this.colorBuffer;
-      dotsManagerInstance.buffers.pickability = this.pickableBuffer;
-    }
-
     // Initialize color worker if registry is provided
     if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
@@ -464,8 +441,6 @@ export class ColorSchemeManager {
         // Trim unchanged ends. A few bodies can change pickability even on an idle globe.
         if (
           !this.isColorBufferDirty_ &&
-          this.colorBufferOneTime &&
-          this.pickableBufferOneTime &&
           !this.fovFadeAlpha_ &&
           !this.objectColorOverrides_.size &&
           !ServiceLocator.getDotsManager()?.edits.colors.size &&
@@ -831,7 +806,6 @@ export class ColorSchemeManager {
 
   setColorScheme(scheme: ColorScheme, isForceRecolor?: boolean) {
     try {
-      const dotsManagerInstance = ServiceLocator.getDotsManager();
       const uiManagerInstance = ServiceLocator.getUiManager();
 
       EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, scheme.id);
@@ -869,12 +843,6 @@ export class ColorSchemeManager {
       }
 
       this.calculateColorBuffers(isForceRecolor);
-      if (this.colorBuffer && this.pickableBuffer) {
-        dotsManagerInstance.buffers.color = this.colorBuffer;
-        dotsManagerInstance.buffers.pickability = this.pickableBuffer;
-      } else {
-        throw new Error('Color or pickable buffer is not initialized');
-      }
 
       /*
        * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
@@ -1346,11 +1314,11 @@ export class ColorSchemeManager {
   }
 
   /**
-   * Sends the color buffer to the GPU
+   * Notify the Three.js layer to refresh color and pickability on its next draw.
    */
   private sendColorBufferToGpu(firstDot = 0, endDot = 0) {
     // Both worker and main-thread updates can supply a changed range.
-    const full = this.isColorBufferDirty_ || !this.colorBufferOneTime || !this.pickableBufferOneTime;
+    const full = this.isColorBufferDirty_;
 
     if (!full && endDot <= firstDot) {
       return;
@@ -1361,29 +1329,6 @@ export class ColorSchemeManager {
       this.isColorBufferDirty_ = true;
 
       return;
-    }
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.colorBuffer);
-    // And update it
-    if (!this.colorBufferOneTime) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.colorData, gl.DYNAMIC_DRAW);
-      this.colorBufferOneTime = true;
-    } else if (full) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.colorData);
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, firstDot * 4 * this.colorData.BYTES_PER_ELEMENT, this.colorData.subarray(firstDot * 4, endDot * 4));
-    }
-
-    // Next the buffer for which objects can be picked -- different than what color they are on the pickable frame (that is in the dots class)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pickableBuffer);
-    if (!this.pickableBufferOneTime) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.pickableData, gl.DYNAMIC_DRAW);
-      this.pickableBufferOneTime = true;
-    } else if (full) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pickableData);
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, firstDot * this.pickableData.BYTES_PER_ELEMENT, this.pickableData.subarray(firstDot, endDot));
     }
     this.pickableUploadGeneration++;
     ServiceLocator.getDotsManager()?.edits.onColorsReplaced();

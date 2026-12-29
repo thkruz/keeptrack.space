@@ -2,7 +2,7 @@ import { smoothstep } from '@app/engine/utils/smoothstep';
 
 /**
  * Cloud evolution: removes some of the painted cloud coverage depending on the simulation date, never adds any.
- * TS twin of CLOUD_EVOLUTION_GLSL (painted-clouds-glsl.ts); keep the constants in step.
+ * CPU reference for animated cloud opacity; keep the constants in step.
  *
  * Two noise terms decide how far the cloud is eroded at a point and time (e, 0..1), and the larger of the two wins:
  * - holes: two octaves (about 1500 km and 500 km cells) cross-faded every `periodDays`;
@@ -180,7 +180,7 @@ export function cloudEvolutionPhase(tDays: number): [number, number, number, num
 
 /**
  * What the three.js shaders need of the date and strength (three/earth-nodes.ts). The same steps as `cloudEvolutionCoverage`
- * in painted-clouds-glsl.ts, but all that is the same for the whole globe is worked out here once.
+ * in painted-cloud-opacity.ts, but all that is the same for the whole globe is worked out here once.
  */
 export function cloudEvolutionValues(
   tDays: number,

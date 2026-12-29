@@ -16,12 +16,11 @@ const model = (materials: (object | null)[]): MeshModel =>
     bounds: { radius: 5, center: [0, 0, 0] },
     layout: GLB_VERTEX_LAYOUT,
     geometry: { vertices: new Float32Array(3 * GLB_VERTEX_FLOATS), indices: new Uint32Array([0, 1, 2, 0, 1, 2]) },
-    pbr: { groups: materials.map((m, i) => ({ start: i * 3, count: 3, material: m })), textures: [engineTexture()] },
+    pbr: { groups: materials.map((m, i) => ({ start: i * 3, count: 3, material: m })), textures: [new THREE.Texture()] },
   }) as unknown as MeshModel;
 const view = { view: mat4.create() } as unknown as ThreeView;
-const engineTexture = () => ({ gpu: {} });
-const detail = engineTexture();
-const atlas = engineTexture();
+const detail = new THREE.DataArrayTexture();
+const atlas = new THREE.Texture();
 const lit = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const flag = { atlas, cell: [0, 0.5, 0.25, 0.5], center: [0, 0, 1], direction: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1], halfSize: 2, alpha: 0.9 };
 /** The shadow effect of the host, which the tests move along by hand */
@@ -58,6 +57,7 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
   let layer: ModelLayer;
   let effect: ReturnType<typeof shadows> | null;
   const run = vi.fn();
+  const hasFailed = vi.fn();
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
       await Promise.resolve();
@@ -75,12 +75,13 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     render.mockClear();
     effect = shadows();
     remove.mockClear();
+    hasFailed.mockReturnValue(false);
     run.mockReset().mockReturnValue(true);
     layer = new ModelLayer({
       isWebGpu,
       depth: { logDepth: () => float(0.5) } as unknown as DepthNodes,
       render,
-      effects: { run, get: () => effect as never, remove },
+      effects: { run, hasFailed, get: () => effect as never, remove },
       compile: (object) =>
         new Promise<void>((done, fail) => {
           compiles.push({ object, done, fail });
@@ -88,7 +89,7 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     });
   });
 
-  it('leaves the drawing to the engine until the shader is ready', async () => {
+  it('skips drawing until the shader is ready', async () => {
     const f = frame(model([material(false)]));
 
     expect(layer.draw(f, view)).toBe(false);
@@ -138,13 +139,28 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     expect(mesh.geometry.groups[0].count).toBeGreaterThan(0);
   });
 
-  it('leaves the drawing to the engine until the shadow effect can run', () => {
+  it('skips drawing until the shadow effect can run', () => {
     effect = null;
     run.mockReturnValue(false);
 
     expect(layer.draw(frame(model([material(false)])), view)).toBe(false);
     expect(run).toHaveBeenCalledTimes(1);
     expect(compiles).toHaveLength(0);
+  });
+
+  it('keeps the model and its depth visible if shadow rendering fails permanently', async () => {
+    const f = frame(model([material(false)]));
+    await warmUp(f);
+    render.mockClear();
+    effect = null;
+    hasFailed.mockReturnValue(true);
+    run.mockReturnValue(false);
+    await warmUp(f);
+    await warmUp(f, 'depth');
+    expect(render).toHaveBeenCalledTimes(2);
+    const materials = (layer as unknown as { materials_: ModelMaterials }).materials_;
+    expect(materials.shadows.uniforms.isSunOn.value).toBe(0);
+    expect(materials.shadows.uniforms.isAmbientOn.value).toBe(0);
   });
 
   it('runs the shadow effect only when it has something to draw', () => {

@@ -251,7 +251,7 @@ describe('CatalogLoader gates x7', () => {
       expect(dots.resetForCatalogSwap).toHaveBeenCalledTimes(1);
       expect(colors.resetForCatalogSwap).toHaveBeenCalledTimes(1);
       expect(parse).toHaveBeenCalledWith({ keepTrackTle: data });
-      expect(dots.initBuffers).toHaveBeenCalledWith(colors.colorBuffer);
+      expect(dots.initBuffers).toHaveBeenCalledWith();
       expect(orbit.resetForCatalogSwap).toHaveBeenCalledTimes(1);
       expect(dots.positionData).toBeNull();
       expect(dots.isReady).toBe(false);

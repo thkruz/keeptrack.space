@@ -16,7 +16,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { isOemObject } from '@app/engine/objects/oem-object';
 import { Planet } from '@app/engine/objects/planet';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { COVARIANCE_RADII_FALLBACK, covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -586,7 +586,7 @@ export class SatSelection {
     const primaryCovBubble = ServiceLocator.getScene().primaryCovBubble;
 
     primaryCovBubble.setColor([1, 0, 0, 0.3]);
-    primaryCovBubble.setRadii(ServiceLocator.getRenderer().gl, radii);
+    primaryCovBubble.setRadii(radii);
   }
 
   private updateSecondaryCovBubble_(sat: Satellite): void {
@@ -597,7 +597,7 @@ export class SatSelection {
     const secondaryCovBubble = ServiceLocator.getScene().secondaryCovBubble;
 
     secondaryCovBubble.setColor([0, 0, 1, 0.4]);
-    secondaryCovBubble.setRadii(ServiceLocator.getRenderer().gl, radii);
+    secondaryCovBubble.setRadii(radii);
   }
 
   /** TLE-derived covariance ellipsoid radii, falling back to the capped default on failure. */
@@ -744,6 +744,9 @@ export class SatSelection {
     const wanted = SatSelection.followCameraTypeOf_(target);
 
     if (wanted !== null) {
+      if (SatSelection.followCameraTypeOf_(this.primarySatObj) === null) {
+        this.lastSatCameraType = cam.cameraType;
+      }
       cam.cameraType = wanted;
     } else if (SatSelection.followCameraTypeOf_(this.primarySatObj) !== null) {
       cam.cameraType = this.lastSatCameraType;
@@ -764,19 +767,17 @@ export class SatSelection {
   }
 
   private updateDotSizeAndColor_(i: number) {
-    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const { gl, isContextLost } = ServiceLocator.getRenderer();
+    const { isContextLost } = ServiceLocator.getRenderer();
 
     if (isContextLost) {
       return;
     }
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.colorBuffer);
-    this.restoreLastSelectedDot_(gl);
-    this.highlightSelectedDot_(gl, i);
+    this.restoreLastSelectedDot_();
+    this.highlightSelectedDot_(i);
   }
 
-  private restoreLastSelectedDot_(gl: WebGL2RenderingContext) {
+  private restoreLastSelectedDot_() {
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
     // If Old Select Sat Picked Color it Correct Color
     const lastSelectedObject = this.lastSelected();
@@ -799,38 +800,29 @@ export class SatSelection {
     if (lastSat && colorSchemeManagerInstance.colorData && isLastInColorRange) {
       const newColor = colorSchemeManagerInstance.currentColorScheme.update(lastSat).color;
 
-      SatSelection.writeDotColor_(gl, colorSchemeManagerInstance.colorData, lastSelectedObject, newColor);
-      SatSelection.restoreDotStatus_(gl, lastSelectedObject);
+      SatSelection.writeDotColor_(colorSchemeManagerInstance.colorData, lastSelectedObject, newColor);
+      SatSelection.restoreDotStatus_(lastSelectedObject);
     }
   }
 
-  private static writeDotColor_(gl: WebGL2RenderingContext, colorData: Float32Array, id: number, newColor: ArrayLike<number>) {
+  private static writeDotColor_(colorData: Float32Array, id: number, newColor: ArrayLike<number>) {
     for (let c = 0; c < 4; c++) {
       colorData[id * 4 + c] = newColor[c]; // R, G, B, A
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER, id * 4 * 4, new Float32Array(newColor as number[]));
     ServiceLocator.getDotsManager().edits.onColorChanged(id, newColor);
   }
 
-  private static restoreDotStatus_(gl: WebGL2RenderingContext, id: number) {
+  private static restoreDotStatus_(id: number) {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
-    /*
-     * Restore the search status (not just "big") so the dot keeps its
-     * search ring after deselection; always write since the selected
-     * status code differs from the searched one. sizeData is an Int8Array,
-     * so the element index is also the byte offset - upload the one byte
-     * that changed rather than the whole catalog (see HoverManager).
-     */
+    // Preserve the search ring after deselection.
     const restoredStatus = settingsManager.lastSearchResults.includes(id) ? DotStatus.Searched : DotStatus.None;
 
     dotsManagerInstance.sizeData[id] = restoredStatus;
-    gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-    gl.bufferSubData(gl.ARRAY_BUFFER, id, new Int8Array([restoredStatus]));
     dotsManagerInstance.edits.onStatusChanged();
   }
 
-  private highlightSelectedDot_(gl: WebGL2RenderingContext, i: number) {
+  private highlightSelectedDot_(i: number) {
     if (i === NO_FOCUS_ID) {
       return;
     }
@@ -839,16 +831,12 @@ export class SatSelection {
 
     // If New Select Sat Picked Color it
     if (i >= 0 && i < colorSchemeManagerInstance.colorData.length / 4) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.color); // Ensure we are using the correct buffer
-      gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * Float32Array.BYTES_PER_ELEMENT, new Float32Array(settingsManager.selectedColor));
       dotsManagerInstance.edits.onColorChanged(i, settingsManager.selectedColor);
     } else {
-      throw new RangeError(`bufferSubData: Index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
+      throw new RangeError(`Dot index out of bounds. Provided index: ${i}, valid range: 0 to ${colorSchemeManagerInstance.colorData.length / 4 - 1}`);
     }
 
     dotsManagerInstance.sizeData[i] = DotStatus.Selected;
-    gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-    gl.bufferSubData(gl.ARRAY_BUFFER, i, new Int8Array([DotStatus.Selected]));
     dotsManagerInstance.edits.onStatusChanged();
   }
 

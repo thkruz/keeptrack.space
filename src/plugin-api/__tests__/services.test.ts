@@ -1,9 +1,9 @@
-import { Container } from '@app/engine/core/container';
-import { Singletons, ToastMsgType } from '@app/engine/core/interfaces';
+import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { keepTrackApi } from '@keeptrack/plugin-api';
-import { getHostRenderer, registerDotsShaderProvider } from '@keeptrack/plugin-api/internal';
+import { getHostRenderer } from '@keeptrack/plugin-api/internal';
+import { registerDotExtension } from '@keeptrack/plugin-api/three';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -161,41 +161,15 @@ describe('plugin API services (P9b)', () => {
       expect(() => orbits.setEcfOrbitCount(Number.NaN)).toThrow(RangeError);
     });
 
-    it('registerDotsShaderProvider rejects an incomplete provider and registers a complete one', () => {
-      const dispose = vi.fn();
-      const register = vi.fn(() => ({ dispose }));
+    it('registers the Three.js dot extension lazily and removes it on disposal', async () => {
+      const { getDotExtensionLoader } = await import('@app/engine/rendering/three/dots');
+      const load = vi.fn();
+      const handle = registerDotExtension(load);
 
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ registerShaderProvider: register } as never);
-      const provider = {
-        getShaderConfig: vi.fn(),
-        initExtraBuffers: vi.fn(),
-        setupExtraVao: vi.fn(),
-        setExtraUniforms: vi.fn(),
-        updateExtraBuffers: vi.fn(),
-        resetBufferState: vi.fn(),
-      };
-
-      expect(() => registerDotsShaderProvider({ getShaderConfig: vi.fn() } as never)).toThrow(TypeError);
-      const handle = registerDotsShaderProvider(provider as never);
-
-      expect(register).toHaveBeenCalledWith(provider);
+      expect(getDotExtensionLoader()).toBe(load);
+      expect(load).not.toHaveBeenCalled();
       handle.dispose();
-      expect(dispose).toHaveBeenCalled();
-    });
-
-    it('registerDotsShaderProvider throws before the dots manager exists', () => {
-      Container.getInstance().registerSingleton(Singletons.DotsManager, null as never);
-
-      expect(() =>
-        registerDotsShaderProvider({
-          getShaderConfig: vi.fn(),
-          initExtraBuffers: vi.fn(),
-          setupExtraVao: vi.fn(),
-          setExtraUniforms: vi.fn(),
-          updateExtraBuffers: vi.fn(),
-          resetBufferState: vi.fn(),
-        } as never)
-      ).toThrow(/not built/u);
+      expect(getDotExtensionLoader()).toBeNull();
     });
   });
 });

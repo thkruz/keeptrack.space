@@ -46,3 +46,23 @@ describe('ThreeHost when three.js breaks while it draws', () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 });
+
+describe('ThreeHost native state', () => {
+  it('tracks a WebGPU pane across canvas resizes', () => {
+    const Host = ThreeHost as unknown as new (...args: unknown[]) => ThreeHost;
+    const session = { nativeGpu: {}, device: {}, samples: 4, drawingBufferWidth: 800, drawingBufferHeight: 600 };
+    const host = new Host(session, { setSize: vi.fn() }, vi.fn());
+    const pane = { x: 20, y: 30, width: 120, height: 90 };
+    host.setPane(pane);
+    expect(host.hasCanvasPane(pane)).toBe(true);
+    expect(host.hasCanvasPane({ ...pane, x: 21 })).toBe(false);
+    host.setPane(null);
+    expect(host.hasCanvasPane(pane)).toBe(false);
+    session.drawingBufferWidth++;
+    host.setPane(pane);
+    expect(host.hasCanvasPane(pane)).toBe(true);
+    session.drawingBufferHeight++;
+    host.setPane(null);
+    expect(host.hasCanvasPane(pane)).toBe(false);
+  });
+});

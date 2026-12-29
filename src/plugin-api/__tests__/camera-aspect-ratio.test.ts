@@ -10,8 +10,8 @@ describe('CameraView.getAspectRatio', () => {
   it('takes no context and reads the host renderer', () => {
     const camera = ServiceLocator.getMainCamera();
 
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl: { drawingBufferWidth: 1600, drawingBufferHeight: 800 } } as never);
-    vi.spyOn(camera, 'getAspectRatio').mockImplementation((gl) => gl.drawingBufferWidth / gl.drawingBufferHeight);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics: { drawingBufferWidth: 1600, drawingBufferHeight: 800 } } as never);
+    vi.spyOn(camera, 'getAspectRatio').mockImplementation((surface) => surface.drawingBufferWidth / surface.drawingBufferHeight);
     expect(getCamera().getAspectRatio.length).toBe(0);
     expect(getCamera().getAspectRatio()).toBe(2);
   });

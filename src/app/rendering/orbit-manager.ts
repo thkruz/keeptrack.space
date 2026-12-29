@@ -6,14 +6,15 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { LinePath } from '@app/engine/rendering/line-manager/line';
 import type { LineLayer } from '@app/engine/rendering/three/line-layer';
 import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
-import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main';
-import { mat4, type vec4 } from 'gl-matrix';
+import { BaseObject, Degrees, Kilometers, Satellite } from '@ootk/src/main';
+import type { mat4 } from 'gl-matrix';
 import { Camera } from '../../engine/camera/camera';
 import { GetSatType } from '../../engine/core/interfaces';
 import { ServiceLocator } from '../../engine/core/service-locator';
@@ -32,43 +33,41 @@ export class OrbitManager {
   private currentHoverId_ = -1;
   private currentInView_ = <number[]>[];
   private currentSelectId_ = -1;
-  readonly glBuffers_ = <WebGLBuffer[]>[];
-  private gl_: WebGL2RenderingContext;
-  private hoverOrbitBuf_: WebGLBuffer;
+  private slotCount_ = 0;
   inProgress_ = <boolean[]>[];
   private isInitialized_ = false;
   private lineManagerInstance_: LineManager;
-  private secondaryOrbitBuf_: WebGLBuffer;
   private secondarySelectId_ = -1;
-  private selectOrbitBuf_: WebGLBuffer;
   private updateAllThrottle_ = 0;
   orbitCache = new Map<number, Float32Array>();
 
   /**
-   * CPU-side mirror of each variable-length GL buffer's byte size, so we can decide
-   * between bufferData (realloc) and bufferSubData without calling
-   * gl.getBufferParameter(BUFFER_SIZE) - a synchronous query that stalls the CPU/GPU
-   * pipeline. Querying it once per missile per frame (2500+) costs ~100ms/frame.
+   * The simulation times (ms) between which the worker would answer with the same points, for each satellite orbit.
+   * The worker starts its samples on a grid of time steps, so the points change only when the time enters a new step.
    */
-  private readonly bufferByteSizes_ = new Map<number, number>();
+  private readonly unchangedBetween_ = new Map<number, { from: number; to: number; isEcf: boolean }>();
+  /** Goes up when a setting or elements change, so that an answer to an older request does not count as current */
+  private orbitGeneration_ = 0;
+  /** {@link orbitGeneration_} at the last request of each orbit. The polar view has none: its samples start elsewhere. */
+  private readonly requestedIn_ = new Map<number, number>();
+  /** Orbits looked at in one call of {@link updateAllVisibleOrbits}, and orbits requested in it at most */
+  private static readonly REFRESH_CHECKS_ = 500;
+  private static readonly REFRESH_REQUESTS_ = 5;
+  /** Julian date of 1970-01-01 */
+  private static readonly UNIX_EPOCH_JD_ = 2440587.5;
 
-  /**
-   * The last orbit-path array reference uploaded to each object's GL buffer. The
-   * missile/OEM paths are stable cached references (see MissileObject.getOrbitPath)
-   * that only change ~1 Hz as the track advances, so an unchanged reference means the
-   * GPU buffer is already correct and the whole upload can be skipped.
-   */
-  private readonly lastUploadedPath_ = new Map<number, Float32Array>();
+  /** Missile and OEM paths reuse their arrays until the track changes. */
+  private readonly lastVariablePath_ = new Map<number, Float32Array>();
 
   /**
    * Float64 anchor of each object's orbit buffer, in the buffer's frame (ECEF
    * when the path is Earth-fixed, ECI otherwise). Orbit buffers store vertices
    * RELATIVE to this anchor - the subtraction happens in float64 BEFORE the
-   * float32 GL buffer write, so full orbital magnitudes (~42164 km at GEO,
+   * float32 array write, so full orbital magnitudes (~42164 km at GEO,
    * where one float32 ULP is ~4 m) never touch float32. Absolute float32
    * buffers re-rolled that ~4 m rounding every constant-redraw frame, which
    * made zoomed-in ECF orbit and missile lines visibly shiver. The anchor is
-   * re-added per frame in writePathToGpu_ via float64-computed uniforms.
+   * re-added per frame in requestOrbit_ via float64-computed uniforms.
    */
   private readonly orbitAnchors_ = new Map<number, [number, number, number]>();
 
@@ -110,12 +109,46 @@ export class OrbitManager {
     } else {
       this.paths_.set(satId, { points, version: 0 });
     }
-    if (!getLineLayer()) {
-      const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
+  }
 
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(satId) ?? null);
-      gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+  /**
+   * Remembers how long the points that just arrived stay the same. Without sample times the orbit counts as changed,
+   * and the next refresh asks for it again.
+   */
+  setOrbitSampleTimes(satId: number, sampleJd0: number | undefined, sampleStepMin: number | undefined, isEcf: boolean): void {
+    if (sampleJd0 === undefined || sampleStepMin === undefined || !(sampleStepMin > 0) || this.requestedIn_.get(satId) !== this.orbitGeneration_) {
+      this.unchangedBetween_.delete(satId);
+
+      return;
     }
+    const from = (sampleJd0 - OrbitManager.UNIX_EPOCH_JD_) * 86_400_000;
+
+    this.unchangedBetween_.set(satId, { from, to: from + sampleStepMin * 60_000, isEcf });
+  }
+
+  /** Whether the worker would answer with the points that this orbit already has */
+  private isOrbitCurrent_(satId: number, simTimeMs: number): boolean {
+    const span = this.unchangedBetween_.get(satId);
+
+    return span !== undefined && simTimeMs >= span.from && simTimeMs < span.to && span.isEcf === settingsManager.isOrbitCruncherInEcf && !this.isPolarView_();
+  }
+
+  private noteOrbitRequest_(satId: number, isPolarView: boolean): void {
+    if (isPolarView) {
+      this.requestedIn_.delete(satId);
+    } else {
+      this.requestedIn_.set(satId, this.orbitGeneration_);
+    }
+  }
+
+  /** The points of all orbits are out of date, also those that the worker is computing now */
+  private invalidateOrbits_(): void {
+    this.orbitGeneration_++;
+    this.unchangedBetween_.clear();
+  }
+
+  private isPolarView_(): boolean {
+    return ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
   }
 
   /** Stores the float64 anchor for an object's (anchor-relative) orbit buffer. */
@@ -145,7 +178,7 @@ export class OrbitManager {
       let sun: { x: number; y: number; z: number };
 
       try {
-        sun = Sun.eci(new Date(simTimeMs));
+        sun = sunTeme(new Date(simTimeMs));
       } catch {
         // The dimmed arc is a cue; an orbit request must never fail because of it.
         return undefined;
@@ -164,11 +197,13 @@ export class OrbitManager {
 
   /** Re-request the active orbits after an eclipse setting change. */
   orbitEclipseSettingChanged(): void {
+    this.invalidateOrbits_();
     this.reRequestActiveOrbits_();
   }
 
   /** Push a changed orbitFadeFactor to the orbit cruncher and redraw the visible orbits. */
   orbitFadeSettingChanged(): void {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw, settingsManager.orbitFadeFactor);
     this.reRequestActiveOrbits_();
   }
@@ -181,6 +216,7 @@ export class OrbitManager {
     if (!Number.isInteger(count) || count < 0) {
       throw new RangeError(`setEcfOrbitCount: count must be a whole number >= 0, got ${String(count)}`);
     }
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSettingsUpdate(count);
   }
 
@@ -190,33 +226,20 @@ export class OrbitManager {
 
   /**
    * Resets the orbit manager for a catalog swap.
-   * Resizes GL buffers to match the new catalog, clears caches,
+   * Resizes the slot range, clears caches,
    * and re-sends INIT to the orbit cruncher worker with updated TLE data.
    */
   resetForCatalogSwap(): void {
     const catalogManager = ServiceLocator.getCatalogManager();
-    const gl = this.gl_;
-    const newSize = catalogManager.missileSats;
 
-    // Delete excess GL buffers if new catalog is smaller
-    while (this.glBuffers_.length > newSize) {
-      const buf = this.glBuffers_.pop();
-
-      if (buf) {
-        gl.deleteBuffer(buf);
-      }
-    }
-
-    // Grow the slot table only; buffers for the new ids are allocated when first used
-    if (this.glBuffers_.length < newSize) {
-      this.glBuffers_.length = OrbitManager.slotCount_(newSize);
-    }
+    this.slotCount_ = OrbitManager.normalizeCount_(catalogManager.missileSats);
 
     // Clear state
     this.inProgress_ = [];
     this.orbitCache.clear();
-    this.bufferByteSizes_.clear();
-    this.lastUploadedPath_.clear();
+    this.invalidateOrbits_();
+    this.requestedIn_.clear();
+    this.lastVariablePath_.clear();
     this.orbitAnchors_.clear();
     this.paths_.clear();
     this.inViewOrbitColorOverrides_.clear();
@@ -242,14 +265,6 @@ export class OrbitManager {
 
   clearHoverOrbit(): void {
     this.currentHoverId_ = -1;
-    if (!settingsManager.isDrawOrbits || getLineLayer()) {
-      return;
-    }
-
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.hoverOrbitBuf_);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), gl.DYNAMIC_DRAW);
   }
 
   clearInViewOrbit(): void {
@@ -260,46 +275,27 @@ export class OrbitManager {
   }
 
   clearSelectOrbit(isSecondary = false): void {
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-
     if (isSecondary) {
       this.secondarySelectId_ = -1;
-      if (!this.secondaryOrbitBuf_ || getLineLayer()) {
-        return;
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.secondaryOrbitBuf_);
     } else {
       this.currentSelectId_ = -1;
-      if (!this.selectOrbitBuf_ || getLineLayer()) {
-        return;
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.selectOrbitBuf_);
     }
-
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), gl.DYNAMIC_DRAW);
   }
 
-  draw(
-    projectionCameraMatrix: mat4,
-    tgtBuffer: WebGLFramebuffer | null,
-    hoverManagerInstance: HoverManager,
-    colorSchemeManagerInstance: ColorSchemeManager,
-    mainCameraInstance: Camera
-  ): void {
+  draw(_projectionCameraMatrix: mat4, hoverManagerInstance: HoverManager, colorSchemeManagerInstance: ColorSchemeManager, mainCameraInstance: Camera): void {
     if (!this.isInitialized_) {
       return;
     }
     const layer = getLineLayer();
 
-    if (layer) {
-      if (settingsManager.isDrawOrbits) {
-        this.lineManagerInstance_.setThreeView();
-        this.layer_ = layer;
+    if (layer && settingsManager.isDrawOrbits) {
+      this.lineManagerInstance_.setThreeView();
+      this.layer_ = layer;
+      try {
         this.drawAllOrbits_(hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
+      } finally {
         this.layer_ = null;
       }
-    } else {
-      this.drawWithGl_(projectionCameraMatrix, tgtBuffer, hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
     }
 
     if (settingsManager.enableConstantSelectedSatRedraw) {
@@ -323,49 +319,16 @@ export class OrbitManager {
     this.drawHoverObjectOrbit_(hoverManagerInstance, colorSchemeManagerInstance);
   }
 
-  private drawWithGl_(
-    projectionCameraMatrix: mat4,
-    tgtBuffer: WebGLFramebuffer | null,
-    hoverManagerInstance: HoverManager,
-    colorSchemeManagerInstance: ColorSchemeManager,
-    mainCameraInstance: Camera
-  ): void {
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    gl.useProgram(this.lineManagerInstance_.program);
-
-    if (settingsManager.isDrawOrbits) {
-      gl.enable(gl.BLEND);
-      if (settingsManager.showOrbitThroughEarth) {
-        gl.disable(gl.DEPTH_TEST);
-      } else {
-        gl.enable(gl.DEPTH_TEST);
-      }
-
-      const modelViewMatrix = mat4.create();
-
-      // Default to 1 so no transformation
-      mat4.identity(modelViewMatrix);
-
-      this.lineManagerInstance_.setWorldUniforms(modelViewMatrix, projectionCameraMatrix);
-
-      this.drawAllOrbits_(hoverManagerInstance, colorSchemeManagerInstance, mainCameraInstance);
-    }
-
-    gl.disable(gl.BLEND);
-    gl.enable(gl.DEPTH_TEST);
-  }
-
   private isShortcutsRegistered_ = false;
 
   drawOrbitsSettingChanged(): void {
     // We may have skipped initialization on boot and now need to do it
     if (!this.isInitialized_) {
-      this.init(ServiceLocator.getLineManager(), ServiceLocator.getRenderer().gl);
+      this.init(ServiceLocator.getLineManager());
     }
   }
 
-  init(lineManagerInstance: LineManager, gl: WebGL2RenderingContext, orbitWorkerOverride?: Worker): void {
+  init(lineManagerInstance: LineManager, orbitWorkerOverride?: Worker): void {
     this.registerShortcuts_();
     if (this.isInitialized_) {
       return;
@@ -386,28 +349,13 @@ export class OrbitManager {
     }
 
     this.lineManagerInstance_ = lineManagerInstance;
-    this.gl_ = gl;
 
     this.tempTransColor = settingsManager.colors.transparent;
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     this.orbitThreadMgr.init(orbitWorkerOverride);
 
-    this.selectOrbitBuf_ = this.gl_.createBuffer();
-    this.gl_.bindBuffer(this.gl_.ARRAY_BUFFER, this.selectOrbitBuf_);
-    this.gl_.bufferData(this.gl_.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), this.gl_.DYNAMIC_DRAW);
-
-    this.secondaryOrbitBuf_ = this.gl_.createBuffer();
-    this.gl_.bindBuffer(this.gl_.ARRAY_BUFFER, this.secondaryOrbitBuf_);
-    this.gl_.bufferData(this.gl_.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), this.gl_.DYNAMIC_DRAW);
-
-    this.hoverOrbitBuf_ = this.gl_.createBuffer();
-    this.gl_.bindBuffer(this.gl_.ARRAY_BUFFER, this.hoverOrbitBuf_);
-    this.gl_.bufferData(this.gl_.ARRAY_BUFFER, new Float32Array((settingsManager.orbitSegments + 1) * 4), this.gl_.DYNAMIC_DRAW);
-
-    // One slot per satellite. The GL buffer itself is allocated on first use (getGlBuffer):
-    // creating tens of thousands of buffers up front cost about 1 s of boot for orbits nobody draws.
-    this.glBuffers_.length = OrbitManager.slotCount_(catalogManagerInstance.missileSats);
+    this.slotCount_ = OrbitManager.normalizeCount_(catalogManagerInstance.missileSats);
 
     const objDataString = OrbitManager.getObjDataString(ServiceLocator.getCatalogManager().objectCache);
 
@@ -503,9 +451,10 @@ export class OrbitManager {
 
     // Cache is in wrong reference frame — clear and re-request
     this.orbitCache.clear();
-    this.lastUploadedPath_.clear();
+    this.lastVariablePath_.clear();
     this.orbitAnchors_.clear();
     this.paths_.clear();
+    this.invalidateOrbits_();
     this.inProgress_ = [];
     this.reRequestActiveOrbits_();
   }
@@ -566,8 +515,16 @@ export class OrbitManager {
         if (this.updateAllThrottle_ >= currentSearchSats.length) {
           this.updateAllThrottle_ = 0;
         }
-        for (let i = 0; this.updateAllThrottle_ < currentSearchSats.length && i < 5; this.updateAllThrottle_++, i++) {
-          this.updateOrbitBuffer(currentSearchSats[this.updateAllThrottle_]);
+        const simTimeMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+        const end = Math.min(this.updateAllThrottle_ + OrbitManager.REFRESH_CHECKS_, currentSearchSats.length);
+
+        for (let requests = 0; this.updateAllThrottle_ < end && requests < OrbitManager.REFRESH_REQUESTS_; this.updateAllThrottle_++) {
+          const id = currentSearchSats[this.updateAllThrottle_];
+
+          if (!this.isOrbitCurrent_(id, simTimeMs)) {
+            this.updateOrbitBuffer(id);
+            requests++;
+          }
         }
       }
     }
@@ -576,15 +533,8 @@ export class OrbitManager {
   changeOrbitBufferData(id: number, tle1: string, tle2: string): void {
     const simTime = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
 
-    this.orbitThreadMgr.sendSatelliteUpdate(
-      id,
-      simTime,
-      settingsManager.isOrbitCruncherInEcf,
-      ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW,
-      tle1,
-      tle2,
-      this.getEclipseParams_(simTime)
-    );
+    this.noteOrbitRequest_(id, this.isPolarView_());
+    this.orbitThreadMgr.sendSatelliteUpdate(id, simTime, settingsManager.isOrbitCruncherInEcf, this.isPolarView_(), tle1, tle2, this.getEclipseParams_(simTime));
   }
 
   /**
@@ -604,6 +554,7 @@ export class OrbitManager {
 
   /** Bulk form of changeOrbitBufferData: new elements for many objects, one worker message, no orbit built yet. */
   changeOrbitBufferDataBatch(ids: number[], tle1s: string[], tle2s: string[]): void {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSatelliteTleBatch(ids, tle1s, tle2s);
   }
 
@@ -632,7 +583,7 @@ export class OrbitManager {
     }
 
     if (!this.inProgress_[id] && !obj.isStatic()) {
-      const isPolarView = ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
+      const isPolarView = this.isPolarView_();
       const simTime = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
 
       if (obj.isMissile()) {
@@ -648,6 +599,7 @@ export class OrbitManager {
       } else {
         // Then it is a satellite
         this.orbitThreadMgr.sendSatelliteUpdate(Number(id), simTime, settingsManager.isOrbitCruncherInEcf, isPolarView, undefined, undefined, this.getEclipseParams_(simTime));
+        this.noteOrbitRequest_(Number(id), isPolarView);
         this.inProgress_[id] = true;
       }
     }
@@ -681,44 +633,19 @@ export class OrbitManager {
     );
   }
 
-  private static slotCount_(count: number): number {
+  private static normalizeCount_(count: number): number {
     return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   }
 
   private hasSlot_(satId: number): boolean {
-    return satId >= 0 && satId < this.glBuffers_.length;
+    return satId >= 0 && satId < this.slotCount_;
   }
-
-  /** Returns the orbit line buffer for an object, allocating it on first use. Undefined when the id has no slot. */
-  getGlBuffer(satId: number): WebGLBuffer | undefined {
-    if (!this.hasSlot_(satId)) {
-      return undefined;
-    }
-
-    this.glBuffers_[satId] ??= this.allocateBuffer();
-
-    return this.glBuffers_[satId];
-  }
-
-  private allocateBuffer(bufferLength = (settingsManager.orbitSegments + 1) * 4): WebGLBuffer {
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-    const buf = gl.createBuffer();
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bufferLength), gl.DYNAMIC_DRAW);
-
-    return buf;
-  }
-
-  // private isCalculateColorLocked = false;
 
   private drawGroupObjectOrbit(hoverManagerInstance: HoverManager, colorSchemeManagerInstance: ColorSchemeManager): void {
     const groupManagerInstance = ServiceLocator.getGroupsManager();
     const colorData = colorSchemeManagerInstance.colorData;
 
     if (groupManagerInstance.selectedGroup !== null && !groupManagerInstance.selectedGroup.isOverlayHidden && !settingsManager.isGroupOverlayDisabled) {
-      // One overlay strip per result: colour, ECF flag and anchor mode rarely change between strips, so skip their repeat writes.
-      this.lineManagerInstance_.beginOrbitBatch();
       groupManagerInstance.selectedGroup.ids.forEach((id: number) => {
         if (id === hoverManagerInstance.getHoverId() || id === this.currentSelectId_) {
           return;
@@ -771,7 +698,6 @@ export class OrbitManager {
 
         this.drawOrbit_(id, [colorData[id * 4], colorData[id * 4 + 1], colorData[id * 4 + 2], colorData[id * 4 + 3] * settingsManager.orbitGroupAlpha]);
       });
-      this.lineManagerInstance_.endOrbitBatch();
     }
   }
 
@@ -834,91 +760,33 @@ export class OrbitManager {
     }
   }
 
-  /**
-   * Upload a variable-length orbit path (OEM satellites and missiles) straight to
-   * the object's GL buffer, reallocating only when the vertex count changes. Unlike
-   * the fixed orbitSegments satellite path, these are drawn with a per-object vertex
-   * count (see writePathToGpu_).
-   */
+  /** Reuse cached paths between track updates. The head follows the rendered dot every frame. */
   private setVariableLengthOrbitBuffer_(satId: number, pointsOut: Float32Array, anchor: [number, number, number]): void {
-    // The path is anchor-relative (float64 rebase in the path builder); record the
-    // anchor so writePathToGpu_ can re-add it via float64-computed uniforms.
     this.orbitAnchors_.set(satId, anchor);
-
-    // The path is a stable cached reference (MissileObject.getOrbitPath /
-    // OemSatellite) that only changes ~1 Hz as the track advances. When it is the
-    // same reference we uploaded last, the GPU buffer already holds it - skip the
-    // whole bind + upload. The per-frame head vertex is patched separately in
-    // writePathToGpu_, so freshness is preserved. This turns a per-frame upload for
-    // every missile into a ~1 Hz upload.
-    if (this.lastUploadedPath_.get(satId) === pointsOut) {
+    if (this.lastVariablePath_.get(satId) === pointsOut) {
       this.inProgress_[satId] = false;
 
       return;
     }
 
-    if (getLineLayer()) {
-      this.setOrbitPoints(satId, pointsOut);
-    } else {
-      this.uploadVariableLengthPath_(satId, pointsOut);
-    }
+    this.setOrbitPoints(satId, pointsOut);
 
-    this.lastUploadedPath_.set(satId, pointsOut);
+    this.lastVariablePath_.set(satId, pointsOut);
 
     // Invalidate the alignment cache so alignOrbitSelectedObject reads the
-    // fresh GPU data next frame instead of reusing a stale orbit shape.
+    // fresh points next frame instead of reusing a stale orbit shape.
     this.orbitCache.delete(satId);
 
     this.inProgress_[satId] = false;
   }
 
-  private uploadVariableLengthPath_(satId: number, pointsOut: Float32Array): void {
-    // three.js may start later and then needs the points.
-    this.paths_.set(satId, { points: pointsOut, version: 0 });
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(satId) ?? null);
-
-    // Compare against the CPU-side mirror instead of
-    // gl.getBufferParameter(BUFFER_SIZE): that query forces a synchronous CPU/GPU
-    // pipeline stall, and doing it once per missile per frame (2500+) costs ~100ms.
-    const knownByteSize = this.bufferByteSizes_.get(satId);
-
-    if (knownByteSize === pointsOut.byteLength) {
-      // same size - update in place
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, pointsOut);
-    } else {
-      // reallocate buffer if size has changed (or this is the first upload for this id)
-      gl.bufferData(gl.ARRAY_BUFFER, pointsOut, gl.DYNAMIC_DRAW);
-      this.bufferByteSizes_.set(satId, pointsOut.byteLength);
-    }
-  }
-
-  /** Returns the current data from the buffer for the given satId. */
   getBufferData(satId: number): Float32Array | null {
-    if (getLineLayer()) {
-      return this.hasSlot_(satId) ? (this.paths_.get(satId)?.points.slice() ?? new Float32Array((settingsManager.orbitSegments + 1) * 4)) : null;
-    }
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-    const buffer = this.getGlBuffer(satId);
-
-    if (!buffer) {
+    if (!this.hasSlot_(satId)) {
       return null;
     }
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    const currentBufferSize = gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE);
-
-    // WebGL2 only: getBufferSubData copies buffer data into an ArrayBufferView
-    const out = new Float32Array(currentBufferSize / 4);
-
-    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, out);
-
-    return out;
+    return this.paths_.get(satId)?.points.slice() ?? new Float32Array((settingsManager.orbitSegments + 1) * 4);
   }
-
-  /** Reusable buffer for the per-frame head-vertex patch to avoid allocation. */
-  private static readonly headVertex_ = new Float32Array(4);
 
   /** The object whose orbit line should be drawn for this id, or null when nothing should be drawn. */
   private getDrawableOrbitObject_(id: number): BaseObject | null {
@@ -926,10 +794,10 @@ export class OrbitManager {
     if (id === -1) {
       return null;
     }
-    // colorData is sized to numObjects but glBuffers_ is sized to missileSats,
+    // colorData is sized to numObjects but the slot range is limited to missileSats,
     // so an id can pass an upstream colorData check yet have no orbit buffer
     // (e.g. FOV markers, or stale picking values). Skip rather than crash the render loop.
-    if (this.layer_ ? !this.hasSlot_(id) : !this.getGlBuffer(id)) {
+    if (!this.hasSlot_(id)) {
       return null;
     }
 
@@ -947,13 +815,10 @@ export class OrbitManager {
   private drawOrbit_(id: number, color: ArrayLike<number>): void {
     if (this.layer_) {
       this.requestOrbit_(this.layer_, id, color);
-    } else {
-      this.lineManagerInstance_.setColorUniforms(color as vec4);
-      this.writePathToGpu_(id);
     }
   }
 
-  /** Asks three.js to draw an orbit. The counterpart of {@link writePathToGpu_}. */
+  /** Submit anchor-relative vertices and the live dot position to Three.js. */
   private requestOrbit_(layer: LineLayer, id: number, color: ArrayLike<number>): void {
     const obj = this.isHiddenInCloseUp_(id) ? null : this.getDrawableOrbitObject_(id);
     const path = this.paths_.get(id);
@@ -997,99 +862,8 @@ export class OrbitManager {
     );
   }
 
-  private writePathToGpu_(id: number) {
-    if (this.isHiddenInCloseUp_(id)) {
-      return;
-    }
-    const obj = this.getDrawableOrbitObject_(id);
-
-    if (!obj) {
-      return;
-    }
-
-    // Missile lines are stored Earth-fixed (ECEF) and drawn in ECF mode so the
-    // shader rotates them to ECI by the live GMST each frame (the track follows the
-    // ground); everything else keeps the global ECF setting.
-    const isEcfBuffer = obj.isMissile() || settingsManager.isOrbitCruncherInEcf;
-
-    this.lineManagerInstance_.setEcfMode(isEcfBuffer);
-
-    const anchorEciNow = this.applyOrbitAnchor_(id, isEcfBuffer);
-
-    // OEM satellites and missiles carry a variable-length, high-resolution path
-    // and are drawn with their own vertex count; everything else uses the fixed
-    // orbitSegments buffer.
-    const variableLengthPath = obj instanceof OemSatellite || obj instanceof MissileObject ? obj.orbitPathCache_ : null;
-    const isBufferBound = !obj.isStatic() && (!variableLengthPath || variableLengthPath.length >= 4) && this.patchHeadVertex_(id, anchorEciNow);
-
-    // Every orbit line drawn passes through here, so this is the one counter site
-    FrameProfiler.getInstance().addCounter(CounterStage.orbits, 1);
-
-    const vertexCount = variableLengthPath ? variableLengthPath.length / 4 : settingsManager.orbitSegments + 1;
-
-    this.lineManagerInstance_.setAttribsAndDrawLineStrip(this.getGlBuffer(Number(id)) as WebGLBuffer, vertexCount, isBufferBound);
-  }
-
-  /**
-   * The buffer's vertices are relative to a float64 anchor (see orbitAnchors_).
-   * Rotate the anchor to current ECI here in float64 - the shader then rotates
-   * only the SMALL relative vertices in float32 and re-adds the anchor, so the
-   * ~4 m float32 rounding of full orbital magnitudes never re-rolls per frame
-   * (that re-roll is what made zoomed-in ECF lines shiver).
-   */
-  private applyOrbitAnchor_(id: number, isEcfBuffer: boolean): [number, number, number] {
-    const anchor = this.orbitAnchors_.get(id) ?? OrbitManager.zeroAnchor_;
-    let anchorEciNow: [number, number, number] = anchor;
-
-    if (isEcfBuffer) {
-      const gmst = ServiceLocator.getTimeManager().gmst;
-
-      anchorEciNow = rotateEcefToEciZ(anchor[0], anchor[1], anchor[2], Math.cos(gmst), Math.sin(gmst));
-    }
-
-    const worldShift = ServiceLocator.getScene().worldShift ?? [0, 0, 0];
-
-    this.lineManagerInstance_.setAnchorUniforms([anchorEciNow[0] + worldShift[0], anchorEciNow[1] + worldShift[1], anchorEciNow[2] + worldShift[2]], anchor, anchorEciNow);
-
-    return anchorEciNow;
-  }
-
-  /**
-   * Patch the line's head (vertex 0) every frame with the object's OWN dot
-   * position - the single source of truth shared with the camera follow, world
-   * shift, and mesh - so the line start is pixel-identical to the dot. The value
-   * is written RELATIVE to the current-ECI anchor (float64 subtraction), and a
-   * negative alpha flags the shader to skip the ECEF->ECI rotation for it. This
-   * is what alignOrbitSelectedObject used to approximate with a whole-buffer
-   * shift + GPU readback; anchored buffers make the head patch exact instead.
-   * Returns true when the buffer was left bound.
-   */
-  private patchHeadVertex_(id: number, anchorEciNow: [number, number, number]): boolean {
-    // The RENDERED dot position (dots-shader ground rotation applied below the
-    // 6421 km band; identical to the stored value above it, i.e. all satellites).
-    const pos = ServiceLocator.getDotsManager().getRenderedPositionArray(Number(id));
-
-    // Skip the {0,0,0} pre-seed (object not yet positioned this frame).
-    if (pos[0] === 0 && pos[1] === 0 && pos[2] === 0) {
-      return false;
-    }
-
-    const buf = OrbitManager.headVertex_;
-
-    buf[0] = pos[0] - anchorEciNow[0];
-    buf[1] = pos[1] - anchorEciNow[1];
-    buf[2] = pos[2] - anchorEciNow[2];
-    buf[3] = -1.0; // negative alpha: current-ECI-relative vertex, no rotation
-
-    const gl = this.gl_ ?? ServiceLocator.getRenderer().gl;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.getGlBuffer(Number(id)) ?? null);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
-
-    return true;
-  }
-
   updateOrbitType() {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendChangeOrbitType(settingsManager.isDrawTrailingOrbits ? OrbitDrawTypes.TRAIL : OrbitDrawTypes.ORBIT);
   }
 }

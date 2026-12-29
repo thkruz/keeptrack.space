@@ -199,6 +199,8 @@ export interface SettingsView {
   readonly gpsElevationMask: Degrees;
   /** Written by plugins. */
   readonly graphicsQuality: GraphicsQualityLevel;
+  /** Read by plugins (read and written). */
+  readonly groundDetail: 'off' | 'low' | 'high';
   /** Written by plugins. */
   readonly hiResHeight: number | null;
   /** Read by plugins (read and written). */
@@ -375,6 +377,8 @@ export interface SettingsView {
   readonly maxMissiles: number;
   /** Read by plugins (read and written). */
   readonly maxZoomDistance: Kilometers;
+  /** Read by plugins (read). */
+  readonly milkyWayBoost: number;
   /** Read by plugins (read and written). */
   readonly milkyWayTextureQuality: MilkyWayTextureQuality;
   /** Read by plugins (read and written). */
@@ -860,6 +864,7 @@ const VIEW_KEYS_ = new Set<string>([
   'godraysWeight',
   'gpsElevationMask',
   'graphicsQuality',
+  'groundDetail',
   'hiResHeight',
   'hiResWidth',
   'hqAtmosphere',
@@ -948,6 +953,7 @@ const VIEW_KEYS_ = new Set<string>([
   'maxAnalystSats',
   'maxMissiles',
   'maxZoomDistance',
+  'milkyWayBoost',
   'milkyWayTextureQuality',
   'minZoomDistance',
   'minimumSearchCharacters',

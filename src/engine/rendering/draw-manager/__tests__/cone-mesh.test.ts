@@ -2,8 +2,8 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
+import type { SurfaceLayer } from '../../three/surface-layer';
 
 describe('ConeMesh', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,7 +13,7 @@ describe('ConeMesh', () => {
   const build = (over: Record<string, unknown> = {}, id = 0) => {
     const mesh = new ConeMesh({ id } as never, settings(over) as never);
 
-    mesh.init(gl());
+    mesh.init();
 
     return mesh;
   };
@@ -32,7 +32,10 @@ describe('ConeMesh', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    ServiceLocator.getScene().worldShift = [0, 0, 0];
+    vi.restoreAllMocks();
+  });
 
   it('init builds an apex + base-circle vertex array and triangle fan indices', () => {
     const mesh = build();
@@ -45,13 +48,13 @@ describe('ConeMesh', () => {
   });
 
   describe('update', () => {
-    it('earth-center mode computes a base circle and uploads vertices', () => {
+    it('earth-center mode computes a base circle without GPU writes', () => {
       const mesh = build();
       const subSpy = vi.spyOn(gl(), 'bufferSubData');
 
       mesh.update();
 
-      expect(subSpy).toHaveBeenCalled();
+      expect(subSpy).not.toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect((mesh as any).vertices_.some((v: number) => v !== 0)).toBe(true);
     });
@@ -61,6 +64,18 @@ describe('ConeMesh', () => {
       const mesh = build();
 
       expect(() => mesh.update()).not.toThrow();
+    });
+
+    it.each([undefined, { id: 1 }])('starts exactly at a satellite at Mars that the scene is centered on (target %o)', (targetObj) => {
+      const mars = [213456789.123, -98765432.1, 45678901.7] as const;
+      const mesh = build({ targetObj });
+
+      ServiceLocator.getDotsManager().setPosition(0, ...mars);
+      ServiceLocator.getDotsManager().setPosition(1, mars[0] + 20, mars[1], mars[2]);
+      ServiceLocator.getScene().worldShift = mars.map((km) => -km) as [number, number, number];
+      mesh.update();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect([...(mesh as any).vertices_.slice(0, 3)]).toEqual([0, 0, 0]);
     });
 
     it('sat-to-sat mode points the cone at the target object', () => {
@@ -116,37 +131,30 @@ describe('ConeMesh', () => {
   });
 
   describe('draw', () => {
-    it('draws the cone triangle fan through the GL pipeline', () => {
+    it.each([CameraType.DEFAULT, CameraType.FLAT_MAP])('queues indexed triangles for camera %s', (mode) => {
       const mesh = build();
-
+      const camera = ServiceLocator.getMainCamera();
+      camera.cameraType = mode;
+      camera.flatMapPanX = 0;
       mesh.update();
-      const drawSpy = vi.spyOn(gl(), 'drawElements');
+      const fill = vi.fn();
+      mesh.draw({ fill } as unknown as SurfaceLayer);
 
-      mesh.draw(mat4.create(), mat4.create());
-
-      expect(drawSpy).toHaveBeenCalledWith(gl().TRIANGLES, 300, gl().UNSIGNED_SHORT, 0);
-    });
-
-    it('takes the flat-map uniform branch and binds a target framebuffer', () => {
-      const mesh = build();
-
-      mesh.update();
-      camera().cameraType = CameraType.FLAT_MAP;
-      camera().flatMapPanX = 0;
-      const fbSpy = vi.spyOn(gl(), 'bindFramebuffer');
-
-      mesh.draw(mat4.create(), mat4.create(), {} as WebGLFramebuffer);
-
-      expect(fbSpy).toHaveBeenCalled();
+      expect(fill).toHaveBeenCalledOnce();
+      const [vertices, indices, color, options] = fill.mock.calls[0];
+      expect(vertices).toHaveLength(306);
+      expect(vertices.every(Number.isFinite)).toBe(true);
+      expect(vertices === mesh['vertices_']).toBe(mode !== CameraType.FLAT_MAP);
+      expect(indices).toHaveLength(300);
+      expect(color).toEqual(mesh.color);
+      expect(options).toEqual({ isPulled: true });
     });
 
     it('is a no-op before init', () => {
-      const fresh = new ConeMesh({ id: 0 } as never, settings() as never);
-      const drawSpy = vi.spyOn(gl(), 'drawElements');
-
-      fresh.draw(mat4.create(), mat4.create());
-
-      expect(drawSpy).not.toHaveBeenCalled();
+      const mesh = new ConeMesh({ id: 0 } as never, settings() as never);
+      const fill = vi.fn();
+      mesh.draw({ fill } as unknown as SurfaceLayer);
+      expect(fill).not.toHaveBeenCalled();
     });
   });
 

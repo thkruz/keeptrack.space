@@ -1,6 +1,6 @@
 import { abs, clamp, cross, dot, Fn, float, floor, fract, If, int, ivec2, length, max, mix, renderGroup, select, sign, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround } from '../mesh/mesh-shadow-shader';
+import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround } from '../mesh/mesh-shadow';
 import { set } from './model-surface-nodes';
 import type { DepthTextureNode } from './model-textures';
 
@@ -70,7 +70,7 @@ const inTile = (texel: Texel, size: Float): Texel => {
 /** Where tile `i` of the atlas starts: the effect places the rows from the top. */
 const tileOf = (i: number) => vec2(i % AMBIENT_GRID[0], Math.floor(i / AMBIENT_GRID[0]));
 
-/** The shadows a satellite model casts on itself, the same as `mesh/mesh-shadow-shader.ts`. */
+/** The shadows a satellite model casts on itself. */
 export class ShadowNodes {
   readonly uniforms = new ShadowUniforms();
 
@@ -83,6 +83,9 @@ export class ShadowNodes {
   build(position: Vec3, normal: Vec3, view: Vec3): ShadowResult {
     const { uniforms: u } = this;
     const result = { sun: float(1).toVar(), sky: float(1).toVar(), earth: float(1).toVar(), bounce: float(0).toVar() };
+    if (!(this.sun_.value instanceof THREE.DepthTexture)) {
+      return result;
+    }
     const p = position.sub(u.center).mul(u.scale).toVar();
     const face = cross(p.dFdx(), p.dFdy()).toVar();
     // Model and view space differ by a rotation, so the side facing the camera is the same in both.

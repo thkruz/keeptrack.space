@@ -57,6 +57,7 @@ export class CameraInputHandler {
     state.dragStartYaw = state.camYaw;
 
     if (evt.button === 0) {
+      camera.walk.isTouch = false;
       state.isDragging = true;
     }
 
@@ -68,6 +69,7 @@ export class CameraInputHandler {
   }
 
   touchStart_() {
+    this.camera.walk.isTouch = true;
     settingsManager.cameraMovementSpeed = Math.max(settingsManager.touchCameraMovementSpeed * this.state.zoomLevel, settingsManager.cameraMovementSpeedMin);
     this.state.screenDragPoint = [this.state.mouseX, this.state.mouseY];
     this.state.dragStartPitch = this.state.camPitch;
@@ -128,13 +130,14 @@ export class CameraInputHandler {
     EventBus.getInstance().on(EventBusEvent.KeyDown, (key: string) => {
       const name = toKeyName(key);
 
-      if (keysDown.includes(name)) {
+      if (keysDown.includes(name) && !this.camera.walk?.press(name)) {
         this[`keyDown${name}_`].bind(this)();
       }
     });
     EventBus.getInstance().on(EventBusEvent.KeyUp, (key: string) => {
       const name = toKeyName(key);
 
+      this.camera.walk?.release(name);
       if (keysUp.includes(name)) {
         this[`keyUp${name}_`].bind(this)();
       }

@@ -251,12 +251,12 @@ describe('TheSpaceDevLaunchCalendarPlugin behavior', () => {
     });
 
     it('is a no-op while a fetch is already in flight', () => {
-      p().isFetching_ = true;
-      global.fetch = vi.fn() as never;
+      global.fetch = vi.fn(() => new Promise(() => undefined)) as never;
 
       p().fetchLaunchData_();
+      p().fetchLaunchData_();
 
-      expect(global.fetch).not.toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledOnce();
     });
   });
 

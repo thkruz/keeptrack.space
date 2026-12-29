@@ -28,3 +28,5 @@ export { workerCheckIsInViewMasked, workerGetRae } from '@app/webworker/shared/p
  * thread sends it only when a wasm propagator backend is configured.
  */
 export { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from '@app/webworker/shared/sgp4-wasm-backend-handler';
+/** Position of the Sun in TEME (km), the frame of SGP4 positions and GMST. ootk's `Sun.eci` gives J2000. */
+export { sunTeme } from './sun-position';

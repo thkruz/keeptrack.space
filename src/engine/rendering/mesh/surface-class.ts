@@ -2,7 +2,7 @@
  * What a spacecraft part is made of. The mesh shader adds real-scale detail for each class (foil creases, cell glass,
  * radiator tiles, panel joints), so a model needs no texture coordinates or images of its own.
  *
- * The numbers are used in the shader (`surface-shader.ts`): keep the two in step.
+ * The numbers are used in the shader (`model-surface-nodes.ts`): keep the two in step.
  */
 export const SurfaceClass = {
   /** Only a faint handling pattern. */

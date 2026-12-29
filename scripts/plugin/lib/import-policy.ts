@@ -18,7 +18,7 @@ import { REPO_ROOT } from './paths';
 const require = createRequire(import.meta.url);
 
 /** Keep in sync with the allowlist regex in biome-plugins/plugin-api-imports.grit. */
-export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|worker))?|ootk|vitest|\.\.?\/.*)$/u;
+export const ALLOWED_SPECIFIER = /^(?:@keeptrack\/plugin-api(?:\/(?:analysis|catalog|rendering|storage|three|three-fx|worker))?|three\/(?:webgpu|tsl)|ootk|vitest|\.\.?\/.*)$/u;
 
 /** The unit-test kit (`setTestSettings`, `emitHostEventForTest`): importable from test files only. */
 export const TESTING_SPECIFIER = '@keeptrack/plugin-api/testing';
@@ -56,7 +56,7 @@ export interface ImportViolation {
   /** The module specifier as written (or the raw expression for a non-literal dynamic import). */
   specifier: string;
   /** Why it is not allowed. */
-  reason: 'not-allowed' | 'escapes-plugin' | 'app-global';
+  reason: 'not-allowed' | 'escapes-plugin' | 'app-global' | 'app-icon';
   /** Suggested facade replacement, when one exists. */
   hint: string | null;
 }
@@ -135,6 +135,28 @@ function listSourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+const APP_ICON = /(?:^|[\s"'(/])(img\/icons\/[\w./-]+)/u;
+
+/** Text in the code (not in comments) that names a file in the app's `img/icons` folder, with its 1-based line. */
+function findAppIconPaths(file: string, text: string): { line: number; path: string }[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
+  const found: { line: number; path: string }[] = [];
+  const visit = (node: ts.Node): void => {
+    const isText = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node);
+    const path = isText ? APP_ICON.exec(node.text)?.[1] : undefined;
+
+    // The plugin's own file ('./img/icons/a.png') is fine, and an import from the app ('@public/...') is reported as an import
+    if (path && !/^[.@]/u.test((node as ts.StringLiteral).text)) {
+      found.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, path });
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(source);
+
+  return found;
+}
+
 const toPosix = (p: string): string => p.replaceAll('\\', '/');
 
 /**
@@ -158,6 +180,18 @@ function scanWithTypescript(pluginDir: string, includeDisallowed: boolean): Impo
         reason: 'app-global',
         hint: 'the helpers, views and commands exported from @keeptrack/plugin-api (no global app or settings object)',
       });
+    }
+
+    if (!isTestFile(toPosix(relative(pluginDir, file)))) {
+      for (const { line, path } of findAppIconPaths(file, text)) {
+        violations.push({
+          file: toPosix(relative(pluginDir, file)),
+          line,
+          specifier: path,
+          reason: 'app-icon',
+          hint: "a copy in your plugin folder: import icon from './my-plugin-icon.png'",
+        });
+      }
     }
 
     for (const ref of info.importedFiles) {
@@ -277,7 +311,12 @@ export function checkPluginImports(pluginDir: string): ImportCheckResult {
 
 /** One human-readable line per violation (used by doctor and the add/update gates). */
 export function formatViolation(v: ImportViolation): string {
-  const what = v.reason === 'escapes-plugin' ? 'reaches outside the plugin folder' : v.reason === 'app-global' ? 'reads a host global a plugin must not use' : 'is not part of the plugin API';
+  const what = {
+    'not-allowed': 'is not part of the plugin API',
+    'escapes-plugin': 'reaches outside the plugin folder',
+    'app-global': 'reads a host global a plugin must not use',
+    'app-icon': 'is a picture that the built app does not have at that address',
+  }[v.reason];
   const fix = v.hint ? ` -> use ${v.hint}` : '';
 
   return `${v.file}:${v.line} '${v.specifier}' ${what}${fix}`;

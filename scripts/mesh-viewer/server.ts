@@ -44,7 +44,7 @@ const mimeTypes: Record<string, string> = {
 
 const libFiles: Record<string, string> = {
   'webgl-obj-loader.min.js': path.join(repoRoot, 'node_modules', 'webgl-obj-loader', 'dist', 'webgl-obj-loader.min.js'),
-  'gl-matrix-min.js': path.join(repoRoot, 'node_modules', 'gl-matrix', 'gl-matrix-min.js'),
+  ...Object.fromEntries(['three.webgpu.js', 'three.core.js', 'three.nodes.js', 'three.tsl.js'].map((file) => [file, path.join(repoRoot, 'node_modules', 'three', 'build', file)])),
 };
 
 const sendFile = (res: http.ServerResponse, filePath: string, noStore = false): void => {

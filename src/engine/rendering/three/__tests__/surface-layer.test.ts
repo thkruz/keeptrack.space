@@ -38,6 +38,17 @@ describe('SurfaceLayer', () => {
     expect([...color.array.slice(0, 4), ...color.array.slice(12, 16)]).toEqual([...RED, ...BLUE]);
   });
 
+  it('separates ground fills from ordinary fills without disabling Earth occlusion', () => {
+    const logDepth = vi.fn(() => float(0.5));
+    layer = new SurfaceLayer({ logDepth } as unknown as DepthNodes);
+    layer.fill(triangle(1), INDICES, RED);
+    layer.fill(triangle(2), INDICES, BLUE, { isGround: true });
+    nextFrame();
+    expect(visible()).toHaveLength(2);
+    expect(visible()[1].material).toMatchObject({ depthTest: true, depthWrite: false });
+    expect(logDepth).toHaveBeenLastCalledWith({ wScale: 0.999 });
+  });
+
   it('copies fill arrays, so a caller can reuse its own', () => {
     const vertices = triangle(1);
 

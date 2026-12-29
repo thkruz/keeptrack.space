@@ -1,4 +1,6 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { getEl } from '@app/engine/utils/get-el';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
@@ -184,6 +186,24 @@ describe('WatchlistOverlay behavior', () => {
       p().onWatchlistUpdated_([]);
 
       expect(disable).toHaveBeenCalled();
+    });
+
+    it('keeps the icon disabled when a sensor is chosen while the watchlist is empty', () => {
+      vi.spyOn(plugin as any, 'requirePlugin_').mockReturnValue({ watchlistList: [] });
+      plugin.isIconDisabled = true;
+
+      EventBus.getInstance().emit(EventBusEvent.setSensor, defaultSensor, 1);
+
+      expect(plugin.isIconDisabled).toBe(true);
+    });
+
+    it('enables the icon when a sensor is chosen and the watchlist has satellites', () => {
+      vi.spyOn(plugin as any, 'requirePlugin_').mockReturnValue({ watchlistList: [{ id: 1, inView: false }] });
+      plugin.isIconDisabled = true;
+
+      EventBus.getInstance().emit(EventBusEvent.setSensor, defaultSensor, 1);
+
+      expect(plugin.isIconDisabled).toBe(false);
     });
 
     it('getCommandPaletteCommands exposes an open command', () => {

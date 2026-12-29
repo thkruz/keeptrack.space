@@ -26,7 +26,8 @@ import { getEl } from '../../engine/utils/get-el';
 import { slideInDown, slideOutUp } from '../../engine/utils/slide';
 import { CatalogManager } from '../data/catalog-manager';
 import { LaunchSite } from '../data/catalog-manager/LaunchFacility';
-import { getSearchAlias, isNeverDecayed, runNumOnlySearch, runRegularSearch } from './search-query';
+import { findSearchEntries } from './search-entries';
+import { getSearchAlias, isNeverDecayed, type MatchedSearchEntry, runNumOnlySearch, runRegularSearch, SearchEntryMatch } from './search-query';
 import { addTopMenuNavItem } from './top-menu-nav';
 
 export interface SearchResult {
@@ -125,6 +126,10 @@ export class SearchManager {
    */
   set isResultsOpen(isOpen: boolean) {
     this.isResultsOpen_ = isOpen;
+    getEl('search', true)?.setAttribute('aria-expanded', String(isOpen));
+    if (!isOpen) {
+      getEl('search', true)?.removeAttribute('aria-activedescendant');
+    }
     if (isOpen) {
       this.isQueryRetained_ = false;
     }
@@ -133,6 +138,8 @@ export class SearchManager {
 
   private lastResultGroup_: ObjectGroup<GroupType> | null = null;
   private selectedIndex_ = -1;
+  /** Plugin entries in the open list, by their row's key. */
+  private readonly shownEntries_ = new Map<string, MatchedSearchEntry>();
   private searchStatus_: HTMLElement | null = null;
 
   init() {
@@ -226,6 +233,7 @@ export class SearchManager {
   private addListeners_() {
     this.addResultsListeners_();
     this.addSearchInputListeners_();
+    SearchManager.describeListForScreenReaders_();
 
     // Keyboard navigation within search results
     getEl('search')?.addEventListener('keydown', (evt: KeyboardEvent) => {
@@ -240,6 +248,19 @@ export class SearchManager {
         searchInput.placeholder = SearchManager.placeholderWithHint(searchInput.placeholder);
       }
     }
+  }
+
+  /** The arrow keys move through the list while the focus stays in the box; these roles let a screen reader follow. */
+  private static describeListForScreenReaders_(): void {
+    const searchEl = getEl('search', true);
+    const resultsEl = getEl('search-results', true);
+
+    searchEl?.setAttribute('role', 'combobox');
+    searchEl?.setAttribute('aria-autocomplete', 'list');
+    searchEl?.setAttribute('aria-controls', TOP_SEARCH_RESULT_ID);
+    searchEl?.setAttribute('aria-expanded', 'false');
+    resultsEl?.setAttribute('role', 'listbox');
+    resultsEl?.setAttribute('aria-label', t7e('pluginDrawer.search' as TranslationKey));
   }
 
   private addResultsListeners_() {
@@ -271,6 +292,14 @@ export class SearchManager {
       return;
     }
 
+    const entry = this.shownEntries_.get((resultEl as HTMLElement | null)?.dataset.entryKey ?? '');
+
+    if (entry) {
+      this.pickEntry_(entry);
+
+      return;
+    }
+
     const satId = SearchManager.getSatIdFromSearchResults_(evt);
 
     if (satId === -1) {
@@ -282,12 +311,31 @@ export class SearchManager {
 
     if (obj) {
       SearchManager.lookAtSearchResult_(obj, satId);
-      // Desktop keeps the list open so users can click through several results in a row. A phone closes it (it
-      // covers the info box there) and drops the keyboard; the query stays and refocusing restores the list.
-      if (settingsManager.isMobileModeEnabled) {
-        this.collapseResults_();
-        (getEl('search', true) as HTMLInputElement | null)?.blur();
+      this.foldAwayOnPhone_();
+    }
+  }
+
+  /**
+   * Desktop keeps the list open so users can click through several results in a row. A phone closes it (it
+   * covers the info box there) and drops the keyboard; the query stays and refocusing restores the list.
+   */
+  private foldAwayOnPhone_(): void {
+    if (settingsManager.isMobileModeEnabled) {
+      this.collapseResults_();
+      (getEl('search', true) as HTMLInputElement | null)?.blur();
+    }
+  }
+
+  private async pickEntry_({ entry }: MatchedSearchEntry): Promise<void> {
+    this.foldAwayOnPhone_();
+    try {
+      const message = await entry.onSelect();
+
+      if (message) {
+        ServiceLocator.getUiManager().toast(message, ToastMsgType.normal);
       }
+    } catch (error) {
+      errorManagerInstance.error(error as Error, 'SearchManager.pickEntry_');
     }
   }
 
@@ -407,7 +455,7 @@ export class SearchManager {
     }
     const value = (<HTMLInputElement>getEl('search')).value;
 
-    if (value.length >= settingsManager.minimumSearchCharacters) {
+    if (value.length >= settingsManager.minimumSearchCharacters || SearchManager.exactEntries_(value).length > 0) {
       this.doSearch(value);
     }
   }
@@ -436,7 +484,7 @@ export class SearchManager {
   }
 
   private onSearchKeydown_(evt: KeyboardEvent): void {
-    const results = document.querySelectorAll('.search-result:not(.search-result-decayed)');
+    const results = SearchManager.selectableRows_();
 
     if (results.length === 0) {
       return;
@@ -467,8 +515,8 @@ export class SearchManager {
   }
 
   private onSearchEnter_(evt: KeyboardEvent, results: NodeListOf<Element>): void {
-    // With nothing highlighted, a single result is unambiguous: select it.
-    if (this.selectedIndex_ < 0 && results.length === 1) {
+    // With nothing highlighted, a single result is unambiguous, and so is the best-matching plugin entry: select it.
+    if (this.selectedIndex_ < 0 && (results.length === 1 || (results[0] as HTMLElement).dataset.entryKey)) {
       this.selectedIndex_ = 0;
     }
     if (this.selectedIndex_ >= 0 && this.selectedIndex_ < results.length) {
@@ -513,6 +561,38 @@ export class SearchManager {
     }
   }
 
+  /** Runs the open search again and keeps the highlighted row and the scroll position. False when no list is open. */
+  refresh(): boolean {
+    const current = this.isResultsOpen ? this.getCurrentSearch() : '';
+
+    if (current.length === 0) {
+      return false;
+    }
+    const rowKey = (row: Element | undefined) => (row as HTMLElement | undefined)?.dataset.entryKey ?? (row as HTMLElement | undefined)?.dataset.objId;
+    const selected = rowKey(SearchManager.selectableRows_()[this.selectedIndex_]);
+    const scrollTop = getEl('search-results', true)?.scrollTop ?? 0;
+
+    this.doSearch(current);
+
+    const resultsEl = getEl('search-results', true);
+
+    if (resultsEl) {
+      resultsEl.scrollTop = scrollTop;
+    }
+    if (selected !== undefined) {
+      const rows = SearchManager.selectableRows_();
+
+      this.selectedIndex_ = [...rows].findIndex((row) => rowKey(row) === selected);
+      this.updateSelectedResult_(rows);
+    }
+
+    return true;
+  }
+
+  private static selectableRows_(): NodeListOf<Element> {
+    return document.querySelectorAll('.search-result:not(.search-result-decayed)');
+  }
+
   /** Drops the search-row hover preview, including the hover card itself. */
   private static clearSearchHover_(): void {
     ServiceLocator.getUiManager().searchHoverSatId = -1;
@@ -532,15 +612,27 @@ export class SearchManager {
     }
   }
 
+  private static readonly SELECTED_ROW_ID_ = 'search-result-selected';
+
   private updateSelectedResult_(results: NodeListOf<Element>): void {
     results.forEach((el, i) => {
       el.classList.toggle('search-result--selected', i === this.selectedIndex_);
+      el.setAttribute('aria-selected', String(i === this.selectedIndex_));
+      if (el.id === SearchManager.SELECTED_ROW_ID_) {
+        el.removeAttribute('id');
+      }
     });
 
     // Scroll selected result into view
     const selectedEl = results[this.selectedIndex_] as HTMLElement | undefined;
 
     selectedEl?.scrollIntoView({ block: 'nearest' });
+    if (selectedEl) {
+      selectedEl.id = SearchManager.SELECTED_ROW_ID_;
+      getEl('search', true)?.setAttribute('aria-activedescendant', SearchManager.SELECTED_ROW_ID_);
+    } else {
+      getEl('search', true)?.removeAttribute('aria-activedescendant');
+    }
 
     // Update hover preview for selected result
     const satIdStr = selectedEl?.dataset.objId;
@@ -550,6 +642,9 @@ export class SearchManager {
 
       ServiceLocator.getHoverManager().setHoverId(satId);
       ServiceLocator.getUiManager().searchHoverSatId = satId;
+    } else {
+      // A plugin entry is not an object: drop the preview of the row above or below it.
+      SearchManager.clearSearchHover_();
     }
   }
 
@@ -718,7 +813,9 @@ export class SearchManager {
       searchDom.value = searchString;
     }
 
-    if (this.skipShortSearch_(searchString)) {
+    const entries = isPreventDropDown ? [] : SearchManager.findEntries_(searchString);
+
+    if (this.skipShortSearch_(searchString, entries)) {
       return;
     }
 
@@ -759,7 +856,12 @@ export class SearchManager {
     this.lastResultGroup_ = dispGroup;
     groupManagerInstance.selectGroup(dispGroup);
 
-    this.finishSearch_(results, idList, totalFound, searchString_, isPreventDropDown, catalogManagerInstance, uiManagerInstance);
+    if (idList.length === 0 && entries.length > 0) {
+      this.showEntriesOnly_(entries);
+
+      return;
+    }
+    this.finishSearch_(results, idList, totalFound, searchString_, isPreventDropDown, catalogManagerInstance, uiManagerInstance, entries);
   }
 
   private static isUserTypingInSearch_(): boolean {
@@ -779,13 +881,30 @@ export class SearchManager {
     EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
   }
 
+  private static findEntries_(typed: string): MatchedSearchEntry[] {
+    return findSearchEntries(typed, (error) => errorManagerInstance.error(error as Error, 'SearchManager.findEntries_'));
+  }
+
+  private static exactEntries_(typed: string): MatchedSearchEntry[] {
+    return SearchManager.findEntries_(typed).filter(({ match }) => match === SearchEntryMatch.EXACT);
+  }
+
   /**
    * Don't search for things until at least the minimum characters
    * are typed otherwise there are just too many search results.
    * @returns true when the query is too short and the search must stop
    */
-  private skipShortSearch_(searchString: string): boolean {
+  private skipShortSearch_(searchString: string, entries: readonly MatchedSearchEntry[]): boolean {
     if (searchString.length < settingsManager.minimumSearchCharacters && searchString !== 'RV_') {
+      const exact = entries.filter(({ match }) => match === SearchEntryMatch.EXACT);
+
+      // A short name typed in full ("Io") is not a vague query.
+      if (exact.length > 0) {
+        this.showEntriesOnly_(exact);
+        EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
+
+        return true;
+      }
       // The open rows belong to an earlier, longer query: drop them rather than show stale results.
       if (this.isResultsOpen) {
         this.hideResults();
@@ -819,10 +938,11 @@ export class SearchManager {
     searchString_: string,
     isPreventDropDown: boolean | undefined,
     catalogManagerInstance: CatalogManager,
-    uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>
+    uiManagerInstance: ReturnType<typeof ServiceLocator.getUiManager>,
+    entries: readonly MatchedSearchEntry[]
   ): void {
     if (!isPreventDropDown && idList.length > 0) {
-      this.fillResultBox(results, catalogManagerInstance, totalFound);
+      this.fillResultBox(results, catalogManagerInstance, totalFound, entries);
     }
 
     if (idList.length > 0) {
@@ -947,14 +1067,62 @@ export class SearchManager {
     return `<div class="search-result-limit search-result-count">${text}</div>`;
   }
 
-  fillResultBox(results: SearchResult[], catalogManagerInstance: CatalogManager, totalFound?: number) {
+  /** Plugin entries matched and the catalog did not (or was not asked): list them without highlighting any object. */
+  private showEntriesOnly_(entries: readonly MatchedSearchEntry[]): void {
+    ServiceLocator.getGroupsManager().clearSelect();
+    this.lastResultGroup_ = null;
+    settingsManager.lastSearchResults = [];
+    this.lastMissToasted_ = '';
+
+    SearchManager.setRows_(this.entryRowsHtml_(entries));
+    this.showResultsList_();
+
+    const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
+
+    colorSchemeManagerInstance.isUseGroupColorScheme = false;
+    colorSchemeManagerInstance.calculateColorBuffers(true);
+  }
+
+  /** Every row builder escapes its own text. */
+  private static setRows_(rowsHtml: string): void {
+    const resultsBox = getEl('search-results', true);
+
+    if (resultsBox) {
+      resultsBox.innerHTML = rowsHtml;
+      resultsBox.scrollTop = 0;
+    }
+    // The highlighted row went away with the old rows.
+    getEl('search', true)?.removeAttribute('aria-activedescendant');
+  }
+
+  private entryRowsHtml_(entries: readonly MatchedSearchEntry[]): string {
+    this.shownEntries_.clear();
+
+    return entries
+      .map((matched) => {
+        const { key, entry, labelIndex, match } = matched;
+        const alias = labelIndex < 0 || match === SearchEntryMatch.EXACT;
+        const patlen = alias ? 0 : (getEl('search', true) as HTMLInputElement | null)?.value.trim().length;
+
+        this.shownEntries_.set(key, matched);
+
+        return (
+          `<div class="search-result" role="option" aria-selected="false" data-entry-key="${escapeHtml(key)}">` +
+          `<span class="search-type-badge">${escapeHtml(entry.badge)}</span>` +
+          `<div class="truncate-search">${SearchManager.highlightHtml_(entry.label, Math.max(labelIndex, 0), patlen ?? 0)}</div>` +
+          `<div class="search-result-scc">${escapeHtml(entry.detail ?? '')}</div></div>`
+        );
+      })
+      .join('');
+  }
+
+  fillResultBox(results: SearchResult[], catalogManagerInstance: CatalogManager, totalFound?: number, entries: readonly MatchedSearchEntry[] = []) {
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
     const satData = catalogManagerInstance.objectCache;
 
-    const resultsBox = getEl('search-results', true);
-    let htmlStr = SearchManager.resultCountHtml_(results.length, totalFound);
+    let htmlStr = this.entryRowsHtml_(entries) + SearchManager.resultCountHtml_(results.length, totalFound);
     let decayedRows = '';
 
     // Keep the original ranking within each group, but reserve scarce phone space for tappable rows first.
@@ -970,10 +1138,7 @@ export class SearchManager {
       }
     }
 
-    if (resultsBox) {
-      resultsBox.innerHTML = htmlStr + decayedRows;
-      resultsBox.scrollTop = 0;
-    }
+    SearchManager.setRows_(htmlStr + decayedRows);
     this.showResultsList_();
 
     colorSchemeManagerInstance.isUseGroupColorScheme = true;
@@ -1012,7 +1177,7 @@ export class SearchManager {
     const decayedClass = isDecayed ? ' search-result-decayed' : '';
     let html = '';
 
-    html += `<div class="search-result${decayedClass}" data-obj-id="${obj.id}">`;
+    html += `<div class="search-result${decayedClass}" role="option" aria-selected="false"${isDecayed ? ' aria-disabled="true"' : ''} data-obj-id="${obj.id}">`;
     html += `<span class="search-type-badge">${searchTypeBadgeLabel(result.searchType)}</span>`;
     // A module row carries a note that has to be readable in full, so it wraps instead of truncating.
     html += result.searchType === SearchResultType.MODULE || isDocked(obj.id) ? '<div class="truncate-search search-module-row">' : '<div class="truncate-search">';

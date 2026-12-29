@@ -8,6 +8,8 @@ declare global {
   const __IS_PRO__: boolean;
   const __GLB_MESH_NAMES__: readonly string[];
   const __EDITION__: string;
+  /** What the build is about: 'earth-moon' leaves out other planets and deep-space missions. See build/lib/product-scope.ts. */
+  const __PRODUCT_SCOPE__: 'solar-system' | 'earth-moon';
   const __PROPAGATOR_BACKEND__: 'sgp4' | 'sgp4-wasm' | 'sgp4-xp-wasm';
   /** KEEPTRACK_DEV_API_KEY for dev/watch/test builds; always '' in production builds. */
   const __DEV_API_KEY__: string;

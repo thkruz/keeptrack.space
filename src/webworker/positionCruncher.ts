@@ -24,6 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { interpolateMissileSample } from '@app/engine/objects/missile-interpolation';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import {
@@ -51,7 +52,7 @@ import {
   TemeVec3,
   Vector3D,
 } from '@ootk/src/main';
-import { MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
+import { CRUNCHER_STARTED_MSG, MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
 import { GROUND_BUFFER_DISTANCE, RADIUS_OF_EARTH, STAR_DISTANCE } from '../engine/utils/constants';
 import { toCacheIndex } from './cache-index';
 import { PosCruncherCachedObject, PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from './constants';
@@ -186,6 +187,8 @@ const resetForCatalogSwap = (newLen: number, fovSetLength: number, seqNum: numbe
 // Handles Incomming Messages to sat-cruncher from main thread
 try {
   self.onmessage = (m) => onmessageProcessing(m);
+  // The first positions can take over 30 s on an old computer; this tells the boot watchdog that the script runs
+  self.postMessage(CRUNCHER_STARTED_MSG);
 } catch (e) {
   // If Jest isn't running then throw the error
   if (!process) {
@@ -817,7 +820,7 @@ export const checkForNaN = (satPos: Float32Array, satVel: Float32Array): void =>
 
 export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSiderealTime, gmstNext: number, isSunExclusion: boolean, cycleDtSec = 0) => {
   const badObjectIds: number[] = [];
-  // Recomputed lazily once per cycle; the previous per-satellite Sun.eci() calls
+  // Recomputed lazily once per cycle; the previous per-satellite sunTeme() calls
   // cost tens of milliseconds per cycle in sunlight view
   cycleSunEci_ = null;
 
@@ -1103,13 +1106,13 @@ const markSatelliteAsBad_ = (i: number): void => {
 };
 
 /** Sun ECI position computed once per propagation cycle (identical for every satellite). */
-let cycleSunEci_: ReturnType<typeof Sun.eci> | null = null;
+let cycleSunEci_: ReturnType<typeof sunTeme> | null = null;
 
 /**
  * Updates a satellite's sunlight status (umbral/penumbral/sun) into the satInSun array.
  */
 const updateSatelliteSunStatus_ = (i: number, now: Date, position: TemeVec3): void => {
-  cycleSunEci_ ??= Sun.eci(now);
+  cycleSunEci_ ??= sunTeme(now);
   const lighting = Sun.lightingRatio(new Vector3D(position.x, position.y, position.z), cycleSunEci_);
 
   satInSun[i] = SunStatus.SUN;

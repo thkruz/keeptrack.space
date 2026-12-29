@@ -38,7 +38,10 @@ describe('politicalMapFade (W6: borders fade where the 4096 x 2048 overlay is to
   it('the Earth surface shader applies the fade', () => {
     const earth = src('src/engine/rendering/draw-manager/earth.ts');
 
-    expect(earth).toContain('politicalColor.rgb * politicalColor.a * uPoliticalFade');
+    const surface = src('src/engine/rendering/three/earth-surface.ts');
+
+    expect(surface).toContain("border.rgb.mul(border.a).mul(p.float('borderOpacity'))");
+    expect(earth).toContain('borderOpacity: sm.isDrawPoliticalMap ? this.politicalFade_ : 0');
     expect(earth).toContain('politicalMapFade(getCameraAltitudeAboveEllipsoid(');
     expect(earth).toMatch(/politicalFade: this\.politicalFade_/u);
   });

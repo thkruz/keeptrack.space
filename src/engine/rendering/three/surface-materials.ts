@@ -85,22 +85,22 @@ export class SurfaceMaterials {
 
   constructor(private readonly depth_: DepthNodes) {}
 
-  get(kind: SurfaceKind, isOnTop: boolean, isPulled: boolean, image?: THREE.Texture): THREE.NodeMaterial {
+  get(kind: SurfaceKind, isOnTop: boolean, isPulled: boolean, image?: THREE.Texture, isGround = false): THREE.NodeMaterial {
     if (image) {
-      return this.create_(kind, isOnTop, isPulled, image);
+      return this.create_(kind, isOnTop, isPulled, image, isGround);
     }
-    const key = `${kind}|${isOnTop}|${isPulled}`;
+    const key = `${kind}|${isOnTop}|${isPulled}|${isGround}`;
     let material = this.cache_.get(key);
 
     if (!material) {
-      material = this.create_(kind, isOnTop, isPulled);
+      material = this.create_(kind, isOnTop, isPulled, undefined, isGround);
       this.cache_.set(key, material);
     }
 
     return material;
   }
 
-  private create_(kind: SurfaceKind, isOnTop: boolean, isPulled: boolean, image?: THREE.Texture): THREE.NodeMaterial {
+  private create_(kind: SurfaceKind, isOnTop: boolean, isPulled: boolean, image?: THREE.Texture, isGround = false): THREE.NodeMaterial {
     const material = new THREE.NodeMaterial();
 
     material.transparent = true;
@@ -114,9 +114,11 @@ export class SurfaceMaterials {
     material.blendSrc = THREE.SrcAlphaFactor;
     material.blendDst = THREE.OneMinusSrcAlphaFactor;
     material.fragmentNode = this.colorOf_(kind, image);
-    const depth = this.depth_.logDepth();
+    // Streamed terrain is pulled forward by 0.05%. Allow another 0.05% for the
+    // chords of ground polygons. The flat map uses plain depth and ignores wScale.
+    const depth = this.depth_.logDepth({ wScale: isGround ? 0.999 : 1 });
 
-    material.depthNode = isPulled ? pullForward(depth) : depth;
+    material.depthNode = isPulled || isGround ? pullForward(depth) : depth;
 
     return material;
   }

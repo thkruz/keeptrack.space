@@ -24,8 +24,8 @@ type PerfWindow = {
       getMainCamera(): { state: { camDistBuffer: number } };
       getTimeManager(): { changePropRate(n: number): void };
       getMeshManager(): {
-        draw(...a: unknown[]): void;
-        currentMeshObject: { model?: { name: string; buffers?: unknown }; flag?: { enabled: boolean } };
+        drawWithThree(...a: unknown[]): boolean;
+        currentMeshObject: { model?: { name: string; geometry?: unknown }; flag?: { enabled: boolean } };
         flagAtlasState_?: string;
       };
     };
@@ -68,7 +68,7 @@ test.describe('Plan 04 perf gate @local @perf', () => {
     await page.evaluate(() => {
       (window as unknown as PerfWindow).keepTrack.api.getMainCamera().state.camDistBuffer = 0.2;
     });
-    await page.waitForFunction(() => Boolean((window as unknown as PerfWindow).keepTrack.api.getMeshManager().currentMeshObject.model?.buffers), undefined, {
+    await page.waitForFunction(() => Boolean((window as unknown as PerfWindow).keepTrack.api.getMeshManager().currentMeshObject.model?.geometry), undefined, {
       timeout: 30_000,
     });
     await page.waitForTimeout(2_000);
@@ -77,17 +77,21 @@ test.describe('Plan 04 perf gate @local @perf', () => {
     await page.evaluate(() => {
       const mm = (window as unknown as PerfWindow).keepTrack.api.getMeshManager();
       const stats = { ms: 0, calls: 0, repeat: 1 };
-      const draw = mm.draw.bind(mm);
+      const draw = mm.drawWithThree.bind(mm);
 
       (window as unknown as { meshStats: typeof stats }).meshStats = stats;
-      mm.draw = (...a: unknown[]) => {
+      mm.drawWithThree = (...a: unknown[]) => {
         const t0 = performance.now();
 
+        let isDrawn = false;
+
         for (let i = 0; i < stats.repeat; i++) {
-          draw(...a);
+          isDrawn = draw(...a);
         }
         stats.ms += performance.now() - t0;
         stats.calls++;
+
+        return isDrawn;
       };
     });
 

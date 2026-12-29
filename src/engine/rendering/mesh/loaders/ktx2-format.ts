@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 export type KtxTarget = 'bc7' | 'astc' | 'etc2' | 'rgba';
 export const KTX_TARGETS = {
   bc7: { basis: 7, linear: 0x8e8c, srgb: 0x8e8d, compressed: true },
@@ -6,21 +7,21 @@ export const KTX_TARGETS = {
   rgba: { basis: 13, linear: 0x8058, srgb: 0x8c43, compressed: false },
 } as const;
 
-/** Enable extensions once per GL context, before any compressed uploads. */
-const targets = new WeakMap<WebGLRenderingContext, KtxTarget>();
-export function detectKtxTarget(gl: WebGLRenderingContext): KtxTarget {
-  let target = targets.get(gl);
+/** Select the compression format once per graphics device, before any compressed uploads. */
+const targets = new WeakMap<GraphicsDevice, KtxTarget>();
+export function detectKtxTarget(graphics: GraphicsDevice): KtxTarget {
+  let target = targets.get(graphics);
   if (!target) {
-    if (gl.getExtension('EXT_texture_compression_bptc')) {
+    if (graphics.compression('bc', 'EXT_texture_compression_bptc')) {
       target = 'bc7';
-    } else if (gl.getExtension('WEBGL_compressed_texture_astc')) {
+    } else if (graphics.compression('astc', 'WEBGL_compressed_texture_astc')) {
       target = 'astc';
-    } else if (gl.getExtension('WEBGL_compressed_texture_etc')) {
+    } else if (graphics.compression('etc2', 'WEBGL_compressed_texture_etc')) {
       target = 'etc2';
     } else {
       target = 'rgba';
     }
-    targets.set(gl, target);
+    targets.set(graphics, target);
   }
   return target;
 }

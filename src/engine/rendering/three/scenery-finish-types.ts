@@ -1,3 +1,4 @@
+import type { DepthTexture, Texture } from 'three/webgpu';
 import type { SceneryExposureSettings, SceneryFocusSettings } from '../scenery-passes';
 import type { SceneryReprojection } from '../scenery-reprojection';
 
@@ -5,8 +6,8 @@ import type { SceneryReprojection } from '../scenery-reprojection';
 export const SCENERY_FINISH = 'sceneryFinish';
 
 export interface SceneryFinishInput {
-  color: WebGLTexture;
-  depth: WebGLTexture;
+  color: Texture;
+  depth: DepthTexture;
   /** Size of these two */
   width: number;
   height: number;

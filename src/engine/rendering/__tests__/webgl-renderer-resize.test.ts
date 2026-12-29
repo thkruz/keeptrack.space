@@ -16,7 +16,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
   let renderer: WebGLRenderer;
   let gl: { canvas: object | null; viewport: ReturnType<typeof vi.fn>; isContextLost: ReturnType<typeof vi.fn> };
   let dom: { width: number; height: number; style: { width: string; height: string } };
-  let dots: { isReady: boolean; resizePickingFramebuffer: ReturnType<typeof vi.fn> };
+  let dots: { forget: ReturnType<typeof vi.fn> };
   let scene: { godrays?: { resize: ReturnType<typeof vi.fn> }; sceneryTarget?: { resize: ReturnType<typeof vi.fn> } };
   let camera: { projectionMatrix: unknown };
   let pMatrixSpy: ReturnType<typeof vi.spyOn>;
@@ -41,7 +41,8 @@ describe('WebGLRenderer.resizeCanvas', () => {
     gl = { canvas: dom, viewport: vi.fn(), isContextLost: vi.fn().mockReturnValue(false) };
     renderer.gl = gl as never;
     renderer.domElement = dom as never;
-    dots = { isReady: true, resizePickingFramebuffer: vi.fn() };
+    dots = { forget: vi.fn() };
+    renderer.threeHost = { dots, setPane: () => gl.viewport(0, 0, dom.width, dom.height) } as never;
     scene = { godrays: { resize: vi.fn() }, sceneryTarget: { resize: vi.fn() } };
     camera = { projectionMatrix: {} };
 
@@ -69,7 +70,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
     settingsManager.hiResHeight = 2160;
     vi.spyOn(EventBus.getInstance().methods, 'altCanvasResize').mockImplementation(() => isHolding);
     vi.spyOn(ViewportManager.getInstance(), 'applyPassViewport').mockImplementation(() => undefined);
-    vi.spyOn(ServiceLocator, 'getInputManager').mockReturnValue({ isPickingRenderNeeded: () => false } as never);
+    vi.spyOn(ServiceLocator, 'getInputManager').mockReturnValue({ updatePickMotion: vi.fn() } as never);
     const frame = () => renderer.render({ render: vi.fn() } as never, view as never);
 
     frame();
@@ -138,8 +139,8 @@ describe('WebGLRenderer.resizeCanvas', () => {
       expect(gl.viewport).toHaveBeenCalledWith(0, 0, 1000, 500);
       expect(pMatrixSpy).toHaveBeenCalledTimes(1);
       expect(renderer.isPostProcessingResizeNeeded).toBe(true);
-      expect(dots.resizePickingFramebuffer).toHaveBeenCalledTimes(1);
-      expect(scene.godrays!.resize).toHaveBeenCalledTimes(1);
+      expect(dots.forget).toHaveBeenCalledOnce();
+      expect(scene.godrays!.resize).not.toHaveBeenCalled();
       expect(scene.sceneryTarget!.resize).toHaveBeenCalledTimes(1);
     });
 
@@ -283,52 +284,11 @@ describe('WebGLRenderer.resizeCanvas', () => {
   });
 
   describe('dependent resources', () => {
-    it('skips the picking framebuffer when the dots manager is not ready', () => {
-      dots.isReady = false;
+    it('can resize before Three.js is initialized', () => {
+      renderer.threeHost = null;
       renderer.resizeCanvas();
-
-      expect(dots.resizePickingFramebuffer).not.toHaveBeenCalled();
-    });
-
-    it('warns and defers the replay when the picking resize throws', () => {
-      dots.resizePickingFramebuffer.mockImplementation(() => {
-        throw new Error('gl hiccup');
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0][0]).toContain('gl hiccup');
-      expect(internals().isResizePendingAfterContextRestore_).toBe(true);
-      expect(scene.godrays!.resize).toHaveBeenCalledTimes(1);
-    });
-
-    it('stringifies a non-Error picking failure', () => {
-      dots.resizePickingFramebuffer.mockImplementation(() => {
-        throw 'plain failure';
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy.mock.calls[0][0]).toContain('plain failure');
-    });
-
-    it('warns when the godrays resize throws and still resizes the scenery target', () => {
-      scene.godrays!.resize.mockImplementation(() => {
-        throw new Error('godrays boom');
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0][0]).toContain('godrays boom');
-      expect(scene.sceneryTarget!.resize).toHaveBeenCalledTimes(1);
-    });
-
-    it('stringifies a non-Error godrays failure', () => {
-      scene.godrays!.resize.mockImplementation(() => {
-        throw 'godrays text';
-      });
-      renderer.resizeCanvas();
-
-      expect(warnSpy.mock.calls[0][0]).toContain('godrays text');
+      expect(dots.forget).not.toHaveBeenCalled();
+      expect(scene.godrays!.resize).not.toHaveBeenCalled();
     });
 
     it('swallows a scenery target failure silently', () => {

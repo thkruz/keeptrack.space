@@ -1,3 +1,5 @@
+import type { Kilometers, Radians } from '@ootk/src/main';
+
 /**
  * Represents the different types of cameras available.
  *
@@ -16,6 +18,22 @@ export enum CameraType {
   ASTRONOMY = 8,
   FPS = 9,
   MAX_CAMERA_TYPES = 10,
+}
+
+/**
+ * Whether this edition draws the mode. An Earth and Moon edition has no Astronomy view, so nothing would draw its sky.
+ */
+export const isCameraTypeInEdition = (type: CameraType): boolean => type !== CameraType.ASTRONOMY || __PRODUCT_SCOPE__ !== 'earth-moon';
+
+/** How a camera move ended: it got there, or something else took the camera first (the user, or another move). */
+export type CameraArrival = 'arrived' | 'interrupted';
+
+/** Where a camera move goes. What is left out stays as it is. */
+export interface CameraMoveTarget {
+  readonly pitch?: Radians;
+  readonly yaw?: Radians;
+  /** From the middle of the center body, km. Clamped to the zoom limits. */
+  readonly distance?: Kilometers;
 }
 
 /**

@@ -15,7 +15,7 @@
  */
 
 import type { Camera } from '@app/engine/camera/camera';
-import { CameraType } from '@app/engine/camera/camera-type';
+import { type CameraArrival, type CameraMoveTarget, CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -23,6 +23,8 @@ import type { Degrees, Kilometers, Radians } from '@ootk/src/main';
 import { PluginApiUnavailableError } from './catalog-commands';
 import type { ReadonlyMat4Value, ReadonlyVec3Value, Vec3Value } from './math-types';
 import { requireFinite, requireInRange, requireValidDate } from './validate';
+
+export type { CameraArrival, CameraMoveTarget };
 
 /** Read-only camera motion state (the `state` member of the main camera). */
 export interface CameraStateView {
@@ -190,13 +192,14 @@ const cameraView_: CameraView = Object.freeze({
   getDistFromEarth: () => manager_().getDistFromEarth(),
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
   getAspectRatio: () => {
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const renderer = ServiceLocator.getRenderer();
+    const surface = renderer?.graphics;
 
-    if (!gl) {
+    if (!surface) {
       throw new PluginApiUnavailableError('The renderer is not ready, so the camera has no viewport yet.');
     }
 
-    return manager_().getAspectRatio(gl);
+    return manager_().getAspectRatio(surface);
   },
   hasModeDelegate: (type: CameraType) => manager_().hasModeDelegate(type),
 });
@@ -265,6 +268,56 @@ export function lookAtLatLon(lat: Degrees, lon: Degrees, zoom?: number, date?: D
     requireValidDate('lookAtLatLon', 'date', date);
   }
   manager_().lookAtLatLon(lat, lon, zoom, date);
+}
+
+/** Options for {@link moveCamera}. */
+export interface MoveCameraOptions {
+  /** How long the move takes, ms (0 to 10000; default 1500). 0 goes there at once. */
+  readonly duration?: number;
+}
+
+/**
+ * Move to a direction (radians) and a distance from the center body (km), and hold them: auto-rotate stops when a
+ * direction is given. What `target` leaves out stays as it is. The promise always resolves: `'arrived'` when the camera
+ * is there, `'interrupted'` when the user or another move took over. It never rejects.
+ *
+ * Called while the camera flies to another world, it sets where the flight ends and resolves when the flight does.
+ * Throws {@link PluginApiUnavailableError} in a view that does not orbit the center body (a followed satellite, the
+ * views from the ground).
+ */
+export function moveCamera(target: CameraMoveTarget, options: MoveCameraOptions = {}): Promise<CameraArrival> {
+  const duration = options.duration ?? 1500;
+
+  for (const name of ['pitch', 'yaw', 'distance'] as const) {
+    if (target[name] !== undefined) {
+      requireFinite('moveCamera', name, target[name]);
+    }
+  }
+  if (target.distance !== undefined && target.distance <= 0) {
+    throw new RangeError(`moveCamera: distance must be positive, got ${String(target.distance)}`);
+  }
+  requireInRange('moveCamera', 'duration', duration, 0, 10_000);
+  const camera = manager_();
+
+  if (!camera.canMove) {
+    throw new PluginApiUnavailableError('moveCamera: this view does not orbit the center body; call setCameraMode(CameraType.FIXED_TO_EARTH) first.');
+  }
+
+  return camera.moveTo(target, duration);
+}
+
+/**
+ * Resolves when the running flight (to a world or a satellite) or {@link moveCamera} ends, at once when there is none.
+ * Always resolves, and never rejects: see {@link CameraArrival}. The easing of `setCameraZoom` and
+ * `setCameraOrientation` is not waited for.
+ */
+export function whenCameraArrives(): Promise<CameraArrival> {
+  return manager_().whenArrived();
+}
+
+/** Go to the end of whatever is moving the camera (a flight, a move, easing) at once. Its promises say `'arrived'`. */
+export function finishCameraMove(): void {
+  manager_().finishMove();
 }
 
 /** Stop easing toward an orientation target (hand the view back to the user before moving the selection). */

@@ -79,6 +79,13 @@
         "shortcutToggle": "행성 메뉴 전환",
         "shortcutHome": "지구를 중심 천체로 설정",
         "shortcutCenterEarth": "카메라를 지구에 맞추기"
+      },
+      "earthMoon": {
+        "name": "지구와 달",
+        "notHere": "{body}: 이 KeepTrack 에디션에는 포함되어 있지 않습니다",
+        "toggleMenu": "지구와 달 메뉴 전환",
+        "overview": "카메라를 지구나 달에 맞추고, 지구 주위 물체 카탈로그와 함께 달 근처 공간의 물체를 살펴봅니다.",
+        "howToUse": "<ol><li>서랍에서 <strong>지구와 달</strong>을 열거나 <strong>P</strong>를 누릅니다.</li><li><strong>달</strong>을 클릭합니다. 카메라가 달에 맞춰지고 지표 가까이까지 확대할 수 있습니다.</li><li><strong>Home</strong>을 눌러 지구로 돌아가거나 <strong>Shift</strong>+<strong>Home</strong>을 눌러 지구를 화면 중앙에 맞춥니다.</li></ol>"
       }
     }
   }

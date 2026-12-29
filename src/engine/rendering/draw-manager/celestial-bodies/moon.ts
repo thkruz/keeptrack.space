@@ -24,7 +24,7 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { Seconds } from '@ootk/src/main';
-import { mat3, mat4, vec3 } from 'gl-matrix';
+import { mat4, vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
 
 export enum MoonTextureQuality {
@@ -76,23 +76,6 @@ export class Moon extends CelestialBody {
     return 'moon' as const;
   }
 
-  /**
-   * Moon dust sends light back the way it came, so a full Moon is evenly bright to its edge and does not look like a ball
-   * (Lommel-Seeliger law). The light of the ground, `lit`, already has the sun's angle in it.
-   */
-  protected get surfaceGlsl_(): string {
-    return `
-      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
-        float mu0 = max(dot(normal, toSun), 0.0);
-        float mu = max(dot(normal, toCamera), 0.0);
-        // The floor keeps the edge of the night side dark.
-        vec3 color = 1.3 * lit / max(mu0 + mu, 0.6);
-        float peak = max(color.r, max(color.g, color.b));
-        return color / (1.0 + 0.4 * peak * peak);
-      }
-    `;
-  }
-
   /** Slopes from LOLA laser heights. */
   protected getBumpTexturePath_(): string {
     return `${settingsManager.installDirectory}textures/moon-lroc-slopes4k.webp`;
@@ -113,7 +96,7 @@ export class Moon extends CelestialBody {
     }
     this.updatePosition(simTime);
     this.rotation = nearSideRotation(this.position);
-    this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
+    this.modelViewMatrix_ = mat4.clone(this.geometry_.localMvMatrix);
     if (!Scene.getInstance().isCenteredOn(this.getName()) || FocusTarget.getInstance().primaryId !== -1) {
       const worldShift = Scene.getInstance().worldShift;
 
@@ -127,7 +110,6 @@ export class Moon extends CelestialBody {
     mat4.rotateX(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[0]);
     mat4.rotateY(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[1]);
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, this.rotation[2]);
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
     this.calculateRelativeSatPos();
   }
@@ -138,11 +120,11 @@ export class Moon extends CelestialBody {
     this.position = [posTeme.x, posTeme.y, posTeme.z];
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
   protected calculateRelativeSatPos() {

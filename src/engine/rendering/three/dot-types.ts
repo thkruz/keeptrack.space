@@ -22,6 +22,8 @@ export interface DotEdits {
 export interface DotData {
   /** x, y, z in km */
   positions: Float32Array;
+  /** The same in full precision, for the dots that have it. Each rounds to its entry in {@link positions}. */
+  exactPositions: ReadonlyMap<number, ArrayLike<number>>;
   /** Red, green, blue, alpha from 0 to 1 */
   colors: Float32Array;
   pickable: ArrayLike<number>;

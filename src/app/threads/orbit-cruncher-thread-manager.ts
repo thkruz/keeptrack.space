@@ -155,6 +155,8 @@ export class OrbitCruncherThreadManager extends WebWorkerThreadManager {
 
     orbitManager.setOrbitPoints(satId, pointsOut);
 
+    orbitManager.setOrbitSampleTimes(satId, data.sampleJd0, data.sampleStepMin, data.isEcf === true);
+
     orbitManager.inProgress_[satId] = false;
 
     EventBus.getInstance().emit(EventBusEvent.orbitPathUpdated, satId, pointsOut, data.anchor ?? [0, 0, 0], data.sampleJd0, data.sampleStepMin, data.isEcf === true);

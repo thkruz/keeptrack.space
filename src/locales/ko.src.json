@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "상세 우주선 메시를 사용할 수 없어 일반 모델로 대체합니다: {error}",
       "meshVariantsUnavailable": "절차적 메시 변형을 사용할 수 없어 무료 기본 모델로 대체합니다: {error}",
       "colorCruncherUpdateDropped": "ColorCruncher 동적 업데이트가 삭제되었습니다: {error}",
-      "hoverPickDisabled": "위성 호버 선택이 비활성화되었습니다: 이 브라우저는 WebGL readPixels를 지원하지 않습니다 ({error}). 클릭 선택은 계속 작동합니다.",
+      "hoverPickDisabled": "마우스를 올리거나 클릭하여 위성을 선택하는 기능이 비활성화되었습니다({error}).",
       "earthInitFailed": "지구를 초기화하는 중 오류가 발생했습니다: {error}",
       "textureLoadFailed": "텍스처를 불러오지 못했습니다: {url}",
       "solarSystemPackUnavailable": "태양계 팩을 사용할 수 없어 기본 천체로 대체합니다: {error}",

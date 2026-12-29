@@ -85,6 +85,8 @@ export class GraphicsSettings {
   auroraVolumeQuality: 'off' | 'low' | 'high' = 'low';
   /** Sunlight on a sea roughened by wind (Pro). 'high' adds fine streaks and swell. */
   oceanQuality: 'off' | 'low' | 'high' = 'low';
+  /** Fine texture on the ground where the Earth map is stretched (Pro). 'high' hides repeats better. 'off' shows only the map. */
+  groundDetail: 'off' | 'low' | 'high' = 'low';
   /** Average frames for smooth edges (Pro, HDR). 'performance' also draws the scenery smaller and scales it up. */
   temporalAntialiasing: 'off' | 'performance' | 'quality' = 'quality';
   /** Follow the brightness of the picture, with film-style color (Pro, HDR). */
@@ -178,7 +180,7 @@ export class GraphicsSettings {
    * Determines whether or not to draw the day/night terminator line and subsolar
    * point marker on the flat (equirectangular) map view.
    */
-  isDrawFlatMapTerminator = true;
+  isDrawFlatMapTerminator = false;
 
   // Sun Settings
   sunTextureQuality: SunTextureQuality;
@@ -290,7 +292,7 @@ export class GraphicsSettings {
    * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
    */
   rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
-  /** Loads three.js beside the engine, for the parts that have moved to it. Off: the engine draws everything. */
+  /** @deprecated Ignored: three.js always draws the scene. Kept so plugins and saved settings that name it keep working. */
   isThreeEnabled = true;
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context
@@ -305,6 +307,10 @@ export class GraphicsSettings {
    * Determines whether the Milky Way should be drawn on the screen.
    */
   isDrawMilkyWay = true;
+  /**
+   * How much the Milky Way in space views is brightened, from 0 (as in the picture) to 1.
+   */
+  milkyWayBoost = 0.45;
   /**
    * Default resolution for Milky Way texture
    */

@@ -36,6 +36,10 @@ export const CAPABILITY_KEY_TABLE = Object.freeze({
   sensorFov: Object.freeze(['SensorFov']),
   setScreening: Object.freeze(['DebrisScreening']),
   workspace: Object.freeze(['ScenarioManagementMenu']),
+  launchFeed: Object.freeze(['TheSpaceDevLaunchCalendarPlugin']),
+  noticeFeed: Object.freeze(['KtocNoticesPlugin']),
+  reentryFeed: Object.freeze(['Reentries']),
+  closeApproachFeed: Object.freeze(['Collisions']),
 } as const);
 
 export type HostCapabilityKey = keyof typeof CAPABILITY_KEY_TABLE;

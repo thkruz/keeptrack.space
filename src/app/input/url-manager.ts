@@ -358,7 +358,7 @@ export abstract class UrlManager {
       settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
 
       EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+        ServiceLocator.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
       });
     }
   }
@@ -390,6 +390,7 @@ export abstract class UrlManager {
     'debugFailTexture',
     'debugFailStatus',
     'debugFailCount',
+    'renderer',
     // Read by the Kruczek Space plugin itself
     'ks-site',
     'ks-day',

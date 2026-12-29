@@ -75,7 +75,8 @@ export class MissileObject extends SpaceObject {
     super(info);
     this.id = info.id ?? 0;
     this.active = info.active;
-    this.desc = info.desc;
+    // Unused missile slots are created without a description.
+    this.desc = info.desc ?? '';
     this.latList = info.latList;
     this.lonList = info.lonList;
     this.altList = info.altList;

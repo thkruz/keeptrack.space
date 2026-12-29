@@ -8,15 +8,16 @@
  * manager is created, in a headless or test host without it, or when no catalog is loaded. None of them throws.
  */
 
+import { addSearchEntrySource as addEntrySource_ } from '@app/app/ui/search-entries';
 import { type SearchResult, SearchResultType } from '@app/app/ui/search-manager';
-import { addSearchAliasSource as addAliasSource_, type SearchAliasSource } from '@app/app/ui/search-query';
+import { addSearchAliasSource as addAliasSource_, type SearchAliasSource, type SearchEntrySource } from '@app/app/ui/search-query';
 import type { Disposable } from '@app/engine/core/disposable';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { requireIdList, requireString } from './validate';
+import { requireFunction, requireIdList, requireString } from './validate';
 
-export type { SearchAliasSource } from '@app/app/ui/search-query';
+export type { SearchAliasSource, SearchEntry, SearchEntryMessage, SearchEntrySource } from '@app/app/ui/search-query';
 
 /** Options for {@link runSearch} and {@link searchForIds}. */
 export interface RunSearchOptions {
@@ -129,6 +130,31 @@ export function releaseSearchGroupHighlight(): void {
  */
 export function addSearchAliasSource(source: SearchAliasSource): Disposable {
   return addAliasSource_(source);
+}
+
+/**
+ * Add entries that are not catalog objects (worlds, stories, tools) to the search box. The host matches the typed text
+ * against each entry's label and aliases (exact, start of the name, start of a word, inside a word) and shows the
+ * best ones above the catalog results; Enter picks the first. They never count as search results: the highlighted
+ * group, {@link getSearchResultIds} and the result count stay about the catalog. A name shorter than the minimum search
+ * length ("Io") is found when it is typed in full.
+ *
+ * The source is called on each search. When its entries change while the list is open, call
+ * {@link refreshSearchResults}. Dispose the handle (or track it with the plugin's `scope_.track`) to remove it. Works
+ * before the search UI exists.
+ */
+export function addSearchEntrySource(source: SearchEntrySource): Disposable {
+  requireFunction('addSearchEntrySource', 'source', source);
+
+  return addEntrySource_(source);
+}
+
+/**
+ * Run the open search again, keeping the highlighted row. This is a full catalog search: call it when entries
+ * changed, not on every clock tick. Returns false, without searching, when no results list is open.
+ */
+export function refreshSearchResults(): boolean {
+  return searchManager_()?.refresh() ?? false;
 }
 
 /**

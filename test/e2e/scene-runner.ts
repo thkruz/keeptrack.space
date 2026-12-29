@@ -173,6 +173,35 @@ interface Still {
 /** Two shots count as still when fewer than this share of pixels differ (the GPU leaves a few hundred pixels one or two levels apart, so byte-identical never happens: measured 176 to 191 px of 2 million). */
 const STILL_RATIO = 0.0001;
 
+/** Frames the app must draw after the scene setup before the first shot, and between two shots that are compared. */
+const SETTLE_FRAMES = 60;
+const FRAMES_BETWEEN_SHOTS = 15;
+
+/**
+ * Waits until the page has drawn this many frames and every image in it has loaded. A fixed wait is not enough: on a
+ * busy machine the app can stall for seconds, and two shots of a stalled app match although its menus, its avatar or
+ * the orbit line are not drawn yet.
+ */
+export async function waitForFrames(page: Page, frames: number): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        let left = count;
+        const next = (): void => {
+          left--;
+          if (left <= 0 && [...document.images].every((img) => img.complete || img.loading === 'lazy')) {
+            resolve();
+          } else {
+            requestAnimationFrame(next);
+          }
+        };
+
+        requestAnimationFrame(next);
+      }),
+    frames
+  );
+}
+
 /** Takes the scene shot until two shots 500 ms apart match within {@link STILL_RATIO} (max 15 s). */
 export async function stillShot(page: Page): Promise<Still> {
   const take = (): Promise<Buffer> => page.screenshot({ animations: 'disabled', caret: 'hide', style: HIDE_CSS, mask: fixedSceneMasks(page), timeout: 20_000 });
@@ -182,6 +211,7 @@ export async function stillShot(page: Page): Promise<Still> {
 
   while (Date.now() - start < 15_000) {
     await page.waitForTimeout(500);
+    await waitForFrames(page, FRAMES_BETWEEN_SHOTS);
     const cur = await take();
 
     tries++;
@@ -203,6 +233,7 @@ export interface SuiteOptions {
   requirePlugins?: string[];
 }
 
+const SHADER_ERROR = /Error while parsing WGSL|pipeline creation failed|Shader Error|could not compile/iu;
 const matchesFilter = (name: string): boolean => FILTER.length === 0 || FILTER.some((f) => name.includes(f));
 
 /** Registers one test per scene plus a manifest test inside a describe tagged `@baseline @scene @local`. */
@@ -242,6 +273,14 @@ export function registerSceneSuite(options: SuiteOptions): void {
         const flaky = new Map((readManifest(options.manifestPath)[project]?.flaky ?? []).map((f) => [f.name, f.reason]));
 
         await page.setViewportSize({ width: VIEWPORTS.desktop.width, height: VIEWPORTS.desktop.height });
+        // The app falls back to a simpler look when a shader does not compile, so the picture alone can hide it.
+        const shaderErrors: string[] = [];
+
+        page.on('console', (message) => {
+          if (SHADER_ERROR.test(message.text())) {
+            shaderErrors.push(message.text());
+          }
+        });
         await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
@@ -249,6 +288,7 @@ export function registerSceneSuite(options: SuiteOptions): void {
         await bindBuildProfile(page);
         await scene.setup(page);
         await page.waitForTimeout(1_000);
+        await waitForFrames(page, SETTLE_FRAMES);
         const still = await stillShot(page);
         let measured: Comparison | null = null;
         const failure = await compareOrRecord(testInfo, shotName, still.png, {
@@ -268,6 +308,7 @@ export function registerSceneSuite(options: SuiteOptions): void {
         if (!still.stable) {
           testInfo.annotations.push({ type: 'unstable', description: `${shotName} never gave two identical shots in 15 s` });
         }
+        expect(shaderErrors, 'shaders that did not compile').toEqual([]);
         if (flaky.has(shotName) && !UPDATE) {
           testInfo.annotations.push({ type: 'flaky-not-compared', description: `${shotName}: ${flaky.get(shotName)}` });
 

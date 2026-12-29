@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { BuildConfig, normalizePropagatorBackend } from './config-manager';
 import { BuildError, ConsoleStyles, ErrorCodes, logWithStyle } from './build-error';
+import { parseProductScope } from './product-scope';
 
 /**
  * Maps profile directory file names to BuildConfig keys and their default paths.
@@ -107,6 +108,9 @@ export class ProfileLoader {
     }
     if (envVars.EDITION) {
       config.edition = envVars.EDITION;
+    }
+    if (envVars.PRODUCT_SCOPE) {
+      config.productScope = parseProductScope(envVars.PRODUCT_SCOPE);
     }
     if (envVars.PROPAGATOR_BACKEND) {
       config.propagatorBackend = normalizePropagatorBackend(envVars.PROPAGATOR_BACKEND);

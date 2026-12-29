@@ -1,20 +1,14 @@
 /* eslint-disable camelcase */
 
 import { CameraType } from '@app/engine/camera/camera-type';
-import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { vec3, vec4 } from 'gl-matrix';
-import { Line, type LineDrawContext, type LinePath, type LineRequests } from './line';
+import { Line, type LinePath, type LineRequests } from './line';
 
-/**
- * A line with a start and end point.
- *
- * It requires a precompiled shader program and its attributes to work.
- */
+/** A path in inertial or Earth-fixed coordinates. */
 export abstract class Path extends Line {
-  private pathLength_: number;
   private readonly path3d_: LinePath = { points: new Float32Array(0), version: 0 };
   isFollowCenterBody = true;
   centerBody = SolarBody.Earth;
@@ -36,37 +30,6 @@ export abstract class Path extends Line {
     }
   }
 
-  /**
-   * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
-   */
-  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
-    if (!this.isDraw_ || this.isFilteredOut_()) {
-      return;
-    }
-
-    gl.uniform4fv(lineManager.uniforms_.u_color, this.getDrawColor_());
-
-    // Celestial/orbit paths are stored as absolute inertial positions
-    // (heliocentric or ECI/TEME) and their dots render unrotated, so they must
-    // ALWAYS draw in ECI - never the GMST-rotated ECF branch. In ECF mode
-    // setWorldUniforms leaves u_ecfMode=1 for the whole line pass, which would
-    // spin these paths off their bodies; force it (and the anchor override) off.
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, this.isEcefData ? 1 : 0);
-    gl.uniform1i(lineManager.uniforms_.u_anchorMode, 0);
-
-    gl.uniform3fv(lineManager.uniforms_.worldOffset, this.worldOffset_());
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertBuf_);
-    gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
-
-    gl.drawArrays(gl.LINE_STRIP, 0, this.pathLength_);
-
-    // Restore the pass-level ECF mode so a non-Path line drawn after this one is
-    // unaffected (the general line pass sets u_ecfMode from isOrbitCruncherInEcf).
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, settingsManager.isOrbitCruncherInEcf ? 1 : 0);
-  }
-
-  /** Same line as {@link draw}, drawn by three.js. */
   request(layer: LineRequests): void {
     if (this.isDraw_ && !this.isFilteredOut_()) {
       this.path3d_.points = this.points_;
@@ -113,8 +76,6 @@ export abstract class Path extends Line {
   abstract update(): void;
 
   updateVertBuf(points: vec3[] | vec4[]): void {
-    this.pathLength_ = points.length;
-
     // we need a vec4 for each point
     let newData: Float32Array;
 
@@ -129,7 +90,6 @@ export abstract class Path extends Line {
 
   /** Update the vertex buffer directly from a pre-built vec4 Float32Array, bypassing vec3→vec4 conversion. */
   updateVertBufDirect(data: Float32Array, pointCount: number): void {
-    this.pathLength_ = pointCount;
     // A new view of the array each time: callers may fill the same array again.
     this.setPoints_(data.subarray(0, pointCount * 4));
   }

@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Szczegółowe modele statków kosmicznych są niedostępne, używane są modele ogólne: {error}",
       "meshVariantsUnavailable": "Proceduralne warianty modeli są niedostępne, używane są darmowe modele bazowe: {error}",
       "colorCruncherUpdateDropped": "Odrzucono dynamiczną aktualizację ColorCruncher: {error}",
-      "hoverPickDisabled": "Wybieranie satelitów po najechaniu wyłączone: ta przeglądarka nie obsługuje WebGL readPixels ({error}). Wybór kliknięciem nadal działa.",
+      "hoverPickDisabled": "Wybór satelitów przez najechanie kursorem i kliknięcie jest wyłączony ({error}).",
       "earthInitFailed": "Błąd podczas inicjalizacji Ziemi: {error}",
       "textureLoadFailed": "Nie udało się wczytać tekstury: {url}",
       "solarSystemPackUnavailable": "Pakiet Układu Słonecznego jest niedostępny, używane są wbudowane ciała niebieskie: {error}",

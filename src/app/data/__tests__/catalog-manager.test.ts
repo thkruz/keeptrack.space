@@ -9,6 +9,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { BaseObject, Degrees, Kilometers, Minutes, Satellite, SpaceObjectType } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { dotsDouble } from '@test/environment/dots-double';
 import { vi } from 'vitest';
 
 vi.mock('@app/engine/utils/saveVariable', () => ({
@@ -341,7 +342,7 @@ describe('addAnalystSat render-buffer seeding', () => {
     const velocityData = new Float32Array(6);
     const notifyObjectsChanged = vi.fn();
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData, velocityData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData, velocityData }) as never);
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ notifyObjectsChanged } as never);
 
     const sat = catalogManagerInstance.addAnalystSat(defaultSat.tle1, defaultSat.tle2, 1);

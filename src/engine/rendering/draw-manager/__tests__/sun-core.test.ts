@@ -4,7 +4,6 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { DepthManager } from '../../depth-manager';
 import { Sun } from '../sun';
 
 const restoreSettings = () => {
@@ -22,7 +21,6 @@ describe('Sun.update', () => {
 
     sun['isLoaded_'] = true;
     sun.eci = { x: 1000, y: 2000, z: 3000 } as never;
-    sun.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-100, -200, -300] } as never);
     vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ simulationTimeObj: new Date(Date.UTC(2026, 5, 1)) } as never);
 
@@ -35,7 +33,7 @@ describe('Sun.update', () => {
     sun['isLoaded_'] = false;
     sun.update();
 
-    expect(sun['modelViewMatrix_']).toBeUndefined();
+    expect(sun['modelViewMatrix_']).toEqual(mat4.create());
   });
 
   it('places the sun at eci plus world shift when Earth is the centre', () => {
@@ -91,7 +89,7 @@ describe('Sun.update', () => {
   });
 });
 
-describe('Sun.setUniforms_', () => {
+describe('Sun surface parameters', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     restoreSettings();
@@ -100,103 +98,51 @@ describe('Sun.setUniforms_', () => {
 
   const make = (zoom: number, distance: number) => {
     const sun = new Sun();
-    const gl = {
-      uniformMatrix3fv: vi.fn(),
-      uniformMatrix4fv: vi.fn(),
-      uniform1f: vi.fn(),
-      uniform1i: vi.fn(),
-      uniform3fv: vi.fn(),
-    };
-
-    sun['gl_'] = gl as never;
-    sun['modelViewMatrix_'] = mat4.create();
-    sun.mesh = {
-      material: {
-        uniforms: {
-          normalMatrix: 'NM',
-          modelViewMatrix: 'MV',
-          projectionMatrix: 'PM',
-          u_time: 'TIME',
-          u_sizeOfSun: 'SIZE',
-          u_lightDirection: 'LIGHT',
-          u_sampler: 'SAMP',
-          logDepthBufFC: 'LOG',
-          u_isTexture: 'ISTEX',
-          u_textureBlend: 'BLEND',
-        },
-      },
-    } as never;
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: 'PROJ' } as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ zoomLevel: () => zoom, getDistFromEntity: () => distance } as never);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ sun: { eci: { x: 1, y: 2, z: 3 } } } as never);
-    vi.spyOn(DepthManager, 'getConfig').mockReturnValue({ logDepthBufFC: 0.5 } as never);
     settingsManager.sizeOfSun = 10;
 
-    return { sun, gl };
+    return sun;
   };
 
-  const sizeArg = (gl: ReturnType<typeof make>['gl']) => gl.uniform3fv.mock.calls.find((c) => c[0] === 'SIZE')?.[1] as number[];
-
-  it('uploads matrices, time, light direction, sampler slot and depth constant', () => {
-    const { sun, gl } = make(1, 1e6);
-
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    sun['setUniforms_']([0.1, 0.2, 0.3] as never);
-
-    expect(gl.uniformMatrix3fv).toHaveBeenCalledWith('NM', false, sun['normalMatrix_']);
-    expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('MV', false, sun['modelViewMatrix_']);
-    expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('PM', false, 'PROJ');
-    expect(gl.uniform3fv).toHaveBeenCalledWith('LIGHT', [0.1, 0.2, 0.3]);
-    expect(gl.uniform1i).toHaveBeenCalledWith('SAMP', 0);
-    expect(gl.uniform1f).toHaveBeenCalledWith('LOG', 0.5);
-    expect(gl.uniform1i).toHaveBeenCalledWith('ISTEX', 0);
-    expect(gl.uniform1f).toHaveBeenCalledWith('BLEND', 0);
-    expect(typeof gl.uniform1f.mock.calls.find((c) => c[0] === 'TIME')?.[1]).toBe('number');
+  it('passes time and lighting to the Three.js look', () => {
+    const sun = make(1, 1e6);
+    expect(sun['frameNumbers_']([0.1, 0.2, 0.3])).toMatchObject({ lightDirection: [0.1, 0.2, 0.3], time: expect.any(Number), textureBlend: 0 });
   });
 
   it('scales the size by the random factor, or by 1.5 with the sun texture', () => {
     const a = make(1, 1e6);
 
     vi.spyOn(Math, 'random').mockReturnValue(1);
-    a.sun['setUniforms_']([0, 0, 0] as never);
-    expect(sizeArg(a.gl)[0]).toBeCloseTo(8.5, 6);
+    expect(a['frameNumbers_']([0, 0, 0]).size).toBeCloseTo(8.5, 6);
 
     const b = make(1, 1e6);
 
     settingsManager.isUseSunTexture = true;
-    b.sun['setUniforms_']([0, 0, 0] as never);
-    expect(sizeArg(b.gl)).toEqual([15, 15, 15]);
-    expect(b.gl.uniform1i).toHaveBeenCalledWith('ISTEX', 1);
+    expect(b['frameNumbers_']([0, 0, 0])).toMatchObject({ size: 15, isTexture: true });
   });
 
   it('clamps the random size factor to 0.85..1.15', () => {
-    const { sun, gl } = make(1, 1e6);
+    const sun = make(1, 1e6);
 
     sun.sizeRandomFactor_ = 5;
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    sun['setUniforms_']([0, 0, 0] as never);
-
-    expect(sizeArg(gl)[0]).toBeCloseTo(11.5, 6);
+    expect(sun['frameNumbers_']([0, 0, 0]).size).toBeCloseTo(11.5, 6);
   });
 
   it('keeps the size steady when centred on the Sun and zoomed in close, and blends the texture', () => {
-    const { sun, gl } = make(0.1, 1e6);
+    const sun = make(0.1, 1e6);
 
     settingsManager.centerBody = SolarBody.Sun;
-    sun['setUniforms_']([0, 0, 0] as never);
-
-    expect(sizeArg(gl)).toEqual([10, 10, 10]);
+    expect(sun['frameNumbers_']([0, 0, 0])).toMatchObject({ size: 10, textureBlend: 0.001 });
     expect(sun.sizeRandomFactor_).toBe(0);
-    expect(gl.uniform1f).toHaveBeenCalledWith('BLEND', 0.001);
   });
 
   it('enlarges the sun when the camera is far away', () => {
-    const { sun, gl } = make(1, 3e9);
+    const sun = make(1, 3e9);
 
     sun.sizeRandomFactor_ = 1;
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    sun['setUniforms_']([0, 0, 0] as never);
-
-    expect(sizeArg(gl)[0]).toBeCloseTo(10 * 3, 6);
+    expect(sun['frameNumbers_']([0, 0, 0]).size).toBeCloseTo(30, 6);
   });
 });

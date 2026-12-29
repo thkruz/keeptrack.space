@@ -23,6 +23,9 @@ export interface PluginDescriptor {
   /** Exported class name in the Pro module (defaults to ossClassName if omitted) */
   proClassName?: string;
 
+  /** Locale key of the name in the Plugin Manager, for a plugin that has another name in this build */
+  labelKey?: string;
+
   /** Default configuration - this is the single source of truth, replaces default-plugins.ts entries */
   defaultConfig: PluginConfiguration;
 

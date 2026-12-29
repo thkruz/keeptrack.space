@@ -3,9 +3,11 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ConeMesh } from '@app/engine/rendering/draw-manager/cone-mesh';
 import { flatMapReferenceX, writeFlatMapVertices } from '@app/engine/rendering/draw-manager/flat-map-vertices';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
+import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
+import type { SurfaceLayer } from '../../three/surface-layer';
+import { SensorFovMesh } from '../sensor-fov-mesh';
 
 const MAP_WIDTH = 2 * Math.PI * RADIUS_OF_EARTH;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,13 +50,17 @@ describe('flat map vertices', () => {
   });
 });
 
-describe('a mesh with three.js on', () => {
+describe('a mesh without access to WebGL', () => {
   const surfaces = { fill: vi.fn(), surface: vi.fn(), release: vi.fn() };
   const build = () => {
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl: global.mocks.glMock, threeHost: { surfaces } } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({
+      get gl() {
+        throw new Error('Unexpected WebGL access');
+      },
+    } as never);
     const mesh = new ConeMesh({ id: 0 } as never, { fieldOfView: 3 } as never);
 
-    mesh.init(global.mocks.glMock as never);
+    mesh.init();
     vi.clearAllMocks();
 
     return mesh;
@@ -63,7 +69,7 @@ describe('a mesh with three.js on', () => {
   it('hands its triangles to the layer and draws nothing itself', () => {
     const mesh = build();
 
-    mesh.draw(mat4.create(), mat4.create());
+    mesh.draw(surfaces as unknown as SurfaceLayer);
 
     expect(surfaces.fill).toHaveBeenCalledTimes(1);
     expect(surfaces.fill.mock.calls[0][0].length).toBe(102 * 3);
@@ -78,10 +84,28 @@ describe('a mesh with three.js on', () => {
     camera().cameraType = CameraType.FLAT_MAP;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (mesh as any).vertices_.fill(7000);
-    mesh.draw(mat4.create(), mat4.create());
+    mesh.draw(surfaces as unknown as SurfaceLayer);
 
     const sent = surfaces.fill.mock.calls[0][0] as Float32Array;
 
     expect(sent[2]).toBeCloseTo((Math.hypot(7000, 7000, 7000) - RADIUS_OF_EARTH) * 0.001, 3);
   });
+});
+
+it('covers three map widths when the first pane starts exactly at zero', () => {
+  const mesh = new SensorFovMesh(defaultSensor);
+  const surface = vi.fn();
+  const layer = { surface } as unknown as SurfaceLayer;
+  camera().flatMapPanX = 1.5 * MAP_WIDTH;
+  mesh['drawSurface_'](layer, [1, 0, 0], true, true);
+  const shape = surface.mock.calls[0][0];
+  expect(shape.vertices[0]).toBe(0);
+  expect(shape.vertices[3]).toBeCloseTo(3 * MAP_WIDTH, 1);
+  const version = shape.version;
+  mesh['drawSurface_'](layer, [1, 0, 0], true, true);
+  expect(shape.version).toBe(version);
+  camera().flatMapPanX = 0;
+  mesh['drawSurface_'](layer, [1, 0, 0], true, true);
+  expect(shape.version).toBe(version + 1);
+  expect(shape.vertices[0]).toBeCloseTo(-1.5 * MAP_WIDTH, 1);
 });

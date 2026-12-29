@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Los modelos detallados de naves no están disponibles; se usan los modelos genéricos: {error}",
       "meshVariantsUnavailable": "Las variantes procedurales de modelos no están disponibles; se usan los arquetipos gratuitos: {error}",
       "colorCruncherUpdateDropped": "Se descartó la actualización dinámica de ColorCruncher: {error}",
-      "hoverPickDisabled": "Selección de satélites al pasar el cursor desactivada: este navegador no admite WebGL readPixels ({error}). La selección con clic sigue funcionando.",
+      "hoverPickDisabled": "La selección de satélites al pasar el cursor o hacer clic está desactivada ({error}).",
       "earthInitFailed": "Error al inicializar la Tierra: {error}",
       "textureLoadFailed": "No se pudo cargar la textura: {url}",
       "solarSystemPackUnavailable": "El paquete del Sistema Solar no está disponible; se usan los cuerpos integrados: {error}",

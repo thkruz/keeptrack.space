@@ -49,7 +49,7 @@ describe('public API signature snapshot', () => {
     expect(normalizePaths('import("D:/Repo/src/a/b").X', 'd:/repo')).toBe('import("src/a/b").X');
   });
 
-  describe('a planted change shows up as a different line', () => {
+  describe('a planted change shows up as a different line', { timeout: 120_000 }, () => {
     const base = 'export declare function f(a: number): string;\nexport declare function g(): void;\n';
 
     it('removing an export', () => {

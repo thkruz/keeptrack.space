@@ -9,6 +9,7 @@
 import { test as base, expect } from '@playwright/test';
 import { CoverageReport } from 'monocart-coverage-reports';
 import { coverageOptions } from './coverage-options';
+import { blockAds } from './block-ads';
 import { installDefaultApiMocks } from './default-api-mocks';
 import { ignoreRealGamepads } from './ignore-real-gamepads';
 import { installProductionApiGuard } from './production-api-guard';
@@ -20,6 +21,7 @@ export const test = base.extend({
     const assertNoLiveApi = await installProductionApiGuard(context);
 
     // After the guard: later context routes run first, so boot-time endpoints are answered locally.
+    await blockAds(context);
     await installDefaultApiMocks(context);
 
     await ignoreRealGamepads(context);

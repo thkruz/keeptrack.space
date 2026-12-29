@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Detaillierte Raumfahrzeugmodelle nicht verfügbar, es werden die generischen Modelle verwendet: {error}",
       "meshVariantsUnavailable": "Prozedurale Modellvarianten nicht verfügbar, es werden die kostenlosen Grundmodelle verwendet: {error}",
       "colorCruncherUpdateDropped": "Dynamische ColorCruncher-Aktualisierung verworfen: {error}",
-      "hoverPickDisabled": "Satellitenauswahl per Mauszeiger deaktiviert: WebGL readPixels wird in diesem Browser nicht unterstützt ({error}). Auswahl per Klick funktioniert weiterhin.",
+      "hoverPickDisabled": "Satellitenauswahl per Mauszeiger und Klick deaktiviert ({error}).",
       "earthInitFailed": "Fehler beim Initialisieren der Erde: {error}",
       "textureLoadFailed": "Textur konnte nicht geladen werden: {url}",
       "solarSystemPackUnavailable": "Sonnensystem-Paket nicht verfügbar, es werden die integrierten Himmelskörper verwendet: {error}",

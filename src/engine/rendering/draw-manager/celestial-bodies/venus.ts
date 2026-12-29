@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
@@ -52,9 +53,9 @@ export class Venus extends CelestialBody {
     this.atmosphere_ = new VenusAtmosphere(this);
   }
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init(graphics);
   }
 
   /** Face-on opacity of the cloud deck, 0 (invisible) to 1 (fully hides the surface). */
@@ -92,17 +93,17 @@ export class Venus extends CelestialBody {
     this.atmosphere_.update(simTime);
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition);
   }
 }

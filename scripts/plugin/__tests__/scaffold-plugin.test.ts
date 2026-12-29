@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { PLUGIN_API_VERSION } from '../lib/host-version';
 import { checkPluginImports } from '../lib/import-policy';
 import { EXTERNAL_DIR, REPO_ROOT } from '../lib/paths';
 import { buildVars, type PluginKind, renderPlugin } from '../lib/render-template';
@@ -38,7 +39,7 @@ describe.each(KINDS)('scaffolded %s plugin', (kind) => {
 
     const manifest = JSON.parse(readFileSync(join(dir, 'keeptrack-plugin.json'), 'utf8'));
 
-    expect(manifest.pluginApi).toMatch(/^\^2\./u);
+    expect(manifest.pluginApi).toBe(`^${PLUGIN_API_VERSION}`);
   });
 
   it('imports only from the public facade (import rule: 0 violations)', () => {

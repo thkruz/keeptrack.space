@@ -1,5 +1,4 @@
 import type { PickBox } from '@app/engine/rendering/dots-manager';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { CpuStage, FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
@@ -12,6 +11,8 @@ import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 const POLAR_RADIUS_KM = 6356.752314245;
 /** With more single colors than this, sending all of them is simpler. */
 const MAX_SINGLE_COLORS = 64;
+/** With more dots in full precision than this, sending the whole array is cheaper than one write for each. */
+const MAX_SINGLE_RESTS = 64;
 const BITS_PER_GLYPH = 4;
 const GLYPHS_PER_WORD = 32 / BITS_PER_GLYPH;
 const IDENTITY = mat4.create();
@@ -65,6 +66,9 @@ export class DotLayer {
   private earth_: THREE.BufferGeometry | null = null;
   private capacity_ = 0;
   private position_ = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+  private positionRest_ = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+  /** Dots with an entry in {@link positionRest_} */
+  private restIds_: number[] = [];
   private color_ = new THREE.InstancedBufferAttribute(new Float32Array(4), 4);
   private info_ = new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true);
   private bytes_ = new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true);
@@ -78,6 +82,7 @@ export class DotLayer {
   private extension_: DotExtension | null = null;
   private pickTarget_: THREE.RenderTarget | null = null;
   private pickViews_: PickView[] = [];
+  private pickEpoch_ = 0;
   private pickFrame_ = -1;
   private shape_: DotShape | null = null;
 
@@ -86,9 +91,14 @@ export class DotLayer {
   /**
    * Draws the dots of one pane.
    * @param frame number of the frame; positions are sent once per frame. Null sends them now.
-   * @returns false while the shaders are being prepared, or when they failed. Draw with the engine's own shader then.
+   * @returns false while the shaders are being prepared, or after a failure reported to the host.
    */
-  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean): boolean {
+  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean, debugIds = false): boolean {
+    // A cold shader in one pane must not expose picks from a previous frame.
+    if (frame === null || frame !== this.pickFrame_) {
+      this.pickViews_ = [];
+      this.pickFrame_ = frame ?? -1;
+    }
     if (!this.isExtensionReady_() || data.positions.length < 3) {
       return false;
     }
@@ -111,19 +121,21 @@ export class DotLayer {
     const threeView: ThreeView = { projection: view.matrix, view: IDENTITY, pane: view.pane, stage: GpuStage.dots };
 
     materials.uniforms.set(view, pane, null);
-    if (!this.isWarm_(dots, threeView, null) || !this.isWarm_(ids, threeView, this.getPickTarget_())) {
+    if (!this.isWarm_(dots, threeView) || !this.isWarm_(ids, threeView, this.getPickTarget_())) {
       return false;
     }
     if (isPickable) {
-      this.rememberView_(view, pane, frame);
+      this.rememberView_(view, pane);
     }
-    this.host_.render(dots.scene, threeView);
+    this.host_.render(debugIds ? ids.scene : dots.scene, threeView);
 
     return true;
   }
 
   /** Forgets the last frame, so {@link canPick} is false until the next one. */
   forget(): void {
+    this.pickEpoch_++;
+    this.positionFrame_ = -1;
     this.pickViews_ = [];
   }
 
@@ -138,7 +150,10 @@ export class DotLayer {
    */
   async pick(box: PickBox): Promise<Uint8Array | null> {
     // The last pane drawn is on top.
-    const found = [...this.pickViews_].reverse().find(({ pane }) => contains(pane, box.cx, box.cy));
+    const epoch = this.pickEpoch_;
+    const panes = [...this.pickViews_].reverse();
+    const at = (x: number, y: number) => panes.find(({ pane }) => contains(pane, x, y));
+    const found = at(box.cx, box.cy);
 
     if (!found || !this.shape_) {
       return null;
@@ -153,14 +168,29 @@ export class DotLayer {
 
     materials.uniforms.set(found.view, found.pane, box);
 
-    return this.host_.renderAndRead(pass.scene, target, GpuStage.picking);
+    const bytes = await this.host_.renderAndRead(pass.scene, target, GpuStage.picking);
+
+    if (!bytes || epoch !== this.pickEpoch_) {
+      return null;
+    }
+    // The crop extends outside its viewport at a split or picture-in-picture edge.
+    // Reject pixels owned by another camera, including an overlay above the base pane.
+    if (found.view.pane) {
+      for (let row = 0; row < box.size; row++) {
+        for (let column = 0; column < box.size; column++) {
+          if (at(box.x0 + column, box.y0 + row) !== found) {
+            const start = (row * box.size + column) * 4;
+
+            bytes.fill(0, start, start + 4);
+          }
+        }
+      }
+    }
+
+    return bytes;
   }
 
-  private rememberView_(view: DotView, pane: PaneRect, frame: number | null): void {
-    if (frame === null || frame !== this.pickFrame_) {
-      this.pickViews_ = [];
-      this.pickFrame_ = frame ?? -1;
-    }
+  private rememberView_(view: DotView, pane: PaneRect): void {
     const copy = {
       ...view,
       matrix: mat4.clone(view.matrix),
@@ -190,7 +220,11 @@ export class DotLayer {
             this.extension_ = extension;
           }
         },
-        (error: unknown) => errorManagerInstance.debug(`three.js could not load the extension of the dots: ${error}`)
+        (error: unknown) => {
+          if (loader === this.loader_) {
+            this.host_.fail(error);
+          }
+        }
       );
     }
 
@@ -225,7 +259,7 @@ export class DotLayer {
   }
 
   /** Prepares one shader per call. See `ModelLayer.warmUp_` for the reason. */
-  private isWarm_(pass: Pass, view: ThreeView, target: THREE.RenderTarget | null): boolean {
+  private isWarm_(pass: Pass, view: ThreeView, target?: THREE.RenderTarget): boolean {
     if (pass.state !== 'cold') {
       return pass.state === 'ready';
     }
@@ -239,7 +273,7 @@ export class DotLayer {
       },
       (error: unknown) => {
         pass.state = 'failed';
-        errorManagerInstance.debug(`three.js could not prepare the shader of the dots: ${error}`);
+        this.host_.fail(error);
       }
     );
 
@@ -272,6 +306,7 @@ export class DotLayer {
       this.positionFrame_ = frame ?? -1;
       this.position_.array = data.positions;
       this.position_.needsUpdate = true;
+      this.updateRests_(data);
     }
     this.updateInfo_(data);
     this.updateColors_(data);
@@ -293,10 +328,13 @@ export class DotLayer {
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     this.position_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.positionRest_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.restIds_ = [];
     this.color_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.info_ = new THREE.InstancedBufferAttribute(new Uint8Array(capacity * 4), 4, true);
     this.bytes_ = new THREE.InstancedBufferAttribute(new Uint8Array(capacity * 4), 4, true);
     geometry.setAttribute('dotPosition', this.position_);
+    geometry.setAttribute('dotPositionRest', this.positionRest_);
     geometry.setAttribute('dotColor', this.color_);
     geometry.setAttribute('dotInfo', this.info_);
     geometry.setAttribute('dotExtra', this.bytes_);
@@ -313,6 +351,31 @@ export class DotLayer {
       }
     }
     old.dispose();
+  }
+
+  /** What the 32-bit positions leave out. Without it, craft at Mars jump by up to 16 km. */
+  private updateRests_({ positions, exactPositions }: DotData): void {
+    if (exactPositions.size === 0 && this.restIds_.length === 0) {
+      return;
+    }
+    const attribute = this.positionRest_;
+    const out = attribute.array as Float32Array;
+    const ids = [...exactPositions.keys()].filter((id) => id < this.capacity_);
+    const changed = new Set([...this.restIds_, ...ids]);
+
+    attribute.clearUpdateRanges();
+    for (const id of changed) {
+      const exact = exactPositions.get(id);
+
+      for (let axis = 0; axis < 3; axis++) {
+        out[id * 3 + axis] = exact ? exact[axis] - positions[id * 3 + axis] : 0;
+      }
+      if (changed.size <= MAX_SINGLE_RESTS) {
+        attribute.addUpdateRange(id * 3, 3);
+      }
+    }
+    this.restIds_ = ids;
+    attribute.needsUpdate = true;
   }
 
   private updateInfo_({ status, pickable, edits, firstBody, lastBody, glyphWords }: DotData): void {

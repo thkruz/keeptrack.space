@@ -1,22 +1,9 @@
-/**
- * KeepTrack mesh viewer client.
- *
- * Replicates the engine's mesh pipeline exactly so what you see here predicts
- * what renders in the app:
- * - webgl-obj-loader with the engine's Layout order (POSITION, NORMAL,
- *   AMBIENT, DIFFUSE, UV, SPECULAR, SPECULAR_EXPONENT)
- * - positions scaled x0.001 at load (real meters to world km, lifelike 1:1)
- * - Uint32 indices when buffer vertices exceed 65535
- * - the exact mesh-renderer.ts shaders, including vertex-only log depth with
- *   DepthManager's constant, LEQUAL depth, no back-face culling
- */
-/* global OBJ, glMatrix */
-(() => {
-  const { mat3, mat4 } = glMatrix;
+/* global OBJ */
+import * as THREE from '/lib/three.webgpu.js';
+import { attribute, dot, max, uniform, vec3, vec4 } from '/lib/three.tsl.js';
 
-  // DepthManager.SATELLITE_FAR = 3e10; LOG_DEPTH_FC = 2 / log2(far + 1)
-  const LOG_DEPTH_BUF_FC = 2.0 / Math.log2(3e10 + 1.0);
-  // settingsManager.nearZoomLevel: the engine skips mesh drawing beyond this
+// Keep the OBJ layout, world units and preview lighting consistent across backends.
+async function startViewer() {
   const NEAR_ZOOM_LEVEL_KM = 25;
   // Real-meter (1:1) OBJ -> world km: 1 m = 0.001 km, lifelike physical size.
   const FILE_UNIT_TO_KM = 0.001;
@@ -30,206 +17,39 @@
     document.body.style.background = 'transparent';
     document.documentElement.style.background = 'transparent';
   }
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: isTransparent });
-
-  if (!gl) {
-    document.getElementById('error').textContent = 'WebGL2 not available';
-    document.getElementById('error').style.display = 'block';
-
-    return;
+  const requested = new URLSearchParams(location.search).get('renderer');
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: isTransparent, forceWebGL: requested === 'webgl2' });
+  await renderer.init();
+  const backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+  if (requested && backend !== requested) {
+    renderer.dispose();
+    throw new Error('Requested renderer unavailable: ' + requested);
   }
+  renderer.setClearColor(0, isTransparent ? 0 : 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.001, 1e6);
+  const sun = uniform(new THREE.Vector3());
+  const strength = uniform(1);
+  const normal = attribute('normal', 'vec3');
+  const diffuse = attribute('diffuse', 'vec3');
+  const direct = max(dot(normal, sun), 0).mul(strength).mul(0.65);
 
-  // Engine depth setup (DepthManager.setupDepth)
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
-  gl.clearDepth(1.0);
-  gl.depthMask(true);
-
-  const LOG_DEPTH_GLSL = `
-      if (logDepthBufFC > 0.0) {
-        float w = clamp(gl_Position.w, 1e-9, 1e20);
-        gl_Position.z = (log2(1.0 + w) * logDepthBufFC - 1.0) * w;
-      }
-  `;
-
-  // Per-fragment logarithmic depth (DepthManager.getLogDepthFragCode). Makes log depth exact
-  // across large triangles so sparsely tessellated surfaces no longer z-fight. Requires highp.
-  const LOG_DEPTH_FRAG_GLSL = `
-      if (logDepthBufFC > 0.0) {
-        float wFrag = max(1.0 / gl_FragCoord.w, 1e-9);
-        gl_FragDepth = log2(1.0 + wFrag) * logDepthBufFC * 0.5;
-      } else {
-        gl_FragDepth = gl_FragCoord.z;
-      }
-  `;
-
-  // Exact copy of mesh-renderer.ts shaders
-  const MESH_VERT = `#version 300 es
-    in vec3 aVertexPosition;
-    in vec3 aVertexNormal;
-    in vec3 aSpecular;
-    in float aSpecularExponent;
-    in vec3 aAmbient;
-    in vec3 aDiffuse;
-    in vec2 aTextureCoord;
-
-    uniform mat4 uPMatrix;
-    uniform mat4 uCamMatrix;
-    uniform mat4 uMvMatrix;
-    uniform mat3 uNormalMatrix;
-    uniform vec3 uLightDirection;
-    uniform float uInSun;
-    uniform float logDepthBufFC;
-
-    out vec2 vTextureCoord;
-    out vec3 vTransformedNormal;
-    out vec4 vPosition;
-    out vec3 vLightDirection;
-    out float vInSun;
-
-    out vec3 vAmbient;
-    out vec3 vDiffuse;
-    out vec3 vSpecular;
-    out float vSpecularExponent;
-
-    void main(void) {
-      vLightDirection = uLightDirection;
-      vAmbient = aAmbient;
-      vDiffuse = aDiffuse;
-      vSpecular = aSpecular;
-      vSpecularExponent = aSpecularExponent;
-      vInSun = uInSun;
-
-      vPosition = uCamMatrix * uMvMatrix * vec4(aVertexPosition, 1.0);
-      gl_Position = uPMatrix * vPosition;
-      vTextureCoord = aTextureCoord;
-      vTransformedNormal  = uNormalMatrix * aVertexNormal;
-      ${LOG_DEPTH_GLSL}
-    }
-  `;
-
-  const MESH_FRAG = `#version 300 es
-    precision highp float;
-
-    in vec3 vLightDirection;
-    in float vInSun;
-    in vec3 vTransformedNormal;
-    in vec2 vTextureCoord;
-    in vec4 vPosition;
-    in vec3 vAmbient;
-    in vec3 vDiffuse;
-    in vec3 vSpecular;
-    in float vSpecularExponent;
-
-    uniform float logDepthBufFC;
-
-    out vec4 fragColor;
-
-    void main(void) {
-      float lightAmt = max(dot(vTransformedNormal, vLightDirection), 0.0);
-
-      vec3 ambientColor = vDiffuse * 0.1;
-      vec3 dirColor = vDiffuse * vAmbient * lightAmt * (min(vInSun,1.0) * 0.65);
-      vec3 specColor = vSpecular * lightAmt * (min(vInSun,1.0) * 0.65);
-
-      vec3 color = ambientColor + dirColor + specColor;
-
-      fragColor = vec4(color, 1.0);
-      ${LOG_DEPTH_FRAG_GLSL}
-    }
-  `;
-
-  const NORMALS_VERT = `#version 300 es
-    in vec3 aVertexPosition;
-    in vec3 aVertexNormal;
-    uniform mat4 uPMatrix;
-    uniform mat4 uCamMatrix;
-    uniform mat4 uMvMatrix;
-    uniform mat3 uNormalMatrix;
-    uniform float logDepthBufFC;
-    out vec3 vNormal;
-    void main(void) {
-      gl_Position = uPMatrix * uCamMatrix * uMvMatrix * vec4(aVertexPosition, 1.0);
-      vNormal = uNormalMatrix * aVertexNormal;
-      ${LOG_DEPTH_GLSL}
-    }
-  `;
-
-  const NORMALS_FRAG = `#version 300 es
-    precision highp float;
-    uniform float logDepthBufFC;
-    in vec3 vNormal;
-    out vec4 fragColor;
-    void main(void) {
-      fragColor = vec4(normalize(vNormal) * 0.5 + 0.5, 1.0);
-      ${LOG_DEPTH_FRAG_GLSL}
-    }
-  `;
-
-  const FLAT_VERT = `#version 300 es
-    in vec3 aVertexPosition;
-    in vec3 aColor;
-    uniform mat4 uPMatrix;
-    uniform mat4 uCamMatrix;
-    uniform mat4 uMvMatrix;
-    uniform float logDepthBufFC;
-    out vec3 vColor;
-    void main(void) {
-      gl_Position = uPMatrix * uCamMatrix * uMvMatrix * vec4(aVertexPosition, 1.0);
-      vColor = aColor;
-      ${LOG_DEPTH_GLSL}
-    }
-  `;
-
-  const FLAT_FRAG = `#version 300 es
-    precision highp float;
-    uniform float logDepthBufFC;
-    in vec3 vColor;
-    out vec4 fragColor;
-    void main(void) {
-      fragColor = vec4(vColor, 1.0);
-      ${LOG_DEPTH_FRAG_GLSL}
-    }
-  `;
-
-  const compileProgram = (vertSrc, fragSrc) => {
-    const make = (type, src) => {
-      const shader = gl.createShader(type);
-
-      gl.shaderSource(shader, src);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        throw new Error(gl.getShaderInfoLog(shader));
-      }
-
-      return shader;
-    };
-    const program = gl.createProgram();
-
-    gl.attachShader(program, make(gl.VERTEX_SHADER, vertSrc));
-    gl.attachShader(program, make(gl.FRAGMENT_SHADER, fragSrc));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(program));
-    }
-
-    return program;
-  };
-
-  const meshProgram = compileProgram(MESH_VERT, MESH_FRAG);
-  const normalsProgram = compileProgram(NORMALS_VERT, NORMALS_FRAG);
-  const flatProgram = compileProgram(FLAT_VERT, FLAT_FRAG);
-
-  // Same attribute-name to layout-key map as mesh-renderer.ts
-  const meshAttribs = {
-    aVertexPosition: OBJ.Layout.POSITION.key,
-    aVertexNormal: OBJ.Layout.NORMAL.key,
-    aTextureCoord: OBJ.Layout.UV.key,
-    aAmbient: OBJ.Layout.AMBIENT.key,
-    aDiffuse: OBJ.Layout.DIFFUSE.key,
-    aSpecular: OBJ.Layout.SPECULAR.key,
-    aSpecularExponent: OBJ.Layout.SPECULAR_EXPONENT.key,
-  };
+  function previewMaterial(rgb) {
+    const material = new THREE.NodeMaterial();
+    material.side = THREE.DoubleSide;
+    material.fragmentNode = vec4(rgb, 1);
+    return material;
+  }
+  const shaded = previewMaterial(diffuse.mul(0.1).add(diffuse.mul(attribute('ambient', 'vec3')).add(attribute('specular', 'vec3')).mul(direct)));
+  const normals = previewMaterial(normal.normalize().mul(0.5).add(0.5));
+  const wire = previewMaterial(vec3(0.2, 0.9, 0.6));
+  const axesMaterial = previewMaterial(attribute('axisColor', 'vec3'));
+  axesMaterial.depthTest = false;
+  axesMaterial.depthWrite = false;
+  const axes = new THREE.LineSegments(new THREE.BufferGeometry(), axesMaterial);
+  axes.renderOrder = 1;
+  axes.frustumCulled = false;
+  scene.add(axes);
 
   const state = {
     meshes: [],
@@ -265,10 +85,12 @@
       vertexArray[i + posOffset + 2] *= FILE_UNIT_TO_KM;
     }
 
-    const vertexBuffer = gl.createBuffer();
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, vertexData, gl.STATIC_DRAW);
+    const geometry = new THREE.BufferGeometry();
+    const buffer = new THREE.InterleavedBuffer(vertexArray, floatsPerVertex);
+    for (const name of ['position', 'normal', 'ambient', 'diffuse', 'specular']) {
+      const field = layout.attributeMap[OBJ.Layout[name.toUpperCase()].key];
+      geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, field.size, field.offset / 4));
+    }
 
     const numItems = vertexData.numItems;
 
@@ -276,33 +98,11 @@
     const materialIndicesValues = Object.values(mesh.materialIndices);
     const rawIndices = materialIndicesValues.flatMap((mtlIdx) => mesh.indicesPerMaterial[mtlIdx]);
     const useUint32 = numItems > 65535;
-    const indexBuffer = gl.createBuffer();
-
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, useUint32 ? new Uint32Array(rawIndices) : new Uint16Array(rawIndices), gl.STATIC_DRAW);
-
-    // Wireframe: deduped edge list from the triangle indices
-    const edgeSet = new Set();
-    const edges = [];
-
-    for (let i = 0; i + 2 < rawIndices.length; i += 3) {
-      const tri = [rawIndices[i], rawIndices[i + 1], rawIndices[i + 2]];
-
-      for (let e = 0; e < 3; e++) {
-        const a = tri[e];
-        const b = tri[(e + 1) % 3];
-        const key = a < b ? `${a},${b}` : `${b},${a}`;
-
-        if (!edgeSet.has(key)) {
-          edgeSet.add(key);
-          edges.push(a, b);
-        }
-      }
-    }
-    const edgeBuffer = gl.createBuffer();
-
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, edgeBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(edges), gl.STATIC_DRAW);
+    const indices = useUint32 ? new Uint32Array(rawIndices) : new Uint16Array(rawIndices);
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const surface = new THREE.Mesh(geometry, shaded);
+    const edges = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), wire);
+    scene.add(surface, edges);
 
     // Bounding box in file units, from the raw OBJ vertex list
     const min = [Infinity, Infinity, Infinity];
@@ -321,12 +121,11 @@
       name: meshName,
       mesh,
       layout,
-      vertexBuffer,
-      indexBuffer,
+      surface,
+      edges,
       indexCount: rawIndices.length,
       useUint32,
-      edgeBuffer,
-      edgeCount: edges.length,
+      edgeCount: edges.geometry.attributes.position.count,
       vertexCount: numItems,
       bboxMin: min,
       bboxMax: max,
@@ -337,14 +136,11 @@
     if (!model) {
       return;
     }
-    gl.deleteBuffer(model.vertexBuffer);
-    gl.deleteBuffer(model.indexBuffer);
-    gl.deleteBuffer(model.edgeBuffer);
+    scene.remove(model.surface, model.edges);
+    model.surface.geometry.dispose();
+    model.edges.geometry.dispose();
   };
 
-  // ---------------------------------------------------------------- axes ---
-  const axesBuffer = gl.createBuffer();
-  let axesVertexCount = 0;
   let axesLength = 1;
 
   const AXIS_DEFS = [
@@ -379,9 +175,11 @@
     for (const def of AXIS_DEFS) {
       verts.push(0, 0, 0, ...def.color, def.dir[0] * axesLength, def.dir[1] * axesLength, def.dir[2] * axesLength, ...def.color);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, axesBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    axesVertexCount = verts.length / 6;
+    axes.geometry.dispose();
+    axes.geometry = new THREE.BufferGeometry();
+    const data = new THREE.InterleavedBuffer(new Float32Array(verts), 6);
+    axes.geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(data, 3, 0));
+    axes.geometry.setAttribute('axisColor', new THREE.InterleavedBufferAttribute(data, 3, 3));
   };
 
   // ------------------------------------------------------------- shading ---
@@ -392,11 +190,6 @@
     return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
   };
 
-  const identityMv = mat4.create();
-  const identityNormal = mat3.create();
-  const pMatrix = mat4.create();
-  const camMatrix = mat4.create();
-
   const updateCamera = () => {
     const { yaw, pitch, dist, panX, panY } = state.cam;
     const eye = [
@@ -405,97 +198,10 @@
       dist * Math.cos(pitch) * Math.cos(yaw),
     ];
 
-    mat4.lookAt(camMatrix, eye, [panX, panY, 0], [0, 1, 0]);
-    mat4.perspective(pMatrix, 45 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 0.001, 1e6);
-  };
-
-  const setAttribPointers = (program, model, names) => {
-    for (const attrName of names) {
-      const loc = gl.getAttribLocation(program, attrName);
-
-      if (loc === -1) {
-        continue;
-      }
-      const attr = model.layout.attributeMap[meshAttribs[attrName]];
-
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, attr.size, gl[attr.type], attr.normalized, attr.stride, attr.offset);
-    }
-  };
-
-  const disableAttribs = (program, names) => {
-    for (const attrName of names) {
-      const loc = gl.getAttribLocation(program, attrName);
-
-      if (loc !== -1) {
-        gl.disableVertexAttribArray(loc);
-      }
-    }
-  };
-
-  const drawModel = () => {
-    const model = state.model;
-
-    if (!model) {
-      return;
-    }
-
-    const indexType = model.useUint32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-
-    if (state.mode === 'keeptrack') {
-      const names = Object.keys(meshAttribs);
-
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(meshProgram);
-      gl.uniformMatrix4fv(gl.getUniformLocation(meshProgram, 'uPMatrix'), false, pMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(meshProgram, 'uCamMatrix'), false, camMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(meshProgram, 'uMvMatrix'), false, identityMv);
-      gl.uniformMatrix3fv(gl.getUniformLocation(meshProgram, 'uNormalMatrix'), false, identityNormal);
-      gl.uniform3fv(gl.getUniformLocation(meshProgram, 'uLightDirection'), sunDirection());
-      gl.uniform1f(gl.getUniformLocation(meshProgram, 'uInSun'), state.inSun);
-      gl.uniform1f(gl.getUniformLocation(meshProgram, 'logDepthBufFC'), LOG_DEPTH_BUF_FC);
-      gl.bindBuffer(gl.ARRAY_BUFFER, model.vertexBuffer);
-      setAttribPointers(meshProgram, model, names);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.indexBuffer);
-      gl.drawElements(gl.TRIANGLES, model.indexCount, indexType, 0);
-      disableAttribs(meshProgram, names);
-      gl.disable(gl.BLEND);
-    } else if (state.mode === 'normals') {
-      const names = ['aVertexPosition', 'aVertexNormal'];
-
-      gl.useProgram(normalsProgram);
-      gl.uniformMatrix4fv(gl.getUniformLocation(normalsProgram, 'uPMatrix'), false, pMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(normalsProgram, 'uCamMatrix'), false, camMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(normalsProgram, 'uMvMatrix'), false, identityMv);
-      gl.uniformMatrix3fv(gl.getUniformLocation(normalsProgram, 'uNormalMatrix'), false, identityNormal);
-      gl.uniform1f(gl.getUniformLocation(normalsProgram, 'logDepthBufFC'), LOG_DEPTH_BUF_FC);
-      gl.bindBuffer(gl.ARRAY_BUFFER, model.vertexBuffer);
-      setAttribPointers(normalsProgram, model, names);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.indexBuffer);
-      gl.drawElements(gl.TRIANGLES, model.indexCount, indexType, 0);
-      disableAttribs(normalsProgram, names);
-    } else {
-      // wireframe
-      gl.useProgram(flatProgram);
-      gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uPMatrix'), false, pMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uCamMatrix'), false, camMatrix);
-      gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uMvMatrix'), false, identityMv);
-      gl.uniform1f(gl.getUniformLocation(flatProgram, 'logDepthBufFC'), LOG_DEPTH_BUF_FC);
-      gl.bindBuffer(gl.ARRAY_BUFFER, model.vertexBuffer);
-      const posLoc = gl.getAttribLocation(flatProgram, 'aVertexPosition');
-      const posAttr = model.layout.attributeMap[OBJ.Layout.POSITION.key];
-
-      gl.enableVertexAttribArray(posLoc);
-      gl.vertexAttribPointer(posLoc, posAttr.size, gl[posAttr.type], posAttr.normalized, posAttr.stride, posAttr.offset);
-      const colorLoc = gl.getAttribLocation(flatProgram, 'aColor');
-
-      gl.disableVertexAttribArray(colorLoc);
-      gl.vertexAttrib3f(colorLoc, 0.2, 0.9, 0.6);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.edgeBuffer);
-      gl.drawElements(gl.LINES, model.edgeCount, gl.UNSIGNED_INT, 0);
-      gl.disableVertexAttribArray(posLoc);
-    }
+    camera.position.fromArray(eye);
+    camera.lookAt(panX, panY, 0);
+    camera.aspect = canvas.width / Math.max(1, canvas.height);
+    camera.updateProjectionMatrix();
   };
 
   const drawAxes = () => {
@@ -506,36 +212,9 @@
 
       return;
     }
-    gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(flatProgram);
-    gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uPMatrix'), false, pMatrix);
-    gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uCamMatrix'), false, camMatrix);
-    gl.uniformMatrix4fv(gl.getUniformLocation(flatProgram, 'uMvMatrix'), false, identityMv);
-    gl.uniform1f(gl.getUniformLocation(flatProgram, 'logDepthBufFC'), 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, axesBuffer);
-    const posLoc = gl.getAttribLocation(flatProgram, 'aVertexPosition');
-    const colorLoc = gl.getAttribLocation(flatProgram, 'aColor');
-
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 24, 0);
-    gl.enableVertexAttribArray(colorLoc);
-    gl.vertexAttribPointer(colorLoc, 3, gl.FLOAT, false, 24, 12);
-    gl.drawArrays(gl.LINES, 0, axesVertexCount);
-    gl.disableVertexAttribArray(posLoc);
-    gl.disableVertexAttribArray(colorLoc);
-    gl.enable(gl.DEPTH_TEST);
-
-    // Project the axis tips to screen space for the HTML labels
-    const mvp = mat4.create();
-
-    mat4.multiply(mvp, pMatrix, camMatrix);
     AXIS_DEFS.forEach((def, i) => {
-      const tip = [def.dir[0] * axesLength * 1.08, def.dir[1] * axesLength * 1.08, def.dir[2] * axesLength * 1.08, 1];
-      const clip = [0, 0, 0, 0];
-
-      for (let row = 0; row < 4; row++) {
-        clip[row] = mvp[row] * tip[0] + mvp[4 + row] * tip[1] + mvp[8 + row] * tip[2] + mvp[12 + row] * tip[3];
-      }
+      const clip = new THREE.Vector4(...def.dir.map((n) => n * axesLength * 1.08), 1)
+        .applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix).toArray();
       const el = axisLabels[i];
 
       if (clip[3] <= 0) {
@@ -558,15 +237,19 @@
     const h = Math.round(canvas.clientHeight * dpr);
 
     if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+      renderer.setSize(w, h, false);
     }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, isTransparent ? 0 : 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
     updateCamera();
-    drawModel();
+    axes.visible = Boolean(state.showAxes && state.model);
+    if (state.model) {
+      const { surface, edges } = state.model;
+      edges.visible = state.mode === 'wireframe';
+      surface.visible = !edges.visible;
+      surface.material = state.mode === 'normals' ? normals : shaded;
+      sun.value.fromArray(sunDirection());
+      strength.value = Math.min(1, state.inSun);
+    }
+    renderer.render(scene, camera);
     drawAxes();
   };
 
@@ -576,7 +259,7 @@
   };
 
   // Debug hook for automated testing (harmless in normal use)
-  globalThis.__viewerDebug = { gl, state, renderFrame };
+  globalThis.__viewerDebug = { renderer, backend, state, renderFrame };
 
   // ------------------------------------------------------------------ UI ---
   const fmt = (n, digits = 2) => Number(n).toFixed(digits);
@@ -840,6 +523,8 @@
     location.reload();
   });
 
+  renderer.onDeviceLost = () => showError('Graphics device lost. Reload to restore the viewer.');
+
   // -------------------------------------------------------- hot reload -----
   const sse = new EventSource('/api/watch');
 
@@ -859,4 +544,11 @@
   refreshList(true).catch((err) => showError(`Failed to load mesh list: ${err.message ?? err}`));
   updateCamPanel();
   requestAnimationFrame(render);
-})();
+}
+
+startViewer().catch((error) => {
+  const message = document.getElementById('error');
+  message.textContent = error.message;
+  message.style.display = 'block';
+  console.error(error);
+});

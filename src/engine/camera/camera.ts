@@ -1,5 +1,6 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -56,9 +57,11 @@ import { CelestialBody } from '../rendering/draw-manager/celestial-bodies/celest
 import { Earth } from '../rendering/draw-manager/earth';
 import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
+import { GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
 import { CameraInputHandler } from './camera-input-handler';
+import { CameraMoves } from './camera-move';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
-import { CameraType } from './camera-type';
+import { type CameraArrival, type CameraMoveTarget, CameraType, isCameraTypeInEdition } from './camera-type';
 import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
@@ -100,10 +103,43 @@ export interface CameraViewportRect {
 
 export type CameraModeDelegateFactory = () => ICameraModeDelegate;
 
+/** The ground under a camera that is close to a body. A plugin that draws such ground sets it before every frame. */
+export interface GroundUnderCamera {
+  /** Camera above the ground (km) */
+  height: number;
+  /** Radius of the body (km) */
+  radius: number;
+  /** False to keep orbiting close to the ground, instead of the first-person controls */
+  isWalkable?: boolean;
+  /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
+  heightAt?(x: number, y: number, z: number): number;
+}
+
+/** Moves the camera over ground that is close, with the mouse and the keys. */
+export interface GroundMover {
+  /** The mouse and keys move over the ground now */
+  readonly isOn: boolean;
+  readonly hasMouse: boolean;
+  isTouch: boolean;
+  press(key: string): boolean;
+  release(key: string): void;
+  takeMouse(canvas: HTMLCanvasElement): void;
+  update(camera: Camera, dt: number, viewHeight: number): boolean;
+}
+
+/** Ground close to the camera. In 32 bits the place of the camera would be centimeters off, which is many pixels near the ground. */
+export interface DrawnGround {
+  /** Camera from the middle of the body, in axes that turn with it (km, 64 bits) */
+  eye: readonly number[];
+  /** Turn from those axes to the scene, row-major 3x3 */
+  turn: readonly number[];
+}
+
 export class Camera {
   state = new CameraState();
   inputHandler = new CameraInputHandler(this);
   readonly transition = new CameraTransition();
+  private readonly moves_ = new CameraMoves();
 
   /**
    * Fraction of the view's flat-curve zoom level used as the scroll-out floor. Chosen so the
@@ -116,6 +152,12 @@ export class Camera {
   static readonly ZOOM_BUTTON_FACTOR = 2.5;
   /** Wheel notches one press stands for in the modes that do not zoom by distance. */
   private static readonly ZOOM_BUTTON_NOTCHES_ = 6;
+
+  /** Set while a plugin draws the ground close to the camera */
+  ground: GroundUnderCamera | null = null;
+  readonly walk: GroundMover = new GroundWalk();
+  /** Set by a plugin when it draws that ground, for this frame only */
+  drawnGround: DrawnGround | null = null;
 
   private chaseSpeed_ = 0.0005;
   private wasDragging_ = false;
@@ -285,13 +327,13 @@ export class Camera {
   dotSizesOverride: { minSize: number; maxSize: number; starMinSize: number; opacity: number } | null = null;
 
   /** Resolved viewport rect, falling back to the full drawing buffer. */
-  getViewportRect(gl: WebGL2RenderingContext): CameraViewportRect {
-    return this.viewport ?? { x: 0, y: 0, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+  getViewportRect(surface: DrawingSize): CameraViewportRect {
+    return this.viewport ?? { x: 0, y: 0, width: surface.drawingBufferWidth, height: surface.drawingBufferHeight };
   }
 
   /** Aspect ratio of this camera's viewport (full buffer when no viewport set). */
-  getAspectRatio(gl: WebGL2RenderingContext): number {
-    const rect = this.getViewportRect(gl);
+  getAspectRatio(surface: DrawingSize): number {
+    const rect = this.getViewportRect(surface);
 
     return rect.width / rect.height;
   }
@@ -300,9 +342,9 @@ export class Camera {
    * Converts canvas-relative mouse coordinates (y from TOP) to this camera's
    * viewport-local normalized device coordinates.
    */
-  getViewportNdc(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): { x: number; y: number } {
-    const rect = this.getViewportRect(gl);
-    const topOffset = gl.drawingBufferHeight - (rect.y + rect.height);
+  getViewportNdc(surface: DrawingSize, mouseX: number, mouseY: number): { x: number; y: number } {
+    const rect = this.getViewportRect(surface);
+    const topOffset = surface.drawingBufferHeight - (rect.y + rect.height);
     const x = ((mouseX - rect.x) / rect.width) * 2 - 1;
     const y = -(((mouseY - topOffset) / rect.height) * 2 - 1);
 
@@ -374,7 +416,7 @@ export class Camera {
     }
 
     // Zoom level is the ZOOM_EXP root of the height above the floor. The minimum lets a press leave the floor itself.
-    const from = isZoomIn ? this.state.zoomTarget : Math.max(this.state.zoomTarget, Camera.zoomOutSensitivityFloor_() / 2);
+    const from = isZoomIn ? this.state.zoomTarget : Math.max(this.state.zoomTarget, this.zoomOutFloor_() / 2);
 
     this.state.zoomTarget = from * factor ** (1 / ZOOM_EXP);
   }
@@ -382,16 +424,6 @@ export class Camera {
   /** Camera modes where zooming changes the field of view. */
   private static isFovZoomMode_(type: CameraType): boolean {
     return type === CameraType.PLANETARIUM || type === CameraType.FPS || type === CameraType.ASTRONOMY;
-  }
-
-  /**
-   * TODO: This should be moved to another class
-   */
-  static earthHitTest(gl: WebGL2RenderingContext, gpuPickingFrameBuffer: WebGLFramebuffer, pickReadPixelBuffer: Float32Array, x: number, y: number): boolean {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, gpuPickingFrameBuffer);
-    gl.readPixels(x, gl.drawingBufferHeight - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pickReadPixelBuffer);
-
-    return pickReadPixelBuffer[0] === 0 && pickReadPixelBuffer[1] === 0 && pickReadPixelBuffer[2] === 0;
   }
 
   autoRotate(val?: boolean): void {
@@ -410,6 +442,26 @@ export class Camera {
       return;
     }
     this.state.isAutoRotate = val;
+  }
+
+  /** True in the views where {@link moveTo} works: those that orbit the center body. */
+  get canMove(): boolean {
+    return CameraMoves.isPossible(this);
+  }
+
+  /** Go to a direction and a distance in a fixed time (ms), and hold them. See {@link CameraMoves}. */
+  moveTo(target: CameraMoveTarget, duration: number): Promise<CameraArrival> {
+    return this.moves_.start(this, target, duration);
+  }
+
+  /** Resolves when the running move or flight ends, or at once when there is none. */
+  whenArrived(): Promise<CameraArrival> {
+    return this.moves_.whenArrived(this);
+  }
+
+  /** Go to the end of whatever is moving the camera at once. */
+  finishMove(): void {
+    this.moves_.finish(this);
   }
 
   camSnap(pitch: Radians, yaw: Radians): void {
@@ -533,7 +585,7 @@ export class Camera {
     // Use asymmetric scaling: full deceleration when zooming in, but a higher floor when zooming out
     // so the user isn't trapped at close zoom levels.
     const isZoomingOut = delta > 0;
-    const zoomSensitivity = isZoomingOut ? Math.max(this.state.zoomLevel, Camera.zoomOutSensitivityFloor_()) : Math.max(this.state.zoomLevel, 0.001);
+    const zoomSensitivity = isZoomingOut ? Math.max(this.state.zoomLevel, this.zoomOutFloor_()) : Math.max(this.state.zoomLevel, 0.001);
 
     const unsnappedStandoff = this.getUnsnappedStandoff_();
 
@@ -609,7 +661,7 @@ export class Camera {
    * without it you are trapped at close zoom.
    *
    * It used to be the constant 0.1, which is that value for the Earth view and nowhere else.
-   * A deep-space probe view spans 50 m to 15 billion km, where the flat region ends around
+   * A deep-space probe view spans 50 m to 80 billion km, where the flat region ends around
    * 2e-4, so a floor of 0.1 was five hundred times too coarse: measured from Voyager's framing
    * distance, ONE notch went from 84 m to 24.4 km and the spacecraft vanished. Deriving the
    * floor from the range instead reproduces 0.1 for Earth (that is where the 0.245 comes from)
@@ -623,6 +675,11 @@ export class Camera {
     }
 
     return Camera.ZOOM_OUT_FLOOR_FRACTION_ * (settingsManager.minZoomDistance / range) ** (1 / ZOOM_EXP);
+  }
+
+  /** Close to drawn ground a step out may be small: there is ground to see at every height. */
+  private zoomOutFloor_(): number {
+    return this.ground ? LEAST_GROUND_ZOOM * 2 : Camera.zoomOutSensitivityFloor_();
   }
 
   private zoomWheelFov_(delta: number) {
@@ -1227,7 +1284,7 @@ export class Camera {
         return isSensorSelected && this.hasModeDelegate(CameraType.POLAR_VIEW);
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
-        return isSensorSelected;
+        return isSensorSelected && isCameraTypeInEdition(type);
       default:
         return true;
     }
@@ -1280,7 +1337,7 @@ export class Camera {
   }
 
   private static isRestoreTypeInvalid_(type: CameraType): boolean {
-    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS;
+    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS || !isCameraTypeInEdition(type);
   }
 
   /**
@@ -1417,8 +1474,12 @@ export class Camera {
    */
   update(dt: Milliseconds) {
     this.updatePan_(dt);
-    this.updateLocalRotation_(dt);
-    this.updatePitchYawSpeeds_(dt);
+    if (!this.walk.update(this, dt, globalThis.innerHeight) || this.state.isLocalRotateReset) {
+      this.updateLocalRotation_(dt);
+    }
+    if (!this.walk.isOn) {
+      this.updatePitchYawSpeeds_(dt);
+    }
     this.updateFtsRotation_(dt);
 
     this.state.camRotateSpeed *= settingsManager.momentumDamping ** dt;
@@ -1431,6 +1492,7 @@ export class Camera {
     this.updateFovLerp_(dt);
 
     this.updateCameraSnapMode(dt);
+    this.moves_.update(this);
 
     this.updateEarthRotationCompensation_();
     this.clampCamPitch_();
@@ -1438,6 +1500,7 @@ export class Camera {
     // Wrap camYaw to [0, TAU) — use modulo to handle multi-revolution overflow
     this.state.camYaw = <Radians>(((this.state.camYaw % TAU) + TAU) % TAU);
 
+    this.moves_.afterUpdate(this);
     this.syncEarthCenteredAngles_();
     this.getModeDelegate_(this.cameraType)?.afterUpdate?.(this, dt);
   }
@@ -1476,18 +1539,20 @@ export class Camera {
     if (!this.state.isAutoRotate) {
       return;
     }
+    // Close to drawn ground it would race over it.
+    const speed = settingsManager.autoRotateSpeed * groundDragScale(this.ground, 1);
 
     if (settingsManager.isAutoRotateL) {
-      this.state.camYaw = <Radians>(this.state.camYaw - settingsManager.autoRotateSpeed * dt * this.inputHandler.isHoldingDownAKey);
+      this.state.camYaw = <Radians>(this.state.camYaw - speed * dt * this.inputHandler.isHoldingDownAKey);
     }
     if (settingsManager.isAutoRotateR) {
-      this.state.camYaw = <Radians>(this.state.camYaw + settingsManager.autoRotateSpeed * dt * this.inputHandler.isHoldingDownAKey);
+      this.state.camYaw = <Radians>(this.state.camYaw + speed * dt * this.inputHandler.isHoldingDownAKey);
     }
     if (settingsManager.isAutoRotateU) {
-      this.state.camPitch = <Radians>(this.state.camPitch + (settingsManager.autoRotateSpeed / 2) * dt * this.inputHandler.isHoldingDownAKey);
+      this.state.camPitch = <Radians>(this.state.camPitch + (speed / 2) * dt * this.inputHandler.isHoldingDownAKey);
     }
     if (settingsManager.isAutoRotateD) {
-      this.state.camPitch = <Radians>(this.state.camPitch - (settingsManager.autoRotateSpeed / 2) * dt * this.inputHandler.isHoldingDownAKey);
+      this.state.camPitch = <Radians>(this.state.camPitch - (speed / 2) * dt * this.inputHandler.isHoldingDownAKey);
     }
   }
 
@@ -1496,7 +1561,8 @@ export class Camera {
    * so the camera stays fixed to geographic coordinates
    */
   private updateEarthRotationCompensation_(): void {
-    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation) {
+    // Around another body nothing turns with Earth. A plugin that draws the ground of one holds the camera above it.
+    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation || this.ground || settingsManager.centerBody !== SolarBody.Earth) {
       this.state.hasPrevGmst = false;
 
       return;
@@ -1816,8 +1882,8 @@ export class Camera {
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [this.state.panCurrent.x, this.state.panCurrent.y, this.state.panCurrent.z]);
 
-    const targetPosition = vec3.fromValues(target.position.x, target.position.y, target.position.z);
-    const targetDistance = vec3.length(targetPosition);
+    // A vec3 holds 32-bit numbers. At Mars that would move the camera by kilometers.
+    const targetDistance = Math.hypot(target.position.x, target.position.y, target.position.z);
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [0, this.calcDistanceBasedOnZoom() - targetDistance, 0]);
 
@@ -2249,6 +2315,12 @@ export class Camera {
       return;
     }
 
+    if (this.state.isLocalRotateYaw && this.cameraType === CameraType.FIXED_TO_EARTH && isNearGround(this.ground)) {
+      // The vertical is the axis of the roll here.
+      this.state.isLocalRotateYaw = false;
+      this.state.isLocalRotateRoll = true;
+    }
+
     if (!(this.state.isLocalRotateRoll || this.state.isLocalRotateYaw || this.state.isLocalRotateReset || this.state.isLocalRotateOverride)) {
       return;
     }
@@ -2530,8 +2602,9 @@ export class Camera {
       ) {
         // random screen drag, expressed in the unrolled camera frame so it tracks the screen
         const { dx: xDif, dy: yDif } = this.screenDragToCameraFrame_(this.state.screenDragPoint[0] - this.state.mouseX, this.state.screenDragPoint[1] - this.state.mouseY);
-        const yawTarget = <Radians>(this.state.dragStartYaw + xDif * settingsManager.cameraMovementSpeed);
-        const pitchTarget = <Radians>(this.state.dragStartPitch + yDif * -settingsManager.cameraMovementSpeed);
+        const turn = settingsManager.cameraMovementSpeed * groundDragScale(this.ground, settingsManager.cameraMovementSpeed);
+        const yawTarget = <Radians>(this.state.dragStartYaw + xDif * turn);
+        const pitchTarget = <Radians>(this.state.dragStartPitch + yDif * -turn);
 
         this.state.camPitchSpeed = normalizeAngle(<Radians>(this.state.camPitch - pitchTarget)) * -settingsManager.cameraMovementSpeed;
         this.state.camYawSpeed = normalizeAngle(<Radians>(this.state.camYaw - yawTarget)) * -settingsManager.cameraMovementSpeed;
@@ -2585,8 +2658,10 @@ export class Camera {
           // on a rolled view would coast off in the wrong direction
           const { dx, dy } = this.screenDragToCameraFrame_(this.state.dragVelocityX, this.state.dragVelocityY);
 
-          this.state.camYawSpeed = dx * settingsManager.cameraMovementSpeed;
-          this.state.camPitchSpeed = -dy * settingsManager.cameraMovementSpeed;
+          const turn = settingsManager.cameraMovementSpeed * groundDragScale(this.ground, settingsManager.cameraMovementSpeed);
+
+          this.state.camYawSpeed = dx * turn;
+          this.state.camPitchSpeed = -dy * turn;
         }
         this.state.hasPrevDragPos = false;
         this.state.dragVelocityX = 0;
@@ -2654,7 +2729,7 @@ export class Camera {
       // is 1 m, scaled up to 0.001% of the current distance so far-field snapping stays responsive.
       const curDist = this.calcDistanceBasedOnZoom(this.state.zoomLevel);
       const tgtDist = this.calcDistanceBasedOnZoom(this.state.zoomTarget);
-      const snapThreshold = Math.max(0.001, curDist * 1e-5);
+      const snapThreshold = this.ground ? Math.max(1e-6, (curDist - settingsManager.minZoomDistance) * 1e-5) : Math.max(0.001, curDist * 1e-5);
 
       if (Math.abs(curDist - tgtDist) < snapThreshold) {
         this.state.zoomLevel = this.state.zoomTarget;
@@ -2666,6 +2741,11 @@ export class Camera {
     // Clamp Zoom between 0 and 1
     this.state.zoomLevel = this.state.zoomLevel > 1 ? 1 : this.state.zoomLevel;
     this.state.zoomLevel = this.state.zoomLevel < 0.0001 ? 0.0001 : this.state.zoomLevel;
+    if (this.ground) {
+      // Below this the steps of the zoom are millimeters, and it would take many to get away from the ground.
+      this.state.zoomLevel = Math.max(this.state.zoomLevel, LEAST_GROUND_ZOOM);
+      this.state.zoomTarget = Math.max(this.state.zoomTarget, LEAST_GROUND_ZOOM);
+    }
 
     /*
      * Try to stay out of the center body.
@@ -2690,7 +2770,8 @@ export class Camera {
       const isEarthRelative = this.cameraType === CameraType.FIXED_TO_SAT_LVLH || settingsManager.centerBody === SolarBody.Earth;
       const isInsideCenterBody = isEarthRelative
         ? this.getDistFromEarth() < (centerBody?.RADIUS ?? RADIUS_OF_EARTH) + 30
-        : this.calcDistanceBasedOnZoom() < (centerBody?.zoomFloorRadiusKm ?? centerBody?.RADIUS ?? RADIUS_OF_EARTH);
+        : // Drawn ground has valleys, and its plugin keeps the camera above it.
+          !this.ground && this.calcDistanceBasedOnZoom() < (centerBody?.zoomFloorRadiusKm ?? centerBody?.RADIUS ?? RADIUS_OF_EARTH);
 
       if (isInsideCenterBody) {
         this.state.zoomTarget = this.state.zoomLevel + 0.001;
@@ -2758,11 +2839,11 @@ export class Camera {
     this.fov = (current + diff * alpha) as Radians;
   }
 
-  static calculatePMatrix(gl: WebGL2RenderingContext, camera?: Camera | null): mat4 {
+  static calculatePMatrix(surface: DrawingSize, camera?: Camera | null): mat4 {
     const depthConfig = DepthManager.getConfig();
     const pMatrix = mat4.create();
     const fov = camera?.fov ?? settingsManager.fieldOfView;
-    const aspect = camera ? camera.getAspectRatio(gl) : gl.drawingBufferWidth / gl.drawingBufferHeight;
+    const aspect = camera ? camera.getAspectRatio(surface) : surface.drawingBufferWidth / surface.drawingBufferHeight;
 
     mat4.perspective(pMatrix, fov, aspect, depthConfig.near, depthConfig.far);
 

@@ -87,15 +87,15 @@ export abstract class Asteroid extends ChebyshevBody {
    * than the 20% clearance the floor allows - centering on it put the camera inside the rock.
    */
   get zoomFloorRadiusKm(): number {
-    const geometry = this.mesh?.geometry as IrregularBodyGeometry | undefined;
+    const geometry = this.geometry_ as IrregularBodyGeometry | undefined;
 
     // Before init, fall back to the shape's own bound (semi-axis plus the roughness envelope).
     return geometry?.maxRadiusKm ?? Math.max(...this.shape.semiAxesKm) + this.shape.roughnessKm;
   }
 
   /** These are lumpy rocks, not spheres - the whole point of centering on one. */
-  protected createGeometry_(gl: WebGL2RenderingContext): Promise<BufferGeometry> {
-    return IrregularBodyGeometry.create(gl, {
+  protected createGeometry_(): Promise<BufferGeometry> {
+    return IrregularBodyGeometry.create(this.graphics_, {
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,

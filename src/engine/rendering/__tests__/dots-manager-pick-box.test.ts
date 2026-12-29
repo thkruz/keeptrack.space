@@ -17,6 +17,13 @@ describe('DotsManager.getPickBox', () => {
     dots = new DotsManager();
   });
 
+  it('remeasures a replacement canvas with the same backing dimensions', () => {
+    const first = makeGl(800, 600, { clientWidth: 800, clientHeight: 600 });
+    const next = makeGl(800, 600, { clientWidth: 400, clientHeight: 300 });
+    expect(dots.getPickBox(first, 10, 10).cx).toBe(10);
+    expect(dots.getPickBox(next, 10, 10).cx).toBe(20);
+  });
+
   it('puts the top-left corner (0,0) on the top GL row, inside the box', () => {
     const box = dots.getPickBox(makeGl(1280, 720), 0, 0);
 

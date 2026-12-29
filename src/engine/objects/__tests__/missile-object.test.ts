@@ -45,6 +45,10 @@ describe('MissileObject', () => {
     expect(m.altList).toStrictEqual([100, 200]);
   });
 
+  it('has an empty description when none is given, as in an unused missile slot', () => {
+    expect(makeMissile({ desc: undefined } as never).desc).toBe('');
+  });
+
   it('reports the correct object-kind predicates', () => {
     const m = makeMissile();
 

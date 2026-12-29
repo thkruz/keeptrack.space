@@ -6,9 +6,9 @@ const FAILED_KEY = 'kt-webgpu-failed';
 
 type Host = { isContextLost?: () => boolean };
 
-/** A browser that has WebGPU and WebGL2. `webGpu` replaces createWebGpuContext, `three` createThreeHost. */
+/** A browser that has WebGPU and WebGL2. `webGpu` replaces createWebGpuSession, `three` createThreeHost. */
 const setup = async (options: {
-  webGpu?: (canvas: HTMLCanvasElement, directory: string, replaceCanvas: () => void) => Promise<unknown>;
+  webGpu?: (canvas: HTMLCanvasElement, replaceCanvas: () => void) => Promise<unknown>;
   webGl2?: unknown;
   three?: (gl: Host, onFailure: () => void) => Promise<unknown>;
 }) => {
@@ -16,12 +16,12 @@ const setup = async (options: {
   const fatal = vi.fn((_info: { technicalDetail?: string }) => {
     throw new Error('fatal');
   });
-  const three = vi.fn(options.three ?? (() => Promise.resolve(null)));
+  const three = vi.fn(options.three ?? (() => Promise.resolve('host')));
   const startup = vi.fn();
 
   vi.doMock('@app/engine/utils/isThisNode', () => ({ isThisNode: () => false }));
   vi.doMock('@app/engine/rendering/show-fatal-error', () => ({ showFatalError: fatal }));
-  vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: three, isThreeWanted: () => true }));
+  vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: three }));
   vi.doMock('@app/engine/rendering/graphics-startup', async (original) => ({
     ...(await original<object>()),
     GraphicsStartup: class {
@@ -34,7 +34,7 @@ const setup = async (options: {
   vi.doMock('@app/engine/rendering/webgpu/webgpu-backend', async (original) => ({
     ...(await original<object>()),
     isWebGpuWanted: () => Boolean(options.webGpu),
-    createWebGpuContext: options.webGpu,
+    createWebGpuSession: options.webGpu,
   }));
   await bindFreshEngineSettings();
   const { WebGLRenderer } = await import('@app/engine/rendering/webgl-renderer');
@@ -50,11 +50,11 @@ const setup = async (options: {
   vi.spyOn(Object.getPrototypeOf(first) as HTMLCanvasElement, 'getContext').mockReturnValue(webGl2 as never);
   const now = () => document.getElementById('keeptrack-canvas') as HTMLCanvasElement;
 
-  return { renderer, fatal, three, startup, first, now, glInit: () => renderer.glInit(first) };
+  return { renderer, fatal, three, startup, first, now, glInit: () => renderer.glInit() };
 };
 
 const lose = (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-const makeWebGpu = () => ({ ...(global.mocks.glMock as object), isWebGpu: true, isContextLost: vi.fn(() => false), device: { destroy: vi.fn() } });
+const makeWebGpu = () => ({ nativeGpu: {}, isContextLost: vi.fn(() => false), device: { destroy: vi.fn() } });
 
 describe('graphics start that goes wrong', () => {
   beforeEach(() => {
@@ -94,8 +94,7 @@ describe('graphics start that goes wrong', () => {
         isLost = true;
         lose(first);
 
-        // The real function reports its failures this way, and never rejects.
-        return Promise.resolve(null);
+        return Promise.reject(new Error('lost'));
       },
     });
 
@@ -107,7 +106,7 @@ describe('graphics start that goes wrong', () => {
 
   it('goes on with WebGL2 on a new canvas when WebGPU fails after it claimed the old one', async () => {
     const { glInit, renderer, first, now, fatal } = await setup({
-      webGpu: (_canvas, _directory, replaceCanvas) => {
+      webGpu: (_canvas, replaceCanvas) => {
         replaceCanvas();
 
         return Promise.resolve(null);
@@ -136,6 +135,21 @@ describe('graphics start that goes wrong', () => {
     await glInit();
     lose(now());
     expect(info).toHaveBeenCalledOnce();
+  });
+
+  it('starts and reuses the native WebGPU session without loading a GL adapter', async () => {
+    const session = makeWebGpu();
+    const host = { isWebGpu: true };
+    const { glInit, renderer, three, first, now } = await setup({ webGpu: async () => session, three: async () => host });
+    const graphics = await glInit();
+    expect(graphics).toBe(renderer.graphics);
+    expect(await glInit()).toBe(graphics);
+    expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
+    expect(renderer.threeHost).toBe(host);
+    expect(renderer.gl).toBeNull();
+    expect(now()).toBe(first);
+    expect(session.device.destroy).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
   });
 
   it('goes on with WebGL2 when the WebGPU device is lost during the setup', async () => {
@@ -175,7 +189,7 @@ describe('graphics start that goes wrong', () => {
     expect(warn.mock.calls[0][0]).toContain('WebGL2');
   });
 
-  it('asks for a reload once three.js breaks, and leaves three.js out of the next load in the tab', async () => {
+  it('stops drawing a broken scene and requires three.js on reload', async () => {
     let breakThree: () => void = () => undefined;
     const three = (_gl: Host, onFailure: () => void) => {
       breakThree = onFailure;
@@ -188,15 +202,22 @@ describe('graphics start that goes wrong', () => {
     expect(renderer.threeHost).toBe('host');
     expect(document.querySelector('.kt-context-recovery')).toBeNull();
     breakThree();
-    expect(renderer.threeHost).toBeNull();
+    expect(renderer.threeHost).toBe('host');
     expect(document.querySelector('.kt-context-recovery button')).not.toBeNull();
-    // The engine goes on drawing: nothing is lost but the objects that three.js drew.
-    expect(renderer.isContextLost).toBe(false);
+    expect(renderer.isContextLost).toBe(true);
 
     const next = await setup({ three });
 
     await next.glInit();
-    expect(next.three).not.toHaveBeenCalled();
-    expect(next.renderer.threeHost).toBeFalsy();
+    expect(next.three).toHaveBeenCalledOnce();
+    expect(next.renderer.threeHost).toBe('host');
+  });
+
+  it('prompts for recovery if even the WebGL2 host fails', async () => {
+    const { glInit, renderer } = await setup({ three: () => Promise.reject(new Error('shader failed')) });
+
+    await expect(glInit()).rejects.toThrow('shader failed');
+    expect(renderer.isContextLost).toBe(true);
+    expect(document.querySelector('.kt-context-recovery button')).not.toBeNull();
   });
 });

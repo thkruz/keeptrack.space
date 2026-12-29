@@ -13,7 +13,6 @@ import type { SpriteStyle } from '../three/sprite-types';
 
 const SIZE = { drawingBufferWidth: 1000, drawingBufferHeight: 500 };
 
-/** Labels and markers ask for the same picture as their own shaders draw. */
 describe('labels and markers with three.js', () => {
   let groups: { style: SpriteStyle; anchors: number[][]; tints: number[][]; quads: number[][] }[];
   let camera: { cameraType: CameraType; flatMapPanX: number };
@@ -53,7 +52,7 @@ describe('labels and markers with three.js', () => {
 
       vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData: new Float32Array(positions), cruncherGmst: 0 } as never);
       Object.assign(manager, {
-        gl_: SIZE,
+        viewport_: SIZE,
         isReady_: true,
         maxInstances_: 32,
         extraStart_: 32,
@@ -135,7 +134,7 @@ describe('labels and markers with three.js', () => {
     const markers = new WorldMarkers();
 
     vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ activePane: { x: 0, y: 0, width: 520, height: 260 } } as never);
-    Object.assign(markers, { gl_: SIZE, isLoaded_: true, program_: 'PROG' });
+    markers.init(SIZE);
     settingsManager.observerMarkerLla = { lat: 90, lon: 0 } as never;
     settingsManager.isDrawSelectionGlow = false;
     markers.draw(mat4.create(), [1, 2, 3], null);
@@ -147,10 +146,27 @@ describe('labels and markers with three.js', () => {
     expect(groups[0].anchors[0][2]).toBeCloseTo(6356.752 + 40 + 3, 1);
   });
 
+  it('initializes all sprite sources with dimensions alone', () => {
+    const satellites = new SatLabelManager();
+    const countries = new CountryLabelManager();
+
+    satellites.init(SIZE, 2);
+    countries.init(SIZE);
+    countries.draw(mat4.create(), null, 0, null);
+    countries['instanceCount_'] = 1;
+    countries.draw(mat4.create(), null, 0, null);
+    expect(groups).toHaveLength(0);
+    countries['atlasImage_'] = { canvas: {} as never, minAlpha: 0.05 };
+    countries['instanceData_'].set([10, 20, 30, 0, 0, 1, 1, 2]);
+    countries.draw(mat4.create(), null, 0, null);
+    expect(groups[0].anchors).toEqual([[10, 20, 30, 150]]);
+    expect(groups[0].quads[0].slice(0, 4)).toEqual([-0.012, -0.012, 0.024, 0.024]);
+  });
+
   it('CountryLabelManager turns the labels with the Earth and centers them', () => {
     const manager = new CountryLabelManager();
 
-    Object.assign(manager, { gl_: SIZE, isReady_: true, instanceCount_: 1, atlasImage_: { canvas: {}, minAlpha: 0.05 } });
+    Object.assign(manager, { viewport_: SIZE, isReady_: true, instanceCount_: 1, atlasImage_: { canvas: {}, minAlpha: 0.05 } });
     manager['instanceData_'].set([6400, 0, 0, 0, 0.25, 0.5, 0.75, 5]);
     manager.draw(mat4.create(), [1, 2, 3], Math.PI / 2, null);
 
@@ -159,14 +175,14 @@ describe('labels and markers with three.js', () => {
     expect(groups[0].quads).toEqual([[-0.03, -0.012, 0.06, 0.024, 0, 0.25, 0.5, 0.75]]);
   });
 
-  it('CountryLabelManager draws its atlas again when three.js starts later', () => {
+  it('CountryLabelManager rebuilds a missing atlas once', () => {
     const manager = new CountryLabelManager();
     const build = vi.spyOn(manager as never as { buildAtlas_: () => void }, 'buildAtlas_').mockImplementation(() => {
       manager['atlasImage_'] = { canvas: {} as never, minAlpha: 0.05 };
     });
 
     vi.spyOn(PoliticalMap, 'getInstance').mockReturnValue({ labelCountries: [], labelRevision: 3 } as never);
-    Object.assign(manager, { gl_: { ...SIZE, bindBuffer: vi.fn(), bufferSubData: vi.fn() }, isReady_: true, atlasRevision_: 3, atlasLocale_: 'en' });
+    Object.assign(manager, { viewport_: SIZE, isReady_: true, atlasRevision_: 3, atlasLocale_: 'en' });
     manager.update(20000, 1000);
     manager.update(20000, 2000);
 

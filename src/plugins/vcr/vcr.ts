@@ -83,6 +83,10 @@ const onVcrDocumentClick = (evt: MouseEvent) => {
 };
 const onVcrDocumentKeydown = (evt: KeyboardEvent) => {
   if (evt.key === 'Escape') {
+    if (document.getElementById('vcr-container')?.classList.contains('vcr-popover-open')) {
+      // This press is used; a side menu stays open.
+      evt.preventDefault();
+    }
     closeVcrPopover();
   } else if ((evt.key === 'Enter' || evt.key === ' ') && (evt.target as Element | null)?.closest?.('#datetime-status')) {
     evt.preventDefault();

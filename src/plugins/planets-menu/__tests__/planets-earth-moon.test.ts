@@ -3,6 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isRemoteEphemerisDisabled } from '@app/engine/rendering/draw-manager/celestial-bodies/deep-space-satellite-catalog';
+import { goToWorld, listWorlds } from '@app/plugin-api/worlds';
 import { allBodies, displayGroups, isKnownBody, isSelectableBody } from '@app/plugins/planets-menu/planets-bodies';
 import { PlanetsMenuPlugin } from '@app/plugins/planets-menu/planets-menu';
 import { setupDefaultHtml } from '@test/environment/standard-env';
@@ -48,6 +49,18 @@ describe('Planets menu in a build about Earth and the Moon', () => {
   it('keeps the shorter name when the menu is added to the page', () => {
     (plugin as unknown as { localizeLabels_: () => void }).localizeLabels_();
     expect([plugin.bottomIconLabel, plugin.sideMenuTitle, plugin.helpTitle]).toEqual(Array(3).fill('Earth and Moon'));
+  });
+
+  it('lists the other worlds as shown but not visited, and says why without a message', () => {
+    plugin.addHtml();
+    const worlds = listWorlds();
+
+    expect(worlds.filter(({ canVisit }) => canVisit).map(({ id }) => id)).toEqual(['Earth', 'Moon']);
+    expect(worlds.map(({ id }) => id)).toContain('Mars');
+    expect(goToWorld('Mars')).toEqual({ went: false, reason: 'not-in-this-build' });
+    expect(toast).not.toHaveBeenCalled();
+    expect(goToWorld('Moon')).toEqual({ went: true });
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
   it('says so when an old link asks for another planet, and stays where it is', () => {

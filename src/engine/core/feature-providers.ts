@@ -72,6 +72,36 @@ export interface MeshModelProvider {
   readonly flagAtlasPath: string;
 }
 
+/** What a world is. */
+export type WorldKind = 'star' | 'planet' | 'dwarf-planet' | 'asteroid' | 'moon';
+
+/** One world of the solar system. */
+export interface WorldInfo {
+  /** The `SolarBody` value. */
+  readonly id: string;
+  /** Name in the current language. */
+  readonly name: string;
+  readonly kind: WorldKind;
+  /** The world this one orbits: the planet of a moon, the sun for the others, null for the sun. */
+  readonly parentId: string | null;
+  /** Mean radius, km; null until the scene has loaded the body. */
+  readonly radiusKm: number | null;
+  /** False when this build shows the world but does not go there. */
+  readonly canVisit: boolean;
+}
+
+/** Why the view did not go to a world. `unavailable`: planets are switched off or the Planets menu is not loaded. */
+export type WorldRefusal = 'unknown' | 'not-in-this-build' | 'not-loaded' | 'unavailable';
+
+export type WorldVisitResult = { readonly went: true } | { readonly went: false; readonly reason: WorldRefusal };
+
+/** The app's list of worlds and its way to center the view on one (the Planets menu). */
+export interface WorldsProvider {
+  list(): readonly WorldInfo[];
+  /** Center the view on a world. Shows no message when it does not go. */
+  goTo(id: string): WorldVisitResult;
+}
+
 /** Every slot at one moment; see {@link FeatureProviders.snapshot}. */
 export interface FeatureProvidersSnapshot {
   readonly timeReplay: TimeReplayProvider | null;
@@ -80,6 +110,7 @@ export interface FeatureProvidersSnapshot {
   readonly surveillanceFence: SensorOverlayProvider | null;
   readonly propRateControl: PropRateControlProvider | null;
   readonly nightToggle: NightToggleProvider | null;
+  readonly worlds: WorldsProvider | null;
   readonly meshModel: MeshModelProvider | null;
 }
 
@@ -91,6 +122,7 @@ export class FeatureProviders {
   private static surveillanceFence_: SensorOverlayProvider | null = null;
   private static propRateControl_: PropRateControlProvider | null = null;
   private static nightToggle_: NightToggleProvider | null = null;
+  private static worlds_: WorldsProvider | null = null;
   private static meshModel_: MeshModelProvider | null = null;
 
   static get timeReplay(): TimeReplayProvider | null {
@@ -117,6 +149,10 @@ export class FeatureProviders {
 
   static get nightToggle(): NightToggleProvider | null {
     return FeatureProviders.nightToggle_;
+  }
+
+  static get worlds(): WorldsProvider | null {
+    return FeatureProviders.worlds_;
   }
 
   static get meshModel(): MeshModelProvider | null {
@@ -153,6 +189,11 @@ export class FeatureProviders {
     FeatureProviders.nightToggle_ = provider;
   }
 
+  /** The app registers its list of worlds; null unregisters. */
+  static setWorlds(provider: WorldsProvider | null): void {
+    FeatureProviders.worlds_ = provider;
+  }
+
   /** The app registers its model and flag rules; null unregisters. */
   static setMeshModel(provider: MeshModelProvider | null): void {
     FeatureProviders.meshModel_ = provider;
@@ -174,6 +215,7 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = null;
     FeatureProviders.propRateControl_ = null;
     FeatureProviders.nightToggle_ = null;
+    FeatureProviders.worlds_ = null;
   }
 
   /**
@@ -189,6 +231,7 @@ export class FeatureProviders {
       surveillanceFence: FeatureProviders.surveillanceFence_,
       propRateControl: FeatureProviders.propRateControl_,
       nightToggle: FeatureProviders.nightToggle_,
+      worlds: FeatureProviders.worlds_,
       meshModel: FeatureProviders.meshModel_,
     };
   }
@@ -218,6 +261,7 @@ export class FeatureProviders {
     FeatureProviders.surveillanceFence_ = snapshot.surveillanceFence;
     FeatureProviders.propRateControl_ = snapshot.propRateControl;
     FeatureProviders.nightToggle_ = snapshot.nightToggle;
+    FeatureProviders.worlds_ = snapshot.worlds;
     FeatureProviders.meshModel_ = snapshot.meshModel;
   }
 }

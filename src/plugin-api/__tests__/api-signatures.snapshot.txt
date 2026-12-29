@@ -726,7 +726,7 @@
 @keeptrack/plugin-api ExportFormat :: type 'csv' | 'xlsx'
 @keeptrack/plugin-api FavoritesCapability :: interface
 @keeptrack/plugin-api FavoritesCapability.handleExternalFavoritesChange :: () => void
-@keeptrack/plugin-api FeatureProviders :: value Readonly<{ readonly timeReplay: import("src/engine/core/feature-providers").TimeReplayProvider; readonly watchedObjects: import("src/engine/core/feature-providers").WatchedObjectsProvider; readonly fieldOfView: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly surveillanceFence: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly propRateControl: import("src/engine/core/feature-providers").PropRateControlProvider; readonly nightToggle: import("src/engine/core/feature-providers").NightToggleProvider; readonly meshModel: import("src/engine/core/feature-providers").MeshModelProvider; setTimeReplay: (provider: import("src/engine/core/feature-providers").TimeReplayProvider & object) => void; setWatchedObjects: (provider: import("src/engine/core/feature-providers").WatchedObjectsProvider & object) => void; setFieldOfView: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setSurveillanceFence: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setPropRateControl: (provider: import("src/engine/core/feature-providers").PropRateControlProvider & object) => void; setNightToggle: (provider: import("src/engine/core/feature-providers").NightToggleProvider & object) => void; setMeshModel: (provider: import("src/engine/core/feature-providers").MeshModelProvider & object) => void; isAnySensorOverlayActive: () => boolean; }>
+@keeptrack/plugin-api FeatureProviders :: value Readonly<{ readonly timeReplay: import("src/engine/core/feature-providers").TimeReplayProvider; readonly watchedObjects: import("src/engine/core/feature-providers").WatchedObjectsProvider; readonly fieldOfView: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly surveillanceFence: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly propRateControl: import("src/engine/core/feature-providers").PropRateControlProvider; readonly nightToggle: import("src/engine/core/feature-providers").NightToggleProvider; readonly worlds: import("src/engine/core/feature-providers").WorldsProvider; readonly meshModel: import("src/engine/core/feature-providers").MeshModelProvider; setTimeReplay: (provider: import("src/engine/core/feature-providers").TimeReplayProvider & object) => void; setWatchedObjects: (provider: import("src/engine/core/feature-providers").WatchedObjectsProvider & object) => void; setFieldOfView: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setSurveillanceFence: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setPropRateControl: (provider: import("src/engine/core/feature-providers").PropRateControlProvider & object) => void; setNightToggle: (provider: import("src/engine/core/feature-providers").NightToggleProvider & object) => void; setWorlds: (provider: import("src/engine/core/feature-providers").WorldsProvider & object) => void; setMeshModel: (provider: import("src/engine/core/feature-providers").MeshModelProvider & object) => void; isAnySensorOverlayActive: () => boolean; }>
 @keeptrack/plugin-api FeedCapability :: interface
 @keeptrack/plugin-api FeedCapability.getItems :: () => readonly Readonly<T>[]
 @keeptrack/plugin-api FeedCapability.lastLoadedAt :: readonly number
@@ -2139,6 +2139,15 @@
 @keeptrack/plugin-api SceneService.sun :: readonly SunView
 @keeptrack/plugin-api SceneService.worldShift :: readonly ReadonlyArray<number>
 @keeptrack/plugin-api SearchAliasSource :: object type
+@keeptrack/plugin-api SearchEntry :: interface
+@keeptrack/plugin-api SearchEntry.aliases :: readonly ReadonlyArray<string>
+@keeptrack/plugin-api SearchEntry.badge :: readonly string
+@keeptrack/plugin-api SearchEntry.detail :: readonly string
+@keeptrack/plugin-api SearchEntry.id :: readonly string
+@keeptrack/plugin-api SearchEntry.label :: readonly string
+@keeptrack/plugin-api SearchEntry.onSelect :: () => SearchEntryMessage | Promise<SearchEntryMessage>
+@keeptrack/plugin-api SearchEntryMessage :: type string | null | undefined | void
+@keeptrack/plugin-api SearchEntrySource :: object type
 @keeptrack/plugin-api SearchService :: interface
 @keeptrack/plugin-api SearchService.closeSearch :: (isForce?: boolean) => void
 @keeptrack/plugin-api SearchService.doSearch :: (searchString: string, isPreventDropDown?: boolean) => void
@@ -2706,10 +2715,21 @@
 @keeptrack/plugin-api WorkspaceCapability :: interface
 @keeptrack/plugin-api WorkspaceCapability.captureWorkspace :: (flags: Readonly<Record<string, boolean>>) => object
 @keeptrack/plugin-api WorkspaceCapability.restoreWorkspace :: (workspace: object) => string[]
+@keeptrack/plugin-api WorldInfo :: interface
+@keeptrack/plugin-api WorldInfo.canVisit :: readonly boolean
+@keeptrack/plugin-api WorldInfo.id :: readonly string
+@keeptrack/plugin-api WorldInfo.kind :: readonly WorldKind
+@keeptrack/plugin-api WorldInfo.name :: readonly string
+@keeptrack/plugin-api WorldInfo.parentId :: readonly string
+@keeptrack/plugin-api WorldInfo.radiusKm :: readonly number
+@keeptrack/plugin-api WorldKind :: type 'star' | 'planet' | 'dwarf-planet' | 'asteroid' | 'moon'
+@keeptrack/plugin-api WorldRefusal :: type 'unknown' | 'not-in-this-build' | 'not-loaded' | 'unavailable'
+@keeptrack/plugin-api WorldVisitResult :: type { readonly went: true } | { readonly went: false; readonly reason: WorldRefusal }
 @keeptrack/plugin-api activateCameraMode :: value (name: string) => void
 @keeptrack/plugin-api addAnalystObject :: value (init: AnalystObjectInit) => Satellite | null
 @keeptrack/plugin-api addSatInfoBoxSection :: value (options: SatInfoBoxSectionOptions) => void
 @keeptrack/plugin-api addSearchAliasSource :: value (source: SearchAliasSource) => Disposable
+@keeptrack/plugin-api addSearchEntrySource :: value (source: SearchEntrySource) => Disposable
 @keeptrack/plugin-api addSecondarySensor :: value (sensor: DetailedSensor, replace?: boolean) => void
 @keeptrack/plugin-api addStfSensor :: value (sensor: DetailedSensor) => void
 @keeptrack/plugin-api appendCsvBrandFooter :: value (csv: string) => string
@@ -2813,6 +2833,7 @@
 @keeptrack/plugin-api getTleEpochFields :: value (date: Date) => [string, string]
 @keeptrack/plugin-api getUnique :: value <T>(arr: Array<T>) => Array<T>
 @keeptrack/plugin-api getUrlParams :: value () => Record<string, string>
+@keeptrack/plugin-api goToWorld :: value (id: string) => WorldVisitResult
 @keeptrack/plugin-api gpAgeHours :: value (epochMs: number | null, atMs: number) => number | null
 @keeptrack/plugin-api gpEpochMs :: value (epochYear: number | undefined | null, epochDay: number | undefined | null) => number | null
 @keeptrack/plugin-api hasCommandPaletteCommands :: value (plugin: unknown) => plugin is ICommandPaletteCapable
@@ -2848,6 +2869,7 @@
 @keeptrack/plugin-api listAnalystSats :: value (kind?: AnalystSatKind) => readonly Satellite[]
 @keeptrack/plugin-api listFovMeshes :: value (shape?: FovMeshShape) => readonly FovMeshView[]
 @keeptrack/plugin-api listPlugins :: value () => readonly PluginInfo[]
+@keeptrack/plugin-api listWorlds :: value () => readonly WorldInfo[]
 @keeptrack/plugin-api loadSensorJson :: value (json?: string | null) => void
 @keeptrack/plugin-api lookAtLatLon :: value (lat: Degrees, lon: Degrees, zoom?: number, date?: Date) => void
 @keeptrack/plugin-api lookanglesRow :: object type
@@ -2902,6 +2924,7 @@
 @keeptrack/plugin-api refreshColors :: value (force?: boolean) => void
 @keeptrack/plugin-api refreshDrawerItemState :: value (el: HTMLElement) => void
 @keeptrack/plugin-api refreshMaterialSelect :: value (select: HTMLSelectElement) => void
+@keeptrack/plugin-api refreshSearchResults :: value () => boolean
 @keeptrack/plugin-api registerCameraInputSource :: value (source: CameraInputSource) => CameraRegistration
 @keeptrack/plugin-api registerCameraMode :: value (definition: CameraModeDefinition) => CameraRegistration
 @keeptrack/plugin-api registerColorScheme :: value (id: string, scheme: ColorScheme) => Disposable

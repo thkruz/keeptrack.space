@@ -198,6 +198,9 @@ ScenarioStateCapability type
 ScenePositionKm type
 SceneService type
 SearchAliasSource type
+SearchEntry type
+SearchEntryMessage type
+SearchEntrySource type
 SearchService type
 SearchSettings type
 SearchableFields type
@@ -251,10 +254,15 @@ UpdatableSettings type
 UtilityGroup value
 WatchlistCapability type
 WorkspaceCapability type
+WorldInfo type
+WorldKind type
+WorldRefusal type
+WorldVisitResult type
 activateCameraMode value
 addAnalystObject value
 addSatInfoBoxSection value
 addSearchAliasSource value
+addSearchEntrySource value
 addSecondarySensor value
 addStfSensor value
 appendCsvBrandFooter value
@@ -358,6 +366,7 @@ getTime value
 getTleEpochFields value
 getUnique value
 getUrlParams value
+goToWorld value
 gpAgeHours value
 gpEpochMs value
 hasCommandPaletteCommands value
@@ -393,6 +402,7 @@ keepTrackApi value
 listAnalystSats value
 listFovMeshes value
 listPlugins value
+listWorlds value
 loadSensorJson value
 lookAtLatLon value
 lookanglesRow type
@@ -418,6 +428,7 @@ refreshColorSchemeLegend value
 refreshColors value
 refreshDrawerItemState value
 refreshMaterialSelect value
+refreshSearchResults value
 registerCameraInputSource value
 registerCameraMode value
 registerColorScheme value

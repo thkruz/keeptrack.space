@@ -702,3 +702,5 @@ export * from './time-commands';
 export * from './ui';
 /** Plugin API 2.0 worker host: start a plugin-owned Web Worker tied to the plugin scope, post and receive typed messages. */
 export * from './worker-host';
+/** Plugin API 3.0 list of worlds and going to one. */
+export * from './worlds';

@@ -901,6 +901,7 @@ export class SearchManager {
       // A short name typed in full ("Io") is not a vague query.
       if (exact.length > 0) {
         this.showEntriesOnly_(exact);
+        EventBus.getInstance().emit(EventBusEvent.searchUpdated, searchString, 0, settingsManager.searchLimit);
 
         return true;
       }
@@ -1090,6 +1091,8 @@ export class SearchManager {
       resultsBox.innerHTML = rowsHtml;
       resultsBox.scrollTop = 0;
     }
+    // The highlighted row went away with the old rows.
+    getEl('search', true)?.removeAttribute('aria-activedescendant');
   }
 
   private entryRowsHtml_(entries: readonly MatchedSearchEntry[]): string {

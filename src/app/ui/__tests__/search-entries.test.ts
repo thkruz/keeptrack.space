@@ -3,6 +3,8 @@ import { SearchManager } from '@app/app/ui/search-manager';
 import { type SearchEntry, SearchEntryMatch } from '@app/app/ui/search-query';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { EventBus } from '@app/engine/events/event-bus';
+import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { addSearchEntrySource as addPublic, getSearchResultIds, refreshSearchResults } from '@app/plugin-api/search';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
@@ -138,8 +140,12 @@ describe('search box entries', () => {
 
       settingsManager.minimumSearchCharacters = 3;
       add(entry('Io'), entry('Iocaste'));
+      const updated = vi.fn();
+
+      EventBus.getInstance().on(EventBusEvent.searchUpdated, updated);
       mgr.doSearch('io');
       expect(rows()).toHaveLength(1);
+      expect(updated.mock.calls).toEqual([['io', 0, settingsManager.searchLimit]]);
       mgr.doSearch('i');
       expect(rows()).toHaveLength(0);
       settingsManager.minimumSearchCharacters = minimum;
@@ -157,6 +163,18 @@ describe('search box entries', () => {
 
       expect(active).toBe(rows()[1]);
       expect(rows().map((row) => row.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+    });
+
+    it('forgets the highlighted row when another search replaces the list', () => {
+      add(entry('Mars'), entry('Pluto'));
+      for (const next of ['explorer', 'pluto']) {
+        mgr.doSearch('mars');
+        press('ArrowDown');
+        expect(input().hasAttribute('aria-activedescendant')).toBe(true);
+        mgr.doSearch(next);
+        expect(rows()).toHaveLength(1);
+        expect(input().hasAttribute('aria-activedescendant')).toBe(false);
+      }
     });
 
     it('refreshes the open list and keeps the highlighted row', () => {

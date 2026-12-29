@@ -14,8 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Any = any;
 
 const kt = KeepTrack as Any;
-const makeThread = (code: string, state: { isEssential: boolean; isReady: boolean; isDisabled?: boolean }) => ({
+const makeThread = (code: string, state: { isEssential: boolean; isReady: boolean; isDisabled?: boolean; hasStarted?: boolean }) => ({
   WEB_WORKER_CODE: code,
+  hasStarted: false,
   isDisabled: false,
   disableDueToStall: vi.fn(),
   ...state,
@@ -276,6 +277,23 @@ describe('KeepTrack boot steps', () => {
       expect(fail).toHaveBeenCalledTimes(1);
       vi.advanceTimersByTime(1000);
       expect(again).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives an essential worker that runs but is slow until 90 s', () => {
+      const slow = makeThread('a', { isEssential: true, isReady: false, hasStarted: true });
+
+      expect(run([slow], 30000).fail).not.toHaveBeenCalled();
+      vi.useRealTimers();
+      expect(run([slow], 89800).fail).not.toHaveBeenCalled();
+      vi.useRealTimers();
+      expect(run([slow], 90000).fail).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait longer when one of the essential workers never started', () => {
+      const slow = makeThread('a', { isEssential: true, isReady: false, hasStarted: true });
+      const dead = makeThread('b', { isEssential: true, isReady: false });
+
+      expect(run([slow, dead], 30000).fail).toHaveBeenCalledTimes(1);
     });
   });
 });

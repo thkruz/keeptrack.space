@@ -569,6 +569,26 @@ describe('ErrorManager translation-proxy SecurityError (#1437)', () => {
     expect((captured[0] as { isUnactionable?: boolean }).isUnactionable).toBeUndefined();
   });
 
+  describe('a canceled request (#1736)', () => {
+    const makeAbort = () => {
+      const err = rejectionWithStack('AbortError: signal is aborted without reason\n    at TileQueue.update (https://app.keeptrack.space/js/main.js:1:2)');
+
+      err.name = 'AbortError';
+
+      return err;
+    };
+
+    it('is not shown or filed when its rejection was not handled', () => {
+      expect(() => errorManager.reportEvent({ error: makeAbort(), funcName: 'Unhandled Promise Rejection', isUnhandledRejection: true })).not.toThrow();
+      expect((captured[0] as { isUnactionable?: boolean }).isUnactionable).toBe(true);
+    });
+
+    it('is still shown when code reports it directly', () => {
+      expect(() => errorManager.reportEvent({ error: makeAbort(), funcName: 'loadCatalog' })).toThrow();
+      expect((captured[0] as { isUnactionable?: boolean }).isUnactionable).toBeUndefined();
+    });
+  });
+
   it('leaves a non-Error rejection reason actionable (toError_ captures frames for it)', () => {
     expect(() => errorManager.reportEvent({ error: 'plain string reason', funcName: 'Unhandled Promise Rejection', isUnhandledRejection: true })).toThrow();
     expect((captured[0] as { isUnactionable?: boolean }).isUnactionable).toBeUndefined();

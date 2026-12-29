@@ -1,4 +1,4 @@
-import { getEl } from '@keeptrack/plugin-api';
+import { getEl, t7e } from '@keeptrack/plugin-api';
 import type { ChecklistMission } from './checklist';
 import type { OnboardingState } from './onboarding-state';
 import { l } from './onboarding-t7e';
@@ -7,8 +7,13 @@ export interface GetStartedCardOptions {
   getMissions: () => ChecklistMission[];
   getState: () => OnboardingState;
   onLaunch: (missionId: string) => void;
+  /** True while a mission needs a free account that this visitor does not have. */
+  isAccountNeeded: (mission: ChecklistMission) => boolean;
   onDismiss: () => void;
 }
+
+/** The same words as on the locked rows of the plugin drawer. */
+export const accountHintHtml = (): string => `<span class="kt-onboarding-account-hint">${t7e('pluginDrawer.reasonFreeAccount')}</span>`;
 
 const RING_RADIUS = 9;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -81,7 +86,7 @@ export class GetStartedCard {
         return (
           `<button type="button" class="kt-get-started-row${doneClass}" data-mission-id="${mission.id}">` +
           `<span class="kt-get-started-check">${isDone ? '&#x2713;' : ''}</span>` +
-          `<span class="kt-get-started-row-label">${mission.label()}</span>` +
+          `<span class="kt-get-started-row-label">${mission.label()}${!isDone && this.options_.isAccountNeeded(mission) ? accountHintHtml() : ''}</span>` +
           '</button>'
         );
       })

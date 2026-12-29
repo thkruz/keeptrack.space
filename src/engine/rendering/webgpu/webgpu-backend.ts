@@ -24,9 +24,20 @@ const hasWebGpuFailed = (): boolean => {
 };
 
 /** `?renderer=webgl2` or `?renderer=webgpu` in the address wins over the setting. */
-export const isWebGpuWanted = (setting: RendererBackend): boolean => {
+const chosenBackend = (setting: RendererBackend): RendererBackend => {
   const param = new URLSearchParams(globalThis.location?.search ?? '').get('renderer');
-  const choice = param === 'webgpu' || param === 'webgl2' ? param : setting;
+
+  return param === 'webgpu' || param === 'webgl2' ? param : setting;
+};
+
+/**
+ * Intel graphics from about 2013 (HD 4000) start WebGPU and then lose the device within seconds, once the cloud simulation
+ * runs (keeptrack-space-pro#783). WebGL2 works on the same computers.
+ */
+const isUnstableAdapter = (info: GPUAdapterInfo | undefined): boolean => info?.vendor === 'intel' && info.architecture === 'gen-7';
+
+export const isWebGpuWanted = (setting: RendererBackend): boolean => {
+  const choice = chosenBackend(setting);
 
   if (choice === 'webgl2' || typeof navigator === 'undefined' || !navigator.gpu) {
     return false;
@@ -49,8 +60,9 @@ const FEATURES = [
  * Starts WebGPU on the canvas, or returns null. A canvas that has given out one kind of context never gives out another,
  * so nearly everything that can fail comes before `getContext`.
  * @param replaceCanvas called when WebGPU fails after that. The canvas is then of no use for WebGL2.
+ * @param setting the renderer setting. With `auto`, graphics known to fail get WebGL2.
  */
-export const createWebGpuSession = async (canvas: HTMLCanvasElement, replaceCanvas: () => void): Promise<WebGpuSession | null> => {
+export const createWebGpuSession = async (canvas: HTMLCanvasElement, replaceCanvas: () => void, setting: RendererBackend = 'auto'): Promise<WebGpuSession | null> => {
   let device: GPUDevice | null = null;
   let isClaimed = false;
 
@@ -62,6 +74,9 @@ export const createWebGpuSession = async (canvas: HTMLCanvasElement, replaceCanv
 
     // A software adapter is slower than the browser's WebGL2.
     if (!adapter || adapter.info?.isFallbackAdapter) {
+      return null;
+    }
+    if (chosenBackend(setting) !== 'webgpu' && isUnstableAdapter(adapter.info)) {
       return null;
     }
     const { limits } = adapter;

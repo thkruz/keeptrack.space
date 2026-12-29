@@ -11,6 +11,7 @@ describe('GetStartedCard narrow collapse (#172)', () => {
         ] as never,
       onDismiss: () => undefined,
       onLaunch: () => undefined,
+      isAccountNeeded: () => false,
     } as never);
 
   beforeEach(() => {

@@ -1,6 +1,6 @@
 import { hasGraphicsTrialFailed, resetGraphicsTrialsForTest, startGraphicsTrial } from '@app/engine/rendering/graphics-trial';
 import { createWebGpuSession, isWebGpuWanted, RendererBackend, rememberWebGpuFailed } from '@app/engine/rendering/webgpu/webgpu-backend';
-import { createFakeGpu, settle, stubGpuConstants } from './fixtures/fake-gpu';
+import { createFakeGpu, settle } from './fixtures/fake-gpu';
 
 const FAILED_KEY = 'kt-webgpu-failed';
 
@@ -95,7 +95,6 @@ describe('createWebGpuSession', () => {
   });
 
   const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)', platform = 'Linux x86_64') => {
-    stubGpuConstants();
     const fake = createFakeGpu();
     const adapter = {
       info: { isFallbackAdapter: adapterChange === 'fallback' },

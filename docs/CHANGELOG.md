@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.5.0](https://github.com/thkruz/keeptrack.space/compare/v14.4.2...v14.5.0)
 
+- Release 14.5.0 [`#1757`](https://github.com/thkruz/keeptrack.space/pull/1757)
 - Give the menu tests fixed event lists [`#1756`](https://github.com/thkruz/keeptrack.space/pull/1756)
 - Skip the Astronomy camera in the Earth-and-Moon edition [`#1755`](https://github.com/thkruz/keeptrack.space/pull/1755)
 - fix: canceled requests, account hints, slow start and older Intel graphics [`#1754`](https://github.com/thkruz/keeptrack.space/pull/1754)
@@ -55,8 +56,10 @@ All notable changes to this project will be documented in this file. Dates are d
 - refactor(rendering): :recycle: start Three.js directly on the native WebGPU session [`4dff8ff`](https://github.com/thkruz/keeptrack.space/commit/4dff8ffc9f09f815aacad8130199b1edb12b4a87)
 - fix: canceled requests, account hint, slow workers and old Intel graphics [`27efc6f`](https://github.com/thkruz/keeptrack.space/commit/27efc6fef9fac99fa2f7e9ff79aa42858c65f63e)
 - fix: leave out satellites behind the body the camera is at [`7c7baf8`](https://github.com/thkruz/keeptrack.space/commit/7c7baf88e716ff9cdd98d41fc472cd05c68ccb5e)
+- chore(release): prepare 14.5.0 [`c69d94a`](https://github.com/thkruz/keeptrack.space/commit/c69d94a7bfca122e9e83197edb58387e0151552e)
 - refactor(rendering): :recycle: batch terrain texture uploads with native GPU memory checks [`9f498f1`](https://github.com/thkruz/keeptrack.space/commit/9f498f12e5c657be3957e84087f8eb9abc166d71)
 - fix(rendering): :bug: stop fine ground detail pulsing on worlds other than the Earth [`9849fdc`](https://github.com/thkruz/keeptrack.space/commit/9849fdc3ea0d92c758728a86ff06750e656f0958)
+- feat(ui): show our own rocket renders on the loading screen [`6bfe84b`](https://github.com/thkruz/keeptrack.space/commit/6bfe84bb105bef8c1753a21b90096d0159415775)
 - refactor(rendering): :recycle: manage canvas textures in Three.js scenery [`f2435c1`](https://github.com/thkruz/keeptrack.space/commit/f2435c1539d935a81ab50a9291c39136790b3e68)
 - fix(moon-ground): check stars from the camera, and keep internal types out of the public API [`6bc6a62`](https://github.com/thkruz/keeptrack.space/commit/6bc6a623d341ce66f51cc20468ccf92e98847b9b)
 - refactor(rendering): :recycle: consume Three.js tile arrays and simplify the dust field contract [`d94d4db`](https://github.com/thkruz/keeptrack.space/commit/d94d4dba25e9dcc77b60924355d3b4dec5007b95)
@@ -4371,9 +4374,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
-
-#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
 
 >  
 
@@ -4702,7 +4703,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
 
 >  
 
@@ -4710,8 +4711,6 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
-
-#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

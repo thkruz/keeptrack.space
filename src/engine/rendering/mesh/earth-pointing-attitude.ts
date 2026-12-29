@@ -1,5 +1,11 @@
 import { type mat4, vec3 } from 'gl-matrix';
 
+/** A craft that orbits a world other than the Earth can implement this, so that its model faces that world. */
+export interface OwnWorldOrbiter {
+  /** Position (km) and velocity (km/s) from the center of its own world, along the scene's axes. Null keeps the usual attitude. */
+  aboveOwnWorld?(): { position: ArrayLike<number>; velocity: ArrayLike<number> } | null;
+}
+
 /** Earth-pointing asset axes: +Y zenith, -Z forward, +X transverse. Preserve shifted-world translation. */
 export function applyEarthPointingAttitude(matrix: mat4, position: ArrayLike<number>, velocity: ArrayLike<number>): boolean {
   const up = vec3.fromValues(position[0], position[1], position[2]);

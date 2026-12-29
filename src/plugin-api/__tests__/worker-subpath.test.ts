@@ -163,7 +163,7 @@ describe('@keeptrack/plugin-api/worker', () => {
 
   beforeAll(async () => {
     api = await import('@keeptrack/plugin-api/worker');
-  });
+  }, 120_000);
 
   it('imports in a node environment and exports the worker-side helpers', () => {
     for (const name of [

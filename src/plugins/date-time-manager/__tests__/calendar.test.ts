@@ -273,7 +273,8 @@ describe('Calendar', () => {
 
     input.focus();
     input.value = '23:59:59';
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // The press counts as used, so a side menu stays open.
+    expect(document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))).toBe(false);
 
     expect(document.getElementById('ui-datepicker-div')!.style.display).toBe('none');
     expect(c().simulationDate.getUTCHours()).toBe(1);

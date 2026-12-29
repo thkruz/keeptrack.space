@@ -118,6 +118,8 @@ export class SkyCardPlugin extends KeepTrackPlugin {
     const target = evt.target instanceof Element ? evt.target : null;
 
     if (evt.key === 'Escape' && this.isOpen && !target?.closest('input, textarea, select, [contenteditable="true"], dialog')) {
+      // This press is used; a side menu stays open.
+      evt.preventDefault();
       this.hide();
     }
   };

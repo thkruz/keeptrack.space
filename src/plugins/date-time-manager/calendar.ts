@@ -811,6 +811,8 @@ export class Calendar {
       return;
     }
 
+    // This press is used; a side menu below the picker stays open.
+    e.preventDefault();
     // Drop the typed text first so the blur that hiding triggers cannot apply it
     this.isEscapeCancel_ = true;
     this.updateTimeInput(true);

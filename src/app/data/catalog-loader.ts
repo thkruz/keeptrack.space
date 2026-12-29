@@ -324,8 +324,15 @@ export class CatalogLoader {
     settingsManager.catalogReferenceTime = null;
     setCatalogFreshness(null);
 
-    // Fire-and-forget: fetch org data from R2 in parallel with catalog loading
-    orgDataService.init();
+    // Bundled owner/manufacturer maps cover startup. Keep optional enrichment
+    // off the catalog download path until the desktop or mobile splash closes.
+    const splash = typeof document === 'undefined' ? null : document.getElementById('loading-screen');
+
+    if (splash && !splash.hidden && splash.style.display !== 'none') {
+      EventBus.getInstance().once(EventBusEvent.splashScreenHidden, () => orgDataService.init());
+    } else {
+      orgDataService.init();
+    }
 
     try {
       // TODO: Which sources can use this should be definied in the settings (Celestrak Rebase)

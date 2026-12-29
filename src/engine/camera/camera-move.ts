@@ -62,13 +62,19 @@ export class CameraMoves {
       state.camPitchSpeed = 0;
       state.camYawSpeed = 0;
       state.hasPrevSatAngles = false;
+      state.camAngleSnappedOnSat = false;
       // Leaving a satellite asks for one frame that puts the old direction back.
       state.ftsRotateReset = false;
       state.ftsPitch = 0 as Radians;
       camera.autoRotate(false);
     }
+    if (isZooming) {
+      state.camZoomSnappedOnSat = false;
+      // Easing that still runs would change the target on the next frame.
+      state.zoomTarget = state.zoomLevel;
+    }
     this.move_ = {
-      ...this.wait_(camera, duration, () => this.finish(camera)),
+      ...this.wait_(camera, duration, () => this.lateMove_(camera)),
       from,
       to: {
         pitch: Math.max(-TAU / 4, Math.min(TAU / 4, target.pitch ?? from.pitch)),
@@ -108,7 +114,7 @@ export class CameraMoves {
     if (this.flight_ && this.isTakenOver_(camera, this.flight_)) {
       this.endFlight_('interrupted');
     }
-    this.flight_ ??= this.wait_(camera, 0, () => this.finish(camera));
+    this.flight_ ??= this.wait_(camera, 0, () => this.lateFlight_(camera));
 
     return this.flight_.promise;
   }
@@ -189,7 +195,6 @@ export class CameraMoves {
       const distance = move.from.distance ** (1 - eased) * move.to.distance ** eased;
       const zoom = camera.getZoomFromDistance(Math.max(minZoomDistance, Math.min(maxZoomDistance, distance)) as Kilometers);
 
-      state.camZoomSnappedOnSat = false;
       state.zoomTarget = zoom;
       state.zoomLevel = state.zoomTarget;
     }
@@ -225,6 +230,23 @@ export class CameraMoves {
     });
 
     return { promise, resolve, starts: transition.starts, cancels: transition.cancels, timer: setTimeout(onLate, duration + LATE) };
+  }
+
+  /** A late wait ends only what it waited for, not what has replaced it. */
+  private lateMove_(camera: Camera): void {
+    if (this.move_ && this.isInterrupted_(camera, this.move_)) {
+      this.endMove_('interrupted');
+    } else {
+      this.finish(camera);
+    }
+  }
+
+  private lateFlight_(camera: Camera): void {
+    if (this.flight_ && this.isTakenOver_(camera, this.flight_)) {
+      this.endFlight_('interrupted');
+    } else {
+      this.finish(camera);
+    }
   }
 
   private endMove_(arrival: CameraArrival): void {

@@ -1,5 +1,6 @@
 import { Camera } from '@app/engine/camera/camera';
 import { type CameraArrival, CameraType } from '@app/engine/camera/camera-type';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { settingsManager } from '@app/settings/settings';
@@ -181,6 +182,55 @@ describe('camera moves', () => {
     vi.advanceTimersByTime(20_000);
     expect(await done()).toBe('arrived');
     expect(camera.state.camYaw).toBeCloseTo(1, 9);
+  });
+
+  it.each([
+    ['direction', { pitch: 0.3, yaw: 1 }],
+    ['distance', { distance: 50_000 }],
+  ])('takes the %s over from a selected satellite', async (_name, target) => {
+    const sat = { position: { x: 0, y: 9000, z: 2000 }, active: false, isMissile: () => false, isSatellite: () => true };
+
+    vi.spyOn(FocusTarget, 'getInstance').mockReturnValue({ primaryId: 5, getPrimaryObject: () => sat } as never);
+    camera.state.camAngleSnappedOnSat = true;
+    camera.state.camZoomSnappedOnSat = true;
+    camera.state.camDistBuffer = 100 as never;
+    camera.state.camSnapToSat.altitude = 3000 as never;
+    const done = outcome(camera.moveTo(target as never, 500));
+
+    for (let i = 0; i < 40; i++) {
+      // The renderer does this before each camera update.
+      camera.snapToSat(sat as never, new Date(), false);
+      frames(16);
+    }
+    expect(await done()).toBe('arrived');
+    if (target.distance) {
+      expect(camera.calcDistanceBasedOnZoom()).toBeCloseTo(target.distance, 3);
+    } else {
+      expect([camera.state.camPitch, camera.state.camYaw]).toEqual([0.3, 1]);
+    }
+  });
+
+  it('takes the distance over from a zoom that is still easing', async () => {
+    camera.state.isZoomIn = true;
+    camera.state.zoomTarget = 0.51;
+    const done = outcome(camera.moveTo({ distance: 50_000 as never }, 500));
+
+    frames(600);
+    expect(await done()).toBe('arrived');
+    expect(camera.calcDistanceBasedOnZoom()).toBeCloseTo(50_000, 3);
+  });
+
+  it.each(['flight', 'move'])('a late %s leaves the flight that replaced it alone', async (kind) => {
+    if (kind === 'flight') {
+      fly();
+    }
+    const old = outcome(kind === 'flight' ? camera.whenArrived() : camera.moveTo({ yaw: 1 as never }, 1000));
+
+    vi.advanceTimersByTime(14_000);
+    fly();
+    vi.advanceTimersByTime(3000);
+    expect(await old()).toBe('interrupted');
+    expect(camera.transition.isActive).toBe(true);
   });
 
   it('turns along with Earth, and only there', async () => {

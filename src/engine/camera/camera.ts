@@ -61,7 +61,7 @@ import { GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './
 import { CameraInputHandler } from './camera-input-handler';
 import { CameraMoves } from './camera-move';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
-import { type CameraArrival, type CameraMoveTarget, CameraType } from './camera-type';
+import { type CameraArrival, type CameraMoveTarget, CameraType, isCameraTypeInEdition } from './camera-type';
 import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
@@ -1284,7 +1284,7 @@ export class Camera {
         return isSensorSelected && this.hasModeDelegate(CameraType.POLAR_VIEW);
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
-        return isSensorSelected;
+        return isSensorSelected && isCameraTypeInEdition(type);
       default:
         return true;
     }
@@ -1337,7 +1337,7 @@ export class Camera {
   }
 
   private static isRestoreTypeInvalid_(type: CameraType): boolean {
-    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS;
+    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS || !isCameraTypeInEdition(type);
   }
 
   /**

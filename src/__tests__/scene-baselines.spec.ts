@@ -132,7 +132,6 @@ const SCENES: SceneDef[] = [
   camera('sat-lvlh', CAMERA.FIXED_TO_SAT_LVLH),
   camera('sat-first-person', CAMERA.SATELLITE_FIRST_PERSON),
   camera('planetarium', CAMERA.PLANETARIUM),
-  { ...camera('astronomy', CAMERA.ASTRONOMY), scatteringAtmosphere: true },
   // FPS view never gave two matching shots in 15 s; measured 0.069 percent between runs, so the limit is twice that.
   camera('fps', CAMERA.FPS, 0.15),
   toggle('black-earth', 'blackEarth', true),

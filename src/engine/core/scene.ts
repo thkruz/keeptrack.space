@@ -550,13 +550,32 @@ export class Scene {
     return {
       viewProjection: renderer.projectionCameraMatrix,
       model: this.isModelInScenery_ ? { matrix: meshManager.mvMatrix_, radiusKm: model?.bounds?.radius ?? 0.1, key: `${id}:${model?.name}` } : null,
-      body:
-        settingsManager.centerBody === SolarBody.Earth
-          ? { matrix: camera.worldShiftOverride ? this.exactEarthMatrix_() : this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH }
-          : null,
+      body: this.describeCenteredWorld_(camera),
       riderRadiusKm: camera.riderRadiusKm,
       worldShift: [...this.worldShift],
     };
+  }
+
+  /** Without this, frames are averaged as if the ground of the centered world moved with the scene, and fine detail pulses. */
+  private describeCenteredWorld_(camera: Camera): SceneryFrame['body'] {
+    const key = settingsManager.centerBody;
+
+    if (key === SolarBody.Earth) {
+      return { matrix: camera.worldShiftOverride ? this.exactEarthMatrix_() : this.earth.modelMatrix, radiusKm: RADIUS_OF_EARTH, key };
+    }
+    const world = this.getBodyById(key);
+
+    if (!(world instanceof CelestialBody) || !world.worldMatrix) {
+      return null;
+    }
+    const matrix = Array.from(world.worldMatrix);
+
+    // The shaders add this offset after the matrix.
+    world.worldOffset.forEach((offset, axis) => {
+      matrix[12 + axis] += offset;
+    });
+
+    return { matrix, radiusKm: world.RADIUS, key };
   }
 
   /** The Earth's place in 64 bits. In the 32 bits of its own matrix, ground next to a moving origin is up to half a meter off, differently each frame. */

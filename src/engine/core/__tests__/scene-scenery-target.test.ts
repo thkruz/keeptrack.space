@@ -1,7 +1,11 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
+import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
+import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -67,6 +71,38 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = true;
       target.framebuffer = undefined;
       expect(scene.sceneryFramebuffer_()).toBeNull();
+    });
+  });
+
+  describe('describeSceneryFrame_', () => {
+    const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1];
+    const world = (worldMatrix: number[] | null) =>
+      Object.assign(Object.create(CelestialBody.prototype), { modelViewMatrix_: worldMatrix, relativeSatPos: { x: 1, y: 2, z: 3 }, RADIUS: 2439.7 });
+    const describeFrame = () => scene.describeSceneryFrame_({ projectionCameraMatrix: matrix, meshManager: { currentMeshObject: {} } }, camera());
+
+    afterEach(() => {
+      settingsManager.centerBody = SolarBody.Earth;
+    });
+
+    it('describes the Earth when it is centered', () => {
+      settingsManager.centerBody = SolarBody.Earth;
+      expect(describeFrame().body).toMatchObject({ radiusKm: RADIUS_OF_EARTH, key: SolarBody.Earth });
+    });
+
+    it('describes another centered world where it is drawn, offset included', () => {
+      settingsManager.centerBody = SolarBody.Mercury;
+      vi.spyOn(scene, 'getBodyById').mockReturnValue(world(matrix));
+
+      const { body } = describeFrame();
+
+      expect(body).toMatchObject({ radiusKm: 2439.7, key: SolarBody.Mercury });
+      expect(Array.from(body.matrix)).toEqual([...matrix.slice(0, 12), 9, 18, 27, 1]);
+    });
+
+    it('describes no body before the centered world has a place', () => {
+      settingsManager.centerBody = SolarBody.Mercury;
+      vi.spyOn(scene, 'getBodyById').mockReturnValue(world(null));
+      expect(describeFrame().body).toBeNull();
     });
   });
 

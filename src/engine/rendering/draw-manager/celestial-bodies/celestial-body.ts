@@ -387,8 +387,10 @@ export abstract class CelestialBody {
 
   protected canReusePosition_(simTime: Date): boolean {
     const nowMs = simTime.getTime();
+    // The ground of the centered world can fill the view, where a step once a second shows.
+    const intervalMs = settingsManager.centerBody === this.getName() ? Math.min(1, this.minimumPositionUpdateIntervalMs_) : this.minimumPositionUpdateIntervalMs_;
 
-    if (!Number.isNaN(this.lastPositionUpdateSimMs_) && Math.abs(nowMs - this.lastPositionUpdateSimMs_) < this.minimumPositionUpdateIntervalMs_) {
+    if (!Number.isNaN(this.lastPositionUpdateSimMs_) && Math.abs(nowMs - this.lastPositionUpdateSimMs_) < intervalMs) {
       return true;
     }
 

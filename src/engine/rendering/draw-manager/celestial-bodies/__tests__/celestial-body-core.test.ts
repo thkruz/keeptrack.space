@@ -1,5 +1,6 @@
 /* eslint-disable dot-notation */
 
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
@@ -223,6 +224,37 @@ describe('CelestialBody draw and uniforms', () => {
     expect(prgm.attrSetup).toHaveBeenCalledWith('COMB');
     expect(prgm.uniformSetup).toHaveBeenCalledWith(body['modelViewMatrix_'], p, c, [-1, -2, -3]);
     expect(gl.drawElements).toHaveBeenCalledWith(6, 42, 7, 0);
+  });
+});
+
+describe('CelestialBody position reuse', () => {
+  const T = 1e12;
+  const isReused = (stepMs: number) => {
+    const body = new TestBody();
+
+    body['canReusePosition_'](new Date(T));
+
+    return body['canReusePosition_'](new Date(T + stepMs));
+  };
+
+  afterEach(() => {
+    settingsManager.centerBody = SolarBody.Earth;
+  });
+
+  it('works out the centered world again each time the clock moves', () => {
+    settingsManager.centerBody = SolarBody.Mars;
+    expect(isReused(16)).toBe(false);
+  });
+
+  it('keeps the centered world in place while the clock stands still', () => {
+    settingsManager.centerBody = SolarBody.Mars;
+    expect(isReused(0)).toBe(true);
+  });
+
+  it('keeps the one second limit for the other worlds', () => {
+    settingsManager.centerBody = SolarBody.Earth;
+    expect(isReused(16)).toBe(true);
+    expect(isReused(1000)).toBe(false);
   });
 });
 

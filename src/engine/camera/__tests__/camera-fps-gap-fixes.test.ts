@@ -199,6 +199,28 @@ describe('Camera FPS gap fixes', () => {
     });
   });
 
+  describe('Astronomy view, which only the solar system edition has', () => {
+    beforeEach(() => {
+      mockSelectSat(-1);
+      vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(true);
+    });
+    afterEach(() => vi.stubGlobal('__PRODUCT_SCOPE__', 'solar-system'));
+
+    it.each([
+      ['earth-moon', CameraType.FPS, CameraType.FIXED_TO_EARTH],
+      ['solar-system', CameraType.ASTRONOMY, CameraType.ASTRONOMY],
+    ] as const)('%s: the v key and a remembered view', (scope, afterPlanetarium, restored) => {
+      vi.stubGlobal('__PRODUCT_SCOPE__', scope);
+      camera.cameraType = CameraType.PLANETARIUM;
+      camera.changeCameraType();
+      expect(camera.cameraType).toBe(afterPlanetarium);
+
+      camera.cameraType = CameraType.FIXED_TO_EARTH;
+      camera.restoreCameraType(CameraType.ASTRONOMY);
+      expect(camera.cameraType).toBe(restored);
+    });
+  });
+
   it('with a satellite selected, the flat map goes to ECI (not skipped)', () => {
     const ssm = mockSelectSat(5);
 

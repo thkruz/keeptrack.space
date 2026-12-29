@@ -4,7 +4,7 @@ import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
-import { CameraType } from '../camera/camera-type';
+import { CameraType, isCameraTypeInEdition } from '../camera/camera-type';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -422,12 +422,13 @@ export class ViewportManager {
   /**
    * Switches the secondary pane's camera mode (Shift+1..9 and the layout menu).
    * Satellite-focused modes get the close-up snap configuration so the pane
-   * follows the shared selection. Returns false when there is no secondary pane.
+   * follows the shared selection. Returns false when there is no secondary pane, or when this edition does
+   * not have the mode.
    */
   setSecondaryCameraType(type: CameraType): boolean {
     const secondary = this.getSecondaryViewport();
 
-    if (!secondary) {
+    if (!secondary || !isCameraTypeInEdition(type)) {
       return false;
     }
 
@@ -437,6 +438,10 @@ export class ViewportManager {
   }
 
   private applySecondaryCameraType_(camera: Camera, type: CameraType): void {
+    if (!isCameraTypeInEdition(type)) {
+      return;
+    }
+
     camera.cameraType = type;
     if (this.isSatelliteFocusedType_(type)) {
       camera.state.camZoomSnappedOnSat = true;

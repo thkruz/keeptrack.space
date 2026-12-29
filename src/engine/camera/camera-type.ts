@@ -20,6 +20,11 @@ export enum CameraType {
   MAX_CAMERA_TYPES = 10,
 }
 
+/**
+ * Whether this edition draws the mode. An Earth and Moon edition has no Astronomy view, so nothing would draw its sky.
+ */
+export const isCameraTypeInEdition = (type: CameraType): boolean => type !== CameraType.ASTRONOMY || __PRODUCT_SCOPE__ !== 'earth-moon';
+
 /** How a camera move ended: it got there, or something else took the camera first (the user, or another move). */
 export type CameraArrival = 'arrived' | 'interrupted';
 

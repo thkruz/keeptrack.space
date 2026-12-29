@@ -1,7 +1,6 @@
 {
   "chromium": {
     "shots": [
-      "scene-camera-astronomy",
       "scene-camera-fps",
       "scene-camera-planetarium",
       "scene-camera-sat-eci",

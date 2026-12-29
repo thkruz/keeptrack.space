@@ -377,6 +377,8 @@ export interface SettingsView {
   readonly maxMissiles: number;
   /** Read by plugins (read and written). */
   readonly maxZoomDistance: Kilometers;
+  /** Read by plugins (read). */
+  readonly milkyWayBoost: number;
   /** Read by plugins (read and written). */
   readonly milkyWayTextureQuality: MilkyWayTextureQuality;
   /** Read by plugins (read and written). */
@@ -951,6 +953,7 @@ const VIEW_KEYS_ = new Set<string>([
   'maxAnalystSats',
   'maxMissiles',
   'maxZoomDistance',
+  'milkyWayBoost',
   'milkyWayTextureQuality',
   'minZoomDistance',
   'minimumSearchCharacters',

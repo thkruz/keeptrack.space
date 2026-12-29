@@ -1,5 +1,5 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { mix, uniform, vec4 } from 'three/tsl';
+import { clamp, float, mix, uniform, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
@@ -418,6 +418,7 @@ export class SceneryLayer {
 
   private materialOf_({
     blend,
+    boost,
     color,
     clip,
     depth,
@@ -457,8 +458,8 @@ export class SceneryLayer {
       // keeping RGB below 0.5, where the sky blend x * (1 - x) peaks.
       const light = color.rgb.mul(16);
       const boosted = light.div(light.mul(2).add(1));
-      // The blend brightens midtones, so 45% gives roughly half the visible lift.
-      material.fragmentNode = vec4(mix(color.rgb, boosted, 0.45), color.a);
+      // The blend brightens midtones, so a boost of 0.45 gives roughly half the visible lift.
+      material.fragmentNode = vec4(mix(color.rgb, boosted, clamp(boost ?? float(0.45), 0, 1)), color.a);
     } else {
       material.fragmentNode = color;
     }

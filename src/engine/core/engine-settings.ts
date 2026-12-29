@@ -174,6 +174,7 @@ export interface EngineSettings {
   isDrawFlagDecals: boolean;
   isDrawGraticule: boolean;
   isDrawMilkyWay: boolean;
+  milkyWayBoost: number;
   isDrawNightAsDay: boolean;
   isDrawPoliticalLabels: boolean;
   isDrawPoliticalMap: boolean;

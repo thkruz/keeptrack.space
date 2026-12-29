@@ -55,6 +55,17 @@ describe('scenery reprojection', () => {
     expect(errorOf(r!.world, clip(now.viewProjection as mat4, place(0, 0, 0), [...at]), clip(before.viewProjection as mat4, place(1, 2, 3), [...at]))).toBeLessThan(PIXEL * 0.1);
   });
 
+  it('does not carry the ground over from one world to the next', () => {
+    const [mercury, moon] = [
+      { ...now, body: { ...now.body!, key: 'Mercury' } },
+      { ...before, body: { ...before.body!, key: 'Moon' } },
+    ];
+
+    expect(reproject(mercury, moon)!.body).toEqual(reproject(mercury, moon)!.world);
+    expect(reproject(mercury, moon)!.bodyFarKm).toBe(0);
+    expect(reproject(mercury, { ...before, body: { ...before.body!, key: 'Mercury' } })!.body).toEqual(r!.body);
+  });
+
   it('finds ground a few meters from the camera, on a body that turns below it', () => {
     const RADIUS = 1737.4;
     const frame = (turn: number, eye: [number, number, number]) => {

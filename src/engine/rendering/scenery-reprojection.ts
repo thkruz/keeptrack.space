@@ -19,13 +19,13 @@ export interface SceneryFrame {
   viewProjection: Mat4Like;
   /** The selected satellite's model, when this frame draws it into the target. */
   model: { matrix: Mat4Like; radiusKm: number; key: string } | null;
-  /** The Earth (it turns, and the whole scene shifts under a selected satellite). Null when another body is centered. */
-  body: { matrix: Mat4Like; radiusKm: number } | null;
+  /** The centered world (it turns, and the whole scene shifts under a selected satellite). A new key means another world. */
+  body: { matrix: Mat4Like; radiusKm: number; key?: string } | null;
   /** Ground that a plugin draws below the camera, in place of the body. */
   ground?: DrawnGround | null;
   /** Things within this distance (km) of 0, 0, 0 ride with the scene's origin (a plugin's own craft). Used when no model is drawn. */
   riderRadiusKm?: number;
-  /** Scene offset, which carries everything that is neither the model nor the Earth. */
+  /** Scene offset, which carries everything that is neither the model nor the body. */
   worldShift: ArrayLike<number>;
 }
 
@@ -145,7 +145,7 @@ export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReproje
   }
   const [lead, leadBefore] = [followed(now), followed(prev)];
   const model = lead && leadBefore ? group(rigid(lead.matrix), rigid(leadBefore.matrix), inverse, camera, clipPrev) : null;
-  const body = now.body && prev.body ? group(rigid(now.body.matrix), rigid(prev.body.matrix), inverse, camera, clipPrev) : null;
+  const body = now.body && prev.body && now.body.key === prev.body.key ? group(rigid(now.body.matrix), rigid(prev.body.matrix), inverse, camera, clipPrev) : null;
   const at = now.body?.matrix;
   const ground = now.ground && prev.ground ? groundGroup(now.ground, prev.ground, clipNow.m, clipPrev.m) : null;
   // No ground in sight is farther away than the middle of the body.

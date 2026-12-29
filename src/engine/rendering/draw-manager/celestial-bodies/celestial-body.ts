@@ -368,7 +368,7 @@ export abstract class CelestialBody {
     this.rotation = planetRotation(this.getName() as unknown as Body, simTime);
   }
 
-  draw(sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_) {
       return;
     }
@@ -380,7 +380,7 @@ export abstract class CelestialBody {
   }
 
   /** Rings and air: see-through, so drawn once every solid body of the scene is there to show behind them. */
-  drawTranslucent(_sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(_sunPosition: vec3): void {
     // Most bodies have none.
   }
 

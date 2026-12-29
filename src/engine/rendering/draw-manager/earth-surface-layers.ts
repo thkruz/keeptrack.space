@@ -37,7 +37,7 @@ export interface EarthSurfaceLighting {
   readonly cloudTexture?: import('three/webgpu').Texture | null;
   /** The painted clouds' drift (subtract from u). */
   readonly cloudPosition?: number;
-  /** Simulation time in days since the Unix epoch; the input of `CLOUD_EVOLUTION_GLSL` (painted-clouds-glsl.ts). */
+  /** Simulation time in days since the Unix epoch for cloud evolution. */
   readonly cloudTimeDays?: number;
   /** `settingsManager.cloudEvolutionStrength` (0 = off). */
   readonly cloudEvolutionStrength?: number;
@@ -51,8 +51,6 @@ export interface EarthSurfaceLighting {
 export interface EarthSurfaceDrawContext {
   /** Other panes share this overlay's caches. Absent on the single-camera path. */
   readonly pane?: { readonly id: string; readonly visible: readonly string[] };
-  /** Framebuffer the surface was drawn into (null = default). Already bound when `draw` runs. */
-  readonly targetFramebuffer: WebGLFramebuffer | null;
   /** Camera projection matrix (column-major). */
   readonly projectionMatrix: ArrayLike<number>;
   /** Camera view matrix (world to camera, column-major). */

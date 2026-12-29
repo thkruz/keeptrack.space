@@ -21,7 +21,7 @@ A plugin's files may import only:
 | `@keeptrack/plugin-api` | everything app-related (below) |
 | `@keeptrack/plugin-api/catalog` | the object catalog types, orbit confidence helpers (`getConfidence`, `confidenceBand`, `CONFIDENCE_THRESHOLDS`, `CONFIDENCE_BAND_CSS_COLOR` since 2.1.0), the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration, GLSL snippets. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration, Three.js scene hooks. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
 | `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
 | `@keeptrack/plugin-api/testing` | unit tests only |
@@ -152,7 +152,7 @@ Both since 2.3.0. `drawSceneryModels` (2.4.0) is the place to draw solid models 
 
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
 `SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,
-`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
+`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `showEl`,
 `hideEl`, `setInnerHtml`, `readPositiveNumberInput` (validate a numeric settings field), `shake` (shake an element to refuse a click), `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
@@ -273,7 +273,7 @@ plugin reads it every frame; the compiler rejects other members and writes, and 
 | `getOrbitManager()` | `OrbitService` (15, with `setEcfOrbitCount`) | Live | Stable member list 2.0.0 | After the renderer starts |
 | `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
-| `getRenderer()` | `RendererService` (7) | Live (`gl` and camera matrices per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getRenderer()` | `RendererService` (4) | Live sensor position, projection-camera matrix, capture flag and frame time | Stable member list 3.0.0 | After the renderer starts |
 | `getScene()` | `SceneService` (5: `sun`, `averageDrawTime`, `worldShift`, `getBody`, `getDeepSpaceSatelliteIds`) | Wrapped; `sun.eci`, `sun.position`, body `position` and `worldShift` are typed-readonly live references read per frame | Stable 2.0.0 | Before the scene exists `sun.eci` reads zero, `getBody` returns null, `worldShift` reads `[0, 0, 0]` |
 
 ### Scene
@@ -520,7 +520,7 @@ Declare the range you build against in `keeptrack-plugin.json` (the scaffold wri
 ```json
 {
   "engine": ">=14.0.0 <15.0.0",
-  "pluginApi": "^2.0.0"
+  "pluginApi": "^3.0.0"
 }
 ```
 
@@ -587,7 +587,7 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 
 ## Removed in v14 (plugin API 2.0.0)
 
-`PLUGIN_API_VERSION` is `2.0.0`. Plugins built against `^1.x` must set `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+For later hosts, see the [plugin API 3 migration guide](plugin-api-migration.md#plugin-api-300).
 
 | Removed | Use instead |
 | --- | --- |

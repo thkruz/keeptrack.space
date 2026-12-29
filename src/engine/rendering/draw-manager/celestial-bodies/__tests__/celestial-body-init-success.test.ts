@@ -4,7 +4,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { vi } from 'vitest';
 
-const calls = vi.hoisted(() => ({ material: vi.fn(), meshOpts: vi.fn(), initVao: vi.fn() }));
+const calls = vi.hoisted(() => ({ initVao: vi.fn() }));
 
 describe('CelestialBody.init success path', () => {
   let Base: typeof import('../celestial-body').CelestialBody;
@@ -40,26 +40,7 @@ describe('CelestialBody.init success path', () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    calls.material.mockClear();
-    calls.meshOpts.mockClear();
     calls.initVao.mockClear();
-    vi.doMock('@app/engine/rendering/shader-material', () => ({
-      ShaderMaterial: class {
-        constructor(...args: unknown[]) {
-          calls.material(...args);
-        }
-      },
-    }));
-    vi.doMock('@app/engine/rendering/mesh', () => ({
-      Mesh: class {
-        program = 'PROGRAM';
-        geometry: unknown;
-        constructor(_gl: unknown, geometry: unknown, _material: unknown, opts: unknown) {
-          this.geometry = geometry;
-          calls.meshOpts(opts);
-        }
-      },
-    }));
     // Load order: the plugin chain must initialise before the engine modules, now that engine files no longer import SelectSatManager.
     await import('@app/plugins/select-sat-manager/select-sat-manager');
     await import('@app/engine/core/scene');
@@ -72,8 +53,6 @@ describe('CelestialBody.init success path', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.doUnmock('@app/engine/rendering/shader-material');
-    vi.doUnmock('@app/engine/rendering/mesh');
   });
 
   const flush = async () => {
@@ -93,8 +72,6 @@ describe('CelestialBody.init success path', () => {
     expect(body['graphics_']).toBe(graphics);
     expect(initTexture).toHaveBeenCalledTimes(1);
     expect(initTexture).toHaveBeenCalledWith(graphics, 'tex.jpg');
-    expect(calls.material).not.toHaveBeenCalled();
-    expect(calls.meshOpts).not.toHaveBeenCalled();
     expect(calls.initVao).not.toHaveBeenCalled();
     expect(body['map_']).toBe('TEX');
   });

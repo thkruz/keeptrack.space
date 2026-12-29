@@ -3,7 +3,7 @@ import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 
-type Params = ConstructorParameters<typeof SphereGeometry>[1];
+type Params = ConstructorParameters<typeof SphereGeometry>[0];
 
 const build = (params: Params) => {
   const spy = vi.spyOn(SphereGeometry.prototype, 'setVertices');
@@ -112,7 +112,7 @@ describe('SphereGeometry index width', () => {
     geometry.sortFacesByDistance(vec3.fromValues(5, 0, 0));
     expect(geometry.getSortedIndices().length).toBe(256 * 256 * 6);
     expect(maxOf(geometry.getSortedIndices())).toBe(maxIndex);
-    expect(geometry.indexLength).toBe(256 * 256 * 6);
+    expect(geometry.sceneryShape!.indices.length).toBe(256 * 256 * 6);
   });
 });
 
@@ -148,7 +148,7 @@ describe('SphereGeometry.sortFacesByDistance', () => {
 
     expect(setIndices).toHaveBeenCalledTimes(1);
     expect(setIndices.mock.calls[0][0]).toEqual(geometry.getSortedIndices());
-    expect(geometry.indexLength).toBe(W * H * 6);
+    expect(geometry.sceneryShape!.indices.length).toBe(W * H * 6);
   });
 
   it('applies the model matrix to the face centres', () => {

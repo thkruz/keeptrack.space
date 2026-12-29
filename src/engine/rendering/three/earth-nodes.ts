@@ -1,6 +1,6 @@
 import { CLOUD_DETAIL_ROTATIONS, CLOUD_EVOLUTION } from '@app/engine/rendering/draw-manager/cloud-evolution';
 import { NIGHT_AS_DAY_SUN_COSINE } from '@app/engine/rendering/draw-manager/night-as-day';
-import { PAINTED_CLOUD_OPACITY_HI, PAINTED_CLOUD_OPACITY_LO } from '@app/engine/rendering/draw-manager/painted-clouds-glsl';
+import { PAINTED_CLOUD_OPACITY_HI, PAINTED_CLOUD_OPACITY_LO } from '@app/engine/rendering/draw-manager/painted-cloud-opacity';
 import {
   abs,
   asin,
@@ -33,7 +33,7 @@ import type { Float, PictureNode, SceneryParams, Vec2, Vec3 } from './scenery-pa
 
 /** Shader functions of the Earth that its surface, its map tiles and its cloud layers share. */
 
-/** Same as `ceHash` in painted-clouds-glsl.ts, where the cloud functions are explained. */
+/** Same as `ceHash` in painted-cloud-opacity.ts, where the cloud functions are explained. */
 const cloudHash = Fn(([p]: [Vec3]) => {
   const q = fract(p.mul(0.1031)).toVar();
 
@@ -160,7 +160,7 @@ export const raisedSun = (up: Vec3, sun: Vec3, floorCosine: Float): Vec3 => {
 };
 
 /**
- * The normal bent by a whole-Earth picture of heights. Same as `RELIEF_NORMAL_GLSL` in relief-shading.ts.
+ * The normal bent by a whole-Earth picture of heights.
  * @param point in the axes of `n` (km)
  * @param scale height (km) of white
  */

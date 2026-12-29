@@ -110,7 +110,7 @@ export class SaturnRings extends CelestialBody {
     this.rotation = [...this.saturn_.rotation];
   }
 
-  draw(sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (this.isLoaded_ && !settingsManager.isDisablePlanets) this.drawWithThree_(sunPosition);
   }
 

@@ -23,7 +23,7 @@ import { llaDegToEciWgs84 } from '../utils/transforms';
 import { BODY_GLYPH_WORDS, BodyGlyph, DOT_HIDE_BODY_RADII, packBodyGlyphs } from './body-glyph';
 import { DepthManager } from './depth-manager';
 import { DotEditLog } from './dot-edits';
-import { DotStatus } from './dots-shaders-base';
+import { DotStatus } from './dot-style';
 import type { DotMode, DotShape, DotView } from './three/dot-types';
 import { getDotLayer } from './three/dots';
 import { WebGLRenderer } from './webgl-renderer';

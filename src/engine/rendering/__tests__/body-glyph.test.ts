@@ -1,8 +1,5 @@
 /* eslint-disable dot-notation */
-
 import { BODY_GLYPH_SLOTS, BODY_GLYPH_WORDS, BodyGlyph, bodyGlyphFor, packBodyGlyphs } from '@app/engine/rendering/body-glyph';
-import { createBodyGlyphLookupGlsl, createDotStyleGlsl } from '@app/engine/rendering/dots-shaders-base';
-import { SettingsManager } from '@app/settings/settings';
 import { SpaceObjectType } from '@ootk/src/main';
 
 /** Reads a slot back out of the packed words, mirroring `ktBodyGlyphAt` in the shader. */
@@ -82,32 +79,5 @@ describe('packBodyGlyphs', () => {
     const words = packBodyGlyphs(glyphs);
 
     expect(words.every((word) => word === 0)).toBe(true);
-  });
-});
-
-describe('dot shaders', () => {
-  const settings = new SettingsManager();
-
-  it('draws a distinct shape for every glyph class', () => {
-    const frag = createDotStyleGlsl(settings);
-    // None is not drawn, and Terrestrial is the plain disc ktBodyGlyphAlpha falls back to.
-    const dispatched = Object.values(BodyGlyph).filter((value): value is BodyGlyph => typeof value === 'number' && value !== BodyGlyph.None && value !== BodyGlyph.Terrestrial);
-
-    /*
-     * Every other class needs its own branch. Without this, adding a BodyGlyph member and
-     * forgetting the shape leaves those bodies silently wearing the terrestrial disc - which
-     * is exactly the "one icon for everything" problem the classes exist to fix.
-     */
-    for (const glyph of dispatched) {
-      expect(frag).toContain(`glyph == ${glyph}`);
-    }
-    expect(frag).toContain('return ktTerrestrialAlpha(p, scale, aa);');
-  });
-
-  it('exports the same packed word and slot layout for plugins', () => {
-    const lookup = createBodyGlyphLookupGlsl();
-
-    expect(lookup).toContain('u_bodyGlyph[slot >> 3]');
-    expect(lookup).toContain('(slot & 7) * 4');
   });
 });

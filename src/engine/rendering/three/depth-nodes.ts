@@ -20,7 +20,7 @@ export const keepInDepthRange = (projection: number[]): void => {
 };
 
 export interface LogDepthOptions {
-  /** Below 1.0 pulls the surface toward the camera, like the `wScale` of `DepthManager.getLogDepthFragCode`. */
+  /** Below 1.0 pulls the surface toward the camera. */
   wScale?: number;
   /** Keeps millimetres apart below 10 m. Needs the 32-bit depth buffer of WebGPU to have an effect. */
   isClose?: boolean;
@@ -55,7 +55,7 @@ export class DepthNodes {
     return this.factor_.value;
   }
 
-  /** Same encoding as `DepthManager.getLogDepthFragCode()`. */
+  /** Logarithmic depth encoding. */
   logDepth({ wScale = 1, isClose = false, clip, isPlain = false }: LogDepthOptions = {}): Node<'float'> {
     if (isPlain) {
       const clipZ = varying(this.plainClipZ_(clip ?? cameraProjectionMatrix.mul(positionView)));

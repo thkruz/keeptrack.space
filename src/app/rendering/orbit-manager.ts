@@ -221,13 +221,7 @@ export class OrbitManager {
     }
   }
 
-  draw(
-    _projectionCameraMatrix: mat4,
-    _tgtBuffer: WebGLFramebuffer | null,
-    hoverManagerInstance: HoverManager,
-    colorSchemeManagerInstance: ColorSchemeManager,
-    mainCameraInstance: Camera
-  ): void {
+  draw(_projectionCameraMatrix: mat4, hoverManagerInstance: HoverManager, colorSchemeManagerInstance: ColorSchemeManager, mainCameraInstance: Camera): void {
     if (!this.isInitialized_) {
       return;
     }

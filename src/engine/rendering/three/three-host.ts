@@ -11,7 +11,6 @@ import { LineLayer } from './line-layer';
 import { ModelLayer } from './model-layer';
 import { SceneryLayer } from './scenery-layer';
 import { checkShaders } from './shader-errors';
-import { resetThreeState, restoreEngineGlState } from './share-webgl';
 import { configureWebGpu, SUPPORTED_THREE_REVISION } from './share-webgpu';
 import { SpriteLayer } from './sprite-layer';
 import { StaticImages } from './static-images';
@@ -53,8 +52,6 @@ export interface ThreeView {
  * - Colors go to the canvas as given: no tone mapping or color conversion.
  * - On WebGPU our canvas is stored bottom row first. Culling is corrected for that, but normals taken from screen
  *   derivatives (`flatShading`, bump maps, normal maps without tangents) come out inverted there.
- * - On WebGL2 the engine's default state is set again after each call. A caller in a blended pass must turn blending
- *   back on.
  */
 export class ThreeHost {
   readonly depth: DepthNodes;
@@ -117,18 +114,6 @@ export class ThreeHost {
 
   /** @param onFailure called once when three.js breaks while it draws. The host then draws nothing any more. */
   static async create(gl: WebGL2RenderingContext | WebGpuSession, onFailure: () => void): Promise<ThreeHost> {
-    try {
-      return await ThreeHost.start_(gl, onFailure);
-    } catch (error) {
-      // Restore state before propagating the startup failure.
-      if (!('nativeGpu' in gl) && !gl.isContextLost()) {
-        restoreEngineGlState(gl, null);
-      }
-      throw error;
-    }
-  }
-
-  private static async start_(gl: WebGL2RenderingContext | WebGpuSession, onFailure: () => void): Promise<ThreeHost> {
     if (THREE.REVISION !== SUPPORTED_THREE_REVISION) {
       throw new Error(`three.js r${THREE.REVISION} is installed, r${SUPPORTED_THREE_REVISION} is needed`);
     }
@@ -157,8 +142,6 @@ export class ThreeHost {
       configureWebGpu(renderer);
       // Our layer already reports GPU errors, once each.
       renderer.onError = () => undefined;
-    } else if (!('nativeGpu' in gl)) {
-      restoreEngineGlState(gl, null);
     }
 
     const host = new ThreeHost(gl, renderer, onFailure);
@@ -217,7 +200,7 @@ export class ThreeHost {
   }
 
   private draw_(scene: THREE.Scene, view: ThreeView): void {
-    const { session_: layer, renderer } = this;
+    const { renderer } = this;
     const target = view.nativeTarget ?? null;
 
     this.share_(view);
@@ -235,21 +218,7 @@ export class ThreeHost {
       }
     };
 
-    if (layer) {
-      this.timed_(view.stage, draw);
-
-      return;
-    }
-    const profiler = FrameProfiler.getInstance();
-
-    profiler.beginGpu(view.stage);
-    try {
-      resetThreeState(renderer);
-      draw();
-    } finally {
-      this.restoreEngineState_(view.pane);
-      profiler.endGpu(view.stage);
-    }
+    this.timed_(view.stage, draw);
   }
 
   /**
@@ -260,7 +229,7 @@ export class ThreeHost {
     if (this.hasFailed_ || this.context_.isContextLost()) {
       return false;
     }
-    const { session_: layer, renderer } = this;
+    const { renderer } = this;
     const run = () => {
       renderer.setRenderTarget(null);
       renderer.autoClear = true;
@@ -274,27 +243,9 @@ export class ThreeHost {
     };
 
     this.syncSize_();
-    if (layer) {
-      this.timed_(stage, run);
-
-      return true;
-    }
-    const profiler = FrameProfiler.getInstance();
-
-    profiler.beginGpu(stage);
-    try {
-      resetThreeState(renderer);
-      run();
-    } finally {
-      this.restoreSceneryState_();
-      profiler.endGpu(stage);
-    }
+    this.timed_(stage, run);
 
     return true;
-  }
-
-  private restoreSceneryState_(): void {
-    this.restoreEngineState_(this.scenery.activeView?.pane ?? null);
   }
 
   /** Like {@link compile}, for a pass of an effect that has its own camera and render target. */
@@ -302,15 +253,11 @@ export class ThreeHost {
     const { renderer } = this;
 
     try {
-      if (!this.isWebGpu) {
-        resetThreeState(renderer);
-      }
       renderer.setRenderTarget(target);
 
       return checkShaders(renderer.compileAsync(object, camera));
     } finally {
       renderer.setRenderTarget(null);
-      this.restoreSceneryState_();
     }
   }
 
@@ -413,20 +360,7 @@ export class ThreeHost {
     };
 
     this.depth.update(false);
-    if (this.isWebGpu) {
-      return this.timed_(stage, draw);
-    }
-    let pixels: Promise<Uint8Array>;
-
-    try {
-      resetThreeState(renderer);
-      pixels = draw();
-    } finally {
-      // Now, not after the wait: the engine draws in the meantime.
-      this.restoreEngineState_(null);
-    }
-
-    return pixels;
+    return this.timed_(stage, draw);
   }
 
   /**
@@ -434,20 +368,16 @@ export class ThreeHost {
    * @param target for {@link renderAndRead}; by default the target of the view
    */
   compile(object: THREE.Object3D, view: ThreeView, target: THREE.RenderTarget | null = view.nativeTarget ?? null): Promise<void> {
-    const { session_: layer, renderer } = this;
+    const { renderer } = this;
 
     this.syncSize_();
     this.setCamera_(view);
     try {
-      if (!layer) {
-        resetThreeState(renderer);
-      }
       renderer.setRenderTarget(target ?? this.canvas_.target);
 
       return checkShaders(renderer.compileAsync(object, this.camera_));
     } finally {
       renderer.setRenderTarget(null);
-      this.restoreEngineState_(view.pane);
     }
   }
 
@@ -490,22 +420,15 @@ export class ThreeHost {
     }
   }
 
-  /** Sets the state that engine code expects, after direct use of {@link renderer}. {@link render} does this itself. */
-  private restoreEngineState_(pane: PaneRect | null): void {
-    if (!('nativeGpu' in this.context_)) {
-      restoreEngineGlState(this.context_, pane);
-    }
-  }
-
-  /** Inspect actual backend state before the next draw or readback changes it. */
+  /** Inspect the Three.js viewport and scissor before the next draw. */
   hasCanvasPane(pane: PaneRect): boolean {
     const target = this.canvas_.target;
     if ('nativeGpu' in this.context_) {
       return !!target?.scissorTest && target.scissor.equals(target.viewport) && target.scissor.equals(new THREE.Vector4(pane.x, pane.y, pane.width, pane.height));
     }
-    const gl = this.context_;
-    const matches = (box: Int32Array) => box[0] === pane.x && box[1] === pane.y && box[2] === pane.width && box[3] === pane.height;
-    return gl.isEnabled(gl.SCISSOR_TEST) && matches(gl.getParameter(gl.SCISSOR_BOX)) && matches(gl.getParameter(gl.VIEWPORT));
+    const rect = new THREE.Vector4(pane.x, this.height_ - pane.y - pane.height, pane.width, pane.height);
+    const box = new THREE.Vector4();
+    return this.renderer.getScissorTest() && this.renderer.getScissor(box).equals(rect) && this.renderer.getViewport(box).equals(rect);
   }
 
   /** Draws test shapes over the current frame and compares the pixels. For the browser test. */
@@ -590,7 +513,6 @@ export class ThreeHost {
   setPane(pane: PaneRect | null): void {
     this.syncSize_();
     this.canvas_.pane(pane, this.width_, this.height_);
-    this.restoreEngineState_(pane);
   }
 
   clearCanvas(pane: PaneRect | null, color: readonly number[] = [0, 0, 0, 1]): void {
@@ -600,15 +522,9 @@ export class ThreeHost {
     this.syncSize_();
     if (this.session_) {
       this.requestPresent_();
-    } else {
-      resetThreeState(this.renderer);
     }
     this.canvas_.pane(pane, this.width_, this.height_);
-    try {
-      this.canvas_.clear(color, pane);
-    } finally {
-      this.restoreEngineState_(pane);
-    }
+    this.canvas_.clear(color, pane);
   }
 
   createGpuTimer(): THREE.GPUTimer | null {

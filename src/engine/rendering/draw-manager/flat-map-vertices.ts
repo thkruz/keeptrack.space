@@ -1,6 +1,6 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
-import { geodeticLatitudeGlslMirror } from '../shaders/wgs84-glsl';
+import { geodeticLatitudeRad } from '../shaders/wgs84-ellipsoid';
 
 export const MAP_WIDTH = 2 * Math.PI * RADIUS_OF_EARTH;
 
@@ -21,7 +21,7 @@ export const writeFlatMapVertices = (vertices: Float32Array | Float64Array, gmst
     const z = vertices[i + 2];
 
     out[i] = wrapNear((Math.atan2(y, x) - gmst) * RADIUS_OF_EARTH, referenceX);
-    out[i + 1] = geodeticLatitudeGlslMirror(x, y, z) * RADIUS_OF_EARTH;
+    out[i + 1] = geodeticLatitudeRad(x, y, z) * RADIUS_OF_EARTH;
     out[i + 2] = (Math.hypot(x, y, z) - RADIUS_OF_EARTH) * 0.001;
   }
 

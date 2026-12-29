@@ -138,8 +138,8 @@ export class AnalyticMoon extends PlanetMoon {
     }
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
-    this.atmosphere_?.draw(sunPosition, tgtBuffer);
+  drawTranslucent(sunPosition: vec3): void {
+    this.atmosphere_?.draw(sunPosition);
   }
 
   protected parentCentricPositionJ2000(simTime: Date): [number, number, number] {

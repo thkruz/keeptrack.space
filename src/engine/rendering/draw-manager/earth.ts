@@ -365,18 +365,18 @@ export class Earth {
    * separately. When a caller wraps this whole draw in its own GPU stage
    * (renderBackground's gpu:earth-background), these inner hooks are no-ops.
    */
-  draw(tgtBuffer: WebGLFramebuffer | null) {
+  draw() {
     const profiler = FrameProfiler.getInstance();
 
     profiler.beginGpu(GpuStage.earth);
-    this.drawEarthSurface_(tgtBuffer);
+    this.drawEarthSurface_();
     profiler.endGpu(GpuStage.earth);
     if (settingsManager.isDrawAtmosphere === AtmosphereSettings.ON) {
       profiler.beginGpu(GpuStage.atmosphere);
-      this.drawEarthAtmosphere_(tgtBuffer);
+      this.drawEarthAtmosphere_();
       profiler.endGpu(GpuStage.atmosphere);
     }
-    this.drawAuroraPass(tgtBuffer);
+    this.drawAuroraPass();
   }
 
   /**
@@ -386,11 +386,11 @@ export class Earth {
    * the shell is blended exactly once per frame instead of the historical
    * surface+atmosphere double-draw in both passes.
    */
-  drawSurfacePass(tgtBuffer: WebGLFramebuffer | null) {
+  drawSurfacePass() {
     const profiler = FrameProfiler.getInstance();
 
     profiler.beginGpu(GpuStage.earth);
-    this.drawEarthSurface_(tgtBuffer);
+    this.drawEarthSurface_();
     profiler.endGpu(GpuStage.earth);
   }
 
@@ -400,30 +400,30 @@ export class Earth {
    * exact additive brightness the old draw-it-twice pipeline produced (additive
    * blending: dst + src + src === dst + 2·src), so the tuned look is unchanged.
    */
-  drawAtmospherePass(tgtBuffer: WebGLFramebuffer | null, intensity = 1.0) {
+  drawAtmospherePass(intensity = 1.0) {
     if (settingsManager.isDrawAtmosphere === AtmosphereSettings.ON) {
       const profiler = FrameProfiler.getInstance();
 
       profiler.beginGpu(GpuStage.atmosphere);
       this.atmosphereIntensity_ = intensity;
-      this.drawEarthAtmosphere_(tgtBuffer);
+      this.drawEarthAtmosphere_();
       this.atmosphereIntensity_ = 1.0;
       profiler.endGpu(GpuStage.atmosphere);
     }
   }
 
-  drawAtmosphereOnly(tgtBuffer: WebGLFramebuffer | null) {
+  drawAtmosphereOnly() {
     if (settingsManager.isDrawAtmosphere === AtmosphereSettings.ON) {
       const profiler = FrameProfiler.getInstance();
 
       profiler.beginGpu(GpuStage.atmosphere);
-      this.drawEarthAtmosphere_(tgtBuffer);
+      this.drawEarthAtmosphere_();
       profiler.endGpu(GpuStage.atmosphere);
     }
   }
 
   /** The volume or forecast plugin gets first choice, then the additive shell. */
-  drawAuroraPass(_tgtBuffer: WebGLFramebuffer | null) {
+  drawAuroraPass() {
     if (settingsManager.isEarthGrayScale || this.drawAuroraHook_() || !this.auroraMesh || !settingsManager.isDrawAurora) {
       return;
     }
@@ -798,12 +798,12 @@ export class Earth {
   /**
    * This is run once per frame to render the earth.
    */
-  private drawEarthSurface_(tgtBuffer: WebGLFramebuffer | null) {
+  private drawEarthSurface_() {
     const graphics = this.graphics_;
 
     this.drawSurfaceWithThree_();
-    this.drawSurfaceOverlays_(tgtBuffer);
-    this.drawCloudLayer_(graphics, tgtBuffer);
+    this.drawSurfaceOverlays_();
+    this.drawCloudLayer_(graphics);
   }
 
   private readonly stockSurface_: EarthSurfaceScenery = { kind: 'earth' };
@@ -891,7 +891,7 @@ export class Earth {
     return this.activeCloudLayerTexture_() !== null && (this.cloudLayerHook?.isReady?.() ?? true);
   }
 
-  private drawCloudLayer_(graphics: GraphicsDevice, _tgtBuffer: WebGLFramebuffer | null): void {
+  private drawCloudLayer_(graphics: GraphicsDevice): void {
     const texture = this.activeCloudLayerTexture_();
 
     if (!texture || !this.cloudLayerHook) {
@@ -923,7 +923,7 @@ export class Earth {
   }
 
   /** Surface overlays see the same matrices and lighting values the surface shader just used. */
-  private drawSurfaceOverlays_(tgtBuffer: WebGLFramebuffer | null): void {
+  private drawSurfaceOverlays_(): void {
     if (this.surfaceOverlays_.size === 0) {
       return;
     }
@@ -937,7 +937,6 @@ export class Earth {
 
     this.surfaceOverlays_.drawAll({
       pane: pass && panes ? { id: pass.id, visible: panes.map(({ id }) => id) } : undefined,
-      targetFramebuffer: tgtBuffer,
       projectionMatrix: camera.projectionMatrix,
       viewMatrix: camera.matrixWorldInverse,
       projectionViewMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
@@ -1033,7 +1032,7 @@ export class Earth {
     });
   }
 
-  private drawEarthAtmosphere_(_tgtBuffer: WebGLFramebuffer | null) {
+  private drawEarthAtmosphere_() {
     if (!this.atmosphereMesh) {
       return;
     }

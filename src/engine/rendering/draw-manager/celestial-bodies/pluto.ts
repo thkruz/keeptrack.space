@@ -107,10 +107,10 @@ export class Pluto extends DwarfPlanet {
     this.loadTexture();
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition);
   }
 }

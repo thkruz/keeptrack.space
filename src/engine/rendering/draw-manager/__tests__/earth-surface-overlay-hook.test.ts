@@ -22,7 +22,7 @@ describe('Earth surface overlay hook', () => {
     const earth = new Earth();
     const camera = vi.spyOn(ServiceLocator, 'getMainCamera');
 
-    earth['drawSurfaceOverlays_']({} as WebGL2RenderingContext, null);
+    earth['drawSurfaceOverlays_']();
     expect(camera).not.toHaveBeenCalled();
   });
 
@@ -51,13 +51,13 @@ describe('Earth surface overlay hook', () => {
     earth.registerSurfaceOverlay(a.o);
     earth.registerSurfaceOverlay(off.o);
 
-    earth['drawSurfaceOverlays_'](null);
+    earth['drawSurfaceOverlays_']();
 
     expect(off.seen).toHaveLength(0);
     expect(a.seen).toHaveLength(1);
     const ctx = a.seen[0];
 
-    expect(ctx).toMatchObject({ targetFramebuffer: null, gmst: 0.25, cameraType: CameraType.FIXED_TO_EARTH, drawingBufferWidth: 400, drawingBufferHeight: 300 });
+    expect(ctx).toMatchObject({ gmst: 0.25, cameraType: CameraType.FIXED_TO_EARTH, drawingBufferWidth: 400, drawingBufferHeight: 300 });
     expect(ctx.projectionViewMatrix).toBe(pv);
     expect(ctx.modelMatrix).toBe(model);
     expect(ctx.cameraPosition[0]).toBeCloseTo(7000, 3);
@@ -65,7 +65,7 @@ describe('Earth surface overlay hook', () => {
     expect(ctx.lighting.zoomLevel).toBeCloseTo(0.5, 9);
 
     expect(earth.unregisterSurfaceOverlay('a')).toBe(true);
-    earth['drawSurfaceOverlays_'](null);
+    earth['drawSurfaceOverlays_']();
     expect(a.seen).toHaveLength(1);
   });
 });

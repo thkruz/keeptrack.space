@@ -443,7 +443,7 @@ describe('OrbitManager', () => {
     it('returns early before initialization', () => {
       const bindFb = vi.spyOn(gl, 'bindFramebuffer');
 
-      om.draw([] as never, null, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
+      om.draw([] as never, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
 
       expect(bindFb).not.toHaveBeenCalled();
     });
@@ -454,7 +454,7 @@ describe('OrbitManager', () => {
       settingsManager.enableConstantSelectedSatRedraw = false;
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { lines: {} } } as never);
 
-      om.draw([] as never, null, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
+      om.draw([] as never, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
 
       expect(lineMgr.setThreeView).toHaveBeenCalledOnce();
       expect(o().layer_).toBeNull();

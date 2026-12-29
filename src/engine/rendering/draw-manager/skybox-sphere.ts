@@ -24,8 +24,6 @@ export interface SkyBackgroundContext {
   drawingBufferHeight: number;
   /** Projection times camera, column-major. */
   projectionCameraMatrix: ArrayLike<number>;
-  /** Where the background is drawn; null is the canvas. */
-  framebuffer: WebGLFramebuffer | null;
   /** True for a pane other than the main view. */
   isSecondaryPass: boolean;
 }
@@ -84,7 +82,7 @@ export class SkyBoxSphere {
     return isLarge && SkyBoxSphere.backgroundHook?.hasDetailFor() ? MilkyWayTextureQuality.MEDIUM : chosen;
   }
 
-  render(tgtBuffer = null as WebGLFramebuffer | null): void {
+  render(): void {
     if (!this.isLoaded_) {
       return;
     }
@@ -104,7 +102,6 @@ export class SkyBoxSphere {
         drawingBufferWidth,
         drawingBufferHeight,
         projectionCameraMatrix: ServiceLocator.getRenderer().projectionCameraMatrix,
-        framebuffer: tgtBuffer,
         isSecondaryPass: ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false,
       })
     ) {

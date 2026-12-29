@@ -9,14 +9,14 @@ import preWgs84 from './fixtures/sphere-geometry-pre-wgs84.json';
  * (commit e0f40a29b), so sphere mode must reproduce it exactly.
  */
 
-type Params = ConstructorParameters<typeof SphereGeometry>[1];
+type Params = ConstructorParameters<typeof SphereGeometry>[0];
 
 it.each([80, 256])('retains the topology directly for %i segments and defers the sortable copy', (segments) => {
   const geometry = new SphereGeometry({ radius: 1, widthSegments: segments, heightSegments: segments });
   const internal = geometry as unknown as { indices_: Uint16Array | Uint32Array; sortedIndices?: number[] };
 
   expect(geometry.sceneryShape?.indices).toBe(internal.indices_);
-  expect(geometry.indexType).toBe(segments === 256 ? 0x1405 : 0x1403);
+  expect(geometry.sceneryShape?.indices).toBeInstanceOf(segments === 256 ? Uint32Array : Uint16Array);
   expect(internal.sortedIndices).toBeUndefined();
   expect(geometry.getSortedIndices()).toHaveLength(segments * segments * 6);
   expect(geometry.getSortedIndices()).toBe(internal.sortedIndices);
@@ -29,7 +29,7 @@ const capture = (params: Params) => {
 
   spy.mockRestore();
 
-  return { combined, index: [...geometry.getSortedIndices()], indexLength: geometry.indexLength, geometry };
+  return { combined, index: [...geometry.getSortedIndices()], indexLength: geometry.sceneryShape!.indices.length, geometry };
 };
 
 const W = 8;

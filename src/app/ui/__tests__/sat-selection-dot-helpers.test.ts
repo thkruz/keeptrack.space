@@ -1,7 +1,7 @@
 import { SatSelection } from '@app/app/ui/sat-selection';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DotEditLog } from '@app/engine/rendering/dot-edits';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { TopMenu } from '@app/plugins/top-menu/top-menu';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

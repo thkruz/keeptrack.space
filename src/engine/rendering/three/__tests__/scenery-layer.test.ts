@@ -84,7 +84,7 @@ const materialOf = async (kind: string, isAlphaKept = false) => {
 };
 
 describe('SceneryLayer', () => {
-  it('caps anisotropy and resets WebGL state once per batch', () => {
+  it('caps anisotropy without resetting Three.js state between uploads', () => {
     const { host, layer } = setup();
     const texture = new THREE.Texture();
     texture.anisotropy = 8;
@@ -95,7 +95,7 @@ describe('SceneryLayer', () => {
     });
     expect(texture.anisotropy).toBe(4);
     expect(host.renderer.initTexture).toHaveBeenCalledTimes(2);
-    expect(host.renderer.resetState).toHaveBeenCalledTimes(1);
+    expect(host.renderer.resetState).not.toHaveBeenCalled();
   });
 
   it('checks WebGPU allocations on the device and balances the scope on failure', async () => {

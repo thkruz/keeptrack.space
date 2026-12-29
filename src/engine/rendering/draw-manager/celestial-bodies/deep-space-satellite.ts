@@ -190,7 +190,7 @@ export class DeepSpaceSatellite extends ChebyshevBody {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  draw(_sunPosition?: unknown, _tgtBuffer?: unknown): void {
+  draw(_sunPosition?: unknown): void {
     // No-op: deep-space satellites are too small for sphere rendering.
     // 3D mesh rendering is handled by MeshManager when centered.
   }

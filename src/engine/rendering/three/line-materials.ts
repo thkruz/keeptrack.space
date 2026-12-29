@@ -1,4 +1,4 @@
-import { WGS84_GLSL_CONSTANTS } from '@app/engine/rendering/shaders/wgs84-glsl';
+import { WGS84_ELLIPSOID } from '@app/engine/rendering/shaders/wgs84-ellipsoid';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import {
   abs,
@@ -52,7 +52,7 @@ const NOWHERE = vec4(2, 2, 2, 1);
 
 /** `geodeticLatitude` of the engine shaders */
 export const geodeticLatitude = (p: Vec3Node): FloatNode => {
-  const { A, B, E2, EP2 } = WGS84_GLSL_CONSTANTS;
+  const { A, B, E2, EP2 } = WGS84_ELLIPSOID;
   const r = length(p.xy);
   const theta = atan(p.z.mul(A), r.mul(B)).toVar();
 

@@ -45,10 +45,10 @@ describe('ChebyshevBody.draw', () => {
     const body = new TestCheb();
     const base = vi.spyOn(CelestialBody.prototype, 'draw').mockImplementation(() => undefined);
 
-    body.draw(vec3.create(), null);
+    body.draw(vec3.create());
     body['isLoaded_'] = true;
     settingsManager.isDisablePlanets = true;
-    body.draw(vec3.create(), null);
+    body.draw(vec3.create());
 
     expect(base).not.toHaveBeenCalled();
   });
@@ -59,9 +59,9 @@ describe('ChebyshevBody.draw', () => {
     const sun = vec3.fromValues(1, 2, 3);
 
     body['isLoaded_'] = true;
-    body.draw(sun, null);
+    body.draw(sun);
 
-    expect(base).toHaveBeenCalledWith(sun, null);
+    expect(base).toHaveBeenCalledWith(sun);
   });
 });
 

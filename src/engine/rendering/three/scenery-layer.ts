@@ -8,12 +8,11 @@ import { getSceneryLookLoader } from './scenery';
 import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
 import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
-import { resetThreeState } from './share-webgl';
 import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 
 const NO_MATRIX = new THREE.Matrix4();
 
-/** The factors of the engine's `gl.blendFunc` for the same part */
+/** Blend factors for each scenery part */
 const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.BlendingDstFactor]> = {
   solid: [THREE.OneFactor, THREE.ZeroFactor],
   mixed: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
@@ -93,9 +92,7 @@ export class SceneryLayer {
     const { renderer, nativeGpu } = this.host_;
     const device = nativeGpu?.device;
 
-    if (!device) {
-      resetThreeState(renderer);
-    } else if (outOfMemory) {
+    if (device && outOfMemory) {
       device.pushErrorScope('out-of-memory');
     }
     try {

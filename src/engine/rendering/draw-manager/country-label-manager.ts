@@ -201,7 +201,7 @@ export class CountryLabelManager {
     this.instanceCount_ = count;
   }
 
-  draw(_projectionCameraMatrix: mat4, worldShift: number[] | null, gmst: number, _tgtBuffer: WebGLFramebuffer | null): void {
+  draw(_projectionCameraMatrix: mat4, worldShift: number[] | null, gmst: number): void {
     if (!this.isReady_ || this.instanceCount_ === 0) {
       return;
     }

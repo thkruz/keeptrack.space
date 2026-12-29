@@ -75,7 +75,7 @@ export class PlanetAtmosphere {
     return Promise.resolve();
   }
 
-  draw(sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     const worldMatrix = this.planet_.worldMatrix;
 
     if (!this.isLoaded_ || !worldMatrix || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) return;

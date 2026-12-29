@@ -499,7 +499,7 @@ export class LineManager {
     }
   }
 
-  draw(_projectionCameraMatrix: mat4, _tgtBuffer: WebGLFramebuffer | null = null): void {
+  draw(_projectionCameraMatrix: mat4): void {
     if (this.lines.length === 0) {
       return;
     }

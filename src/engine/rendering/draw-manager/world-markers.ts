@@ -63,7 +63,7 @@ export class WorldMarkers {
     this.isLoaded_ = true;
   }
 
-  draw(_pMvCamMatrix: mat4, worldShift: [number, number, number], _targetBuffer: WebGLFramebuffer | null): void {
+  draw(_pMvCamMatrix: mat4, worldShift: [number, number, number]): void {
     if (!this.isLoaded_) {
       return;
     }

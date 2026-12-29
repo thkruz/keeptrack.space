@@ -1,8 +1,20 @@
 # Migrating a plugin from KeepTrack v13 to v14
 
-This guide is for authors of community plugins. KeepTrack v14 ships plugin API 2.0.0
-(`PLUGIN_API_VERSION`). The reference for every export is [plugin-api.md](plugin-api.md); this page lists
-what you have to change and in what order.
+Check the host's `PLUGIN_API_VERSION` before choosing a manifest range. See [plugin-api.md](plugin-api.md) for the public entry points.
+
+## Plugin API 3.0.0
+
+Three.js now owns drawing on WebGPU and WebGL2. Remove these imports before updating the manifest.
+
+| Removed export | Migration |
+| --- | --- |
+| `glsl` | Remove the shader tag. For ordinary strings use template literals. |
+| `createDotStyleGlsl`, `createBodyGlyphLookupGlsl` | Use the host's dot rendering and the `DotStatus` and `BodyGlyph` enums. |
+| `NIGHT_AS_DAY_GLSL`, `PAINTED_CLOUDS_GLSL`, `WGS84_GLSL` | Use host rendering services. The rendering facade no longer exposes shader source. |
+
+Community plugins can use the line and overlay APIs. Custom shader injection has no public replacement.
+Test the plugin with both renderers and declare `"pluginApi": "^3.0.0"` for this host.
+Only include API 2 in the supported range if you also tested the plugin on a 2.x host.
 
 ## Color schemes
 
@@ -14,7 +26,7 @@ Use `ObjectTypeColorScheme` for the default palette. It distinguishes active and
 2. Replace the removed APIs (table below), and every write to settings, camera or time with its command
    ("Settings, camera and time are read-only").
 3. Replace imports of other plugins with `getCapability(key)` ("Using another plugin" below).
-4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^3.0.0"` in `keeptrack-plugin.json`.
    If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
    handler moves into `onBottomIconClick()`, which runs only through that bridge.
 5. Run `npm run plugin -- doctor <name>`. It lists each import that is still outside the facade and
@@ -34,7 +46,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
 | `@keeptrack/plugin-api/catalog` | sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | Line handles and line classes the host draws (`SurfaceLine`, `SatToRefLine`, `LineColors`), GLSL snippets and enums. No GL context, mesh or buffer types; those are first-party only. Experimental: it follows the renderer and can change in a minor release |
+| `@keeptrack/plugin-api/rendering` | Line handles and line classes the host draws (`SurfaceLine`, `SatToRefLine`, `LineColors`) and enums. No GL context, mesh or buffer types. Experimental: it follows the renderer and can change in a minor release |
 
 `@app/*`, `@engine/*`, `@ootk/*`, `@public/*` and `@test/*` are rejected. For `ootk` use the public
 package name; it resolves to the copy inside KeepTrack, so `instanceof` works across the boundary.
@@ -320,7 +332,7 @@ bus, and makes the manager views read-only. Each removal and its replacement:
 | `HostEventBus.getInstance().methods.altCanvasResize()`, `.screenshotShouldCropSquare()` | `isScreenshotCanvasResizing()`, `isSquareScreenshotRequested()` | `if (isScreenshotCanvasResizing()) { return centredRect; }` |
 | `onLineAdded` / `onLinesCleared` listener typed as the line manager | The payload is a `LineOverlayState` (`lines`, read-only) | `on(EventBusEvent.onLineAdded, ({ lines }) => lines.some(isMine))` |
 | `ColorSchemeManager`, `Earth`, `CelestialBody` classes (from `/rendering`) | `getColorSchemeManager()` (`ColorSchemeService`), the scene commands and `getScene().getBody(id)` (`CelestialBodyView`); first-party code that builds a body gets the four classes and `ProvidedBody` from `/internal` | `import { type ProvidedBody } from '@keeptrack/plugin-api/internal'` |
-| `registerBodyProvider(kind, ids, build)` from `/rendering` | First-party only: `registerBodyProvider`, `BodyProviderBuild` and `ProvidedBody` moved to `/internal` (a body object holds the WebGL context); community plugins use `registerPlanetSystem` and the scene commands | `import { registerBodyProvider } from '@keeptrack/plugin-api/internal'` |
+| `registerBodyProvider(kind, ids, build)` from `/rendering` | First-party only: `registerBodyProvider`, `BodyProviderBuild` and `ProvidedBody` moved to `/internal`; community plugins use `registerPlanetSystem` and the scene commands | `import { registerBodyProvider } from '@keeptrack/plugin-api/internal'` |
 
 ## keepTrackApi getters
 
@@ -543,7 +555,7 @@ per call would cost more than the read. Writes go through commands.
 
 | Removed or changed | Replacement | Example |
 | --- | --- | --- |
-| `getRenderer().gl` and `.domElement` | Community plugins: none, draw code is the host's. First-party: `requireMainGl()`, `getMainGlContext()`, `requireMainCanvas()`, `getMainCanvas()` from `/internal` | `const gl = requireMainGl();` |
+| `getRenderer().gl` and `.domElement` | Community plugins use host rendering services. First-party plugins use `getMainGraphics()` for dimensions and Three.js hooks for drawing. |
 | `getRenderer().postProcessingManager` | First-party: `getMainPostProcessingBuffer()` from `/internal` | `getMainPostProcessingBuffer()` |
 | `getColorSchemeManager().colorData` written to | First-party: `getHostColorData()` from `/internal`; community code reads `ColorSchemeService.colorData` (read-only) | `getHostColorData()` |
 | `HostEventBus` plus manual `drawOptionalScenery` handler surgery | `snapshotOptionalScenery()`, `suspendOptionalScenery()`, `stripLateOptionalScenery(s)`, `restoreOptionalScenery(s)` from `/internal` | `const s = snapshotOptionalScenery();` |

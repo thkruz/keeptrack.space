@@ -16,7 +16,7 @@ import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { isOemObject } from '@app/engine/objects/oem-object';
 import { Planet } from '@app/engine/objects/planet';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { COVARIANCE_RADII_FALLBACK, covarianceDisplayRadii, ricSigmasFromCovarianceMatrix } from '@app/engine/rendering/draw-manager/covariance-radii';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';

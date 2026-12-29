@@ -3,8 +3,8 @@
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { BaseObject, Kilometers, KilometersPerSecond, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';

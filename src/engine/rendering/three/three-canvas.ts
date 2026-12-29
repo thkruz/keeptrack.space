@@ -61,8 +61,9 @@ export class ThreeCanvas {
     const r = this.renderer_;
     r.setRenderTarget(this.target);
     try {
-      if (pane) {
-        // WebGPU attachment clears ignore scissor. Write far depth and color only inside this pane.
+      if (pane || !this.target) {
+        // WebGPU attachment clears ignore scissor. A Three.js draw also binds the default
+        // WebGL framebuffer after an offscreen pass, even when clearing the entire canvas.
         this.fill_.value.fromArray(color);
         this.clear_.render(r);
       } else {

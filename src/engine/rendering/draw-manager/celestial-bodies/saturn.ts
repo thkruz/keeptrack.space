@@ -120,19 +120,19 @@ export class Saturn extends CelestialBody {
     this.rings_.update(simTime);
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
 
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.rings_.draw(sunPosition, tgtBuffer);
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.rings_.draw(sunPosition);
+    this.atmosphere_.draw(sunPosition);
   }
 }

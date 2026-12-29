@@ -121,9 +121,9 @@ describe('Scene.renderBackground', () => {
         return true;
       }),
     };
-    vi.spyOn(scene.skybox, 'render').mockImplementation(((fb: unknown) => {
-      calls.push(`skybox:${String(fb)}`);
-    }) as never);
+    vi.spyOn(scene.skybox, 'render').mockImplementation(() => {
+      calls.push('skybox');
+    });
     vi.spyOn(scene.earth, 'drawSurfacePass').mockImplementation((() => {
       calls.push('earth.surface');
     }) as never);
@@ -209,7 +209,7 @@ describe('Scene.renderBackground', () => {
       expect(scene.sceneryTarget.setFrame).toHaveBeenCalledTimes(1);
       expect(scene.isSceneryTargetActive_).toBe(true);
       expect(calls).toContain('godrays.composite');
-      expect(calls).toContain('skybox:null');
+      expect(calls).toContain('skybox');
     });
 
     it('deactivates a stale target when the new pass does not begin one', () => {
@@ -224,7 +224,7 @@ describe('Scene.renderBackground', () => {
     it('collects occluders and composites rays before the skybox', () => {
       scene.renderBackground(renderer, camera());
 
-      expect(calls).toEqual(['perf', 'earth.occlusion', 'godrays.composite', 'skybox:null', 'earth.surface', 'emit:' + EventBusEvent.drawOptionalScenery]);
+      expect(calls).toEqual(['perf', 'earth.occlusion', 'godrays.composite', 'skybox', 'earth.surface', 'emit:' + EventBusEvent.drawOptionalScenery]);
     });
 
     it('draws nothing of the sun chain when the sun is off', () => {
@@ -232,7 +232,7 @@ describe('Scene.renderBackground', () => {
       scene.renderBackground(renderer, camera());
 
       expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.'))).toBe(false);
-      expect(calls).toContain('skybox:null');
+      expect(calls).toContain('skybox');
     });
 
     it('draws no sun in a secondary viewport pass', () => {
@@ -282,7 +282,7 @@ describe('Scene.renderBackground', () => {
 
       expect(calls.some((c) => c.startsWith('sun.') || c.startsWith('godrays.') || c.endsWith('.occlusion'))).toBe(false);
       expect(scene.godrays.isSunPotentiallyVisible).toHaveBeenCalledWith('proj', 'view');
-      expect(calls).toContain('skybox:null');
+      expect(calls).toContain('skybox');
     });
   });
 
@@ -383,11 +383,11 @@ describe('Scene.renderBackground', () => {
       scene.isEarthSurfaceDrawnInBackground_ = false;
       scene.renderBackground(renderer, camera());
 
-      expect(calls.indexOf('earth.surface')).toBeGreaterThan(calls.indexOf('skybox:null'));
+      expect(calls.indexOf('earth.surface')).toBeGreaterThan(calls.indexOf('skybox'));
       expect(calls.indexOf('moon.draw')).toBeGreaterThan(calls.indexOf('earth.surface'));
       expect(scene.isEarthSurfaceDrawnInBackground_).toBe(true);
-      expect(scene.earth.drawSurfacePass).toHaveBeenCalledWith(null);
-      expect(bodies[SolarBody.Moon].draw).toHaveBeenCalledWith(scene.sun.position, null);
+      expect(scene.earth.drawSurfacePass).toHaveBeenCalledWith();
+      expect(bodies[SolarBody.Moon].draw).toHaveBeenCalledWith(scene.sun.position);
     });
 
     it('draws the earth surface when centered on the moon', () => {
@@ -466,7 +466,7 @@ describe('Scene.renderBackground', () => {
 
       expect(drawn).toEqual(['pluto.draw', ...companions.map((c) => `${String(c)}.draw`)]);
       expect(calls).not.toContain('earth.surface');
-      expect(bodies[SolarBody.Pluto].draw).toHaveBeenCalledWith(scene.sun.position, null);
+      expect(bodies[SolarBody.Pluto].draw).toHaveBeenCalledWith(scene.sun.position);
     });
 
     it('draws rings and air after every solid body, whichever comes first', () => {

@@ -176,7 +176,7 @@ export class VenusAtmosphere extends CelestialBody {
     this.rotation = [venusRotation[0], venusRotation[1], venusRotation[2] + superRotationDeg * DEG2RAD];
   }
 
-  draw(sunPosition: vec3, _tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) {
       return;
     }

@@ -47,7 +47,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('submits the panorama with the camera offset and zero longitude at the image center', () => {
-      sky.render('FB' as never);
+      sky.render();
       expect(use).toHaveBeenCalledTimes(1);
       const part = use.mock.calls[0][0];
       expect(part).toMatchObject({ kind: 'sky', offset: [1, 2, 3], pictures: { map: { source: 'MW' } } });
@@ -64,9 +64,9 @@ describe('SkyBoxSphere', () => {
       const draw = vi.fn(() => true);
 
       SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
-      sky.render('FB' as never);
+      sky.render();
 
-      expect(draw).toHaveBeenCalledWith({ drawingBufferWidth: 800, drawingBufferHeight: 600, projectionCameraMatrix: 'PROJ', framebuffer: 'FB', isSecondaryPass: false });
+      expect(draw).toHaveBeenCalledWith({ drawingBufferWidth: 800, drawingBufferHeight: 600, projectionCameraMatrix: 'PROJ', isSecondaryPass: false });
       expect(use).not.toHaveBeenCalled();
     });
 

@@ -179,7 +179,7 @@ const slopeAt = (p: SceneryParams, uv: Vec2, hasTiles: boolean): Vec2 => {
   return mix(whole, root.mul(abs(root)), tile.a);
 };
 
-/** The normal bent by a picture of heights. Same as `RELIEF_NORMAL_GLSL` in relief-shading.ts. */
+/** The normal bent by a picture of heights. */
 const normalFromHeights = (p: SceneryParams, n: Vec3, uv: Vec2): Vec3 => {
   const heights = p.picture('relief');
   const size = vec2(heights.size(int(0) as never)).toVar();

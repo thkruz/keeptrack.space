@@ -1,6 +1,6 @@
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import type { PickBox } from '@app/engine/rendering/dots-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import {
   atan,
@@ -425,7 +425,7 @@ export class DotMaterials {
     return vec4(clip.xy.mul(crop.xy).add(crop.zw.mul(clip.w)), clip.zw);
   }
 
-  /** Same encoding as `DepthManager.getLogDepthVertCode()` */
+  /** Logarithmic depth encoding. */
   private withLogDepth_(clip: Vec4Node): Vec4Node {
     const { depthFactor } = this.uniforms;
     const w = clamp(clip.w, 1e-9, 1e20);

@@ -120,11 +120,11 @@ export class Moon extends CelestialBody {
     this.position = [posTeme.x, posTeme.y, posTeme.z];
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
   protected calculateRelativeSatPos() {

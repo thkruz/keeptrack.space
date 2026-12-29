@@ -1,6 +1,6 @@
-/** Outlines of the dots, their markers and the solar-system glyphs. A port of `createDotStyleGlsl` in dots-shaders-base.ts. */
+/** Outlines of the dots, their markers and the solar-system glyphs. */
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
-import { DotStatus, DotStyle } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus, DotStyle } from '@app/engine/rendering/dot-style';
 import { abs, atan, clamp, cos, float, fract, If, int, length, max, min, smoothstep, step, vec2 } from 'three/tsl';
 import type * as THREE from 'three/webgpu';
 import type { DotShape } from './dot-types';

@@ -1,8 +1,5 @@
 import { StaticImages } from '@app/engine/rendering/three/static-images';
-import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { graphicsFor } from '../graphics-device';
-import { ShaderMaterial } from '../shader-material';
 
 const parse = (resp: Response | null) => (StaticImages as unknown as { parseRetryAfterMs_: (r: Response | null) => number | null }).parseRetryAfterMs_(resp);
 
@@ -40,28 +37,5 @@ describe('StaticImages.parseRetryAfterMs_', () => {
 
   it('returns null for an unparseable value', () => {
     expect(parse(new Response('', { headers: { 'Retry-After': 'soon' } }))).toBeNull();
-  });
-});
-
-describe('ShaderMaterial pictures', () => {
-  const graphics = graphicsFor({} as WebGL2RenderingContext);
-  it('uses the supplied color and alpha textures and samples each according to its image size', () => {
-    const map = new THREE.Texture(),
-      alphaMap = new THREE.Texture();
-    const image = { width: 64, height: 32 } as HTMLImageElement,
-      alphaImage = { width: 31, height: 11 } as HTMLImageElement;
-    const material = new ShaderMaterial(graphics, { map, alphaMap, image, alphaImage, textureType: 'image' });
-    expect(material.map).toBe(map);
-    expect(material.alphaMap).toBe(alphaMap);
-    expect(map.image).toBe(image);
-    expect(alphaMap.image).toBe(alphaImage);
-    expect(map).toMatchObject({ flipY: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    expect(alphaMap).toMatchObject({ flipY: false, wrapS: THREE.ClampToEdgeWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
-    expect(map.version).toBeGreaterThan(0);
-    expect(alphaMap.version).toBeGreaterThan(0);
-  });
-  it('rejects a missing color or alpha source', () => {
-    expect(() => new ShaderMaterial(graphics, { map: new THREE.Texture(), textureType: 'image' })).toThrow('Image is required');
-    expect(() => new ShaderMaterial(graphics, { alphaMap: new THREE.Texture(), textureType: 'image' })).toThrow('Alpha image is required');
   });
 });

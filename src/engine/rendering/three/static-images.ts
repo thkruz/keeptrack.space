@@ -3,7 +3,6 @@ import * as THREE from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { GraphicsStartup } from '../graphics-startup';
 import { getInjectedFailure, updateTextureStatus } from '../texture-load-registry';
-import { resetThreeState } from './share-webgl';
 
 /** Retry policy for transient texture-fetch failures. */
 const TEXTURE_RETRY_MAX_ATTEMPTS = 3;
@@ -55,9 +54,6 @@ export class StaticImages {
     const host = hosts.get(graphics);
     if (!host || graphics.isLost) {
       throw new Error('Three.js renderer unavailable');
-    }
-    if (!host.device) {
-      resetThreeState(host.renderer);
     }
     host.renderer.initTexture(texture);
   }

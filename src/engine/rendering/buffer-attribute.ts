@@ -7,7 +7,6 @@ export interface BufferAttributeParams {
 
 export class BufferAttribute {
   location: number;
-  buffer: WebGLBuffer;
   vertices: number;
   offset: number;
   stride: number;
@@ -16,13 +15,5 @@ export class BufferAttribute {
     this.vertices = vertices;
     this.offset = offset;
     this.stride = stride;
-  }
-
-  setBuffer(buffer: WebGLBuffer) {
-    this.buffer = buffer;
-  }
-
-  bindToArrayBuffer(gl: WebGL2RenderingContext) {
-    gl.vertexAttribPointer(this.location, this.vertices, gl.FLOAT, false, this.stride, this.offset);
   }
 }

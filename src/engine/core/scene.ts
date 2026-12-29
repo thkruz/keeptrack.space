@@ -61,7 +61,6 @@ import { FrameProfiler, GpuStage } from '../utils/frame-profiler';
 import { ServiceLocator } from './service-locator';
 export interface SceneParams {
   graphics: GraphicsDevice;
-  background?: WebGLTexture;
 }
 
 const BODY_BUCKETS_ = new Map<SolarBody, 'planets' | 'dwarfPlanets' | 'asteroids'>([
@@ -91,7 +90,6 @@ const BODY_BUCKETS_ = new Map<SolarBody, 'planets' | 'dwarfPlanets' | 'asteroids
 export class Scene {
   private static instance_: Scene;
   private graphics_: GraphicsDevice;
-  background: WebGLTexture | null = null;
   skybox: SkyBoxSphere;
   isScene = true;
   earth: Earth;
@@ -195,7 +193,6 @@ export class Scene {
   init(params: SceneParams): void {
     this.graphics_ = params.graphics;
     this.wireSettingsListener_();
-    this.background = params.background ?? null;
 
     this.skybox = new SkyBoxSphere();
     this.earth = new Earth();
@@ -704,7 +701,7 @@ export class Scene {
 
     profiler.beginGpu(GpuStage.skybox);
     scenery?.begin(this.sceneryView_(camera, GpuStage.planets));
-    this.skybox.render(null);
+    this.skybox.render();
     profiler.endGpu(GpuStage.skybox);
 
     this.drawCenterBodyBackground_();
@@ -830,14 +827,14 @@ export class Scene {
     }
     profiler.beginGpu(GpuStage.planets);
     for (const body of bodies) {
-      this.getBodyById(body as SolarBody)?.draw(this.sun.position, null);
+      this.getBodyById(body as SolarBody)?.draw(this.sun.position);
     }
     // Rings and air last: a moon must show through them.
     for (const body of bodies) {
       const entity = this.getBodyById(body as SolarBody);
 
       if (entity instanceof CelestialBody) {
-        entity.drawTranslucent(this.sun.position, null);
+        entity.drawTranslucent(this.sun.position);
       }
     }
     profiler.endGpu(GpuStage.planets);
@@ -862,7 +859,7 @@ export class Scene {
        * passes, paying the full fragment cost twice.
        */
       profiler.beginGpu(GpuStage.earthBackground);
-      this.earth.drawSurfacePass(null);
+      this.earth.drawSurfacePass();
       profiler.endGpu(GpuStage.earthBackground);
       this.isEarthSurfaceDrawnInBackground_ = true;
     }
@@ -875,7 +872,7 @@ export class Scene {
     const profiler = FrameProfiler.getInstance();
 
     profiler.beginGpu(GpuStage.planets);
-    this.getBodyById(SolarBody.Moon)?.draw(this.sun.position, null);
+    this.getBodyById(SolarBody.Moon)?.draw(this.sun.position);
     profiler.endGpu(GpuStage.planets);
   }
 
@@ -1020,21 +1017,21 @@ export class Scene {
 
     satLabelManager?.updatePositions();
     profiler.beginGpu(GpuStage.labels);
-    satLabelManager?.draw(renderer.projectionCameraMatrix, null);
+    satLabelManager?.draw(renderer.projectionCameraMatrix);
     profiler.endGpu(GpuStage.labels);
 
     profiler.beginGpu(GpuStage.orbits);
-    orbitManagerInstance.draw(renderer.projectionCameraMatrix, null, hoverManagerInstance, colorSchemeManagerInstance, camera);
+    orbitManagerInstance.draw(renderer.projectionCameraMatrix, hoverManagerInstance, colorSchemeManagerInstance, camera);
     profiler.endGpu(GpuStage.orbits);
 
     profiler.beginGpu(GpuStage.lines);
-    ServiceLocator.getLineManager().draw(renderer.projectionCameraMatrix, null);
+    ServiceLocator.getLineManager().draw(renderer.projectionCameraMatrix);
     profiler.endGpu(GpuStage.lines);
 
     // "You are here" + selected-sat glow markers (depth-occluded against the globe).
     // Cheap no-op unless observerMarkerLla / isDrawSelectionGlow are set (both off in OSS).
     profiler.beginGpu(GpuStage.worldMarkers);
-    this.worldMarkers.draw(renderer.projectionCameraMatrix, this.worldShift as [number, number, number], null);
+    this.worldMarkers.draw(renderer.projectionCameraMatrix, this.worldShift as [number, number, number]);
     profiler.endGpu(GpuStage.worldMarkers);
 
     this.drawCountryLabels_(renderer, camera);
@@ -1054,7 +1051,7 @@ export class Scene {
       // Earth is drawn by plugin (e.g. 2D quad in renderBackground)
     } else if (settingsManager.isDrawEarth !== false) {
       if (camera.cameraType === CameraType.PLANETARIUM || camera.cameraType === CameraType.ASTRONOMY) {
-        this.earth.drawAtmosphereOnly(null);
+        this.earth.drawAtmosphereOnly();
       } else if (this.isEarthSurfaceDrawnInBackground_) {
         /*
          * Surface (+depth) already rendered in renderBackground — only the
@@ -1062,10 +1059,10 @@ export class Scene {
          * brightness of the legacy pipeline, which blended the shell twice
          * (once per pass): dst + src + src === dst + 2·src under SRC_ALPHA/ONE.
          */
-        this.earth.drawAtmospherePass(null, 2.0);
-        this.earth.drawAuroraPass(null);
+        this.earth.drawAtmospherePass(2.0);
+        this.earth.drawAuroraPass();
       } else {
-        this.earth.draw(null);
+        this.earth.draw();
       }
     }
   }
@@ -1087,7 +1084,7 @@ export class Scene {
       const profiler = FrameProfiler.getInstance();
 
       profiler.beginGpu(GpuStage.countryLabels);
-      this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst, null);
+      this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst);
       profiler.endGpu(GpuStage.countryLabels);
     }
   }

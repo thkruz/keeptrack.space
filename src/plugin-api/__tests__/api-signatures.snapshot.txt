@@ -1612,7 +1612,7 @@
 @keeptrack/plugin-api OwnedLines.capture :: <T>(create: () => T) => T
 @keeptrack/plugin-api OwnedLines.clear :: () => void
 @keeptrack/plugin-api OwnedLines.count :: readonly number
-@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.8.0"
+@keeptrack/plugin-api PLUGIN_API_VERSION :: value "3.0.0"
 @keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.celestialBodySelected, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
@@ -2758,7 +2758,6 @@
 @keeptrack/plugin-api getTleEpochFields :: value (date: Date) => [string, string]
 @keeptrack/plugin-api getUnique :: value <T>(arr: Array<T>) => Array<T>
 @keeptrack/plugin-api getUrlParams :: value () => Record<string, string>
-@keeptrack/plugin-api glsl :: value (literals: TemplateStringsArray, ...placeholders: Array<any>) => string
 @keeptrack/plugin-api gpAgeHours :: value (epochMs: number | null, atMs: number) => number | null
 @keeptrack/plugin-api gpEpochMs :: value (epochYear: number | undefined | null, epochDay: number | undefined | null) => number | null
 @keeptrack/plugin-api hasCommandPaletteCommands :: value (plugin: unknown) => plugin is ICommandPaletteCapable
@@ -4387,7 +4386,6 @@
 @keeptrack/plugin-api/rendering MoonElements.poleDecDeg :: number
 @keeptrack/plugin-api/rendering MoonElements.poleRaDeg :: number
 @keeptrack/plugin-api/rendering MoonElements.semiMajorAxisKm :: number
-@keeptrack/plugin-api/rendering NIGHT_AS_DAY_GLSL :: value string
 @keeptrack/plugin-api/rendering NIGHT_AS_DAY_SUN_COSINE :: value number
 @keeptrack/plugin-api/rendering NamedSpacecraftPattern :: interface
 @keeptrack/plugin-api/rendering NamedSpacecraftPattern.match :: RegExp
@@ -4408,7 +4406,6 @@
 @keeptrack/plugin-api/rendering OrbitService.tempTransColor :: readonly readonly [number, number, number, number]
 @keeptrack/plugin-api/rendering OrbitService.updateOrbitBuffer :: (id: number, missileParams?: { latList: Degrees[]; lonList: Degrees[]; altList: Kilometers[]; }) => void
 @keeptrack/plugin-api/rendering OrbitService.updateOrbitType :: () => void
-@keeptrack/plugin-api/rendering PAINTED_CLOUDS_GLSL :: value string
 @keeptrack/plugin-api/rendering PLANET_SYSTEM_MOONS :: value Readonly<Partial<Record<SolarBody, ReadonlyArray<SolarBody>>>>
 @keeptrack/plugin-api/rendering PlanetColors :: value Readonly<Record<PlanetColorName, [number, number, number, number]>>
 @keeptrack/plugin-api/rendering PlanetMoonSpec :: interface
@@ -4614,13 +4611,10 @@
 @keeptrack/plugin-api/rendering ViewportPaneView.id :: readonly string
 @keeptrack/plugin-api/rendering ViewportPaneView.isVisible :: readonly boolean
 @keeptrack/plugin-api/rendering ViewportPaneView.rect :: readonly Readonly<CameraViewportRect>
-@keeptrack/plugin-api/rendering WGS84_GLSL :: value "\n const float WGS84_A = 6378.137;\n const float WGS84_B = 6356.7523142;\n const float WGS84_E2 = 0.00669437999014;\n const float WGS84_EP2 = 0.00673949674228;\n\n float geodeticLatitude(vec3 ecef) {\n float p = length(ecef.xy);\n float theta = atan(ecef.z * WGS84_A, p * WGS84_B);\n float sinTheta = sin(theta);\n float cosTheta = cos(theta);\n float num = ecef.z + WGS84_EP2 * WGS84_B * sinTheta * sinTheta * sinTheta;\n float den = p - WGS84_E2 * WGS84_A * cosTheta * cosTheta * cosTheta;\n return atan(num, den);\n }\n "
 @keeptrack/plugin-api/rendering addonColorSchemes :: value Array<typeof ObjectTypeColorScheme | typeof CountryColorScheme | typeof ReentryRiskColorScheme | typeof RcsColorScheme | typeof MissionColorScheme | typeof ConfidenceColorScheme | typeof OrbitalPlaneDensityColorScheme | typeof SpatialDensityColorScheme | typeof SunlightColorScheme | typeof GpAgeColorScheme | typeof SourceColorScheme | typeof VelocityColorScheme | typeof StarlinkColorScheme | typeof SmallSatColorScheme | typeof VisualMagnitudeColorScheme>
 @keeptrack/plugin-api/rendering allPlanetMoons :: value () => readonly SolarBody[]
 @keeptrack/plugin-api/rendering cloudEvolutionPhase :: value (tDays: number) => [number, number, number, number]
 @keeptrack/plugin-api/rendering covarianceDisplayRadii :: value (sigmas: RicSigmas, confidence: number) => vec3 | null
-@keeptrack/plugin-api/rendering createBodyGlyphLookupGlsl :: value () => string
-@keeptrack/plugin-api/rendering createDotStyleGlsl :: value (settings: DeepReadonly<EngineSettings>) => string
 @keeptrack/plugin-api/rendering getTextureStatuses :: value () => TextureStatus[]
 @keeptrack/plugin-api/rendering getTopChromeBottom :: value () => number
 @keeptrack/plugin-api/rendering isBodyRegistered :: value (body: SolarBody) => boolean

@@ -351,7 +351,6 @@ getTime value
 getTleEpochFields value
 getUnique value
 getUrlParams value
-glsl value
 gpAgeHours value
 gpEpochMs value
 hasCommandPaletteCommands value
@@ -857,7 +856,6 @@ GalileanMoon value
 GlbWorkerClient value
 HostEventBus value
 KeepTrackApi value
-Mesh value
 NativeGpu type
 NotificationHistoryStore value
 OptionalScenerySnapshot type
@@ -876,7 +874,6 @@ SceneryLookMaker type
 SceneryTargetHook type
 SceneryTargetSettings type
 ServiceLocator value
-ShaderMaterial value
 ShortcutOverrides value
 SimulationCleaners value
 SkyBackgroundContext type
@@ -889,7 +886,6 @@ ThreeEffect type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
-WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 bodySunDirection value
@@ -918,9 +914,7 @@ getHostColorData value
 getHostRenderer value
 getLoadedPluginInstances value
 getMainCanvas value
-getMainGlContext value
 getMainGraphics value
-getMainPostProcessingBuffer value
 getNativeGpu value
 getSceneryLayer value
 getSurfaceLayer value
@@ -957,7 +951,6 @@ reinitEarth value
 reinitSkybox value
 renderHostFrame value
 requireMainCanvas value
-requireMainGl value
 resetCapabilitiesForTest value
 restoreOptionalScenery value
 setAccountApiKey value
@@ -1019,12 +1012,10 @@ MeshVariantPack type
 MilkyWayTextureQuality value
 ModelResolver value
 MoonElements type
-NIGHT_AS_DAY_GLSL value
 NIGHT_AS_DAY_SUN_COSINE value
 NamedSpacecraftPattern type
 OrbitPreview value
 OrbitService type
-PAINTED_CLOUDS_GLSL value
 PLANET_SYSTEM_MOONS value
 PlanetColors value
 PlanetMoonSpec type
@@ -1055,13 +1046,10 @@ ViewportControl type
 ViewportLayout value
 ViewportManager value
 ViewportPaneView type
-WGS84_GLSL value
 addonColorSchemes value
 allPlanetMoons value
 cloudEvolutionPhase value
 covarianceDisplayRadii value
-createBodyGlyphLookupGlsl value
-createDotStyleGlsl value
 getTextureStatuses value
 getTopChromeBottom value
 isBodyRegistered value

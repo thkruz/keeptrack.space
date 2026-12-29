@@ -442,7 +442,7 @@ export class SatLabelManager {
     }
   }
 
-  draw(_projectionCameraMatrix: mat4, _tgtBuffer: WebGLFramebuffer | null): void {
+  draw(_projectionCameraMatrix: mat4): void {
     if (!this.isReady_ || (this.instanceCount_ === 0 && this.extraCount_ === 0)) {
       return;
     }

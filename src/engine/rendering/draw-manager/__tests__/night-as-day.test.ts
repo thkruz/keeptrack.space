@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NIGHT_AS_DAY_GLSL, NIGHT_AS_DAY_SUN_COSINE, NIGHT_AS_DAY_SUN_ELEVATION_DEG, nightAsDaySunCosine } from '../night-as-day';
+import { NIGHT_AS_DAY_SUN_COSINE, NIGHT_AS_DAY_SUN_ELEVATION_DEG, nightAsDaySunCosine } from '../night-as-day';
 
 describe('night-as-day sun rule', () => {
   it('uses a 45 degree virtual sun', () => {
@@ -36,13 +36,5 @@ describe('night-as-day sun rule', () => {
       expect(Math.abs(v - prev)).toBeLessThan(0.01);
       prev = v;
     }
-  });
-
-  it('exports GLSL with the same constant and a plain max', () => {
-    expect(NIGHT_AS_DAY_GLSL).toContain('float nightAsDaySun(float c, float floorCos)');
-    expect(NIGHT_AS_DAY_GLSL).toContain(NIGHT_AS_DAY_SUN_COSINE.toFixed(8));
-    expect(NIGHT_AS_DAY_GLSL).toContain('return max(c, floorCos);');
-    expect(NIGHT_AS_DAY_GLSL).not.toContain('smoothstep');
-    expect(NIGHT_AS_DAY_GLSL).toContain('vec3 nightAsDaySunDir(vec3 up, vec3 sun, float floorCos)');
   });
 });

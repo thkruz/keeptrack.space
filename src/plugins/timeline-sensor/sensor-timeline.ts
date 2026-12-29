@@ -22,7 +22,7 @@ import {
   selectSensor,
   t7e,
 } from '@keeptrack/plugin-api';
-import { RADIUS_OF_EARTH, SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { RADIUS_OF_EARTH, SatMath, SunStatus, sunTeme } from '@keeptrack/plugin-api/analysis';
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
@@ -43,7 +43,6 @@ import {
   SatelliteRecord,
   Seconds,
   SpaceObjectType,
-  Sun,
 } from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
 import './sensor-timeline.css';
@@ -812,11 +811,11 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     sensor.position = sensorPos;
 
-    return SatMath.isGroundSiteInNight(sensorPos, Sun.eci(now));
+    return SatMath.isGroundSiteInNight(sensorPos, sunTeme(now));
   }
 
   static checkSatinSun(now: Date, satellite: Satellite) {
-    const sunPos = Sun.eci(now);
+    const sunPos = sunTeme(now);
     const satPos = SatMath.getEci(satellite, now);
     const satInSun = SatMath.calculateIsInSun(satPos, sunPos);
 

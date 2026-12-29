@@ -255,6 +255,17 @@ describe('MouseInput handlers', () => {
       document.body.innerHTML = '';
     });
 
+    it('keeps the selection while a side menu is open, and drops it on the next press', () => {
+      vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ searchManager: { isSearchOpen: false, closeSearch: vi.fn() } } as never);
+      document.body.innerHTML = '<div id="menu" class="side-menu-parent" style="display:block"></div>';
+      press();
+      expect(selectSat).not.toHaveBeenCalled();
+      document.getElementById('menu')!.setAttribute('inert', '');
+      press();
+      expect(selectSat).toHaveBeenCalledWith(-1);
+      document.body.innerHTML = '';
+    });
+
     it('leaves the selection while the right-click menu is open or a field has focus', () => {
       vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ searchManager: { isSearchOpen: false, closeSearch: vi.fn() } } as never);
       inputManager.isRmbMenuOpen = true;

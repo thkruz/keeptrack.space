@@ -79,7 +79,8 @@ describe('SkyCardPlugin', () => {
 
   it('closes on Esc, on its own button and when something else is selected', () => {
     click(MARS);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // The press counts as used, so a side menu stays open.
+    expect(document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))).toBe(false);
     expect(card()?.hidden).toBe(true);
 
     click(MARS);

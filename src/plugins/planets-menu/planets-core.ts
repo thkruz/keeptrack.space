@@ -33,7 +33,7 @@ export interface BodyViewConfig {
 
 /** Zoom limits expressed in plain numbers for readability; cast to Kilometers on return. */
 const SUN_MIN_ZOOM = 62e6; // 62 million km
-const SUN_MAX_ZOOM = 1.5e10; // 15 billion km
+const SUN_MAX_ZOOM = 8e10; // 80 billion km, so that Voyager 1 fits in the picture
 const EARTH_MIN_ZOOM = WGS84_A + 50;
 const NEAR_BODY_MAX_ZOOM = 1.2e6; // 1.2 million km (Earth and Moon)
 const PLANET_MAX_ZOOM = 1.3e10; // 13 billion km

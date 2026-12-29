@@ -860,11 +860,11 @@ describe('Camera.zoomWheel scroll-out floor', () => {
 
   /*
    * The floor used to be the constant 0.1, which is the right number for the Earth view and
-   * nowhere else. Centered on a deep-space probe the range is 50 m to 15 billion km, and one
+   * nowhere else. Centered on a deep-space probe the range is 50 m to 80 billion km, and one
    * notch out of the framing distance went from 84 m to 24 km - the spacecraft simply vanished.
    */
   it('moves a probe view out by a readable step instead of hundreds of times over', () => {
-    setRange(0.05, 1.5e10);
+    setRange(0.05, 8e10);
 
     expect(notchOut(0.084)).toBeLessThan(1.5);
     expect(notchOut(0.084)).toBeGreaterThan(1.0);
@@ -881,7 +881,7 @@ describe('Camera.zoomWheel scroll-out floor', () => {
   it('keeps stepping out from the very bottom of the range, so no view can trap the camera', () => {
     for (const [min, max] of [
       [WGS84_A + 50, 200000],
-      [0.05, 1.5e10],
+      [0.05, 8e10],
       [2084, 1.2e6],
     ] as const) {
       setRange(min, max);

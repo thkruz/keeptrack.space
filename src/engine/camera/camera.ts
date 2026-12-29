@@ -639,7 +639,7 @@ export class Camera {
    * without it you are trapped at close zoom.
    *
    * It used to be the constant 0.1, which is that value for the Earth view and nowhere else.
-   * A deep-space probe view spans 50 m to 15 billion km, where the flat region ends around
+   * A deep-space probe view spans 50 m to 80 billion km, where the flat region ends around
    * 2e-4, so a floor of 0.1 was five hundred times too coarse: measured from Voyager's framing
    * distance, ONE notch went from 84 m to 24.4 km and the spacecraft vanished. Deriving the
    * floor from the range instead reproduces 0.1 for Earth (that is where the 0.245 comes from)

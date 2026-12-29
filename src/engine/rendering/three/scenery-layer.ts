@@ -5,7 +5,7 @@ import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
 import { getSceneryLookLoader } from './scenery';
-import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
+import { SCENERY_LOOKS, SCENERY_TOOLS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
 import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
 import type { PaneRect, ThreeHost, ThreeView } from './three-host';
@@ -406,7 +406,7 @@ export class SceneryLayer {
       pictureSize: this.pictureSize_ as unknown as Vec2,
       effect: this.host_.effects?.get(part.effectOwner ?? part.owner),
     });
-    const look = this.looks_.get(part.kind)!(params, part.options ?? {}, EARTH_TOOLS);
+    const look = this.looks_.get(part.kind)!(params, part.options ?? {}, SCENERY_TOOLS);
     const program: Program = { material: this.materialOf_(look), look, params, ready: new Set(), hasFailed: false, isShared };
 
     if (part.family) {

@@ -525,12 +525,8 @@ export abstract class CelestialBody {
 
     this.calculateRelativeSatPos();
 
-    const positionData = ServiceLocator.getDotsManager().positionData;
-
-    if (positionData && this.planetObject?.id) {
-      positionData[Number(this.planetObject.id) * 3] = this.position[0];
-      positionData[Number(this.planetObject.id) * 3 + 1] = this.position[1];
-      positionData[Number(this.planetObject.id) * 3 + 2] = this.position[2];
+    if (this.planetObject?.id) {
+      ServiceLocator.getDotsManager().setPosition(Number(this.planetObject.id), this.position[0], this.position[1], this.position[2]);
     }
   }
 

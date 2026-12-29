@@ -22,6 +22,14 @@ describe('Camera gates W7', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps its distance from a satellite at Mars to the meter', () => {
+    const position = { x: 213456789.123, y: -98765432.1, z: 45678901.7 };
+
+    vi.spyOn(camera, 'calcDistanceBasedOnZoom').mockReturnValue((Math.hypot(position.x, position.y, position.z) + 60) as never);
+    cam.drawFixedToSatelliteEci_({ position });
+    expect(Math.hypot(camera.matrixWorldInverse[12], camera.matrixWorldInverse[13], camera.matrixWorldInverse[14])).toBeCloseTo(60, 3);
+  });
+
   describe('a frame still placed around the body a flight has left', () => {
     const held = { transition: { heldWorldShift: [100, 200, 300], heldBody: 'Earth' } } as never;
     const drawn = () => {

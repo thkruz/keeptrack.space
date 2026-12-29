@@ -101,6 +101,11 @@ export class DotsManager {
   isReady: boolean;
   cruncherGmst = 0;
   positionData: Float32Array;
+  /**
+   * Full-precision positions (km) from {@link setPosition}. Near Mars, neighboring 32-bit numbers are up to 16 km apart.
+   * An entry counts only while {@link positionData} still holds its rounded value, see {@link exactPosition_}.
+   */
+  private readonly exactPositions_ = new Map<number, EciArr3>();
   // Polar view sensor uniforms (precomputed on CPU, pushed by plugin)
   sensorEcef: Float32Array = new Float32Array(3);
   ecefToEnu: Float32Array = new Float32Array(9);
@@ -141,9 +146,14 @@ export class DotsManager {
     const pane = viewports?.activePane ?? null;
     const view = this.createDotView_(matrix, pane, isCapturing);
     const [firstBody, lastBody] = this.bodyRange_();
+
+    for (const id of this.exactPositions_.keys()) {
+      this.exactPosition_(id);
+    }
     const isDrawn = layer.draw(
       {
         positions: this.positionData,
+        exactPositions: this.exactPositions_,
         colors: colorData,
         pickable: pickableData,
         status: this.sizeData,
@@ -356,6 +366,44 @@ export class DotsManager {
   }
 
   /**
+   * Stores the position of one dot (km, ECI) in full precision. Use this instead of writing to {@link positionData}
+   * for anything far from Earth.
+   * @returns false when there are no positions yet or the index is past their end.
+   */
+  setPosition(i: number, x: number, y: number, z: number): boolean {
+    const posData = this.positionData;
+    const idx = i * 3;
+
+    if (!posData || idx + 2 >= posData.length) {
+      return false;
+    }
+    posData[idx] = x;
+    posData[idx + 1] = y;
+    posData[idx + 2] = z;
+    this.exactPositions_.set(i, [x, y, z] as EciArr3);
+
+    return true;
+  }
+
+  /** The full-precision position, or null (and forgotten) when something else has written the slot since. */
+  private exactPosition_(i: number): EciArr3 | null {
+    const exact = this.exactPositions_.get(i);
+
+    if (!exact) {
+      return null;
+    }
+    const posData = this.positionData;
+    const idx = i * 3;
+
+    if (posData && posData[idx] === Math.fround(exact[0]) && posData[idx + 1] === Math.fround(exact[1]) && posData[idx + 2] === Math.fround(exact[2])) {
+      return exact;
+    }
+    this.exactPositions_.delete(i);
+
+    return null;
+  }
+
+  /**
    * Returns the current position of the dot at the specified index.
    * @param i - The index of the dot.
    * @returns An object containing the x, y, and z coordinates of the dot's position.
@@ -368,11 +416,9 @@ export class DotsManager {
       return { x: <Kilometers>0, y: <Kilometers>0, z: <Kilometers>0 };
     }
 
-    return {
-      x: <Kilometers>posData[i * 3],
-      y: <Kilometers>posData[i * 3 + 1],
-      z: <Kilometers>posData[i * 3 + 2],
-    };
+    const [x, y, z] = this.exactPosition_(i) ?? [posData[i * 3], posData[i * 3 + 1], posData[i * 3 + 2]];
+
+    return { x: <Kilometers>x, y: <Kilometers>y, z: <Kilometers>z };
   }
 
   getPositionArray(i: number): EciArr3 {
@@ -384,7 +430,9 @@ export class DotsManager {
       return [0, 0, 0] as EciArr3;
     }
 
-    return [posData[idx], posData[idx + 1], posData[idx + 2]] as EciArr3;
+    const [x, y, z] = this.exactPosition_(i) ?? [posData[idx], posData[idx + 1], posData[idx + 2]];
+
+    return [x, y, z] as EciArr3;
   }
 
   /**
@@ -663,11 +711,7 @@ export class DotsManager {
       }
     }
 
-    spaceObject.position = {
-      x: <Kilometers>this.positionData[i * 3],
-      y: <Kilometers>this.positionData[i * 3 + 1],
-      z: <Kilometers>this.positionData[i * 3 + 2],
-    };
+    spaceObject.position = this.getCurrentPosition(i);
   }
 
   /**
@@ -765,9 +809,7 @@ export class DotsManager {
       return;
     }
 
-    this.positionData[i3] = px;
-    this.positionData[i3 + 1] = py;
-    this.positionData[i3 + 2] = pz;
+    this.setPosition(id, px, py, pz);
     this.velocityData[i3] = vx;
     this.velocityData[i3 + 1] = vy;
     this.velocityData[i3 + 2] = vz;
@@ -1056,9 +1098,7 @@ export class DotsManager {
         continue;
       }
 
-      this.positionData[Number(oemSat.id) * 3] = pv[0];
-      this.positionData[Number(oemSat.id) * 3 + 1] = pv[1];
-      this.positionData[Number(oemSat.id) * 3 + 2] = pv[2];
+      this.setPosition(Number(oemSat.id), pv[0], pv[1], pv[2]);
       this.velocityData[Number(oemSat.id) * 3] = pv[3];
       this.velocityData[Number(oemSat.id) * 3 + 1] = pv[4];
       this.velocityData[Number(oemSat.id) * 3 + 2] = pv[5];

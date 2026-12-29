@@ -32,7 +32,10 @@ describe('ConeMesh', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    ServiceLocator.getScene().worldShift = [0, 0, 0];
+    vi.restoreAllMocks();
+  });
 
   it('init builds an apex + base-circle vertex array and triangle fan indices', () => {
     const mesh = build();
@@ -61,6 +64,18 @@ describe('ConeMesh', () => {
       const mesh = build();
 
       expect(() => mesh.update()).not.toThrow();
+    });
+
+    it.each([undefined, { id: 1 }])('starts exactly at a satellite at Mars that the scene is centered on (target %o)', (targetObj) => {
+      const mars = [213456789.123, -98765432.1, 45678901.7] as const;
+      const mesh = build({ targetObj });
+
+      ServiceLocator.getDotsManager().setPosition(0, ...mars);
+      ServiceLocator.getDotsManager().setPosition(1, mars[0] + 20, mars[1], mars[2]);
+      ServiceLocator.getScene().worldShift = mars.map((km) => -km) as [number, number, number];
+      mesh.update();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect([...(mesh as any).vertices_.slice(0, 3)]).toEqual([0, 0, 0]);
     });
 
     it('sat-to-sat mode points the cone at the target object', () => {

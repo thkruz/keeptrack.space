@@ -45,7 +45,8 @@ export class ConeMesh extends SurfaceMesh {
   }
 
   private updatePosition_(): boolean {
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const idx = Number(this.obj.id) * 3;
 
     // positionData is nulled during catalog swap; resume on next cruncher message
@@ -53,7 +54,8 @@ export class ConeMesh extends SurfaceMesh {
       return false;
     }
 
-    this.pos = vec3.fromValues(positionData[idx], positionData[idx + 1], positionData[idx + 2]);
+    // Not a 32-bit vec3: the world shift is in full precision, and the difference shows far from Earth.
+    this.pos = dotsManager.getPositionArray(Number(this.obj.id));
 
     return true;
   }
@@ -143,7 +145,8 @@ export class ConeMesh extends SurfaceMesh {
 
   private updateSatToSat_(): boolean {
     const worldShift = Scene.getInstance().worldShift;
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const tIdx = Number(this.targetObj!.id) * 3;
 
     if (!positionData || tIdx + 2 >= positionData.length) {
@@ -151,9 +154,7 @@ export class ConeMesh extends SurfaceMesh {
     }
 
     // Target position from position buffer
-    const tx = positionData[tIdx];
-    const ty = positionData[tIdx + 1];
-    const tz = positionData[tIdx + 2];
+    const [tx, ty, tz] = dotsManager.getPositionArray(Number(this.targetObj!.id));
 
     const px = this.pos[0];
     const py = this.pos[1];

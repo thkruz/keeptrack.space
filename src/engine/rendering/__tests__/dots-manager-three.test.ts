@@ -40,6 +40,47 @@ describe('DotsManager draws with three.js', () => {
     expect(layer.forget).not.toHaveBeenCalled();
   });
 
+  describe('positions far from Earth', () => {
+    const mars = [213456789.123, -98765432.1, 45678901.7] as const;
+
+    it('gives back the position in full precision', () => {
+      expect(manager.setPosition(4, ...mars)).toBe(true);
+      expect(manager.positionData[12]).not.toBe(mars[0]);
+      expect(manager.getPositionArray(4)).toEqual(mars);
+      expect(manager.getRenderedPositionArray(4)).toEqual(mars);
+      expect(manager.getCurrentPosition(4)).toEqual({ x: mars[0], y: mars[1], z: mars[2] });
+    });
+
+    it('keeps the exact position of an object that is updated from the dots', () => {
+      const object = { isStatic: () => false, velocity: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } };
+
+      manager.velocityData = new Float32Array(30);
+      manager.setPosition(4, ...mars);
+      manager.updatePosVel(object as never, 4);
+      expect(object.position).toEqual({ x: mars[0], y: mars[1], z: mars[2] });
+    });
+
+    it('drops the exact position when something else writes the slot', () => {
+      manager.setPosition(4, ...mars);
+      manager.positionData[13] = 7000;
+      expect(manager.getPositionArray(4)).toEqual([Math.fround(mars[0]), 7000, Math.fround(mars[2])]);
+    });
+
+    it('hands over only the exact positions that still hold', () => {
+      manager.setPosition(4, ...mars);
+      manager.setPosition(5, ...mars);
+      manager.positionData[15] = 1;
+      draw();
+      const { exactPositions } = layer.draw.mock.calls[0][0] as DotData;
+
+      expect([...exactPositions.keys()]).toEqual([4]);
+    });
+
+    it('refuses an index past the end', () => {
+      expect(manager.setPosition(10, ...mars)).toBe(false);
+    });
+  });
+
   it('forgets the previous view when the catalog becomes unavailable', () => {
     manager.isReady = false;
     draw();

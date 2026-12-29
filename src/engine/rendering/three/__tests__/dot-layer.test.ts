@@ -76,6 +76,7 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
     edits = new DotEditLog();
     data = {
       positions: new Float32Array(COUNT * 3).fill(7000),
+      exactPositions: new Map(),
       colors: new Float32Array(COUNT * 4).fill(0.5),
       pickable: [1, 0, 1, 1],
       status: [0, 1, 2, 3],
@@ -134,6 +135,26 @@ describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {
 
     expect((mesh().geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(COUNT);
     expect((render.mock.calls.at(-1)![0] as THREE.Scene).children).toHaveLength(1);
+  });
+
+  it('sends what the 32-bit positions leave out, and clears it when a dot has no exact position any more', async () => {
+    const exact = [213456789.123, -98765432.1, 45678901.7];
+    const exactPositions = new Map([[1, exact]]);
+
+    data.positions.set(exact, 3);
+    data = { ...data, exactPositions };
+    await warmUp();
+    draw();
+    const rest = values('dotPositionRest').array;
+
+    expect(Math.abs(exact[0] - data.positions[3])).toBeGreaterThan(1);
+    exact.forEach((km, axis) => expect(data.positions[3 + axis] + rest[3 + axis]).toBeCloseTo(km, 5));
+    expect([...rest.slice(0, 3), ...rest.slice(6)].every((km) => km === 0)).toBe(true);
+
+    exactPositions.clear();
+    frame = 9;
+    draw();
+    expect(rest.every((km) => km === 0)).toBe(true);
   });
 
   it('sends positions once per frame, not once per pane', async () => {

@@ -5,6 +5,7 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Kilometers } from '@ootk/src/main';
+import { dotsDouble } from '@test/environment/dots-double';
 import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { GalileanMoon } from '../galilean-moon';
@@ -102,7 +103,7 @@ describe('PlanetMoon.update', () => {
     io['geometry_'] = { localMvMatrix: mat4.create() } as never;
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ getBodyById: () => parent } as never);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1e8, -2e8, -3e7], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData }) as never);
     vi.spyOn(io as never, 'calculateRelativeSatPos').mockImplementation(() => undefined);
     const dot = vi.spyOn(io as never, 'updateDotVisibility_').mockImplementation(() => undefined);
     const proximity = vi.spyOn(io as never, 'updateOrbitPathForProximity_').mockImplementation(() => undefined);

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { BuildError, ConsoleStyles, ErrorCodes, handleBuildError, logWithStyle } from './lib/build-error';
+import { COMPILER_CACHE_DIR, pruneCompilerCache } from './lib/cache-pruner';
 import { BuildConfig, ConfigManager } from './lib/config-manager';
 import { assertNoApiKeyInDist } from './lib/dev-api-key';
 import { assertNoGameInDist } from './lib/game-files';
@@ -54,6 +55,8 @@ class BuildManager {
       reporter.banner('KeepTrack', `v${appVersion} · ${config.edition} · ${config.mode}`);
 
       reporter.phase('Prepare dist', () => fileManager.prepareBuildDirectory(buildDirectory));
+
+      reporter.phase('Prune compiler cache', () => pruneCompilerCache(resolve(COMPILER_CACHE_DIR)), ({ removed, kept }) => `${removed} removed, ${kept} kept`);
 
       reporter.phase('Copy static assets', () => {
         fileManager.copyTopLevelFiles('./public', buildDirectory);

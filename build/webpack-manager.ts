@@ -14,6 +14,7 @@ import DotEnv from 'dotenv-webpack';
 import { resolveDevApiKey } from './lib/dev-api-key';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildDirectory } from './lib/build-directory';
+import { COMPILER_CACHE_DIR } from './lib/cache-pruner';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
@@ -409,7 +410,7 @@ export class WebpackManager {
         buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, 'lib/drop-game-text-loader.mjs'), resolve(buildRoot, '../package.json')],
         storage: {
           type: 'filesystem',
-          directory: 'node_modules/.cache/rspack',
+          directory: COMPILER_CACHE_DIR,
         },
       };
     baseConfig.module!.rules!.push({

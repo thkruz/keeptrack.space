@@ -103,7 +103,14 @@ const flatShare = (page, png) =>
       counts.set(pixel, (counts.get(pixel) ?? 0) + 1);
     }
 
-    return Math.max(...counts.values()) / pixels.length;
+    let most = 0;
+
+    // Not Math.max(...): a detailed picture has more colors than a call can have arguments.
+    for (const count of counts.values()) {
+      most = Math.max(most, count);
+    }
+
+    return most / pixels.length;
   }, png.toString('base64'));
 
 const check = async (browser, address, backend, { out, query = 't=2', quality = 'high', size = '1280x720' }, name) => {

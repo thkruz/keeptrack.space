@@ -10,6 +10,7 @@ import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { Kilometers, SpaceObjectType } from '@ootk/src/main';
+import { dotsDouble } from '@test/environment/dots-double';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import { CelestialBody } from '../celestial-body';
@@ -264,7 +265,7 @@ describe('CelestialBody.update', () => {
     const body = make();
     const positionData = new Float32Array(9);
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData }) as never);
     body.planetObject = { id: 2 } as never;
     body.position = [100, 5, 7];
     body.update(new Date());
@@ -290,7 +291,7 @@ describe('CelestialBody.update', () => {
     const body = make();
 
     settingsManager.centerBody = SolarBody.Mars;
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData: null } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData: null }) as never);
     body.update(new Date());
 
     expect(body['modelViewMatrix_'][12]).toBe(0);
@@ -301,7 +302,7 @@ describe('CelestialBody.update', () => {
     const body = make();
     const positionData = new Float32Array(9);
 
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData }) as never);
     body.planetObject = null;
     body.update(new Date());
 

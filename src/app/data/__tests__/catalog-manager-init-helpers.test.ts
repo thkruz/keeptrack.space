@@ -3,6 +3,7 @@ import { CatalogManager } from '@app/app/data/catalog-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
+import { dotsDouble } from '@test/environment/dots-double';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -93,7 +94,7 @@ describe('CatalogManager init helpers', () => {
   });
 
   describe('seedDotPositionOnly_', () => {
-    const dots = () => ({ positionData: new Float32Array(9), velocityData: new Float32Array(9) });
+    const dots = () => dotsDouble({ positionData: new Float32Array(9), velocityData: new Float32Array(9) });
 
     it('ignores ids that are not satellites', () => {
       const m = make();

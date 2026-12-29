@@ -1856,8 +1856,8 @@ export class Camera {
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [this.state.panCurrent.x, this.state.panCurrent.y, this.state.panCurrent.z]);
 
-    const targetPosition = vec3.fromValues(target.position.x, target.position.y, target.position.z);
-    const targetDistance = vec3.length(targetPosition);
+    // A vec3 holds 32-bit numbers. At Mars that would move the camera by kilometers.
+    const targetDistance = Math.hypot(target.position.x, target.position.y, target.position.z);
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [0, this.calcDistanceBasedOnZoom() - targetDistance, 0]);
 

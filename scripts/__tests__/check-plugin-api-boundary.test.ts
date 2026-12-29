@@ -164,7 +164,8 @@ describe('check-plugin-api-boundary extractImports', () => {
   });
 });
 
-describe('check-plugin-api-boundary gate (fixture tree)', () => {
+// Each case runs the whole check on a folder of its own.
+describe('check-plugin-api-boundary gate (fixture tree)', { timeout: 60_000 }, () => {
   const script = path.resolve('scripts/check-plugin-api-boundary.mjs');
   const exceptionsSrc = readFileSync('biome-plugins/first-party-plugin-api-exceptions.json', 'utf8');
   let dir = '';

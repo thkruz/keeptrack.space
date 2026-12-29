@@ -34,6 +34,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { lineManagerInstance } from '@app/engine/rendering/line-manager';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { openColorbox } from '@app/engine/utils/colorbox';
@@ -44,7 +45,7 @@ import { getEl, setInnerHtml } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
-import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, Sun, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
+import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
 import { sensorGroups } from '../data/catalogs/sensor-groups';
 
 type BottomIconPlugin_ = { setBottomIconToUnselected: () => void; setBottomIconToDisabled: () => void } | null | undefined;
@@ -668,7 +669,7 @@ export class SensorManager {
       alt: sensor.alt,
     };
     const { gmst } = calcGmst(now);
-    const sunPos = Sun.eci(now);
+    const sunPos = sunTeme(now);
     const sensorPos = llaRad2eci(geodetic, gmst);
 
     sensor.position = sensorPos;

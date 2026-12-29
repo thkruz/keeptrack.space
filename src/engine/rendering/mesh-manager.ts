@@ -1,6 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3 } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
 import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
@@ -479,7 +480,7 @@ export class MeshManager {
 
       const pos = new Vector3D(objWithPos.position.x, objWithPos.position.y, objWithPos.position.z);
 
-      this.currentMeshObject.inSun = Sun.lightingRatio(pos, Sun.eci(selectedDate));
+      this.currentMeshObject.inSun = Sun.lightingRatio(pos, sunTeme(selectedDate));
       this.currentMeshObject.isRotationStable = false;
 
       if (settingsManager.meshOverride) {

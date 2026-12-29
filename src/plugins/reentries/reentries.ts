@@ -1,5 +1,6 @@
 import {
   buildSideMenuTabsHtml,
+  DataFeed,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -18,6 +19,7 @@ import {
   keepTrackApi,
   lookAtLatLon,
   MenuMode,
+  type ReentryFeedItem,
   SatSelection,
   settingsManager,
   showEl,
@@ -214,6 +216,18 @@ export const parseTipUtc = (value?: string | null): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
+const toFeedItem = (tip: TipMsg): ReentryFeedItem => {
+  const windowMinutes = Number.parseInt(tip.WINDOW, 10);
+
+  return {
+    id: tip.ID,
+    noradId: isRealNorad(tip.NORAD_CAT_ID) ? Number.parseInt(tip.NORAD_CAT_ID, 10) : null,
+    decayMs: parseTipUtc(tip.DECAY_EPOCH)?.getTime() ?? null,
+    windowMinutes: Number.isFinite(windowMinutes) ? windowMinutes : null,
+    messageMs: parseTipUtc(tip.MSG_EPOCH)?.getTime() ?? null,
+  };
+};
+
 /** Normalizes a TIP longitude (0 to 360 east) to signed degrees in [-180, 180]. */
 export const normalizeTipLon = (lon: string): number => {
   const lonDeg = Number.parseFloat(lon);
@@ -291,7 +305,9 @@ export class Reentries extends KeepTrackPlugin {
   protected tipList_: TipMsg[] = [];
   protected reentryList_: Satellite[] = [];
   private isLoggedIn_ = false;
-  private isFetching_ = false;
+  private readonly feed_ = new DataFeed(() => this.requestTipData_());
+  /** Offers the predicted reentries to other plugins; absent while this plugin is not loaded. */
+  protected readonly reentryFeedCapability_ = this.scope_.provideCapability('reentryFeed', this.feed_.capability);
   private isFlyToCorridor_ = false;
   /** NORAD IDs whose mass/size detail has already been requested for the TIP table. */
   private readonly detailRequested_ = new Set<string>();
@@ -601,39 +617,40 @@ export class Reentries extends KeepTrackPlugin {
   // =========================================================================
 
   private fetchTipData_(): void {
-    if (this.isFetching_) {
-      return;
-    }
-    this.isFetching_ = true;
+    this.feed_.load();
+  }
 
-    fetch(this.tipDataSrc_)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Failed to fetch TIP data: ${response.status}`);
-        }
+  private async requestTipData_(): Promise<ReentryFeedItem[]> {
+    try {
+      const response = await fetch(this.tipDataSrc_);
 
-        return response.json();
-      })
-      .then((tipList: TipMsg[]) => {
-        this.setTipList_(tipList);
-        this.createTipTable_();
-        this.fetchMissingTipDetails_();
+      if (!response.ok) {
+        throw new Error(`Failed to fetch TIP data: ${response.status}`);
+      }
+
+      this.setTipList_(await response.json());
+      this.createTipTable_();
+      this.fetchMissingTipDetails_();
+
+      if (!this.feed_.isQuiet) {
         // The list is now showing: the first watch-officer step (no subject, matched by order and time)
         this.scope_.reportAction();
 
         if (this.tipList_.length === 0) {
           errorManagerInstance.warn(t7e('plugins.Reentries.errorMsgs.noTipData' as Parameters<typeof t7e>[0]));
         }
+      }
 
-        hideEl('reentries-fetch-btn');
-        showEl('reentries-refresh-btn', 'flex');
-      })
-      .catch(() => {
+      hideEl('reentries-fetch-btn');
+      showEl('reentries-refresh-btn', 'flex');
+
+      return this.tipList_.map(toFeedItem);
+    } catch (e) {
+      if (!this.feed_.isQuiet) {
         errorManagerInstance.warn(t7e('plugins.Reentries.errorMsgs.errorFetching' as Parameters<typeof t7e>[0]));
-      })
-      .finally(() => {
-        this.isFetching_ = false;
-      });
+      }
+      throw e;
+    }
   }
 
   private onUserLogin_(): void {

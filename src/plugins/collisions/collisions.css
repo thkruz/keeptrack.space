@@ -147,6 +147,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Menu buttons take the full width, so the action goes on its own line under the row */
+#kt-near .kt-near-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 #kt-near .kt-near-pass small {
   font-size: 12px;
 }

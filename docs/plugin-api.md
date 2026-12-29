@@ -668,7 +668,8 @@ state that is not a plain object. `isLoginRequired` on a plugin is read-only: th
 - derived from a loaded plugin (no owner code needed): `menu` (open, close, icon element id), `statusBarItems`,
   `settingsContributions`, `commandPalette`, `keyboardShortcuts`, `scenarioState`;
 - provided by first-party plugins: `account`, `customSensors`, `savedSearches`, `favorites`, `selection`, `watchlist`,
-  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`.
+  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`,
+  `launchFeed`, `noticeFeed`, `reentryFeed`, `closeApproachFeed`.
 
 `PluginApiMap` and `PluginId` (typed `requirePlugin_` between first-party plugins) are not part of the public entry; they live
 on `@keeptrack/plugin-api/internal`. The app globals (`window.keepTrack`, `window.settingsManager`) are typed only for

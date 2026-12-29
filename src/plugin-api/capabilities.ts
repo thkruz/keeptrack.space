@@ -24,6 +24,7 @@ import { isCommunityPlugin, isFirstPartyPluginId, isTestLegacyOriginMode } from 
 import { installCapabilityRegistrar, installOwnerVerifier } from '@app/engine/plugins/plugin-scope';
 import { assertMayProvide, type CommunityCapabilityKey } from './capability-keys';
 import { PluginApiUnavailableError } from './catalog-commands';
+import type { FeedCapability } from './data-feed';
 
 /** The bottom-icon menu of a plugin that has one. Derived by the host. */
 export interface MenuCapability {
@@ -205,6 +206,57 @@ export interface WorkspaceCapability {
   restoreWorkspace(workspace: object): string[];
 }
 
+/** An upcoming launch from the launch calendar. Times are ms since the Unix epoch, or null when the source gives none. */
+export interface LaunchFeedItem {
+  readonly name: string;
+  readonly agency: string;
+  readonly country: string;
+  readonly location: string;
+  readonly rocket: string;
+  readonly missionName: string;
+  readonly missionType: string;
+  readonly windowStartMs: number | null;
+  readonly windowEndMs: number | null;
+}
+
+/** A KTOC notice: the newest 100, canceled ones included. Times are ms since the Unix epoch. */
+export interface NoticeFeedItem {
+  readonly id: string;
+  readonly noradId: number;
+  readonly eventType: string;
+  readonly title: string;
+  readonly url: string;
+  /** As the server sends it, such as POTENTIAL, CONFIRMED or CANCELED. */
+  readonly status: string;
+  readonly eventMs: number;
+  readonly updatedMs: number;
+}
+
+/** A predicted reentry: the newest message for each object. */
+export interface ReentryFeedItem {
+  readonly id: string;
+  /** Null when the message names no catalog number. */
+  readonly noradId: number | null;
+  /** The predicted time, in ms since the Unix epoch, or null when the message gives none. */
+  readonly decayMs: number | null;
+  /** The uncertainty in minutes, before and after `decayMs`. Null when the message gives none. */
+  readonly windowMinutes: number | null;
+  readonly messageMs: number | null;
+}
+
+/** One close approach between two objects, in the order of its source. */
+export interface CloseApproach {
+  readonly id: string;
+  readonly first: { readonly noradId: number; readonly name: string };
+  readonly second: { readonly noradId: number; readonly name: string };
+  /** The closest approach as its source writes it (ISO 8601, UTC). */
+  readonly utc: string;
+  readonly timeMs: number;
+  readonly missDistanceKm: number;
+  /** The highest probability of collision that fits the data, or null when the source gives none. */
+  readonly maxProbability: number | null;
+}
+
 /** Host capability keys. Each key is declared once in `capability-keys.ts` with the plugin ids that may provide it. */
 export interface PluginCapabilityMap {
   menu: MenuCapability;
@@ -229,6 +281,11 @@ export interface PluginCapabilityMap {
   sensorFov: SensorFovCapability;
   setScreening: SetScreeningCapability;
   workspace: WorkspaceCapability;
+  launchFeed: FeedCapability<LaunchFeedItem>;
+  noticeFeed: FeedCapability<NoticeFeedItem>;
+  reentryFeed: FeedCapability<ReentryFeedItem>;
+  /** The compact list of the Collisions menu. The daily screen is a large download and has no feed. */
+  closeApproachFeed: FeedCapability<CloseApproach>;
 }
 
 export type PluginCapabilityKey = keyof PluginCapabilityMap;

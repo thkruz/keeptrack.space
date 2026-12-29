@@ -1,4 +1,4 @@
-import { html, settingsManager, t7e } from '@keeptrack/plugin-api';
+import { type CloseApproach, html, settingsManager, t7e } from '@keeptrack/plugin-api';
 import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import { bodySize, envelope, type Pass, parseScreen, views } from './near-miss';
 
@@ -62,6 +62,37 @@ function score(n: number) {
   return n === 1 ? '1' : n.toPrecision(4);
 }
 
+/** The id that the app gives to a pass of the daily screen, which has none of its own */
+export const passId = (pass: Pass) => `kt-${pass.a}-${pass.b}-${pass.utc}`;
+
+type PassAction = (approach: CloseApproach) => HTMLElement | null;
+
+function passRow(data: Results, pass: Pass, jump: (event: Pass) => void, action?: PassAction): HTMLElement {
+  const row = passButton(data, pass, jump);
+  const first = data.bodies.get(pass.a)!;
+  const second = data.bodies.get(pass.b)!;
+  const extra = action?.({
+    id: passId(pass),
+    first: { noradId: first.id, name: first.name },
+    second: { noradId: second.id, name: second.name },
+    utc: pass.utc,
+    timeMs: Date.parse(pass.utc),
+    missDistanceKm: pass.missM / 1000,
+    maxProbability: pass.pMax,
+  });
+
+  if (!extra) {
+    return row;
+  }
+  // Beside the row, not in it: a button cannot hold another control
+  const group = element('div', '');
+
+  group.className = 'kt-near-row';
+  group.append(row, extra);
+
+  return group;
+}
+
 function passButton(data: Results, pass: Pass, jump: (event: Pass) => void) {
   const el = button('', () => jump(pass));
   const first = data.bodies.get(pass.a);
@@ -90,7 +121,7 @@ function passButton(data: Results, pass: Pass, jump: (event: Pass) => void) {
   return el;
 }
 
-function slowGroup(data: Results, passes: Pass[], jump: (event: Pass) => void) {
+function slowGroup(data: Results, passes: Pass[], jump: (event: Pass) => void, action?: PassAction) {
   const details = document.createElement('details');
   const first = passes[0];
 
@@ -98,7 +129,7 @@ function slowGroup(data: Results, passes: Pass[], jump: (event: Pass) => void) {
   details.addEventListener('toggle', () => {
     if (details.open && details.childElementCount === 1) {
       for (const event of passes) {
-        details.append(passButton(data, event, jump));
+        details.append(passRow(data, event, jump, action));
       }
     }
   });
@@ -107,7 +138,7 @@ function slowGroup(data: Results, passes: Pass[], jump: (event: Pass) => void) {
 }
 
 /** Separate local data from the remote feed and its attribution, sorts and exports. */
-export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pass) => void, openCompact?: () => void) {
+export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pass) => void, openCompact?: () => void, action?: PassAction) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector(`#kt-near-${key}`) as T;
   const file = get<HTMLInputElement>('file');
   const search = get<HTMLInputElement>('search');
@@ -141,7 +172,7 @@ export function bindScreen(root: HTMLElement, hosted: boolean, jump: (event: Pas
     const fragment = document.createDocumentFragment();
 
     for (const row of selected.slice(start, start + pageSize)) {
-      fragment.append(Array.isArray(row) ? slowGroup(data, row, jump) : passButton(data, row, jump));
+      fragment.append(Array.isArray(row) ? slowGroup(data, row, jump, action) : passRow(data, row, jump, action));
     }
     get('results').replaceChildren(fragment);
     for (const item of get('tabs').querySelectorAll('button')) {

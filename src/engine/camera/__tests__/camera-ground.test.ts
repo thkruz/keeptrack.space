@@ -83,6 +83,13 @@ describe('walking over drawn ground', () => {
       },
     }) as unknown as Camera;
 
+  it('stays off where the ground is only for looking at', () => {
+    const camera = cameraAt(1);
+
+    camera.ground!.isWalkable = false;
+    expect(new GroundWalk().update(camera, 16, 600)).toBe(false);
+  });
+
   it('starts at 40 km and holds on a little above that', () => {
     const walk = new GroundWalk();
     const camera = cameraAt(44);

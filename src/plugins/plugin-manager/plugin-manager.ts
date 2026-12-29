@@ -128,7 +128,7 @@ export class PluginManagerPlugin extends KeepTrackPlugin {
       seen.add(d.configKey);
       rows.push({
         configKey: d.configKey,
-        label: t7e(`plugins.${d.ossClassName ?? d.proClassName ?? d.configKey}.bottomIconLabel` as TranslationKey, {
+        label: t7e((d.labelKey ?? `plugins.${d.ossClassName ?? d.proClassName ?? d.configKey}.bottomIconLabel`) as TranslationKey, {
           defaultValue: PluginManagerPlugin.humanize_(d.configKey),
         }),
         alwaysEnabled: Boolean(d.alwaysEnabled),

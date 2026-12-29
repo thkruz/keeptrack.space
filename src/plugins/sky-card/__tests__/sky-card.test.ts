@@ -14,6 +14,7 @@ const MARS = { kind: 'body', name: 'Mars', typeText: 'Terrestrial', parent: null
 describe('SkyCardPlugin', () => {
   let plugin: SkyCardPlugin;
   const changePlanet = vi.fn();
+  const canVisit = vi.fn(() => true);
 
   const click = (object: SkyObject) => EventBus.getInstance().emit(EventBusEvent.skyObjectClicked, object);
   const card = () => document.getElementById('sky-card');
@@ -23,7 +24,7 @@ describe('SkyCardPlugin', () => {
     setupStandardEnvironment();
     changePlanet.mockClear();
     settingsManager.centerBody = 'Earth' as never;
-    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((id: string) => (id === 'PlanetsMenuPlugin' ? { changePlanet } : null)) as never);
+    vi.spyOn(PluginRegistry, 'getPluginById').mockImplementation(((id: string) => (id === 'PlanetsMenuPlugin' ? { changePlanet, canVisit } : null)) as never);
     vi.spyOn(ServiceLocator.getSensorManager(), 'currentSensors', 'get' as never).mockReturnValue([] as never);
     plugin = new SkyCardPlugin();
     plugin.addJs();
@@ -66,6 +67,13 @@ describe('SkyCardPlugin', () => {
   it('has no button for the planet the camera is already at', () => {
     settingsManager.centerBody = 'Mars' as never;
     click(MARS);
+    expect(card()?.querySelector<HTMLElement>('.sky-card-fly')?.hidden).toBe(true);
+  });
+
+  it('has no button for a planet that this build does not go to', () => {
+    canVisit.mockReturnValueOnce(false);
+    click(MARS);
+    expect(text()).toContain('1.52 AU');
     expect(card()?.querySelector<HTMLElement>('.sky-card-fly')?.hidden).toBe(true);
   });
 

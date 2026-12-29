@@ -79,6 +79,13 @@
         "shortcutToggle": "Planeten-Menü umschalten",
         "shortcutHome": "Erde als Zentralkörper festlegen",
         "shortcutCenterEarth": "Kamera auf die Erde zentrieren"
+      },
+      "earthMoon": {
+        "name": "Erde und Mond",
+        "notHere": "{body} ist nicht Teil dieser Edition von KeepTrack",
+        "toggleMenu": "Menü „Erde und Mond“ ein-/ausblenden",
+        "overview": "Zentriert die Kamera auf die Erde oder den Mond, um Objekte im cislunaren Raum zusammen mit dem Katalog der Objekte um die Erde zu untersuchen.",
+        "howToUse": "<ol><li>Öffnen Sie <strong>Erde und Mond</strong> in der Leiste oder drücken Sie <strong>P</strong>.</li><li>Klicken Sie auf <strong>Mond</strong>. Die Kamera zentriert sich auf ihn, und Sie können nah an die Oberfläche heranzoomen.</li><li>Drücken Sie <strong>Home</strong>, um zur Erde zurückzukehren, oder <strong>Shift</strong>+<strong>Home</strong>, um die Erde in der Ansicht zu zentrieren.</li></ol>"
       }
     }
   }

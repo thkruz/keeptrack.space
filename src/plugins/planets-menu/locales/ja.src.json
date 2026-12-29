@@ -79,6 +79,13 @@
         "shortcutToggle": "惑星メニューを切り替える",
         "shortcutHome": "地球を中心天体に設定する",
         "shortcutCenterEarth": "カメラを地球に合わせる"
+      },
+      "earthMoon": {
+        "name": "地球と月",
+        "notHere": "{body}はこのエディションの KeepTrack には含まれていません",
+        "toggleMenu": "「地球と月」メニューの切り替え",
+        "overview": "カメラを地球または月に合わせ、地球周辺の物体カタログとともに月近傍空間の物体を調べます。",
+        "howToUse": "<ol><li>ドロワーから<strong>地球と月</strong>を開くか、<strong>P</strong> を押します。</li><li><strong>月</strong>をクリックします。カメラが月に合い、地表の近くまで拡大できます。</li><li><strong>Home</strong> で地球に戻り、<strong>Shift</strong>+<strong>Home</strong> で地球を画面の中央に合わせます。</li></ol>"
       }
     }
   }

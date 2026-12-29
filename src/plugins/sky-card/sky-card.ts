@@ -181,7 +181,7 @@ export class SkyCardPlugin extends KeepTrackPlugin {
       credit: map?.credits,
       rows,
       position: isEarth ? null : SkyCardPlugin.positionOf_(body.name),
-      action: menu && settingsManager.centerBody !== body.name ? this.flyAction_(body.name, () => menu.changePlanet(body.name)) : undefined,
+      action: menu?.canVisit(body.name) && settingsManager.centerBody !== body.name ? this.flyAction_(body.name, () => menu.changePlanet(body.name)) : undefined,
     };
   }
 

@@ -79,6 +79,13 @@
         "shortcutToggle": "切换行星菜单",
         "shortcutHome": "将地球设为中心天体",
         "shortcutCenterEarth": "将相机对准地球"
+      },
+      "earthMoon": {
+        "name": "地球与月球",
+        "notHere": "{body}不包含在此版本的 KeepTrack 中",
+        "toggleMenu": "切换“地球与月球”菜单",
+        "overview": "将相机对准地球或月球，结合地球周围物体的目录研究地月空间中的物体。",
+        "howToUse": "<ol><li>从抽屉中打开<strong>地球与月球</strong>，或按 <strong>P</strong>。</li><li>点击<strong>月球</strong>。相机会对准月球，您可以放大到接近月面的高度。</li><li>按 <strong>Home</strong> 返回地球，或按 <strong>Shift</strong>+<strong>Home</strong> 将地球置于视图中央。</li></ol>"
       }
     }
   }

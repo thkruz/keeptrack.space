@@ -1214,6 +1214,7 @@
 @keeptrack/plugin-api KeepTrackPlugin.isRmbOnSat :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.isSideMenuSettingsOpen :: boolean
 @keeptrack/plugin-api KeepTrackPlugin.menuMode :: Array<MenuMode>
+@keeptrack/plugin-api KeepTrackPlugin.nameKey :: readonly string
 @keeptrack/plugin-api KeepTrackPlugin.onSetBottomIconToUnselected :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.openSecondaryMenu :: () => void
 @keeptrack/plugin-api KeepTrackPlugin.openSideMenu :: () => void
@@ -2519,6 +2520,7 @@
 @keeptrack/plugin-api TopMenuPlugin.isRmbOnSat :: boolean
 @keeptrack/plugin-api TopMenuPlugin.isSideMenuSettingsOpen :: boolean
 @keeptrack/plugin-api TopMenuPlugin.menuMode :: Array<MenuMode>
+@keeptrack/plugin-api TopMenuPlugin.nameKey :: readonly string
 @keeptrack/plugin-api TopMenuPlugin.onSetBottomIconToUnselected :: () => void
 @keeptrack/plugin-api TopMenuPlugin.openSecondaryMenu :: () => void
 @keeptrack/plugin-api TopMenuPlugin.openSideMenu :: () => void

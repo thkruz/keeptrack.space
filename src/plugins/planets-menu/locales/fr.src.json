@@ -79,6 +79,13 @@
         "shortcutToggle": "Basculer le menu Planètes",
         "shortcutHome": "Définir la Terre comme corps central",
         "shortcutCenterEarth": "Centrer la caméra sur la Terre"
+      },
+      "earthMoon": {
+        "name": "Terre et Lune",
+        "notHere": "{body} ne fait pas partie de cette édition de KeepTrack",
+        "toggleMenu": "Afficher/masquer le menu Terre et Lune",
+        "overview": "Centrez la caméra sur la Terre ou sur la Lune pour étudier les objets de l'espace cislunaire avec le catalogue des objets autour de la Terre.",
+        "howToUse": "<ol><li>Ouvrez <strong>Terre et Lune</strong> depuis le tiroir ou appuyez sur <strong>P</strong>.</li><li>Cliquez sur <strong>Lune</strong>. La caméra se centre sur elle et vous pouvez zoomer jusqu'à près du sol.</li><li>Appuyez sur <strong>Home</strong> pour revenir à la Terre, ou sur <strong>Shift</strong>+<strong>Home</strong> pour centrer la Terre dans la vue.</li></ol>"
       }
     }
   }

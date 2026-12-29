@@ -37,6 +37,7 @@ export const baseConfig = defineConfig({
     __COMMIT_HASH__: JSON.stringify(execSync('git rev-parse --short HEAD').toString().trim()),
     __IS_PRO__: JSON.stringify(false),
     __EDITION__: JSON.stringify('oss'),
+    __PRODUCT_SCOPE__: JSON.stringify('solar-system'),
     __PROPAGATOR_BACKEND__: JSON.stringify('sgp4'),
     __DEV_API_KEY__: JSON.stringify(''),
     __TURNSTILE_SITE_KEY__: JSON.stringify(''),

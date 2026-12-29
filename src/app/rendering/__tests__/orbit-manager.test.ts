@@ -423,6 +423,98 @@ describe('OrbitManager', () => {
     });
   });
 
+  describe('refresh of the orbits in the search results', () => {
+    const START = Date.UTC(2026, 11, 29, 12);
+    /** 95 minutes in 255 steps */
+    const STEP_MIN = 95 / 255;
+    const ids = Array.from({ length: 6 }, (_, i) => i);
+    let now = START;
+    const sent = () => (om.orbitThreadMgr.sendSatelliteUpdate as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as number);
+    const clearSent = () => (om.orbitThreadMgr.sendSatelliteUpdate as unknown as ReturnType<typeof vi.fn>).mockClear();
+    /** What the thread manager does with an answer of the worker */
+    const answer = (id: number, timeMs = now, isEcf = false) => {
+      const stepMs = STEP_MIN * 60_000;
+
+      om.setOrbitSampleTimes(id, 2440587.5 + (Math.floor(timeMs / stepMs) * stepMs) / 86_400_000, STEP_MIN, isEcf);
+      om.inProgress_[id] = false;
+    };
+    const refreshAll = () => {
+      for (let k = 0; k < 4; k++) {
+        om.updateAllVisibleOrbits();
+      }
+    };
+
+    beforeEach(() => {
+      initialized();
+      now = Math.ceil(START / (STEP_MIN * 60_000)) * STEP_MIN * 60_000 + 1000;
+      vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({
+        get simulationTimeObj() {
+          return new Date(now);
+        },
+      } as never);
+      vi.spyOn(ServiceLocator.getUiManager(), 'searchManager', 'get').mockReturnValue({ isResultsOpen: true, getLastResultGroup: () => ({ ids }) } as never);
+      settingsManager.disableUI = false;
+      settingsManager.lowPerf = false;
+      settingsManager.isOrbitCruncherInEcf = false;
+      refreshAll();
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+      ids.forEach((id) => answer(id));
+      clearSent();
+    });
+
+    afterEach(() => {
+      settingsManager.isOrbitCruncherInEcf = false;
+    });
+
+    it('asks for no orbit again while its points would be the same', () => {
+      now += 15_000;
+      refreshAll();
+
+      expect(sent()).toStrictEqual([]);
+    });
+
+    it.each([
+      ['the time enters the next step', () => (now += 25_000)],
+      ['the time jumps back', () => (now -= 3_600_000)],
+      ['the frame changes', () => (settingsManager.isOrbitCruncherInEcf = true)],
+      [
+        'the frame changes and changes back, which clears the lines',
+        () => {
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+        },
+      ],
+      ['the lines change to trails', () => om.updateOrbitType()],
+      ['the eclipse shading changes', () => om.orbitEclipseSettingChanged()],
+      ['the fade changes', () => om.orbitFadeSettingChanged()],
+      ['new elements arrive', () => om.changeOrbitBufferDataBatch([1], ['a'], ['b'])],
+    ])('asks for all orbits again when %s', (_name, change) => {
+      vi.spyOn(om.orbitThreadMgr, 'sendSettingsUpdate').mockImplementation(() => undefined);
+      change();
+      refreshAll();
+
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+    });
+
+    it('does not keep an answer to a request from before a change', () => {
+      now += 25_000;
+      om.updateAllVisibleOrbits(); // requests some orbits
+      om.updateOrbitType();
+      sent().forEach((id) => answer(id));
+      clearSent();
+      refreshAll();
+
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+    });
+
+    it('sends at most five requests in one call', () => {
+      now += 25_000;
+      om.updateAllVisibleOrbits();
+
+      expect(sent()).toHaveLength(5);
+    });
+  });
+
   describe('buffer data access', () => {
     beforeEach(() => initialized());
 

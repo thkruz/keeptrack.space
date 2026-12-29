@@ -164,14 +164,14 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     });
 
     it('ecf in range sets the ECF orbit settings and forwards them once ready', () => {
-      const sendSettingsUpdate = vi.fn();
+      const setEcfOrbitCount = vi.fn();
 
-      vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ orbitThreadMgr: { sendSettingsUpdate } } as never);
+      vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({ setEcfOrbitCount } as never);
       expect(parse('?ecf=3')).toBe(false);
       expect(sm.isOrbitCruncherInEcf).toBe(true);
       expect(sm.numberOfEcfOrbitsToDraw).toBe(3);
       ready();
-      expect(sendSettingsUpdate).toHaveBeenCalledWith(3);
+      expect(setEcfOrbitCount).toHaveBeenCalledWith(3);
     });
 
     it('ecf=0 turns ECF off', () => {

@@ -6,13 +6,14 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { LinePath } from '@app/engine/rendering/line-manager/line';
 import type { LineLayer } from '@app/engine/rendering/three/line-layer';
 import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { SettingsManager } from '@app/settings/settings';
 import { OrbitDrawTypes } from '@app/webworker/orbit-cruncher-messages';
-import { BaseObject, Degrees, Kilometers, Satellite, Sun } from '@ootk/src/main';
+import { BaseObject, Degrees, Kilometers, Satellite } from '@ootk/src/main';
 import type { mat4 } from 'gl-matrix';
 import { Camera } from '../../engine/camera/camera';
 import { GetSatType } from '../../engine/core/interfaces';
@@ -122,7 +123,7 @@ export class OrbitManager {
       let sun: { x: number; y: number; z: number };
 
       try {
-        sun = Sun.eci(new Date(simTimeMs));
+        sun = sunTeme(new Date(simTimeMs));
       } catch {
         // The dimmed arc is a cue; an orbit request must never fail because of it.
         return undefined;

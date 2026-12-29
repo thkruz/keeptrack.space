@@ -17,6 +17,7 @@ const ALLOWED_MODULES = new Set([
   'src/app/analysis/best-pass-calculator.ts',
   'src/app/sensors/pass-edge.ts',
   'src/engine/conjunction/conjunction-tca.ts',
+  'src/engine/math/sun-teme.ts',
   'src/engine/math/tca-search.ts',
   'src/engine/rendering/shaders/wgs84-ellipsoid.ts',
   'src/engine/sensors/DetailedSensor.ts',

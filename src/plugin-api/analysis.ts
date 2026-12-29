@@ -83,6 +83,8 @@ export { ReferenceFrame } from '@app/engine/math/reference-frames';
 export { SatMath, type StringifiedNumber, SunStatus } from '@app/engine/math/sat-math';
 export { SatMathApi } from '@app/engine/math/sat-math-api';
 export { estimateStdMag, estimateStdMagWithSource, type StdMagWithSource } from '@app/engine/math/std-mag-estimator';
+/** Position of the Sun in TEME (km), the frame of SGP4 positions, GMST and the scene. ootk's `Sun.eci` gives J2000. */
+export { sunTeme } from '@app/engine/math/sun-teme';
 export { getCatalogReferenceDate } from '@app/engine/utils/catalog-reference-time';
 /** Earth radius constant. */
 export { EARTHS_GRAV_CONST, RADIUS_OF_EARTH, STAR_DISTANCE, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';

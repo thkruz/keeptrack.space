@@ -2,7 +2,8 @@ import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { crossTrackEdgesInto, DEG2RAD, geodeticLatitudeRad, lookHalfAngleForSwathWidth, Sgp4, Sun, splitRuns, WGS84_A_KM } from '@ootk/src/main';
+import { sunTeme } from '@app/engine/math/sun-teme';
+import { crossTrackEdgesInto, DEG2RAD, geodeticLatitudeRad, lookHalfAngleForSwathWidth, Sgp4, splitRuns, WGS84_A_KM } from '@ootk/src/main';
 import type { SurfaceLayer } from '../three/surface-layer';
 import { CustomMeshFactory } from './custom-mesh-factory';
 import { SwathFanMesh } from './swath-fan-mesh';
@@ -233,7 +234,7 @@ export class SwathMeshFactory extends CustomMeshFactory<SwathMesh> {
     let sun: { x: number; y: number; z: number };
 
     try {
-      sun = Sun.eci(new Date((midJd - UNIX_EPOCH_JD_) * MS_PER_DAY_));
+      sun = sunTeme(new Date((midJd - UNIX_EPOCH_JD_) * MS_PER_DAY_));
     } catch {
       sun = { x: 1, y: 0, z: 0 };
     }

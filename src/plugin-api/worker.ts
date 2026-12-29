@@ -16,6 +16,8 @@
 export { type BestPassDeps, type BestPassOptions, type BestPassResult, DEFAULT_MAX_RESULTS, findPassesForSat } from '@app/app/analysis/best-pass-calculator';
 /** Time of closest approach: `findTca(distFn, startMs, endMs, stepMs, tolMs)` and `findApproachMinima(distFn, windowMs, stepMs, tolMs?)`. */
 export { type ApproachMinimum, type DistanceFn, findApproachMinima, findTca, type TcaResult } from '@app/engine/conjunction/conjunction-tca';
+/** Position of the Sun in TEME (km), the frame of SGP4 positions and GMST. ootk's `Sun.eci` gives J2000. */
+export { sunTeme } from '@app/engine/math/sun-teme';
 /** Sensor model with field of view, elevation mask and `llaRad()`; build it in the worker from serialised sensor data. */
 export { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 /** Julian date of a UTC calendar time. */

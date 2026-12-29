@@ -621,11 +621,14 @@ SatAzEl type
 SatMath value
 SatMathApi value
 ScheduledMissionEvent type
+ScreeningBoxKm type
 ScreeningDiff type
 ScreeningDiffEntry type
 ScreeningDiffStatus type
+ScreeningEventInput type
 ScreeningEventSummary type
 ScreeningRiskLevel type
+ScreeningRunInput type
 SensorMath value
 StdMagWithSource type
 StringifiedNumber type

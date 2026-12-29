@@ -35,6 +35,7 @@ export class MobileManager {
     'CountriesMenu',
     'FilterMenuPlugin',
     'Reentries',
+    'OperationsOverviewPlugin',
     'TimeMachine',
     'NaturalEventsPlugin',
     'SeismicActivityPlugin',

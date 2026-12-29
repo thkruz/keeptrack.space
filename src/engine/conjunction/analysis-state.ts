@@ -199,6 +199,40 @@ export interface BurnSummary {
   label: string | null;
 }
 
+/**
+ * One screening event as the diff needs it. Structurally compatible with the
+ * Debris Screening `DsResultRow` (extra fields are ignored).
+ */
+export interface ScreeningEventInput {
+  secondaryId: string;
+  tcaMs: number;
+  missDistance: number;
+  probabilityOfCollision: number | null;
+}
+
+/**
+ * A completed screening run. This is the shape the Reports plugin expects from
+ * `DebrisScreening.getRecentScreeningRuns()` (see the README for the accessor).
+ */
+export interface ScreeningRunInput {
+  /** Screening key of the primary (its NORAD number). */
+  primaryId: string;
+  /** Screened window start, ms since the Unix epoch (null when unknown). */
+  startTimeMs: number | null;
+  /** Screened window end, ms since the Unix epoch (null when unknown). */
+  endTimeMs: number | null;
+  /** RIC search box half-widths (km), when the screen recorded them. */
+  boxKm?: ScreeningBoxKm | null;
+  rows: readonly ScreeningEventInput[];
+}
+
+/** RIC search box half-widths of a screening run (km). */
+export interface ScreeningBoxKm {
+  radial: number;
+  intrack: number;
+  crosstrack: number;
+}
+
 /** One screening event (a row from a Debris Screening run). */
 export interface ScreeningEventSummary {
   secondaryId: string;

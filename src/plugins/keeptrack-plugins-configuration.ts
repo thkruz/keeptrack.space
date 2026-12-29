@@ -76,6 +76,7 @@ export type KeepTrackPluginsConfiguration = {
   NeighborhoodWatch?: PluginConfiguration;
   KtocNoticesPlugin?: PluginConfiguration;
   Reentries?: PluginConfiguration;
+  OperationsOverviewPlugin?: PluginConfiguration;
   MostTracked?: PluginConfiguration;
   VisibleTonight?: PluginConfiguration;
   Breakup?: PluginConfiguration;

@@ -55,6 +55,14 @@ describe('SkyBoxSphere', () => {
     });
   });
 
+  it.each([0, 0.45, 1])('sends a milkyWayBoost of %s with the picture', (boost) => {
+    settingsManager.milkyWayBoost = boost;
+    sky.render();
+    settingsManager.milkyWayBoost = 0.45;
+
+    expect(use.mock.calls[0][0].values).toEqual({ boost });
+  });
+
   describe('background hook', () => {
     afterEach(() => {
       SkyBoxSphere.backgroundHook = null;

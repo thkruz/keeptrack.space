@@ -117,6 +117,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   zFar: 'graphics',
   canvasPixelRatio: 'graphics',
   isDrawMilkyWay: 'graphics',
+  milkyWayBoost: 'graphics',
   milkyWayTextureQuality: 'graphics',
   hiresMilkWay: 'graphics',
   isGraySkybox: 'graphics',

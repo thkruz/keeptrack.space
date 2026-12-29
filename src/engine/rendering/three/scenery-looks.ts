@@ -22,6 +22,8 @@ export interface SceneryLook {
   dispose?(): void;
   color: Vec4;
   blend: SceneryBlend;
+  /** For the `sky` blend: how much faint light is brightened, from 0 to 1. Without it, 0.45. */
+  boost?: Float;
   /** Leaves the alpha of the canvas as it is, for looks whose alpha is not their opacity */
   isAlphaKept?: boolean;
   /** For {@link SceneryLayer.paint}: fills a picture that has no depth */
@@ -46,6 +48,7 @@ const sky: SceneryLookMaker = (p) => {
 
   return {
     blend: 'sky',
+    boost: p.float('boost'),
     isDepthTested: false,
     color: Fn(() => {
       const color = p.picture('map').sample(vec2(float(1).sub(uv.x), uv.y));

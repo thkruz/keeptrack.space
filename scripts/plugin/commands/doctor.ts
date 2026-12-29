@@ -46,12 +46,12 @@ function reportImports_(dir: string): boolean {
     line('WARN', 'Biome import check unavailable; used the built-in scanner', biomeError);
   }
   if (violations.length === 0) {
-    line('PASS', 'Imports only @keeptrack/plugin-api, ootk, vitest, and its own files');
+    line('PASS', 'Imports only @keeptrack/plugin-api, ootk, vitest, and its own files and icons');
 
     return false;
   }
 
-  line('FAIL', `${violations.length} import(s) outside @keeptrack/plugin-api (see docs/plugin-api.md)`);
+  line('FAIL', `${violations.length} problem(s) with imports or icons (see docs/plugin-api.md)`);
   for (const v of violations) {
     console.log(`         ${formatViolation(v)}`);
   }

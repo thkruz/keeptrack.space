@@ -41,6 +41,9 @@ the plugin folder, a non-literal `import()`) is rejected. The rule is the Biome 
 
 `ootk` resolves to the copy inside KeepTrack, so your plugin and the app share one instance (`instanceof`
 works across the boundary). Ship your own icon: copy the PNG into your plugin and import it relatively.
+Do not name one of the app's icons as text, such as `'img/icons/flag.png'`: a built app has no `img/icons` folder, so the picture
+is broken. `doctor`, `add`, `update` and the `sync` step before each build stop on it. Give your file a name of its own
+(`my-plugin-icon.png`), because the build puts all pictures in one folder.
 
 ## First-party boundary (enforced)
 

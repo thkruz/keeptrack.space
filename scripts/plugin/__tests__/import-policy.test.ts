@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPluginImports } from '../lib/import-policy';
+import { checkPluginImports, formatViolation } from '../lib/import-policy';
 import { EXTERNAL_DIR } from '../lib/paths';
 
 /** A plugin with one banned import at the root, one in a subfolder, an allowed facade import and a relative import that escapes. */
@@ -61,6 +61,28 @@ describe('checkPluginImports', () => {
 
     expect(checkPluginImports(dir).biomeError).toBe('not under src/plugins-external/');
     expect(summary(dir)).toEqual(EXPECTED);
+  });
+
+  it('reports an icon of the app that is named as text, but not in a comment, a test or an own import', () => {
+    const dir = mkdtempSync(join(EXTERNAL_DIR, 'zz-import-policy-'));
+
+    made.push(dir);
+    mkdirSync(join(dir, '__tests__'));
+    writeFileSync(
+      join(dir, 'index.ts'),
+      [
+        "import own from './my-icon.png';",
+        "// 'img/icons/comment.png' is not used",
+        "export const a = { image: 'img/icons/flag.png', own };",
+        'export const b = (id: string) => `<img id="${id}" src="/img/icons/map.png">`;',
+        "export const c = 'img/help/my-plugin/menu.png';",
+        '',
+      ].join('\n')
+    );
+    writeFileSync(join(dir, '__tests__', 'a.test.ts'), "export const a = 'img/icons/flag.png';\n");
+
+    expect(summary(dir)).toEqual(['index.ts:3 app-icon img/icons/flag.png', 'index.ts:4 app-icon img/icons/map.png']);
+    expect(formatViolation(checkPluginImports(dir).violations[0])).toContain("import icon from './my-plugin-icon.png'");
   });
 
   /** First-party-only and unknown subpaths are rejected; the public subpaths and a facade `declare module` are not. */

@@ -254,9 +254,21 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/kruczek-space/flight-looks.d.ts",
+      "pattern": "^three/webgpu$",
+      "reason": "Node types for flight material outputs.",
+      "category": "graphics-hook"
+    },
+    {
+      "file": "src/plugins-pro/kruczek-space/flight-looks.js",
+      "pattern": "^three/tsl$",
+      "reason": "Native flight shading functions.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/kruczek-space/flight-graphics.ts",
-      "pattern": "^three(?:/(?:tsl|webgpu))?$",
-      "reason": "First-party game graphics hook for flight geometry and presentation.",
+      "pattern": "^three/(?:tsl|webgpu)$",
+      "reason": "Three.js flight geometry and node materials.",
       "category": "graphics-hook"
     },
     {
@@ -1387,22 +1399,6 @@
         "reason": "First-party graphics hook: this file connects the three.js clouds."
       },
       {
-        "file": "src/plugins-pro/kruczek-space/close-ground.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "DepthManager"
-        ],
-        "reason": "First-party graphics: draws the grass, shrubs and rocks around the launch site with the scene's logarithmic depth."
-      },
-      {
-        "file": "src/plugins-pro/kruczek-space/sea-look.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "DepthManager"
-        ],
-        "reason": "First-party graphics: draws the sea with the scene's logarithmic depth."
-      },
-      {
         "file": "src/plugins-pro/kruczek-space/flame/flame-look.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -1454,14 +1450,6 @@
         "reason": "First-party graphics hook: this file draws with three.js through the scenery layer."
       },
       {
-        "file": "src/plugins-pro/kruczek-space/forest-view.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "DepthManager"
-        ],
-        "reason": "First-party graphics: draws the trees around the launch site with the scene's logarithmic depth."
-      },
-      {
         "file": "src/plugins-pro/kruczek-space/kruczek-space.ts",
         "kind": "graphics-hook",
         "symbols": [
@@ -1489,28 +1477,12 @@
         "reason": "The flight physics near the Moon must use the Moon the scene draws, without its ten-minute steps."
       },
       {
-        "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "DepthManager"
-        ],
-        "reason": "First-party graphics: draws the reentry glow, parachutes and legs with the scene's logarithmic depth."
-      },
-      {
         "file": "src/plugins-pro/kruczek-space/flight-graphics.ts",
         "kind": "graphics-hook",
         "symbols": [
           "getHostRenderer"
         ],
-        "reason": "Composite the flight layer through the active Three.js host."
-      },
-      {
-        "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "DepthManager"
-        ],
-        "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
+        "reason": "Submit the flight scene to the active Three.js target."
       },
       {
         "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",

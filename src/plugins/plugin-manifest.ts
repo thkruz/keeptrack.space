@@ -419,6 +419,12 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 92 },
   },
   {
+    configKey: 'OperationsOverviewPlugin',
+    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/operations-overview/operations-overview') : undefined,
+    proClassName: 'OperationsOverviewPlugin',
+    defaultConfig: { enabled: true, order: 93 },
+  },
+  {
     configKey: 'MostTracked',
     ossImport: () => import('./most-tracked/most-tracked'),
     ossClassName: 'MostTracked',

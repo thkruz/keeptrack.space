@@ -656,6 +656,7 @@ scorePass value
 screeningSigmasKm value
 selectPair value
 smoothstep value
+sunTeme value
 trackRaeFailure value
 trustBands value
 trustLevel value
@@ -1216,5 +1217,6 @@ findTca value
 handleSgp4WasmBackendMsg value
 isSgp4WasmBackendMsg value
 jday value
+sunTeme value
 workerCheckIsInViewMasked value
 workerGetRae value

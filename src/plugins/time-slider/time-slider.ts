@@ -1,7 +1,7 @@
 import { EventBus, EventBusEvent, getEl, html, jumpToTime, KeepTrackPlugin, keepTrackApi, SatSelection, TOP_NAV_WRAPPER_ID, t7e, userActionGate } from '@keeptrack/plugin-api';
-import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, trustBands } from '@keeptrack/plugin-api/analysis';
+import { bandsToGradient, ECLIPSE_CYLINDER_RADIUS_KM, type EclipseSample, eclipseBands, SatMath, sunTeme, trustBands } from '@keeptrack/plugin-api/analysis';
 import type { ScenarioData } from '@keeptrack/plugin-api/catalog';
-import { Satellite, Sun } from 'ootk';
+import { Satellite } from 'ootk';
 import './time-slider.css';
 
 export class TimeSlider extends KeepTrackPlugin {
@@ -233,7 +233,7 @@ export class TimeSlider extends KeepTrackPlugin {
     const nodes: { x: number; y: number; z: number }[] = [];
 
     for (let n = 0; n < nodeCount; n++) {
-      const v = Sun.eci(new Date(startMs + n * nodeMs));
+      const v = sunTeme(new Date(startMs + n * nodeMs));
 
       nodes.push({ x: v.x, y: v.y, z: v.z });
     }

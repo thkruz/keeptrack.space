@@ -358,7 +358,7 @@ export abstract class UrlManager {
       settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
 
       EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+        ServiceLocator.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
       });
     }
   }

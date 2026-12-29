@@ -2,8 +2,18 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.4.2](https://github.com/thkruz/keeptrack.space/compare/v14.4.1...v14.4.2)
+
+- Release 14.4.2 with deferred startup downloads [`#1723`](https://github.com/thkruz/keeptrack.space/pull/1723)
+- perf(startup): :zap: defer optional downloads until the tracker opens [`93d6a87`](https://github.com/thkruz/keeptrack.space/commit/93d6a87fd1e4d8c08915fed8a72b97d62925f8e0)
+- chore(release): prepare 14.4.2 [`ac39feb`](https://github.com/thkruz/keeptrack.space/commit/ac39febd9d4c3c65b70fbfb4a45a69e6ffb1b786)
+- chore(telemetry): :bar_chart: include splash status in release [`ee2baa1`](https://github.com/thkruz/keeptrack.space/commit/ee2baa155d4ab2941bcda895ef944c5bcdf48512)
+
 #### [v14.4.1](https://github.com/thkruz/keeptrack.space/compare/v14.4.0...v14.4.1)
 
+>  
+
+- chore(release): :bookmark: 14.4.1 [skip ci] [`339e25f`](https://github.com/thkruz/keeptrack.space/commit/339e25f250a8ec86d1193bab1499bd01757ec7f1)
 - Merge pull request #1722 for 14.4.1 satellite bookmark recovery [`d2eb0bd`](https://github.com/thkruz/keeptrack.space/commit/d2eb0bdb492b225fb17b34d90207ad034af964c2)
 - fix(url): offer a catalog record when a satellite bookmark cannot open [`5b2a8bb`](https://github.com/thkruz/keeptrack.space/commit/5b2a8bb823c560e29461223c337a6776a7a8888c)
 - chore(release): prepare 14.4.1 [`e6f6ff1`](https://github.com/thkruz/keeptrack.space/commit/e6f6ff1a3ce3af669d7b7652e1b5aef03ecc67d2)

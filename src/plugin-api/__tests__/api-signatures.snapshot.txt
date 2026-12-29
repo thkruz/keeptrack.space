@@ -4364,6 +4364,7 @@
 @keeptrack/plugin-api/rendering LineService.lines :: readonly ReadonlyArray<import("src/engine/rendering/line-manager/line").LineHandle>
 @keeptrack/plugin-api/rendering LineService.removeLine :: (line: Line) => void
 @keeptrack/plugin-api/rendering LineService.removeLinesByKind :: (kind: string, detail?: string) => void
+@keeptrack/plugin-api/rendering LineService.updateOrbitPath :: (line: Line | null, path: PluginVec3[] | PluginVec4[]) => boolean
 @keeptrack/plugin-api/rendering MeshVariantPack :: interface
 @keeptrack/plugin-api/rendering MeshVariantPack.models :: ReadonlyArray<string>
 @keeptrack/plugin-api/rendering MeshVariantPack.poolExtensions :: Readonly<Record<string, ReadonlyArray<string>>>

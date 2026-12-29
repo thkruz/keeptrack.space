@@ -274,7 +274,7 @@ plugin reads it every frame; the compiler rejects other members and writes, and 
 | `getHoverManager()` | `HoverService` (2) | Wrapped | Stable 2.0.0 | `hoveringSat` reads -1 before hover starts |
 | `getDotsManager()` | `DotsService` (7) | Live (typed arrays read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getOrbitManager()` | `OrbitService` (15, with `setEcfOrbitCount`) | Live | Stable member list 2.0.0 | After the renderer starts |
-| `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getLineManager()` | `LineService` (22, with `updateOrbitPath`) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
 | `getRenderer()` | `RendererService` (4) | Live sensor position, projection-camera matrix, capture flag and frame time | Stable member list 3.0.0 | After the renderer starts |
 | `getScene()` | `SceneService` (5: `sun`, `averageDrawTime`, `worldShift`, `getBody`, `getDeepSpaceSatelliteIds`) | Wrapped; `sun.eci`, `sun.position`, body `position` and `worldShift` are typed-readonly live references read per frame | Stable 2.0.0 | Before the scene exists `sun.eci` reads zero, `getBody` returns null, `worldShift` reads `[0, 0, 0]` |

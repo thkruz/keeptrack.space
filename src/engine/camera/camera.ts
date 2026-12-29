@@ -108,6 +108,8 @@ export interface GroundUnderCamera {
   height: number;
   /** Radius of the body (km) */
   radius: number;
+  /** False to keep orbiting close to the ground, instead of the first-person controls */
+  isWalkable?: boolean;
   /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
   heightAt?(x: number, y: number, z: number): number;
 }

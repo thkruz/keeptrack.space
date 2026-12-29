@@ -79,6 +79,13 @@
         "shortcutToggle": "Przełącz menu Planety",
         "shortcutHome": "Ustaw Ziemię jako ciało centralne",
         "shortcutCenterEarth": "Wyśrodkuj kamerę na Ziemi"
+      },
+      "earthMoon": {
+        "name": "Ziemia i Księżyc",
+        "notHere": "{body} nie należy do tej edycji KeepTrack",
+        "toggleMenu": "Przełącz menu Ziemia i Księżyc",
+        "overview": "Wyśrodkuj kamerę na Ziemi lub Księżycu, aby badać obiekty w przestrzeni cislunarnej razem z katalogiem obiektów wokół Ziemi.",
+        "howToUse": "<ol><li>Otwórz <strong>Ziemia i Księżyc</strong> z szuflady lub naciśnij <strong>P</strong>.</li><li>Kliknij <strong>Księżyc</strong>. Kamera ustawi się na nim i możesz przybliżyć widok aż do powierzchni.</li><li>Naciśnij <strong>Home</strong>, aby wrócić do Ziemi, lub <strong>Shift</strong>+<strong>Home</strong>, aby wyśrodkować Ziemię w widoku.</li></ol>"
       }
     }
   }

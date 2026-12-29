@@ -79,6 +79,13 @@
         "shortcutToggle": "Přepnout nabídku Planety",
         "shortcutHome": "Nastavit Zemi jako centrální těleso",
         "shortcutCenterEarth": "Vystředit kameru na Zemi"
+      },
+      "earthMoon": {
+        "name": "Země a Měsíc",
+        "notHere": "{body} není součástí této edice KeepTrack",
+        "toggleMenu": "Přepnout nabídku Země a Měsíc",
+        "overview": "Vystředí kameru na Zemi nebo na Měsíc, abyste mohli zkoumat objekty v cislunárním prostoru spolu s katalogem objektů kolem Země.",
+        "howToUse": "<ol><li>Otevřete <strong>Země a Měsíc</strong> z panelu nebo stiskněte <strong>P</strong>.</li><li>Klikněte na <strong>Měsíc</strong>. Kamera se na něj vystředí a můžete přiblížit až těsně nad povrch.</li><li>Stiskněte <strong>Home</strong> pro návrat k Zemi nebo <strong>Shift</strong>+<strong>Home</strong> pro vystředění Země v pohledu.</li></ol>"
       }
     }
   }

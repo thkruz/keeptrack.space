@@ -18,7 +18,8 @@ import { externalPluginManifest } from './plugin-manifest.external.generated';
 import { satInfoBoxOrbitalConfigurationDefaults } from './sat-info-box-orbital/sat-info-box-orbital-settings';
 
 /** Pro content-pack loaders. Composition-root only: the app receives these instead of naming Pro modules (rule: nothing outside plugins-pro imports plugins-pro). Undefined in OSS builds. */
-export const solarSystemPackLoader = __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined;
+export const solarSystemPackLoader =
+  __IS_PRO__ && __PRODUCT_SCOPE__ !== 'earth-moon' ? () => import(/* @vite-ignore */ '@plugins-pro/solar-system-pack/solar-system-pack') : undefined;
 export const meshPackLoaders = {
   hero: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/hero-meshes/hero-meshes') : undefined,
   variants: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/variant-meshes/variant-meshes') : undefined,
@@ -551,12 +552,16 @@ export const pluginManifest: PluginDescriptor[] = [
     proClassName: 'Planetarium',
     defaultConfig: { enabled: true, order: 153 },
   },
-  {
-    configKey: 'Astronomy',
-    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/astronomy/astronomy') : undefined,
-    proClassName: 'Astronomy',
-    defaultConfig: { enabled: true, order: 154 },
-  },
+  ...(__PRODUCT_SCOPE__ !== 'earth-moon'
+    ? [
+        {
+          configKey: 'Astronomy' as const,
+          proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/astronomy/astronomy') : undefined,
+          proClassName: 'Astronomy',
+          defaultConfig: { enabled: true, order: 154 },
+        },
+      ]
+    : []),
   {
     configKey: 'FpsView',
     ossImport: () => import('./fps-view/fps-view'),
@@ -747,6 +752,7 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'PlanetsMenuPlugin',
     ossImport: () => import('./planets-menu/planets-menu'),
     ossClassName: 'PlanetsMenuPlugin',
+    labelKey: __PRODUCT_SCOPE__ === 'earth-moon' ? 'plugins.PlanetsMenuPlugin.earthMoon.name' : undefined,
     defaultConfig: { enabled: true, order: 233 },
   },
   // Kruczek Space and its rocket editor exist only in the game's own build: everywhere else the bundler drops these lines and
@@ -768,12 +774,16 @@ export const pluginManifest: PluginDescriptor[] = [
         },
       ]
     : []),
-  {
-    configKey: 'CuriosityScene',
-    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
-    proClassName: 'CuriosityScene',
-    defaultConfig: { enabled: true, order: 235 },
-  },
+  ...(__PRODUCT_SCOPE__ !== 'earth-moon'
+    ? [
+        {
+          configKey: 'CuriosityScene' as const,
+          proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/curiosity-scene/curiosity-scene') : undefined,
+          proClassName: 'CuriosityScene',
+          defaultConfig: { enabled: true, order: 235 },
+        },
+      ]
+    : []),
   {
     configKey: 'MoonGround',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/moon-ground/moon-ground') : undefined,
@@ -784,6 +794,7 @@ export const pluginManifest: PluginDescriptor[] = [
     configKey: 'DeepSpaceMissionsPlugin',
     proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/deep-space-missions-menu/deep-space-missions-menu') : undefined,
     proClassName: 'DeepSpaceMissionsPlugin',
+    labelKey: __PRODUCT_SCOPE__ === 'earth-moon' ? 'plugins.DeepSpaceMissionsPlugin.earthMoon.name' : undefined,
     defaultConfig: { enabled: true, order: 234 },
   },
   {
@@ -825,12 +836,16 @@ export const pluginManifest: PluginDescriptor[] = [
     defaultConfig: { enabled: true, order: 420 },
     isLoginRequired: true,
   },
-  {
-    configKey: 'StarManagementPlugin',
-    proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/stars/star-management') : undefined,
-    proClassName: 'StarManagementPlugin',
-    defaultConfig: { enabled: true, order: 420.5 },
-  },
+  ...(__PRODUCT_SCOPE__ !== 'earth-moon'
+    ? [
+        {
+          configKey: 'StarManagementPlugin' as const,
+          proImport: __IS_PRO__ ? () => import(/* @vite-ignore */ '@plugins-pro/stars/star-management') : undefined,
+          proClassName: 'StarManagementPlugin',
+          defaultConfig: { enabled: true, order: 420.5 },
+        },
+      ]
+    : []),
   {
     configKey: 'CatalogBrowserPlugin',
     ossImport: () => import('./catalog-browser/catalog-browser'),

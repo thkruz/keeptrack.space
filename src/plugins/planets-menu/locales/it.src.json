@@ -79,6 +79,13 @@
         "shortcutToggle": "Attiva/disattiva il menu Pianeti",
         "shortcutHome": "Imposta la Terra come corpo centrale",
         "shortcutCenterEarth": "Centra la fotocamera sulla Terra"
+      },
+      "earthMoon": {
+        "name": "Terra e Luna",
+        "notHere": "{body} non fa parte di questa edizione di KeepTrack",
+        "toggleMenu": "Mostra o nascondi il menu Terra e Luna",
+        "overview": "Centra la telecamera sulla Terra o sulla Luna per studiare gli oggetti nello spazio cislunare insieme al catalogo degli oggetti intorno alla Terra.",
+        "howToUse": "<ol><li>Apri <strong>Terra e Luna</strong> dal cassetto o premi <strong>P</strong>.</li><li>Fai clic su <strong>Luna</strong>. La telecamera si centra su di essa e puoi avvicinarti fin quasi al suolo.</li><li>Premi <strong>Home</strong> per tornare alla Terra, o <strong>Shift</strong>+<strong>Home</strong> per centrare la Terra nella vista.</li></ol>"
       }
     }
   }

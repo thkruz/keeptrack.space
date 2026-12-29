@@ -20,6 +20,7 @@ import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
 import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
 import { GAME_EDITION, GAME_MESHES } from './lib/game-files';
+import { MARS_MESHES } from './lib/product-scope';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
@@ -52,11 +53,11 @@ export class WebpackManager {
    * {@link createProMeshAssetPlugins_} copies - two copy patterns writing the same
    * `meshes/<name>.obj` was a collision waiting to happen.
    *
-   * Returns nothing at all for an OSS build: no pack, no copy, and the bodies that would have
+   * Returns nothing at all for an OSS build, or a build about Earth and the Moon only: no pack, no copy, and the bodies that would have
    * used these assets are not registered either.
    */
   private static createSolarSystemPackAssetPlugins_(dirName: string): CopyRspackPlugin[] {
-    if (!this.config.isPro) {
+    if (!this.config.isPro || this.config.productScope === 'earth-moon') {
       return [];
     }
 
@@ -108,7 +109,7 @@ export class WebpackManager {
     // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
     return [
       new CopyRspackPlugin({
-        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: this.isGameBuild_() ? [] : [GAME_MESHES] } }],
+        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: [...(this.isGameBuild_() ? [] : [GAME_MESHES]), ...(this.config.productScope === 'earth-moon' ? [MARS_MESHES] : [])] } }],
       }),
     ];
   }
@@ -149,6 +150,7 @@ export class WebpackManager {
       __IS_PRO__: JSON.stringify(this.config.isPro),
       __GLB_MESH_NAMES__: JSON.stringify(this.glbMeshNames_(dirName)),
       __EDITION__: JSON.stringify(this.config.edition),
+      __PRODUCT_SCOPE__: JSON.stringify(this.config.productScope),
       __PROPAGATOR_BACKEND__: JSON.stringify(this.config.propagatorBackend),
       __DEV_API_KEY__: JSON.stringify(resolveDevApiKey(config.mode ?? 'development', isWatch || config.isWatch, `./${config.envFilePath}`)),
       __TURNSTILE_SITE_KEY__: JSON.stringify(config.PUBLIC_TURNSTILE_SITE_KEY ?? ''),

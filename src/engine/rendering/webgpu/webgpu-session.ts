@@ -16,7 +16,7 @@ globalThis.addEventListener?.('pageshow', () => {
   isLeaving = false;
 });
 
-/** Owns one claimed canvas and its device, independently of any compatibility drawing. */
+/** Owns one claimed canvas and its device. */
 export class WebGpuSession {
   readonly nativeGpu: NativeGpu;
   readonly samples = 4;

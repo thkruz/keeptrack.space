@@ -2,7 +2,6 @@
 
 import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { getTextureStatuses, resetTextureLoadRegistry } from '@app/engine/rendering/texture-load-registry';
-import { EngineTextures } from '@app/engine/rendering/three/model-textures';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebGpuSession } from '../webgpu/webgpu-session';
@@ -82,7 +81,6 @@ describe('StaticImages.load retry policy', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse()));
     StaticImages.attach(graphicsFor(fakeGl), renderer as never, gpu ? ({} as GPUDevice) : undefined);
     const texture = await StaticImages.load(graphicsFor(fakeGl), 'map.png');
-    expect(new EngineTextures(gpu).get(texture)).toBe(texture);
   });
 
   beforeEach(() => {

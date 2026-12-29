@@ -30,12 +30,6 @@ export interface PaneRect {
   height: number;
 }
 
-interface CanvasCommands {
-  flush(): void;
-  flushCanvas(resolve: boolean): void;
-  releaseCanvas(): void;
-}
-
 export interface ThreeView {
   /** gl-matrix projection, clip z from -1 to 1 */
   projection: mat4;
@@ -84,19 +78,6 @@ export class ThreeHost {
   readonly effects: EffectLayer;
   readonly isWebGpu: boolean;
   private readonly session_: WebGpuSession | null;
-  private commands_?: CanvasCommands;
-
-  /** Share attachments and submission order with external draws on the same WebGPU device. */
-  connectCanvas(device: GPUDevice, commands: CanvasCommands) {
-    if (!this.session_ || this.session_.device !== device) {
-      throw new Error('Mismatched WebGPU device');
-    }
-    this.commands_ = commands;
-    return {
-      attachments: (width: number, height: number) => this.canvas_.attachments(width, height),
-      requestPresent: () => this.requestPresent_(),
-    };
-  }
   private readonly canvas_: ThreeCanvas;
   private presentPending_ = false;
   private readonly camera_ = new THREE.Camera();
@@ -294,8 +275,6 @@ export class ThreeHost {
 
     this.syncSize_();
     if (layer) {
-      // An effect can read pictures that the engine has just drawn. It does not draw on the canvas, so no canvas resolve is needed.
-      this.commands_?.flush();
       this.timed_(stage, run);
 
       return true;
@@ -349,7 +328,6 @@ export class ThreeHost {
     }
     let pending: Promise<Uint8Array> | undefined;
     try {
-      this.commands_?.flushCanvas(true);
       this.use('Canvas readback', () => {
         if (copy) {
           this.renderer.initTexture(copy);
@@ -459,7 +437,6 @@ export class ThreeHost {
     const { session_: layer, renderer } = this;
 
     this.syncSize_();
-    this.commands_?.flush();
     this.setCamera_(view);
     try {
       if (!layer) {
@@ -540,10 +517,7 @@ export class ThreeHost {
 
   /** Hands over what the engine has drawn so far. */
   private share_({ nativeTarget }: ThreeView): void {
-    if (nativeTarget) {
-      this.commands_?.flush();
-    } else {
-      this.commands_?.flushCanvas(false);
+    if (!nativeTarget) {
       this.requestPresent_();
     }
     this.syncSize_();
@@ -561,7 +535,6 @@ export class ThreeHost {
     this.renderer.setSize(width, height, false);
     const target = this.canvas_.target;
     if (target && (target.width !== width || target.height !== height)) {
-      this.commands_?.releaseCanvas();
       target.setSize(width, height);
     }
   }
@@ -594,7 +567,6 @@ export class ThreeHost {
       return;
     }
     this.syncSize_();
-    this.commands_?.flushCanvas(true);
     this.canvas_.present();
   }
 
@@ -627,7 +599,6 @@ export class ThreeHost {
     }
     this.syncSize_();
     if (this.session_) {
-      this.commands_?.flushCanvas(false);
       this.requestPresent_();
     } else {
       resetThreeState(this.renderer);

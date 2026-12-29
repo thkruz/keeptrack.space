@@ -140,25 +140,16 @@ describe('graphics start that goes wrong', () => {
   it('starts and reuses the native WebGPU session without loading a GL adapter', async () => {
     const session = makeWebGpu();
     const host = { isWebGpu: true };
-    const loadAdapter = vi.fn(() => {
-      throw new Error('Unexpected GL adapter import');
-    });
-    vi.doMock('@app/engine/rendering/webgpu/webgpu-gl-context', loadAdapter);
-    try {
-      const { glInit, renderer, three, first, now } = await setup({ webGpu: async () => session, three: async () => host });
-      const graphics = await glInit();
-      expect(loadAdapter).not.toHaveBeenCalled();
-      expect(graphics).toBe(renderer.graphics);
-      expect(await glInit()).toBe(graphics);
-      expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
-      expect(renderer.threeHost).toBe(host);
-      expect(renderer.gl).toBeNull();
-      expect(now()).toBe(first);
-      expect(session.device.destroy).not.toHaveBeenCalled();
-      expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
-    } finally {
-      vi.doUnmock('@app/engine/rendering/webgpu/webgpu-gl-context');
-    }
+    const { glInit, renderer, three, first, now } = await setup({ webGpu: async () => session, three: async () => host });
+    const graphics = await glInit();
+    expect(graphics).toBe(renderer.graphics);
+    expect(await glInit()).toBe(graphics);
+    expect(three).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
+    expect(renderer.threeHost).toBe(host);
+    expect(renderer.gl).toBeNull();
+    expect(now()).toBe(first);
+    expect(session.device.destroy).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
   });
 
   it('goes on with WebGL2 when the WebGPU device is lost during the setup', async () => {

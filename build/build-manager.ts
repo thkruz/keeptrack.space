@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { BuildError, ConsoleStyles, ErrorCodes, handleBuildError, logWithStyle } from './lib/build-error';
 import { BuildConfig, ConfigManager } from './lib/config-manager';
 import { assertNoApiKeyInDist } from './lib/dev-api-key';
-import { assertNoGameInDist, GAME_EDITION } from './lib/game-files';
+import { assertNoGameInDist } from './lib/game-files';
 import { FileSystemManager } from './lib/filesystem-manager';
 import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
@@ -60,9 +60,6 @@ class BuildManager {
 
         // Copy resource directories
         const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle', 'vendor/basis'];
-        if (config.edition === GAME_EDITION) {
-          resourceDirs.push('wasm/naga-31.1.0');
-        }
 
         resourceDirs.filter((dir) => !config.excludeStaticDirs?.includes(dir)).forEach((dir) => {
           fileManager.copyDirectory(`public/${dir}`, `${buildDirectory}/${dir}`, { recursive: true });

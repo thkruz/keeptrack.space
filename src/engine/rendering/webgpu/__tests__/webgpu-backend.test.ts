@@ -13,6 +13,13 @@ afterEach(() => {
 });
 
 describe('isWebGpuWanted', () => {
+  it('keeps the game on its required native WebGL2 context even with a WebGPU override', () => {
+    vi.stubGlobal('navigator', { gpu: {} });
+    expect(isWebGpuWanted('auto', true)).toBe(false);
+    setAddress('?renderer=webgpu');
+    expect(isWebGpuWanted('webgpu', true)).toBe(false);
+  });
+
   /** What the address and the setting ask for together. */
   const CHOICES: [string, RendererBackend, RendererBackend][] = [
     ['', 'auto', 'auto'],

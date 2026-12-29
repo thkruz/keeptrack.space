@@ -42,22 +42,6 @@ export class ThreeCanvas {
     }
   }
 
-  /** Only the compatibility hooks need the underlying handles. Three.js owns their lifetime. */
-  attachments(width: number, height: number) {
-    const target = this.target!;
-    if (target.width !== width || target.height !== height) {
-      target.setSize(width, height);
-    }
-    this.renderer_.initRenderTarget(target);
-    const backend = this.renderer_.backend as unknown as { get(t: THREE.Texture): { texture: GPUTexture; msaaTexture?: GPUTexture } };
-    const color = backend.get(target.texture);
-    const depth = backend.get(target.depthTexture!).texture;
-    if (!color.texture || !depth || (target.samples > 1 && !color.msaaTexture)) {
-      throw new Error('Three.js canvas attachments unavailable');
-    }
-    return { color: color.texture, depth, multisampled: color.msaaTexture ?? null };
-  }
-
   pane(pane: PaneRect | null, width: number, height: number): void {
     const r = this.renderer_;
     const rect = pane ?? { x: 0, y: 0, width, height };

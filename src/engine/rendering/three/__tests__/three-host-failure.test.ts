@@ -48,24 +48,21 @@ describe('ThreeHost when three.js breaks while it draws', () => {
 });
 
 describe('ThreeHost native state', () => {
-  it('checks a WebGPU pane before connecting external draws and rejects the wrong device', () => {
+  it('tracks a WebGPU pane across canvas resizes', () => {
     const Host = ThreeHost as unknown as new (...args: unknown[]) => ThreeHost;
     const session = { nativeGpu: {}, device: {}, samples: 4, drawingBufferWidth: 800, drawingBufferHeight: 600 };
     const host = new Host(session, { setSize: vi.fn() }, vi.fn());
     const pane = { x: 20, y: 30, width: 120, height: 90 };
-    const commands = { flush: vi.fn(), flushCanvas: vi.fn(), releaseCanvas: vi.fn() };
     host.setPane(pane);
     expect(host.hasCanvasPane(pane)).toBe(true);
     expect(host.hasCanvasPane({ ...pane, x: 21 })).toBe(false);
     host.setPane(null);
     expect(host.hasCanvasPane(pane)).toBe(false);
-    expect(() => host.connectCanvas({} as GPUDevice, commands)).toThrow('Mismatched WebGPU device');
     session.drawingBufferWidth++;
     host.setPane(pane);
-    expect(commands.releaseCanvas).not.toHaveBeenCalled();
-    host.connectCanvas(session.device as GPUDevice, commands);
+    expect(host.hasCanvasPane(pane)).toBe(true);
     session.drawingBufferHeight++;
     host.setPane(null);
-    expect(commands.releaseCanvas).toHaveBeenCalledOnce();
+    expect(host.hasCanvasPane(pane)).toBe(false);
   });
 });

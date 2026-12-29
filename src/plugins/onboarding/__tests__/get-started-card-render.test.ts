@@ -7,7 +7,7 @@ describe('GetStartedCard render states', () => {
     { id: 'c', label: () => 'Mission C' },
   ];
 
-  const makeCard = (state: Record<string, unknown>, list = missions) => {
+  const makeCard = (state: Record<string, unknown>, list = missions, isAccountNeeded = (_mission: { id: string }) => false) => {
     const onDismiss = vi.fn();
     const onLaunch = vi.fn();
     const card = new GetStartedCard({
@@ -15,6 +15,7 @@ describe('GetStartedCard render states', () => {
       getMissions: () => list as never,
       onDismiss,
       onLaunch,
+      isAccountNeeded,
     });
 
     return { card, onDismiss, onLaunch };
@@ -50,6 +51,17 @@ describe('GetStartedCard render states', () => {
     expect(rows[1].classList.contains('kt-get-started-row-done')).toBe(false);
     expect(rows[1].querySelector('.kt-get-started-check')?.textContent).toBe('');
     expect(slot().querySelector('.kt-get-started-percent')?.textContent).toBe('50%');
+  });
+
+  it('says which open tasks need a free account (Pro #988)', () => {
+    const hint = (id: string) => slot().querySelector(`[data-mission-id="${id}"] .kt-onboarding-account-hint`)?.textContent;
+
+    makeCard({}, missions, (mission) => mission.id === 'c').card.render();
+    expect(hint('c')).toBe('Free account unlocks this');
+    expect(hint('a')).toBeUndefined();
+
+    makeCard({ checklist: { c: true } }, missions, (mission) => mission.id === 'c').card.render();
+    expect(hint('c')).toBeUndefined();
   });
 
   it('launches the clicked mission and dismisses through the X', () => {

@@ -52,7 +52,7 @@ import {
   TemeVec3,
   Vector3D,
 } from '@ootk/src/main';
-import { MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
+import { CRUNCHER_STARTED_MSG, MarkerMode, PosCruncherMsgType } from '../engine/threads/position-cruncher-messages';
 import { GROUND_BUFFER_DISTANCE, RADIUS_OF_EARTH, STAR_DISTANCE } from '../engine/utils/constants';
 import { toCacheIndex } from './cache-index';
 import { PosCruncherCachedObject, PositionCruncherIncomingMsg, PositionCruncherOutgoingMsg } from './constants';
@@ -187,6 +187,8 @@ const resetForCatalogSwap = (newLen: number, fovSetLength: number, seqNum: numbe
 // Handles Incomming Messages to sat-cruncher from main thread
 try {
   self.onmessage = (m) => onmessageProcessing(m);
+  // The first positions can take over 30 s on an old computer; this tells the boot watchdog that the script runs
+  self.postMessage(CRUNCHER_STARTED_MSG);
 } catch (e) {
   // If Jest isn't running then throw the error
   if (!process) {

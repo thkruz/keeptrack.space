@@ -9,6 +9,9 @@
 import { Degrees, Kilometers } from '@ootk/src/main';
 import { SensorObjectCruncher } from '../core/interfaces';
 
+/** Worker to main, once: the script loaded and listens. Positions follow after the first pass. */
+export const CRUNCHER_STARTED_MSG = 'started';
+
 // ─── Message Type Enum ──────────────────────────────────────────────────────
 
 export const enum PosCruncherMsgType {

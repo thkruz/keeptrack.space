@@ -158,6 +158,12 @@ describe('WebWorkerThreadManager', () => {
       expect(worker.url).toMatch(/^\.\/js\/test-worker\.js\?v=./u);
       expect(typeof worker.onmessage).toBe('function');
 
+      // Any message proves that the script runs; only 'ready' ends the wait
+      expect(mgr.hasStarted).toBe(false);
+      worker.onmessage!({ data: 'started' });
+      expect(mgr.hasStarted).toBe(true);
+      expect(mgr.isReady).toBe(false);
+
       // onmessage -> base handler -> ready
       worker.onmessage!({ data: 'ready' });
       expect(mgr.isReady).toBe(true);

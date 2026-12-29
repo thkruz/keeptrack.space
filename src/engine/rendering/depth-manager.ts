@@ -14,7 +14,7 @@ export class DepthManager {
   /**
    * Default far plane: 1e12 km (~6700 AU). Must exceed STAR_DISTANCE (3e10 km) plus the largest
    * camera-to-origin distance so background stars never clip. The heliocentric view alone pulls
-   * the camera up to 1.5e10 km from the origin, making a star on the far side ~4.5e10 km away -
+   * the camera up to 8e10 km from the origin, making a star on the far side ~1.1e11 km away -
    * beyond the old 3e10 far plane, which clipped a black hole in the star field. The logarithmic
    * depth buffer makes a far plane this large essentially free in precision.
    *

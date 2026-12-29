@@ -19,7 +19,7 @@ describe('planets-core getBodyViewConfig', () => {
     const cfg = getBodyViewConfig(SolarBody.Sun);
 
     expect(cfg.minZoom).toBe(62e6);
-    expect(cfg.maxZoom).toBe(1.5e10);
+    expect(cfg.maxZoom).toBe(8e10);
     expect(cfg.dotSize).toBe(1);
     expect(cfg.drawOrbits).toBe(true);
     expect(cfg.clearLines).toBe(false);

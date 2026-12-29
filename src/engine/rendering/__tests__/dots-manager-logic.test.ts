@@ -137,7 +137,7 @@ describe('DotsManager logic', () => {
      */
     it('keys the glyph on the view, not on how far the camera has zoomed in', () => {
       settingsManager.centerBody = SolarBody.Sun;
-      settingsManager.maxZoomDistance = 1.5e10 as Kilometers;
+      settingsManager.maxZoomDistance = 8e10 as Kilometers;
 
       expect(DotsManager['isSolarSystemView_']()).toBe(true);
 
@@ -153,7 +153,7 @@ describe('DotsManager logic', () => {
       settingsManager.lastSearchResults = [];
 
       for (const [centerBody, maxZoom] of [
-        [SolarBody.Sun, 1.5e10],
+        [SolarBody.Sun, 8e10],
         [SolarBody.Earth, 2e5],
         [SolarBody.Mars, 1.3e10],
       ] as const) {

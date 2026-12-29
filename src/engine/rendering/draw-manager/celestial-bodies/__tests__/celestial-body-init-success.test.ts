@@ -61,6 +61,19 @@ describe('CelestialBody.init success path', () => {
     }
   };
 
+  it('waits for init() when a better picture is asked for before it', async () => {
+    const body = makeBody(null);
+    const load = vi.spyOn(StaticImages, 'load').mockResolvedValue({ dispose: vi.fn() } as never);
+    const graphics = graphicsFor({} as WebGL2RenderingContext);
+
+    body.loadTexture();
+    expect(load).not.toHaveBeenCalled();
+
+    await body.init(graphics);
+    body.loadTexture();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('loads the surface texture without creating a legacy mesh or VAO', async () => {
     const body = makeBody(null);
     const initTexture = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);

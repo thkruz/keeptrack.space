@@ -303,6 +303,22 @@ export abstract class SplashScreen {
     resetLocalData();
   }
 
+  private static wallpaperName_(imgPath: string): string {
+    return imgPath.split('/').pop()?.split('.')[0]?.toLowerCase() ?? '';
+  }
+
+  /** Where a picture comes in two forms (`name` and `name-phone`), keep the one that fits: a tall screen cuts the sides off a wide picture. */
+  private static fitToScreen_(images: string[]): string[] {
+    const names = new Set(images.map((img) => SplashScreen.wallpaperName_(img)));
+    const isTall = window.innerHeight > window.innerWidth;
+
+    return images.filter((img) => {
+      const name = SplashScreen.wallpaperName_(img);
+
+      return isTall ? !names.has(`${name}-phone`) : !name.endsWith('-phone');
+    });
+  }
+
   static loadImages() {
     const splashList = settingsManager.splashScreenList;
 
@@ -311,11 +327,13 @@ export abstract class SplashScreen {
       const allowedNames = new Set(splashList);
 
       this.splashScreenImgList_ = wallpapers.filter((imgPath) => {
-        const fileName = imgPath.split('/').pop()?.split('.')[0]?.toLowerCase();
+        const fileName = SplashScreen.wallpaperName_(imgPath);
 
-        return fileName && allowedNames.has(fileName);
+        return allowedNames.has(fileName) || allowedNames.has(fileName.replace(/-phone$/u, ''));
       });
     }
+
+    this.splashScreenImgList_ = SplashScreen.fitToScreen_(this.splashScreenImgList_);
 
     // If no images remain, skip setting background
     if (this.splashScreenImgList_.length === 0) {

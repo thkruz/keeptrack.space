@@ -55,7 +55,7 @@ export const stemEnvironment = (settingsManager: SettingsManager) => {
 
   settingsManager.isShowLoadingHints = false; // Disable Loading Hints
 
-  settingsManager.splashScreenList = ['epfl-1', 'epfl-2', 'thule', 'rocket'];
+  settingsManager.splashScreenList = ['saturn-v-night', 'starship-launch', 'thule', 'rocket'];
 
   settingsManager.isDisableAsciiCatalog = true;
   settingsManager.defaultColorScheme = 'ObjectTypeColorScheme';

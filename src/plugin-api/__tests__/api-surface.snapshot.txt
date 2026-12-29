@@ -16,6 +16,7 @@ BatchReportsCapability type
 BehaviorSettings type
 BurnHistoryCapability type
 CAMERA_SETTING_KEYS value
+CameraArrival type
 CameraInputSource type
 CameraModeCameraType type
 CameraModeDefinition type
@@ -24,6 +25,7 @@ CameraModeFrame type
 CameraModeHandler type
 CameraModeOverrides type
 CameraMotionFrame type
+CameraMoveTarget type
 CameraRegistration type
 CameraSettings value
 CameraSettingsPatch type
@@ -142,6 +144,7 @@ MissilesCapability type
 ModalConfirm value
 ModalInput value
 MouseView type
+MoveCameraOptions type
 NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NULLABLE_SETTING_KEYS value
@@ -320,6 +323,7 @@ fileExcelPng value
 filterGroupIds value
 findFovMesh value
 findObjectIdByNorad value
+finishCameraMove value
 focusDeepSpaceSatellite value
 formatCatalogAge value
 formatCatalogSourceName value
@@ -408,6 +412,7 @@ lookAtLatLon value
 lookanglesRow type
 markAllNotificationsRead value
 migrateLegacyBottomIconId value
+moveCamera value
 normalizePluginSearch value
 notifyCatalogChanged value
 notifyObjectFilterChanged value
@@ -552,6 +557,7 @@ updateSetting value
 updateSideMenuTabIndicator value
 useHighestQualityBodyTexture value
 userActionGate value
+whenCameraArrives value
 withBrandComment value
 withDraggabilly value
 writeAttrIfChanged value

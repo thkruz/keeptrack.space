@@ -217,6 +217,23 @@ Search, the plugin drawer, held keys, colour-scheme legends and the UI language 
 [plugin-api-compatibility.md](plugin-api-compatibility.md); the old calls they replace are in
 [plugin-api-migration.md](plugin-api-migration.md).
 
+## Moving the camera and knowing when it is there
+
+`moveCamera({ pitch, yaw, distance }, { duration })` goes to a direction (radians) and a distance (km from the center
+body) and holds them. It returns a promise that always resolves: `'arrived'`, or `'interrupted'` when the user or
+another move took the camera. `whenCameraArrives()` waits in the same way for a flight that something else started, and
+`finishCameraMove()` goes to the end at once.
+
+```ts
+goToTheWorld();
+moveCamera({ pitch, yaw, distance }); // where the flight ends
+if ((await whenCameraArrives()) === 'arrived') {
+  showLabels();
+}
+```
+
+Prefer it over `setCameraOrientation`, which eases for many seconds and leaves auto-rotate on.
+
 ## Settings, camera and time
 
 Plugins read these three through read-only views and change them through commands (plugin API 2.0.0):
@@ -359,6 +376,7 @@ commands, these now check their input:
 | --- | --- |
 | `setCameraZoom(zoom)` | finite, 0 to 1 |
 | `zoomCameraToDistance(km)`, `setCameraOrientation(pitch, yaw)` | finite |
+| `moveCamera(target, { duration }?)` | `pitch` and `yaw` finite, `distance` positive, `duration` 0 to 10000; `PluginApiUnavailableError` in a view that does not orbit the center body |
 | `lookAtLatLon(lat, lon, zoom?, date?)` | `lat` -90 to 90, `lon` finite, `zoom` 0 to 1, `date` a valid `Date` |
 | `setCameraFieldOfView(fov)` | finite, between 0 and pi |
 | `setCameraAutoRotate(isOn?)` | boolean or omitted (`TypeError`) |

@@ -135,6 +135,10 @@ export class CameraTransition {
   private readonly lookRight_ = vec3.create();
   private readonly lookUp_ = vec3.create();
 
+  /** How many transitions were started, and how many were stopped before their end. */
+  starts = 0;
+  cancels = 0;
+
   get isActive(): boolean {
     return this.isActive_;
   }
@@ -211,6 +215,7 @@ export class CameraTransition {
 
     this.isCenterBodyTransition_ = false;
     this.startTime_ = performance.now();
+    this.starts++;
     this.isActive_ = true;
   }
 
@@ -258,11 +263,20 @@ export class CameraTransition {
     this.hasFromAnchor_ = false;
     this.isCenterBodyTransition_ = true;
     this.startTime_ = performance.now();
+    this.starts++;
     this.isActive_ = true;
   }
 
-  /** Immediately end the transition. The current (new) values are used as-is. */
+  /** Stop the transition because something else takes the camera. The current (new) values are used as-is. */
   cancel(): void {
+    if (this.isActive_) {
+      this.cancels++;
+    }
+    this.finish();
+  }
+
+  /** The transition is at its end, or is put there. */
+  finish(): void {
     this.isActive_ = false;
     this.fromAnchor_ = null;
     this.hasFromAnchor_ = false;
@@ -387,7 +401,7 @@ export class CameraTransition {
     const flight = flightScale(fromDistance, toDistance, Math.hypot(...separation));
 
     if (flight === null && this.isFlightOnly_) {
-      this.cancel();
+      this.finish();
 
       return null;
     }
@@ -399,7 +413,7 @@ export class CameraTransition {
     const t = Math.min((performance.now() - this.startTime_) / this.duration_, 1);
 
     if (!(t < 1)) {
-      this.cancel();
+      this.finish();
 
       return null;
     }

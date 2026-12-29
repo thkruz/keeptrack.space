@@ -62,6 +62,7 @@
 @keeptrack/plugin-api BurnHistoryCapability :: interface
 @keeptrack/plugin-api BurnHistoryCapability.getBurnChain :: (sccNum: string) => { readonly records: readonly object[]; } | null | undefined
 @keeptrack/plugin-api CAMERA_SETTING_KEYS :: value readonly ["cameraMovementSpeed", "cameraMovementSpeedMin", "centerBody", "isAutoRotateD", "isAutoRotateL", "isAutoRotateR", "isAutoRotateU", "isCompensateForEarthRotation", "isFocusOnSatelliteWhenSelected", "maxZoomDistance", "minZoomDistance", "autoPanSpeed", "autoRotateSpeed", "autoZoomSpeed", "isAutoPanD", "isAutoPanL", "isAutoPanR", "isAutoPanU", "isAutoZoomIn", "isAutoZoomOut"]
+@keeptrack/plugin-api CameraArrival :: type 'arrived' | 'interrupted'
 @keeptrack/plugin-api CameraInputSource :: interface
 @keeptrack/plugin-api CameraInputSource.name :: readonly string
 @keeptrack/plugin-api CameraInputSource.onFrame :: (motion: CameraMotionFrame) => void
@@ -129,6 +130,10 @@
 @keeptrack/plugin-api CameraMotionFrame.yawRate :: number
 @keeptrack/plugin-api CameraMotionFrame.zoomLevel :: readonly number
 @keeptrack/plugin-api CameraMotionFrame.zoomTarget :: number
+@keeptrack/plugin-api CameraMoveTarget :: interface
+@keeptrack/plugin-api CameraMoveTarget.distance :: readonly Kilometers
+@keeptrack/plugin-api CameraMoveTarget.pitch :: readonly Radians
+@keeptrack/plugin-api CameraMoveTarget.yaw :: readonly Radians
 @keeptrack/plugin-api CameraRegistration :: interface
 @keeptrack/plugin-api CameraRegistration.dispose :: () => void
 @keeptrack/plugin-api CameraSettings :: class
@@ -1596,6 +1601,8 @@
 @keeptrack/plugin-api MouseView :: interface
 @keeptrack/plugin-api MouseView.dragPosition :: readonly ReadonlyArray<Kilometers>
 @keeptrack/plugin-api MouseView.latLon :: readonly Readonly<{ lat: Degrees; lon: Degrees; }>
+@keeptrack/plugin-api MoveCameraOptions :: interface
+@keeptrack/plugin-api MoveCameraOptions.duration :: readonly number
 @keeptrack/plugin-api NOOP_DISPOSABLE :: value Disposable
 @keeptrack/plugin-api NO_FOCUS_ID :: value -1
 @keeptrack/plugin-api NULLABLE_SETTING_KEYS :: value ReadonlyArray<keyof SettingsView>
@@ -2787,6 +2794,7 @@
 @keeptrack/plugin-api filterGroupIds :: value (group: ObjectGroupView, keep: (id: number) => boolean) => void
 @keeptrack/plugin-api findFovMesh :: value (shape: FovMeshShape, key: FovMeshKey) => FovMeshView | null
 @keeptrack/plugin-api findObjectIdByNorad :: value (norad: number | string) => number | null
+@keeptrack/plugin-api finishCameraMove :: value () => void
 @keeptrack/plugin-api focusDeepSpaceSatellite :: value (name: string) => boolean
 @keeptrack/plugin-api formatCatalogAge :: value (cachedAt: number, now?: number, locale?: string | undefined) => string
 @keeptrack/plugin-api formatCatalogSourceName :: value (source: string) => string
@@ -2904,6 +2912,7 @@
 @keeptrack/plugin-api lookanglesRow.TIME_IN_COVERAGE_SECONDS :: number
 @keeptrack/plugin-api markAllNotificationsRead :: value (scope: PluginScope) => void
 @keeptrack/plugin-api migrateLegacyBottomIconId :: value (id: string) => string
+@keeptrack/plugin-api moveCamera :: value (target: CameraMoveTarget, options?: MoveCameraOptions) => Promise<CameraArrival>
 @keeptrack/plugin-api normalizePluginSearch :: value (value: string) => string
 @keeptrack/plugin-api notifyCatalogChanged :: value () => void
 @keeptrack/plugin-api notifyObjectFilterChanged :: value () => void
@@ -3082,6 +3091,7 @@
 @keeptrack/plugin-api updateSideMenuTabIndicator :: value (tabsId: string) => void
 @keeptrack/plugin-api useHighestQualityBodyTexture :: value (id: SolarBody | string) => boolean
 @keeptrack/plugin-api userActionGate :: value UserActionGate
+@keeptrack/plugin-api whenCameraArrives :: value () => Promise<CameraArrival>
 @keeptrack/plugin-api withBrandComment :: value (comments?: string[]) => string[]
 @keeptrack/plugin-api withDraggabilly :: value (cb: (Ctor: DraggabillyCtor) => void, onError?: () => void) => void
 @keeptrack/plugin-api writeAttrIfChanged :: value (el: Element, name: string, value: string) => boolean

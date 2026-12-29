@@ -76,11 +76,21 @@ describe.each(cases)('%s', (key, Plugin, good, empty, expected) => {
     expect(new Set(fetchMock.mock.calls.map((c) => String((c as unknown[])[0]))).size).toBe(fetchMock.mock.calls.length);
   });
 
+  it('gives items that no reader can change, at any depth', async () => {
+    const allFrozen = (value: unknown): boolean => typeof value !== 'object' || value === null || (Object.isFrozen(value) && Object.values(value).every(allFrozen));
+
+    vi.stubGlobal('fetch', answer(good));
+    await feed().load();
+
+    expect(feed().getItems()).toHaveLength(1);
+    expect(allFrozen(feed().getItems())).toBe(true);
+  });
+
   it('is ready with no items when there are none, and shows no message', async () => {
     vi.stubGlobal('fetch', answer(empty));
 
     await expect(feed().load()).resolves.toBe('ready');
-    expect(feed().getItems()).toStrictEqual([]);
+    expect(feed().getItems()).toHaveLength(0);
     expect(warn).not.toHaveBeenCalled();
   });
 

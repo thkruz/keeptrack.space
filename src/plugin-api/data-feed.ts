@@ -34,6 +34,18 @@ export interface FeedCapability<T> {
   onDidChange(listener: (state: FeedState) => void): Disposable;
 }
 
+/** A copy that nobody can change, at any depth. For plain data: objects, lists, text and numbers. */
+const frozenCopy = <V>(value: V): V => {
+  if (Array.isArray(value)) {
+    return Object.freeze(Array.from(value, (entry) => frozenCopy(entry))) as V;
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, frozenCopy(entry)]))) as V;
+  }
+
+  return value;
+};
+
 export class DataFeed<T extends object> {
   private state_: FeedState = 'not-loaded';
   private lastLoadedAt_: number | null = null;
@@ -104,7 +116,7 @@ export class DataFeed<T extends object> {
     try {
       const items = await this.download_();
 
-      this.items_ = Object.freeze(items.map((item) => Object.freeze({ ...item })));
+      this.items_ = frozenCopy(items);
       this.lastLoadedAt_ = Date.now();
 
       return 'ready';

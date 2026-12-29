@@ -35,10 +35,15 @@ const SANTA_FLIGHT_PLUGINS = new Set(['SantaTrackerPlugin', 'SatInfoBoxCore', 'T
 /** First-party plugin ids that differ from the exported class name. */
 const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-profile'];
 
-/** Every first-party plugin id, enabled or not, loaded or not: from the first-party table, not from what is loaded. */
+/**
+ * Every first-party plugin id, enabled or not, loaded or not: from the first-party table, not from what is loaded.
+ * The manifest also holds the installed community plugins, which must keep their own ids.
+ */
 registerFirstPartyPluginIds([
   ...FIRST_PARTY_IDS_BY_OTHER_NAME,
-  ...pluginManifest.flatMap((d) => [d.configKey, d.ossClassName, d.proClassName].filter((n): n is string => typeof n === 'string')),
+  ...pluginManifest
+    .filter((d) => !externalPluginManifest.includes(d))
+    .flatMap((d) => [d.configKey, d.ossClassName, d.proClassName].filter((n): n is string => typeof n === 'string')),
   ...Object.values(CAPABILITY_KEY_TABLE).flatMap((owners) => (Array.isArray(owners) ? (owners as string[]) : [])),
 ]);
 

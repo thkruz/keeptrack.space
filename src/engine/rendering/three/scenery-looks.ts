@@ -38,11 +38,6 @@ export interface SceneryLook {
   depthPull?: Float;
 }
 
-/** Shaders of the Earth for the looks of plugins, which cannot import them */
-export const EARTH_TOOLS = { ...earth, earthSurface, sunlightLeft, bodyNormal, fromCenter, surfaceUv };
-
-export type SceneryTools = typeof EARTH_TOOLS;
-
 export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions, tools: SceneryTools) => SceneryLook;
 
 const sky: SceneryLookMaker = (p) => {
@@ -63,7 +58,7 @@ const sky: SceneryLookMaker = (p) => {
 };
 
 /** Ground or cloud tops of a planet or moon. */
-const body: SceneryLookMaker = (p, { finish = 'plain', relief = 'none', tiles = 'none' }) => {
+const worldGround = (p: SceneryParams, { finish = 'plain', relief = 'none', tiles = 'none' }: SceneryOptions): Vec4 => {
   const isSaturn = finish === 'saturn';
   const input: PlanetSurfaceInput = { map: p.picture('map'), toSun: p.vec3('sun'), camera: p.vec3('camera'), tint: p.vec3('tint'), finish };
 
@@ -82,13 +77,17 @@ const body: SceneryLookMaker = (p, { finish = 'plain', relief = 'none', tiles = 
     input.relief = { kind: 'heights', picture: p.picture('relief'), scaleKm: p.float('reliefScale'), radiusKm: p.float('radius') };
   }
 
-  return { blend: 'solid', isDepthWritten: true, color: planetSurface(input) };
+  return planetSurface(input);
 };
 
-const clouds: SceneryLookMaker = (p) => ({
-  blend: 'mixed',
-  color: planetCloudDeck({ map: p.picture('map'), toSun: p.vec3('sun'), camera: p.vec3('camera'), tint: p.vec3('tint'), opacity: p.float('opacity') }),
-});
+/** The clouds around a world that has a ground below them. */
+const worldClouds = (p: SceneryParams): Vec4 =>
+  planetCloudDeck({ map: p.picture('map'), toSun: p.vec3('sun'), camera: p.vec3('camera'), tint: p.vec3('tint'), opacity: p.float('opacity') });
+
+/** Shaders of the engine for the looks of plugins, which cannot import them */
+export const SCENERY_TOOLS = { ...earth, earthSurface, sunlightLeft, bodyNormal, fromCenter, surfaceUv, worldGround, worldClouds };
+
+export type SceneryTools = typeof SCENERY_TOOLS;
 
 /** Saturn's textured rings and the shadow cast by the planet. */
 const saturnRings: SceneryLookMaker = (p) => ({
@@ -130,8 +129,8 @@ const air: SceneryLookMaker = (p) => ({
 
 export const SCENERY_LOOKS: Record<string, SceneryLookMaker> = {
   sky,
-  body,
-  clouds,
+  body: (p, options) => ({ blend: 'solid', isDepthWritten: true, color: worldGround(p, options) }),
+  clouds: (p) => ({ blend: 'mixed', color: worldClouds(p) }),
   saturnRings,
   thinRings,
   air,

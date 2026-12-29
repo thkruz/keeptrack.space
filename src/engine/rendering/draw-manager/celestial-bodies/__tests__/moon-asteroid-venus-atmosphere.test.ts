@@ -6,6 +6,7 @@ import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
+import { registerWorldLook } from '@app/engine/rendering/three/world-looks';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -165,6 +166,21 @@ describe('VenusAtmosphere draw and texture loading', () => {
     vi.restoreAllMocks();
     settingsManager.isDisablePlanets = false;
     settingsManager.isDrawAtmosphere = true;
+  });
+
+  it('draws the clouds with the look of a plugin', () => {
+    const scenery = { add: use, prepare: () => true, remove: vi.fn() };
+
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery } } as never);
+    atmosphere['map_'] = 'TEX' as never;
+    const look = registerWorldLook(({ layer }) => (layer === 'clouds' ? { kind: 'storm', values: { seconds: 3 } } : null));
+
+    use.mockReturnValueOnce(true);
+    atmosphere.draw(vec3.create());
+    look.dispose();
+    atmosphere.draw(vec3.create());
+    expect(use.mock.calls.map(([part]) => part.kind)).toEqual(['storm', 'clouds']);
+    expect(use.mock.calls[0][0].values).toMatchObject({ seconds: 3, opacity: atmosphere.opacity });
   });
 
   it('does not draw or fetch the texture while planets or the atmosphere are disabled', () => {

@@ -17,7 +17,8 @@ import { registerDotExtension as engineRegisterDotExtension } from '@app/engine/
 import { getEffectLayer as engineEffectLayer, registerThreeEffect as engineRegisterThreeEffect } from '@app/engine/rendering/three/effects';
 import { registerSceneryLook as engineRegisterSceneryLook, getSceneryLayer as engineSceneryLayer } from '@app/engine/rendering/three/scenery';
 import { getSurfaceLayer as engineSurfaceLayer } from '@app/engine/rendering/three/surfaces';
-import type { DotExtension, EffectLayer, EffectMaker, SceneryLayer, SceneryLookMaker, SurfaceLayer } from './three-types';
+import { registerWorldLook as engineRegisterWorldLook } from '@app/engine/rendering/three/world-looks';
+import type { DotExtension, EffectLayer, EffectMaker, SceneryLayer, SceneryLookMaker, SurfaceLayer, WorldLookChooser } from './three-types';
 
 export type * from './three-types';
 
@@ -32,6 +33,14 @@ export const getSurfaceLayer = (): SurfaceLayer | null => engineSurfaceLayer();
 
 /** Registers a kind of scenery. `load` runs only when three.js draws it, so it can import three.js code. */
 export const registerSceneryLook = (kind: string, load: () => Promise<SceneryLookMaker>): Disposable => engineRegisterSceneryLook(kind, load);
+
+/**
+ * Changes how planets, moons and asteroids are drawn (not the Earth or the Sun). `choose` runs in every frame for every
+ * world, and names a look from `registerSceneryLook` or returns null. The look gets the maps, light and place of the world,
+ * and can build on `tools.worldGround()` or `tools.worldClouds()`. The engine's own look shows until the shader is ready,
+ * and if it fails. When two plugins have a look for one world, the plugin that registered last gets it.
+ */
+export const registerWorldLook = (choose: WorldLookChooser): Disposable => engineRegisterWorldLook(choose);
 
 /** Registers a kind of effect. `load` runs only when three.js draws it, so it can import three.js code. */
 export const registerThreeEffect = <Input>(kind: string, load: () => Promise<EffectMaker<Input>>): Disposable => engineRegisterThreeEffect(kind, load);

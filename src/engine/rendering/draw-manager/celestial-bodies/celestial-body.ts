@@ -26,6 +26,7 @@ import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { bodyGroundOf } from '../../three/body-ground';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
+import { drawWorldLook } from '../../three/world-looks';
 import type { SunOccluder } from '../sun';
 import { occluderMatrix } from '../sun-three';
 import { sampleOrbitPath } from './orbit-path-samples';
@@ -397,7 +398,7 @@ export abstract class CelestialBody {
 
     const part = this.sceneryPart_(shape, sunPosition);
 
-    return bodyGroundOf(this.getName())?.(part, scenery) || scenery.add(part);
+    return bodyGroundOf(this.getName())?.(part, scenery) || drawWorldLook(this.getName(), this.RADIUS, part, scenery) || scenery.add(part);
   }
 
   /** What three.js needs for this body besides its map and relief. Plain types: this class is part of the public plugin API. */

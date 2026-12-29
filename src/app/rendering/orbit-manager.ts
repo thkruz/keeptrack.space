@@ -453,6 +453,7 @@ export class OrbitManager {
     this.lastVariablePath_.clear();
     this.orbitAnchors_.clear();
     this.paths_.clear();
+    this.invalidateOrbits_();
     this.inProgress_ = [];
     this.reRequestActiveOrbits_();
   }

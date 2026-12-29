@@ -477,6 +477,13 @@ describe('OrbitManager', () => {
       ['the time enters the next step', () => (now += 25_000)],
       ['the time jumps back', () => (now -= 3_600_000)],
       ['the frame changes', () => (settingsManager.isOrbitCruncherInEcf = true)],
+      [
+        'the frame changes and changes back, which clears the lines',
+        () => {
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+        },
+      ],
       ['the lines change to trails', () => om.updateOrbitType()],
       ['the eclipse shading changes', () => om.orbitEclipseSettingChanged()],
       ['the fade changes', () => om.orbitFadeSettingChanged()],

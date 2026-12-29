@@ -22,7 +22,7 @@ export interface EarthEclipse {
   readonly moon: readonly [number, number, number, number];
 }
 
-/** Lighting inputs the Earth surface shader uses this frame (see `Earth.setSurfaceUniforms_`). */
+/** Lighting inputs the Earth surface shader uses this frame (see `Earth.surfaceValues_`). */
 export interface EarthSurfaceLighting {
   /** Unit vector toward the Sun in world (ECI) space; the surface normals are rotated into the same space. */
   readonly lightDirection: readonly [number, number, number];
@@ -43,19 +43,19 @@ export interface EarthSurfaceLighting {
   /** Painted cloud opacity multiplier: the zoom and satellite-lock fade times the maximum opacity (cloud-visibility.ts). */
   readonly cloudOpacity: number;
   /** The painted-cloud coverage texture (red channel), when loaded; overlays that shade by cloud cover sample it. */
-  readonly cloudTexture?: WebGLTexture | null;
+  readonly cloudTexture?: import('three').Texture | null;
   /** The painted clouds' drift (subtract from u). */
   readonly cloudPosition?: number;
-  /** Simulation time in days since the Unix epoch; the input of `CLOUD_EVOLUTION_GLSL` (painted-clouds-glsl.ts). */
+  /** Simulation time in days since the Unix epoch for cloud evolution. */
   readonly cloudTimeDays?: number;
   /** `settingsManager.cloudEvolutionStrength` (0 = off). */
   readonly cloudEvolutionStrength?: number;
   /** The political map overlay (RGBA, same uv as the surface), or null while it is off; an overlay that covers the surface adds it back. */
-  readonly politicalTexture?: WebGLTexture | null;
+  readonly politicalTexture?: import('three').Texture | null;
   /** Border overlay strength 0..1 at this camera altitude (political-map-fade.ts); multiply its alpha by it. */
   readonly politicalFade?: number;
   /**
-   * The shadow of the Moon. Shade with `ECLIPSE_GLSL` (eclipse-glsl.ts) or `eclipseSunlight` (three/fx/eclipse).
+   * The shadow of the Moon. Shade with `eclipseSunlight` (three/fx/eclipse).
    */
   readonly eclipse?: EarthEclipse;
 }
@@ -64,9 +64,6 @@ export interface EarthSurfaceLighting {
 export interface EarthSurfaceDrawContext {
   /** Other panes share this overlay's caches. Absent on the single-camera path. */
   readonly pane?: { readonly id: string; readonly visible: readonly string[] };
-  readonly gl: WebGL2RenderingContext;
-  /** Framebuffer the surface was drawn into (null = default). Already bound when `draw` runs. */
-  readonly targetFramebuffer: WebGLFramebuffer | null;
   /** Camera projection matrix (column-major). */
   readonly projectionMatrix: ArrayLike<number>;
   /** Camera view matrix (world to camera, column-major). */
@@ -202,7 +199,7 @@ export interface SurfaceZoom {
   readonly isCloudsVisible: boolean;
 }
 
-/** Same defaults as `Earth.setSurfaceUniforms_`. */
+/** Same defaults as `Earth.surfaceValues_`. */
 export const buildSurfaceLighting = (settings: SurfaceLightingSettings, lightDirection: ArrayLike<number>, zoom: SurfaceZoom): EarthSurfaceLighting => ({
   lightDirection: [lightDirection[0], lightDirection[1], lightDirection[2]],
   isAmbientLighting: settings.isEarthAmbientLighting === true,

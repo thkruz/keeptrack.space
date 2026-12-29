@@ -340,15 +340,6 @@ describe('ViewportManager', () => {
     });
   });
 
-  describe('pass scissor helpers', () => {
-    it('applyPassScissor disables the scissor when no pass is active', () => {
-      manager.ensureMainViewport(mainCamera);
-      manager.applyPassScissor(gl);
-
-      expect(gl.disable).toHaveBeenCalledWith((gl as unknown as { SCISSOR_TEST: number }).SCISSOR_TEST);
-    });
-  });
-
   describe('isCameraTypeActive', () => {
     it('reflects the main camera in single layout', () => {
       manager.ensureMainViewport(mainCamera);

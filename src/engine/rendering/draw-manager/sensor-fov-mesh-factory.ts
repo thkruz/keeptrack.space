@@ -5,7 +5,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SpaceObjectType } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
+import type { SurfaceLayer } from '../three/surface-layer';
 import { CustomMeshFactory } from './custom-mesh-factory';
 import { FieldOfViewMesh } from './field-of-view-mesh';
 import { SensorFovMesh } from './sensor-fov-mesh';
@@ -19,7 +19,7 @@ export const DEEP_SPACE_MIN_RANGE_KM = 100000;
 // TODO: Sensors should be indpeneent of the object they are attached to. This will remove minAz2 and maxAz2 type of properties
 
 export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
-  drawAll(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer) {
+  drawAll(surfaces: SurfaceLayer) {
     let i = 0;
     let didWeDrawSomething = false;
     let lastSensorObjName = '';
@@ -37,7 +37,7 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
 
       if (sensors.length > 0) {
         didWeDrawSomething = true;
-        mesh.draw(pMatrix, camMatrix, ServiceLocator.getColorSchemeManager().colorTheme.marker[i], tgtBuffer);
+        mesh.draw(surfaces, ServiceLocator.getColorSchemeManager().colorTheme.marker[i]);
         if (mesh.sensor.objName !== lastSensorObjName) {
           i++;
           lastSensorObjName = mesh.sensor.objName as string; // It is NOT optional in KeepTrack even though ootk allows it to be

@@ -18,6 +18,8 @@ import type { SceneryOptions } from './scenery-types';
 export type SceneryBlend = 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'alpha' | 'tint';
 
 export interface SceneryLook {
+  /** Release any pictures owned by the look itself. */
+  dispose?(): void;
   color: Vec4;
   blend: SceneryBlend;
   /** Leaves the alpha of the canvas as it is, for looks whose alpha is not their opacity */
@@ -43,7 +45,6 @@ export type SceneryTools = typeof EARTH_TOOLS;
 
 export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions, tools: SceneryTools) => SceneryLook;
 
-/** Same look as the shader in skybox-sphere.ts. */
 const sky: SceneryLookMaker = (p) => {
   const uv = surfaceUv();
   const distance = varying(length(positionWorld));
@@ -61,7 +62,7 @@ const sky: SceneryLookMaker = (p) => {
   };
 };
 
-/** Same look as the surface shader in celestial-body.ts. */
+/** Ground or cloud tops of a planet or moon. */
 const body: SceneryLookMaker = (p, { finish = 'plain', relief = 'none', tiles = 'none' }) => {
   const isSaturn = finish === 'saturn';
   const input: PlanetSurfaceInput = { map: p.picture('map'), toSun: p.vec3('sun'), camera: p.vec3('camera'), tint: p.vec3('tint'), finish };
@@ -89,7 +90,7 @@ const clouds: SceneryLookMaker = (p) => ({
   color: planetCloudDeck({ map: p.picture('map'), toSun: p.vec3('sun'), camera: p.vec3('camera'), tint: p.vec3('tint'), opacity: p.float('opacity') }),
 });
 
-/** Same look as the shader in saturn-rings.ts. */
+/** Saturn's textured rings and the shadow cast by the planet. */
 const saturnRings: SceneryLookMaker = (p) => ({
   blend: 'covered',
   isDepthWritten: true,
@@ -103,13 +104,13 @@ const saturnRings: SceneryLookMaker = (p) => ({
   }),
 });
 
-/** Same look as the shader in planet-rings.ts. */
+/** Uranus rings use the radius, drawn width and optical depth of each band. */
 const thinRings: SceneryLookMaker = (p, { rings = [] }) => ({
   blend: 'mixed',
   color: thinPlanetRings({ rings, toSun: p.vec3('sun'), planetRadiusKm: p.float('planetRadius') }),
 });
 
-/** Same look as the shader in planet-atmosphere.ts. */
+/** Atmospheric scattering around a planet or moon, including an oblate limb. */
 const air: SceneryLookMaker = (p) => ({
   blend: 'covered',
   color: planetAir({

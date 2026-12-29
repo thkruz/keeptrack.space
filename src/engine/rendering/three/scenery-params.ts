@@ -1,7 +1,6 @@
 import { attribute, cameraProjectionMatrix, floor, positionGeometry, positionView, uniform, uniformTexture, varying, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { ThreeEffect } from './fx/effect';
-import type { EngineTextures } from './model-textures';
 import type { SceneryPart, SceneryPicture, SceneryValue } from './scenery-types';
 
 export type Float = THREE.Node<'float'>;
@@ -13,7 +12,7 @@ export type Vec4 = THREE.Node<'vec4'>;
 export interface PictureNode {
   value: THREE.Texture;
   sample(uv: Vec2): PictureNode & Vec4;
-  bias(amount: number): PictureNode & Vec4;
+  bias(amount: number | THREE.Node<'float'>): PictureNode & Vec4;
   grad(dx: Vec2, dy: Vec2): PictureNode & Vec4;
   depth(layer: THREE.Node<'int'>): PictureNode & Vec4;
   level(level: number | Float): PictureNode & Vec4;
@@ -80,11 +79,12 @@ const holderFor = (value: SceneryValue): Settable['value'] => {
 export class SceneryParams {
   private readonly values_ = new Map<string, Settable>();
   private readonly pictures_ = new Map<string, PictureNode>();
+  // Only canvases supplied as pixels need a local texture. Native pictures belong to their producer.
+  private readonly ownedCanvases_ = new Map<PictureNode, THREE.Texture>();
   private copies_: { geometry: THREE.InstancedBufferGeometry; numbers: THREE.InstancedInterleavedBuffer; version: number | null } | null = null;
 
   constructor(
     private readonly part_: SceneryPart,
-    private readonly textures_: EngineTextures,
     private readonly frame_: SceneryFrame
   ) {
     for (const [name, value] of Object.entries(part_.values)) {
@@ -119,10 +119,38 @@ export class SceneryParams {
     }
   }
 
-  private setPicture_(node: PictureNode, { source, isLayers }: SceneryPicture): void {
+  dispose(): void {
+    for (const texture of this.ownedCanvases_.values()) {
+      texture.dispose();
+    }
+    this.ownedCanvases_.clear();
+  }
+
+  private setPicture_(node: PictureNode, { source, isLayers, canvas, native, premultiplyAlpha }: SceneryPicture): void {
+    const owned = this.ownedCanvases_.get(node);
+    if (owned) {
+      if (owned.image === canvas && !native) {
+        return;
+      }
+      owned.dispose();
+      this.ownedCanvases_.delete(node);
+    }
+    if (native) {
+      node.value = native;
+      return;
+    }
+    if (canvas) {
+      const texture = new THREE.CanvasTexture(canvas);
+      // Atlas rows start at the top. Glyph UVs already account for that convention.
+      texture.flipY = false;
+      texture.premultiplyAlpha = premultiplyAlpha ?? false;
+      this.ownedCanvases_.set(node, texture);
+      node.value = texture;
+      return;
+    }
     const none = isLayers ? WHITE_LAYERS : WHITE;
 
-    node.value = source ? this.textures_.get(source, isLayers ? 'layers' : 'image') : none;
+    node.value = source ?? none;
   }
 
   update({ values, pictures }: SceneryPart): void {

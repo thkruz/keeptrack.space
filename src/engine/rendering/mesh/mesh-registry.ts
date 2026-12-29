@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { MeshModel } from '../mesh-manager';
 import type { MeshLoader } from './mesh-loader';
 
@@ -29,7 +30,7 @@ export class MeshRegistry {
   }
 
   // biome-ignore lint/suspicious/useAwait: called every frame by the render loop; async keeps the guard throws (failed/no-loader) surfacing as rejections instead of sync throws
-  async load(meshName: string, url: string | string[], gl: WebGLRenderingContext): Promise<MeshModel> {
+  async load(meshName: string, url: string | string[], graphics: GraphicsDevice): Promise<MeshModel> {
     /*
      * The mesh is keyed by meshName everywhere (get()/set()), so the cache,
      * in-flight, and failure bookkeeping must all key by meshName too. Keying
@@ -54,7 +55,7 @@ export class MeshRegistry {
     }
 
     // A GLB failure does not poison the cache before its OBJ fallback is tried.
-    const promise = this.loadCandidates_(meshName, typeof url === 'string' ? [url] : url, gl)
+    const promise = this.loadCandidates_(meshName, typeof url === 'string' ? [url] : url, graphics)
       .then((mesh) => {
         if (!mesh) {
           throw new Error(`Failed to load mesh from ${url}`);
@@ -84,7 +85,7 @@ export class MeshRegistry {
     return path.substring(path.lastIndexOf('.')).toLowerCase();
   }
 
-  private async loadCandidates_(name: string, urls: string[], gl: WebGLRenderingContext): Promise<MeshModel> {
+  private async loadCandidates_(name: string, urls: string[], graphics: GraphicsDevice): Promise<MeshModel> {
     let failure: unknown = new Error(`No mesh candidates for ${name}`);
 
     for (const url of urls) {
@@ -96,7 +97,7 @@ export class MeshRegistry {
           throw new Error(`No loader for ${extension}`);
         }
         // biome-ignore lint/performance/noAwaitInLoops: fallback must not download OBJ when GLB succeeds
-        const model = await loader.load(name, url, gl);
+        const model = await loader.load(name, url, graphics);
 
         if (!model) {
           throw new Error(`Failed to load mesh from ${url}`);

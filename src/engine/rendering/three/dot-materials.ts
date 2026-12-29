@@ -1,6 +1,6 @@
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import type { PickBox } from '@app/engine/rendering/dots-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import {
   atan,
@@ -132,7 +132,7 @@ interface Placed {
 }
 
 /**
- * Shaders of the dots, a port of dots-shaders-base.ts and of the picking shader in dots-manager.ts. WebGPU draws points
+ * Shaders of the dots, including the ID pass. WebGPU draws points
  * only one pixel wide, so every dot is a square made of four corners.
  *
  * All four corners have the same depth, so it is set per corner and the graphics card can skip hidden dots early.
@@ -425,7 +425,7 @@ export class DotMaterials {
     return vec4(clip.xy.mul(crop.xy).add(crop.zw.mul(clip.w)), clip.zw);
   }
 
-  /** Same encoding as `DepthManager.getLogDepthVertCode()` */
+  /** Logarithmic depth encoding. */
   private withLogDepth_(clip: Vec4Node): Vec4Node {
     const { depthFactor } = this.uniforms;
     const w = clamp(clip.w, 1e-9, 1e20);

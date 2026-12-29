@@ -103,38 +103,6 @@ describe('Camera gates W7', () => {
     });
   });
 
-  describe('earthHitTest', () => {
-    const run = (pixel: number[]) => {
-      const gl = {
-        FRAMEBUFFER: 1,
-        RGBA: 2,
-        UNSIGNED_BYTE: 3,
-        drawingBufferHeight: 100,
-        bindFramebuffer: vi.fn(),
-        readPixels: vi.fn(),
-      };
-      const buf = new Float32Array(pixel);
-      const hit = Camera.earthHitTest(gl as never, 'fb' as never, buf, 10, 30);
-
-      return { gl, hit, buf };
-    };
-
-    it('reads the flipped pixel from the picking framebuffer', () => {
-      const { gl } = run([0, 0, 0, 0]);
-
-      expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, 'fb');
-      expect(gl.readPixels).toHaveBeenCalledWith(10, 70, 1, 1, 2, 3, expect.any(Float32Array));
-    });
-
-    it('hits Earth when all three color channels are zero', () => {
-      expect(run([0, 0, 0, 255]).hit).toBe(true);
-    });
-
-    it.each([[[1, 0, 0]], [[0, 1, 0]], [[0, 0, 1]]])('misses when a satellite id is encoded (%o)', (pixel) => {
-      expect(run(pixel).hit).toBe(false);
-    });
-  });
-
   describe('zoomWheelFov_', () => {
     beforeEach(() => {
       settingsManager.fieldOfViewMax = 1;

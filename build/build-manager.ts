@@ -59,7 +59,7 @@ class BuildManager {
         fileManager.copyTopLevelFiles('./public', buildDirectory);
 
         // Copy resource directories
-        const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle', 'vendor/basis', 'wasm/naga-31.1.0'];
+        const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle', 'vendor/basis'];
 
         resourceDirs.filter((dir) => !config.excludeStaticDirs?.includes(dir)).forEach((dir) => {
           fileManager.copyDirectory(`public/${dir}`, `${buildDirectory}/${dir}`, { recursive: true });

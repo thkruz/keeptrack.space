@@ -28,30 +28,3 @@ export const nightAsDaySunCosine = (cosine: number, floorCos: number): number =>
 
   return Math.max(cosine, floorCos);
 };
-
-/** GLSL for the rule above; include once per shader. */
-export const NIGHT_AS_DAY_GLSL = /* glsl */ `
-const float NIGHT_AS_DAY_SUN_COS = ${NIGHT_AS_DAY_SUN_COSINE.toFixed(8)};
-
-// Sun cosine from the local zenith with the night-as-day floor applied (floorCos <= 0 leaves c unchanged).
-float nightAsDaySun(float c, float floorCos) {
-  if (floorCos <= 0.0) {
-    return c;
-  }
-  return max(c, floorCos);
-}
-
-// Sun direction at a point with local up 'up' and real Sun direction 'sun'. A Sun lower than the floor is raised
-// toward the zenith on its own azimuth until its cosine is the floor; the direction is continuous where the real
-// Sun crosses the floor. floorCos <= 0 returns 'sun' unchanged. Used by the volumetric clouds and the ground
-// cloud shadows, so both put the Sun in the same place.
-vec3 nightAsDaySunDir(vec3 up, vec3 sun, float floorCos) {
-  float c = dot(up, sun);
-  float ce = nightAsDaySun(c, floorCos);
-  if (ce == c) { return sun; }
-  vec3 tg = sun - up * c;
-  float tl = length(tg);
-  tg = tl > 1e-5 ? tg / tl : normalize(cross(up, abs(up.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
-  return up * ce + tg * sqrt(max(1.0 - ce * ce, 0.0));
-}
-`;

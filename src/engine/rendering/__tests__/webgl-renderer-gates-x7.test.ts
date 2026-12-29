@@ -3,8 +3,6 @@ import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
-import { DepthManager } from '@app/engine/rendering/depth-manager';
-import { PostProcessingManager } from '@app/engine/rendering/draw-manager/post-processing';
 import * as graphicsStartup from '@app/engine/rendering/graphics-startup';
 import { WebGLRenderer } from '@app/engine/rendering/webgl-renderer';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
@@ -105,26 +103,12 @@ describe('WebGLRenderer gates x7', () => {
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
 
-    it('restores: resets GL state, clears the flag and the recovery timer', () => {
-      const gl = {
-        FRAMEBUFFER: 1,
-        ARRAY_BUFFER: 2,
-        ELEMENT_ARRAY_BUFFER: 3,
-        TEXTURE_2D: 4,
-        bindFramebuffer: vi.fn(),
-        bindBuffer: vi.fn(),
-        bindTexture: vi.fn(),
-        useProgram: vi.fn(),
-      };
-
-      renderer.gl = gl as never;
+    it('clears the loss flag and timer when no Three.js resources need rebuilding', () => {
       internals().onContextLost_({ preventDefault: vi.fn() });
       internals().onContextRestore_();
 
       expect(renderer.isContextLost).toBe(false);
       expect(internals().contextLostRecoveryTimeoutId_).toBeNull();
-      expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, null);
-      expect(gl.useProgram).toHaveBeenCalledWith(null);
       vi.advanceTimersByTime(6000);
       expect(errorManagerInstance.warn).not.toHaveBeenCalled();
     });
@@ -174,10 +158,9 @@ describe('WebGLRenderer gates x7', () => {
       expect(document.querySelector('.kt-context-recovery button')?.textContent).toMatch(/reload/iu);
     });
 
-    it('offers a reload without resuming drawing when the old scene program is invalid', () => {
+    it('offers a reload when the Three.js scene lost its context', () => {
       setContainerRoot(undefined);
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ programs: { dots: { program: {} } } } as never);
-      renderer.gl = { isProgram: () => false } as never;
+      renderer.threeHost = {} as never;
       internals().onContextLost_({ preventDefault: vi.fn() });
       internals().onContextRestore_();
       expect(renderer.isContextLost).toBe(true);
@@ -214,8 +197,6 @@ describe('WebGLRenderer gates x7', () => {
     beforeEach(() => {
       vi.spyOn(renderer, 'resizeCanvas').mockImplementation(() => undefined);
       vi.spyOn(renderer, 'updatePMatrix').mockImplementation(() => undefined);
-      vi.spyOn(DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
-      vi.spyOn(PostProcessingManager.prototype, 'init').mockImplementation(() => undefined);
     });
 
     it('wires canvas context listeners, uses the GL mock and builds post processing', async () => {
@@ -223,14 +204,12 @@ describe('WebGLRenderer gates x7', () => {
       const canvas = document.getElementById('keeptrack-canvas') as HTMLCanvasElement;
       const add = vi.spyOn(canvas, 'addEventListener');
 
-      const gl = await renderer.glInit();
+      const graphics = await renderer.glInit();
 
-      expect(gl).toBe(global.mocks.glMock);
-      expect(renderer.gl).toBe(gl);
+      expect(graphics).toBe(renderer.graphics);
+      expect(renderer.gl).toBe(global.mocks.glMock);
       expect(renderer.domElement).toBe(canvas);
       expect(add.mock.calls.map((c) => c[0])).toEqual(['webglcontextlost', 'webglcontextrestored']);
-      expect(DepthManager.setupDepthBuffer).toHaveBeenCalledWith(gl);
-      expect(renderer.postProcessingManager).toBeInstanceOf(PostProcessingManager);
     });
 
     it('debounces resize events into a single resizeCanvas call after 100 ms', async () => {
@@ -249,6 +228,7 @@ describe('WebGLRenderer gates x7', () => {
 
     const freshRenderer = async (nodeEnv: boolean) => {
       vi.resetModules();
+      vi.doMock('@app/engine/rendering/three/three-backend', () => ({ createThreeHost: async () => ({ dots: { forget: vi.fn() } }) }));
       vi.doMock('@app/engine/utils/isThisNode', () => ({ isThisNode: () => nodeEnv }));
       const fatalSpy = vi.fn();
 
@@ -264,6 +244,7 @@ describe('WebGLRenderer gates x7', () => {
     };
 
     afterEach(() => {
+      vi.doUnmock('@app/engine/rendering/three/three-backend');
       vi.doUnmock('@app/engine/utils/isThisNode');
       vi.doUnmock('@app/engine/rendering/show-fatal-error');
       vi.resetModules();
@@ -281,11 +262,10 @@ describe('WebGLRenderer gates x7', () => {
       const getContext = vi.spyOn(canvas, 'getContext').mockReturnValue(global.mocks.glMock as never);
       const { fresh, fatalSpy } = await freshRenderer(false);
 
-      vi.spyOn((await import('@app/engine/rendering/depth-manager')).DepthManager, 'setupDepthBuffer').mockImplementation(() => undefined);
-      vi.spyOn((await import('@app/engine/rendering/draw-manager/post-processing')).PostProcessingManager.prototype, 'init').mockImplementation(() => undefined);
-      const gl = await fresh.glInit();
+      const graphics = await fresh.glInit();
 
-      expect(gl).toBe(global.mocks.glMock);
+      expect(graphics).toBe(fresh.graphics);
+      expect(fresh.gl).toBe(global.mocks.glMock);
       expect(getContext).toHaveBeenCalledWith('webgl2', expect.objectContaining({ alpha: false, antialias: !mobile, stencil: false, powerPreference: 'high-performance' }));
       expect(fatalSpy).not.toHaveBeenCalled();
     });

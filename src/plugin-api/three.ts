@@ -21,13 +21,13 @@ import type { DotExtension, EffectLayer, EffectMaker, SceneryLayer, SceneryLookM
 
 export type * from './three-types';
 
-/** Null when three.js is off: the caller then draws with its own shaders. */
+/** Null until three.js runs, and in tests: draw nothing then. */
 export const getSceneryLayer = (): SceneryLayer | null => engineSceneryLayer();
 
-/** Null when three.js is off: the caller then draws with its own shaders. */
+/** Null until three.js runs, and in tests: draw nothing then. */
 export const getEffectLayer = (): EffectLayer | null => engineEffectLayer();
 
-/** Null when three.js is off: the caller then draws with its own shaders. */
+/** Null until three.js runs, and in tests: draw nothing then. */
 export const getSurfaceLayer = (): SurfaceLayer | null => engineSurfaceLayer();
 
 /** Registers a kind of scenery. `load` runs only when three.js draws it, so it can import three.js code. */

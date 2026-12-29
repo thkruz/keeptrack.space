@@ -22,15 +22,11 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
-import { glsl } from '@app/engine/utils/development/formatter';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-import { DepthManager } from '../../depth-manager';
-import { GLSL3 } from '../../material';
-import { Mesh } from '../../mesh';
 import { RingGeometry } from '../../ring-geometry';
-import { ShaderMaterial } from '../../shader-material';
 import { CelestialBody } from './celestial-body';
 import { Uranus } from './uranus';
 
@@ -57,8 +53,6 @@ const DRAWN_RINGS = URANUS_RINGS.map(([radius, width, depth]) => [radius, Math.m
 const INNER_KM = 41500;
 const OUTER_KM = 51500;
 
-const glslFloat = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-
 /** Uranus's thin, dark rings, drawn from their measured radii rather than from a picture. */
 export class UranusRings extends CelestialBody {
   readonly RADIUS = OUTER_KM;
@@ -73,10 +67,10 @@ export class UranusRings extends CelestialBody {
     this.uranus_ = uranus_;
   }
 
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const geometry = new RingGeometry(gl, {
+      this.graphics_ = graphics;
+      const geometry = new RingGeometry({
         innerRadius: INNER_KM,
         outerRadius: OUTER_KM,
         thetaSegments: this.NUM_WIDTH_SEGS,
@@ -85,28 +79,7 @@ export class UranusRings extends CelestialBody {
         thetaLength: Math.PI * 2,
         isSkipTexture: false,
       });
-      const material = new ShaderMaterial(gl, {
-        uniforms: {
-          sunPos: null as unknown as WebGLUniformLocation,
-          uranusRadius: null as unknown as WebGLUniformLocation,
-        },
-        map: null,
-        vertexShader: this.shaders.vert,
-        fragmentShader: this.shaders.frag,
-        glslVersion: GLSL3,
-      });
-
-      this.mesh = new Mesh(gl, geometry, material, {
-        name: `${this.getName()}-rings`,
-        precision: 'highp',
-        disabledUniforms: {
-          modelMatrix: true,
-          viewMatrix: true,
-          normalMatrix: true,
-          cameraPosition: true,
-        },
-      });
-      this.mesh.geometry.initVao(this.mesh.program);
+      this.geometry_ = geometry;
       this.isLoaded_ = true;
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.bodyInitError').replace('{name}', this.getName()), e);
@@ -133,82 +106,11 @@ export class UranusRings extends CelestialBody {
     this.rotation = [...this.uranus_.rotation];
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
-    if (!this.isLoaded_ || !this.modelViewMatrix_ || settingsManager.isDisablePlanets || this.drawWithThree_(sunPosition)) {
-      return;
-    }
-    const gl = this.gl_;
-
-    this.mesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    this.setUniforms_(gl, sunPosition);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(false);
-    gl.bindVertexArray(this.mesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(null);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
+  draw(sunPosition: vec3) {
+    if (this.isLoaded_ && !settingsManager.isDisablePlanets) this.drawWithThree_(sunPosition);
   }
 
   protected sceneryExtras_() {
     return { kind: 'thinRings', rings: DRAWN_RINGS, values: { planetRadius: this.uranus_.RADIUS } };
-  }
-
-  protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
-    super.setUniforms_(gl, sunPosition);
-    gl.uniform1f(this.mesh.material.uniforms.uranusRadius, this.uranus_.RADIUS);
-  }
-
-  protected get shaders() {
-    return {
-      frag: glsl`
-        uniform float uranusRadius;
-        uniform vec3 sunPos;
-
-        in vec3 v_fromCenter;
-
-        out vec4 fragColor;
-
-        // Share of this pixel covered by one ring.
-        float ringCover(float r, float pixelKm, float radius, float width, float depth) {
-          float halfWidth = 0.5 * max(width, ${glslFloat(MIN_DRAWN_WIDTH_KM)});
-          float overlap = min(r + 0.5 * pixelKm, radius + halfWidth) - max(r - 0.5 * pixelKm, radius - halfWidth);
-          return clamp(overlap / pixelKm, 0.0, 1.0) * (1.0 - exp(-depth));
-        }
-
-        void main(void) {
-          float r = length(v_fromCenter);
-          float pixelKm = max(fwidth(r), 1.0);
-          float cover = 0.0;
-          ${URANUS_RINGS.map(([radius, width, depth]) => `cover += ringCover(r, pixelKm, ${glslFloat(radius)}, ${glslFloat(width)}, ${glslFloat(depth)});`).join('\n          ')}
-          if (cover < 0.004) discard;
-
-          // Uranus's shadow.
-          vec3 toSun = normalize(sunPos);
-          float along = dot(v_fromCenter, toSun);
-          float missDistance = length(v_fromCenter - toSun * along);
-          float sunlight = along < 0.0 ? smoothstep(uranusRadius * 0.99, uranusRadius * 1.01, missDistance) : 1.0;
-
-          // Charcoal gray: the real rings reflect about 2% of the light. Drawn brighter so they show against black.
-          vec3 color = vec3(0.34, 0.34, 0.35) * mix(0.03, 1.0, sunlight);
-
-          fragColor = vec4(color, min(cover, 1.0));
-          ${DepthManager.getLogDepthFragCode()}
-        }
-      `,
-      vert: glsl`
-        out vec3 v_fromCenter;
-        void main(void) {
-          vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
-          worldPosition.xyz += worldOffset;
-          v_fromCenter = mat3(modelViewMatrix) * position;
-          gl_Position = projectionMatrix * worldPosition;
-          ${DepthManager.getLogDepthVertCode()}
-        }
-      `,
-    };
   }
 }

@@ -62,7 +62,7 @@ const linesCode = Fn(([x, period, width, px]: [Float, Float, Float, Float]) => {
 const lines = (x: Float, period: Float | number, width: Float | number, px: Float): Float => linesCode(x, float(period as number), float(width as number), px);
 
 /**
- * Real-scale spacecraft surfaces, the same look as `mesh/surface-shader.ts`. Detail is projected from model space in
+ * Real-scale spacecraft surfaces. Detail is projected from model space in
  * meters, so parts need no texture coordinates.
  *
  * Every branch depends on a uniform only: WebGPU rejects texture lookups and derivatives in per-pixel branches. Values used

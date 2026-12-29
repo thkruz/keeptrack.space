@@ -18,7 +18,7 @@ const ALLOWED_MODULES = new Set([
   'src/app/sensors/pass-edge.ts',
   'src/engine/conjunction/conjunction-tca.ts',
   'src/engine/math/tca-search.ts',
-  'src/engine/rendering/shaders/wgs84-glsl.ts',
+  'src/engine/rendering/shaders/wgs84-ellipsoid.ts',
   'src/engine/sensors/DetailedSensor.ts',
   'src/engine/sensors/catalog-site-time-zones.ts',
   'src/engine/threads/sgp4-wasm-backend-messages.ts',

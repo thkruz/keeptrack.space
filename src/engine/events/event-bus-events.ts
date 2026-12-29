@@ -274,7 +274,7 @@ export enum EventBusEvent {
    */
   onFovPredictionReady = 'onFovPredictionReady',
   /**
-   * Emitted by GlUtils.initTexture on each state transition (loading, retrying, loaded, failed).
+   * Emitted by StaticImages.load on each state transition (loading, retrying, loaded, failed).
    * Parameters: (status: TextureStatus)
    */
   textureStatusChanged = 'textureStatusChanged',

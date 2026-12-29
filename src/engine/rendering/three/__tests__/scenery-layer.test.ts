@@ -3,7 +3,6 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { DepthNodes } from '../depth-nodes';
 import type { ThreeEffect } from '../fx/effect';
-import { EngineTextures } from '../model-textures';
 import { registerSceneryLook } from '../scenery';
 import { SceneryLayer } from '../scenery-layer';
 import type { SceneryLookMaker } from '../scenery-looks';
@@ -12,7 +11,7 @@ import type { SceneryCanvas, SceneryPart } from '../scenery-types';
 import type { ThreeView } from '../three-host';
 
 const VIEW = { projection: [], view: [], pane: null, stage: 'test' } as unknown as ThreeView;
-const TARGET = { width: 8, height: 4 } as unknown as ThreeView['target'];
+const TARGET = { width: 8, height: 4 } as unknown as ThreeView['nativeTarget'];
 const SHAPE = { vertices: new Float32Array(24), indices: new Uint16Array([0, 1, 2]) };
 const LOOK: SceneryLookMaker = () => ({ blend: 'mixed', color: vec4(1, 1, 1, float(1)) as unknown as THREE.Node<'vec4'> });
 
@@ -27,6 +26,16 @@ const setup = (compile: () => Promise<void> = () => Promise.resolve()) => {
   const host = {
     isWebGpu: false,
     depth: new DepthNodes(false),
+    nativeGpu: null as import('../webgpu/webgpu-session').NativeGpu | null,
+    renderer: {
+      getContext: () => ({ getError: () => 0, OUT_OF_MEMORY: 1285 }),
+      initTexture: vi.fn(),
+      getMaxAnisotropy: () => 4,
+      resetState: vi.fn(),
+      backend: {} as THREE.WebGPURenderer['backend'],
+    },
+    measurePass: <T>(draw: () => T) => draw(),
+    readScenery: vi.fn(),
     canvasRect: { width: 100, height: 50 },
     compile: vi.fn(compile),
     render: vi.fn((scene: THREE.Scene) => {
@@ -75,6 +84,40 @@ const materialOf = async (kind: string, isAlphaKept = false) => {
 };
 
 describe('SceneryLayer', () => {
+  it('caps anisotropy without resetting Three.js state between uploads', () => {
+    const { host, layer } = setup();
+    const texture = new THREE.Texture();
+    texture.anisotropy = 8;
+
+    layer.uploadTextures((upload) => {
+      upload(texture);
+      upload(new THREE.Texture());
+    });
+    expect(texture.anisotropy).toBe(4);
+    expect(host.renderer.initTexture).toHaveBeenCalledTimes(2);
+    expect(host.renderer.resetState).not.toHaveBeenCalled();
+  });
+
+  it('checks WebGPU allocations on the device and balances the scope on failure', async () => {
+    const { host, layer } = setup();
+    const device = { pushErrorScope: vi.fn(), popErrorScope: vi.fn().mockResolvedValue({}) };
+    host.nativeGpu = { device } as unknown as NonNullable<typeof host.nativeGpu>;
+    const full = vi.fn();
+    const texture = new THREE.Texture();
+    const release = vi.spyOn(texture, 'dispose');
+
+    host.renderer.initTexture.mockImplementationOnce(() => {
+      throw new Error('upload failed');
+    });
+    expect(() => layer.uploadTextures((upload) => upload(texture), full)).toThrow('upload failed');
+    await Promise.resolve();
+    expect(device.pushErrorScope).toHaveBeenCalledWith('out-of-memory');
+    expect(device.popErrorScope).toHaveBeenCalledTimes(1);
+    expect(full).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+    expect(host.renderer.resetState).not.toHaveBeenCalled();
+  });
+
   it('changes only the alpha with the blend "alpha"', async () => {
     const { blendSrc, blendDst, blendSrcAlpha, blendDstAlpha } = await materialOf('alpha');
 
@@ -91,11 +134,11 @@ describe('SceneryLayer', () => {
   });
 
   describe('paint', () => {
-    const CANVAS = { framebuffer: {}, texture: {}, width: 16, height: 9 } as SceneryCanvas;
-    const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart) => {
+    const CANVAS = new THREE.RenderTarget(16, 9, { depthBuffer: false });
+    const paintUntilReady = async (layer: SceneryLayer, painting: SceneryPart, canvas: SceneryCanvas = CANVAS) => {
       for (let i = 0; i < 4; i++) {
         layer.begin(VIEW);
-        if (layer.paint(CANVAS, painting)) {
+        if (layer.paint(canvas, painting)) {
           return true;
         }
         layer.finish();
@@ -105,6 +148,15 @@ describe('SceneryLayer', () => {
       return false;
     };
 
+    it('compiles and draws a native sky table into the same target', async () => {
+      const { layer, host } = setup();
+      const target = new THREE.RenderTarget(96, 72, { depthBuffer: false, type: THREE.HalfFloatType });
+      expect(await paintUntilReady(layer, part(7, 'painted-look'), target)).toBe(true);
+      expect(host.compile).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nativeTarget: target }));
+      expect(host.render).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nativeTarget: target }));
+      layer.finish();
+      target.dispose();
+    });
     it('leaves the picture to the caller outside a pass', () => {
       expect(setup().layer.paint(CANVAS, part(1, 'painted-look'))).toBe(false);
     });
@@ -127,7 +179,7 @@ describe('SceneryLayer', () => {
       expect(drawn).toEqual([[7], [1]]);
       const views = (host.render.mock.calls as unknown as [THREE.Scene, ThreeView][]).map(([, view]) => view);
 
-      expect(views[0].target).toEqual({ framebuffer: CANVAS.framebuffer, color: CANVAS.texture, depth: null, width: 16, height: 9 });
+      expect(views[0].nativeTarget).toBe(CANVAS);
       expect(views[1]).toBe(VIEW);
     });
 
@@ -148,6 +200,33 @@ describe('SceneryLayer', () => {
       expect(host.compile).toHaveBeenCalledTimes(1);
       expect(host.render).not.toHaveBeenCalled();
     });
+  });
+
+  it('keeps shared canvas textures alive across redraws and removal', async () => {
+    const { layer } = setup();
+    const source = new THREE.CanvasTexture({ width: 4096, height: 2048 } as HTMLCanvasElement);
+    const dispose = vi.spyOn(source, 'dispose');
+    const borders = { ...part(1, 'picture-look'), pictures: { map: { source } } };
+    await prepareParts(layer, [borders]);
+    await prepareParts(layer, [borders]);
+    layer.remove(borders.owner);
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('keeps atlas rows upright and releases the texture with its part', async () => {
+    const { layer, host } = setup();
+    const canvas = { width: 256, height: 256 } as HTMLCanvasElement;
+    const glyph = { ...part(1, 'picture-look'), pictures: { map: { source: null, canvas } } };
+    await prepareParts(layer, [glyph]);
+    const { fragmentNode } = (host.compile.mock.calls as unknown as [THREE.Mesh][])[0][0].material as unknown as { fragmentNode: { value: THREE.Texture } };
+    const texture = fragmentNode.value;
+    expect(texture).toBeInstanceOf(THREE.CanvasTexture);
+    expect(texture.image).toBe(canvas);
+    expect(texture.flipY).toBe(false);
+    const dispose = vi.spyOn(texture, 'dispose');
+    layer.remove(glyph.owner);
+    layer.remove(glyph.owner);
+    expect(dispose).toHaveBeenCalledOnce();
   });
 
   it('smooths a picture that arrives later', async () => {
@@ -212,7 +291,7 @@ describe('SceneryLayer', () => {
     const planet = part(1);
 
     await prepareParts(layer, [planet]);
-    layer.begin({ ...VIEW, target: TARGET });
+    layer.begin({ ...VIEW, nativeTarget: TARGET });
 
     expect(layer.add(planet)).toBe(false);
   });
@@ -412,7 +491,7 @@ describe('SceneryLayer', () => {
     const shown = { ...part(0), owner: {} };
     const effect = { dispose: vi.fn() } as unknown as ThreeEffect<unknown>;
     const make = (known: ThreeEffect<unknown> | null) =>
-      new SceneryParams(shown, new EngineTextures(false), { depth: host.depth, isWebGpu: false, effect: known } as unknown as ConstructorParameters<typeof SceneryParams>[2]);
+      new SceneryParams(shown, { depth: host.depth, isWebGpu: false, effect: known } as unknown as ConstructorParameters<typeof SceneryParams>[1]);
 
     expect(make(effect).effect()).toBe(effect);
     expect(() => make(null).effect()).toThrow('No effect is ready for the scenery "test-look"');

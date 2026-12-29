@@ -180,7 +180,7 @@ export class GraphicsSettings {
    * Determines whether or not to draw the day/night terminator line and subsolar
    * point marker on the flat (equirectangular) map view.
    */
-  isDrawFlatMapTerminator = true;
+  isDrawFlatMapTerminator = false;
 
   // Sun Settings
   sunTextureQuality: SunTextureQuality;
@@ -292,7 +292,7 @@ export class GraphicsSettings {
    * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
    */
   rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
-  /** Loads three.js beside the engine, for the parts that have moved to it. Off: the engine draws everything. */
+  /** @deprecated Ignored: three.js always draws the scene. Kept so plugins and saved settings that name it keep working. */
   isThreeEnabled = true;
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context

@@ -11,7 +11,7 @@ export type ModelPass = 'canvas' | 'scenery' | 'depth';
 
 /** The flag on the side of the model that faces the camera. Positions and directions are in model space. */
 export interface ModelFlag {
-  atlas: WebGLTexture;
+  atlas: import('three/webgpu').Texture;
   /** Rect of the flag in the atlas: u0, v0, width, height */
   cell: ArrayLike<number>;
   center: ArrayLike<number>;
@@ -41,6 +41,6 @@ export interface ModelFrame {
   sunModel: ArrayLike<number> | null;
   flag: ModelFlag | null;
   /** Layers of `surface-textures.ts`, or a neutral stand-in while `hasDetail` is false */
-  detail: WebGLTexture;
+  detail: import('three/webgpu').Texture;
   hasDetail: boolean;
 }

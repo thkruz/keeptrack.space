@@ -1,6 +1,5 @@
 import { clamp, exp2, Fn, float, floor, If, ivec2, max, min, pow, select, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import type { EffectTools } from './effect-types';
 import { AutoExposure } from './fx/auto-exposure';
 import { Bloom } from './fx/bloom';
 import { DepthOfField } from './fx/depth-of-field';
@@ -46,7 +45,7 @@ export class SceneryFinish implements ThreeEffect<SceneryFinishInput> {
   private readonly hasBloom_ = uniform(0);
   private input_: SceneryFinishInput | null = null;
 
-  constructor(private readonly tools_: EffectTools) {
+  constructor() {
     const first = this.bloom_.result.texture;
 
     this.shown_ = { color: new Picture(first), depth: new Picture(first), exposure: new Picture(first), bloom: new Picture(first) };
@@ -194,7 +193,7 @@ export class SceneryFinish implements ThreeEffect<SceneryFinishInput> {
   private scenery_({ color, depth, width, height }: SceneryFinishInput): { color: PictureInput; depth: PictureInput } {
     const size = { width, height, isBottomFirst: true };
 
-    return { color: { ...size, texture: this.tools_.picture(color) }, depth: { ...size, texture: this.tools_.picture(depth, 'depth') } };
+    return { color: { ...size, texture: color }, depth: { ...size, texture: depth } };
   }
 
   private updateSmoothing_(input: SceneryFinishInput): void {
@@ -218,4 +217,4 @@ export class SceneryFinish implements ThreeEffect<SceneryFinishInput> {
   }
 }
 
-export const makeSceneryFinish = (tools: EffectTools): SceneryFinish => new SceneryFinish(tools);
+export const makeSceneryFinish = (): SceneryFinish => new SceneryFinish();

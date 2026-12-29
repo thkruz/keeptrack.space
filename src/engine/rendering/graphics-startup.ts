@@ -1,3 +1,4 @@
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import type { EngineSettings } from '../core/engine-settings';
 import { EarthCloudTextureQuality, EarthDayTextureQuality, EarthNightTextureQuality } from './draw-manager/earth-quality-enums';
 
@@ -106,7 +107,7 @@ export function startHighResEarth(): boolean {
   return true;
 }
 
-const profiles = new WeakMap<WebGL2RenderingContext, GraphicsStartup>();
+const profiles = new WeakMap<GraphicsDevice, GraphicsStartup>();
 
 // Limit decoded image uploads independently of the drawing buffer. MAX_TEXTURE_SIZE
 // is a dimension limit, never an estimate of available GPU memory.
@@ -119,12 +120,12 @@ export class GraphicsStartup {
   readonly cloudUpgrade: EarthCloudTextureQuality | null;
   lastUpload = 'initialization';
 
-  constructor(gl: WebGL2RenderingContext, settings: EngineSettings) {
-    const texture = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || Infinity;
-    const renderbuffer = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || Infinity;
+  constructor(graphics: GraphicsDevice, settings: EngineSettings) {
+    const texture = graphics.maxTextureSize || Infinity;
+    const renderbuffer = graphics.maxRenderbufferSize || Infinity;
 
     // The canvas setup runs again on every resize: keep the offer, and leave clouds that were upgraded alone.
-    this.cloudUpgrade = profiles.get(gl)?.cloudUpgrade ?? null;
+    this.cloudUpgrade = profiles.get(graphics)?.cloudUpgrade ?? null;
     this.maxBufferSize = Math.min(texture, renderbuffer);
     this.lowGraphics = lowGraphicsRequested() || texture < 2048;
     const preferredSize = settings.isMobileModeEnabled ? 2048 : texture;
@@ -153,11 +154,11 @@ export class GraphicsStartup {
         settings.earthCloudTextureQuality = EarthCloudTextureQuality.LOW;
       }
     }
-    profiles.set(gl, this);
+    profiles.set(graphics, this);
   }
 
-  static forContext(gl: WebGL2RenderingContext): GraphicsStartup | undefined {
-    return profiles.get(gl);
+  static forDevice(graphics: GraphicsDevice): GraphicsStartup | undefined {
+    return profiles.get(graphics);
   }
 
   // At most one large RGBA upload (including its mipmaps) per animation frame.

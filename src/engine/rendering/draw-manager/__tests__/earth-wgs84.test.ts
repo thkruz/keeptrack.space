@@ -1,6 +1,8 @@
 /* eslint-disable dot-notation */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EARTH_ATMOSPHERE_HEIGHT_KM, Earth, getCameraAltitudeAboveEllipsoid, getEarthEllipsoid } from '@app/engine/rendering/draw-manager/earth';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { vi } from 'vitest';
@@ -41,7 +43,7 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
     settingsManager.earthNumLatSegs = 8;
     settingsManager.earthNumLonSegs = 6;
     earth = new Earth();
-    earth['gl_'] = makeGl();
+    earth['graphics_'] = graphicsFor(makeGl());
   });
 
   afterEach(() => {
@@ -59,24 +61,21 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
   });
 
   it('builds the aurora shell 120 km above the ellipsoid', () => {
-    earth['gl_'] = global.mocks.glMock;
+    earth['graphics_'] = graphicsFor(global.mocks.glMock);
     const build = vi.spyOn(earth as never, 'buildEllipsoidGeometry_');
-    const vao = vi.spyOn(earth as never, 'initVaoAurora_').mockImplementation(() => undefined);
 
     earth['buildAuroraMesh_']();
 
     expect(build).toHaveBeenCalledWith(120);
-    expect(vao).toHaveBeenCalled();
+    expect(earth.auroraMesh).not.toHaveProperty('program');
     expect((earth.auroraMesh!.geometry as SphereGeometry).ellipsoid).toEqual({ a: WGS84_A_KM, b: WGS84_B_KM, height: 120 });
   });
 
   it('builds the atmosphere shell at EARTH_ATMOSPHERE_HEIGHT_KM above the ellipsoid', () => {
     const build = vi.spyOn(earth as never, 'buildEllipsoidGeometry_');
 
-    earth['gl_'] = global.mocks.glMock;
-    vi.spyOn(earth as never, 'initVaoAtmosphere_').mockImplementation(() => undefined);
-    earth.shaders.atmosphereVert = 'void main() {}';
-    earth.shaders.atmosphereFrag = 'uniform float uCameraAltitude; void main() {}';
+    earth['graphics_'] = graphicsFor(global.mocks.glMock);
+    earth.atmosphereScenery = { kind: 'earthShell' };
 
     earth.buildAtmosphereMesh();
 
@@ -88,19 +87,25 @@ describe('Earth meshes use the WGS84 ellipsoid', () => {
     });
   });
 
-  it('feeds the atmosphere uCameraAltitude from the ellipsoid surface below the camera', () => {
-    const uniform1f = vi.fn();
-    const gl = { uniform1f, uniform3fv: vi.fn(), uniformMatrix3fv: vi.fn(), uniformMatrix4fv: vi.fn() } as never;
+  it('reuses the shell until its height changes and frees replaced look resources', () => {
+    const dispose = vi.fn();
+    earth.atmosphereScenery = { kind: 'earthScattering', shellHeightKm: 105, dispose };
+    const first = earth.atmosphereMesh;
+    expect(first?.geometry.ellipsoid?.height).toBe(105);
+    expect(first).not.toHaveProperty('program');
+    earth.atmosphereScenery = { kind: 'earthScattering', shellHeightKm: 105 };
+    expect(earth.atmosphereMesh).toBe(first);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    earth.atmosphereScenery = { kind: 'earthShell' };
+    expect(earth.atmosphereMesh?.geometry.ellipsoid?.height).toBe(EARTH_ATMOSPHERE_HEIGHT_KM);
+  });
 
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: new Float32Array(16) } as never);
+  it('measures camera altitude from the ellipsoid for Three.js', () => {
+    earth['modelViewMatrix_'] = new Float32Array(16) as never;
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({
       getCamPosEarthCentered: () => [0, 0, WGS84_B_KM + 2000],
       getForwardVector: () => [0, 0, WGS84_B_KM + 2000],
     } as never);
-    earth.atmosphereMesh = { material: { uniforms: { uCameraAltitude: 'loc' } } } as never;
-
-    earth['setAtmosphereUniforms_'](gl);
-
-    expect(uniform1f).toHaveBeenCalledWith('loc', expect.closeTo(2000, 9));
+    expect(earth['atmosphereContext_']().cameraAltitudeKm).toBeCloseTo(2000, 9);
   });
 });

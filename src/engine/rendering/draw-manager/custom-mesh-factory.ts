@@ -1,8 +1,7 @@
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { mat4 } from 'gl-matrix';
-import { CustomMesh } from './custom-mesh';
+import type { SurfaceLayer } from '../three/surface-layer';
+import type { SurfaceMesh } from './surface-mesh';
 
-export abstract class CustomMeshFactory<T extends CustomMesh> {
+export abstract class CustomMeshFactory<T extends SurfaceMesh> {
   meshes: T[] = [];
 
   remove(id: number) {
@@ -14,9 +13,7 @@ export abstract class CustomMeshFactory<T extends CustomMesh> {
   }
 
   add(mesh: T) {
-    const renderer = ServiceLocator.getRenderer();
-
-    mesh.init(renderer.gl);
+    mesh.init();
     mesh.id = this.meshes.length;
     this.meshes.push(mesh);
   }
@@ -29,6 +26,6 @@ export abstract class CustomMeshFactory<T extends CustomMesh> {
     }
     this.create_(...args);
   }
-  abstract checkCacheForMesh_(...args: unknown[]): CustomMesh | undefined;
-  abstract drawAll(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer): void;
+  abstract checkCacheForMesh_(...args: unknown[]): T | undefined;
+  abstract drawAll(surfaces: SurfaceLayer): void;
 }

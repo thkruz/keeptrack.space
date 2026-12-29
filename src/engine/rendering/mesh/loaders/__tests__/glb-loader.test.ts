@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { SurfaceClass } from '@app/engine/rendering/mesh/surface-class';
 import { vi } from 'vitest';
 import { computeMeshBounds } from '../../mesh-bounds';
@@ -162,35 +163,24 @@ describe('static GLB loading', () => {
     expect(() => parseGlb(encode(doc, bin))).toThrow(/indices/u);
   });
 
-  it('uploads the binary buffers and returns renderer-owned layout/bounds', async () => {
+  it('returns decoded geometry and bounds without allocating WebGL buffers', async () => {
     const { doc, bin } = fixture();
     const gl = {
       getExtension: vi.fn(() => null),
       createBuffer: vi.fn(() => ({})),
-      bindBuffer: vi.fn(),
-      bufferData: vi.fn(),
-      deleteBuffer: vi.fn(),
-      ARRAY_BUFFER: 1,
-      ELEMENT_ARRAY_BUFFER: 2,
-      STATIC_DRAW: 3,
     };
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => encode(doc, bin) }));
-    const model = await new GLBLoader().load('test', '/test.glb', gl as unknown as WebGLRenderingContext);
+    const model = await new GLBLoader().load('test', '/test.glb', graphicsFor(gl as unknown as WebGLRenderingContext));
 
     expect(model.mesh).toBeUndefined();
-    expect(model.buffers?.indexCount).toBe(3);
+    expect(model.geometry?.indices).toHaveLength(3);
     expect(model.bounds?.max[0]).toBeCloseTo(0.002);
-    expect(gl.bufferData).toHaveBeenCalledTimes(2);
-    gl.bufferData.mockImplementation(() => {
-      throw new Error('upload failed');
-    });
-    await expect(new GLBLoader().load('test', '/test.glb', gl as unknown as WebGLRenderingContext)).rejects.toThrow('upload failed');
-    expect(gl.deleteBuffer).toHaveBeenCalledTimes(2);
+    expect(gl.createBuffer).not.toHaveBeenCalled();
   });
 
   it('propagates HTTP failures to the fallback registry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
-    await expect(new GLBLoader().load('test', '/test.glb', {} as WebGLRenderingContext)).rejects.toThrow('404');
+    await expect(new GLBLoader().load('test', '/test.glb', graphicsFor({} as WebGLRenderingContext))).rejects.toThrow('404');
   });
 });

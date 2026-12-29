@@ -5,7 +5,6 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { InputManager } from '@app/engine/input/input-manager';
 import * as groups from '@app/engine/plugins/components/context-menu/context-menu-groups';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { Milliseconds } from '@ootk/src/main';
 import { captureSelectionRequests, mockPrimaryFocus } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -27,19 +26,15 @@ describe('InputManager gates W7', () => {
     document.getElementById('w7-root')?.remove();
   });
 
-  it('skips picking throughout a pinch and forces the first draw after release', () => {
+  it('defers touch selection until a frame after pinch release', () => {
     settingsManager.isDisableGpuPicking = false;
+    const camera = ServiceLocator.getMainCamera();
     im.touch.isPinching = true;
-    im.markPickActivity();
-    expect(im.isPickingRenderNeeded()).toBe(false);
+    im.updatePickMotion(camera);
     expect(im.isPickBufferStaleAfterPinch).toBe(true);
-
     im.touch.isPinching = false;
-    imAny.lastPickActivityMs_ = 0;
-    vi.spyOn(imAny, 'hasCameraMoved_').mockReturnValue(false);
-    expect(im.isPickingRenderNeeded()).toBe(true);
+    im.updatePickMotion(camera);
     expect(im.isPickBufferStaleAfterPinch).toBe(false);
-    expect(im.isPickingRenderNeeded()).toBe(false);
   });
 
   it('skips orientation changes regardless of input source and refreshes when rotation ends', () => {
@@ -48,136 +43,17 @@ describe('InputManager gates W7', () => {
     const view = new Float32Array(16);
 
     Object.defineProperty(camera, 'matrixWorldInverse', { configurable: true, value: view });
-    im.markPickActivity();
-    expect(im.isPickingRenderNeeded(camera)).toBe(true);
+    im.updatePickMotion(camera);
+    expect(imAny.rotationSkipped_.has(camera)).toBe(false);
     view[0] = 0.9;
-    expect(im.isPickingRenderNeeded(camera)).toBe(false);
+    im.updatePickMotion(camera);
+    expect(imAny.rotationSkipped_.has(camera)).toBe(true);
     view[1] = 0.1;
-    expect(im.isPickingRenderNeeded(camera)).toBe(false);
-    expect(im.isPickingRenderNeeded(camera)).toBe(true);
-  });
-
-  describe('hasCameraMoved_', () => {
-    const withMatrix = (m: Float32Array) => {
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: m } as never);
-    };
-
-    it('reports movement on the first frame and stores the matrix', () => {
-      withMatrix(new Float32Array(16).fill(1));
-
-      expect(imAny.hasCameraMoved_()).toBe(true);
-      expect(Array.from(imAny.lastPickCamMatrix_)).toEqual(new Array(16).fill(1));
-    });
-
-    it('reports no movement for an identical matrix', () => {
-      const m = new Float32Array(16).fill(2);
-
-      withMatrix(m);
-      imAny.hasCameraMoved_();
-
-      expect(imAny.hasCameraMoved_()).toBe(false);
-    });
-
-    it('reports movement when one element changed and remembers the new matrix', () => {
-      const m = new Float32Array(16).fill(2);
-
-      withMatrix(m);
-      imAny.hasCameraMoved_();
-      m[15] = 3;
-
-      expect(imAny.hasCameraMoved_()).toBe(true);
-      expect(imAny.lastPickCamMatrix_[15]).toBe(3);
-      expect(imAny.hasCameraMoved_()).toBe(false);
-    });
-  });
-
-  describe('clientWaitAsync', () => {
-    const makeGl = (results: number[]) => {
-      const seq = [...results];
-
-      return {
-        WAIT_FAILED: 0x911d,
-        TIMEOUT_EXPIRED: 0x911b,
-        clientWaitSync: vi.fn(() => seq.shift()),
-      };
-    };
-
-    it('resolves immediately when the fence has signalled', async () => {
-      const gl = makeGl([0x911c]);
-
-      await expect(InputManager.clientWaitAsync(gl as never, {} as never, 0, 1 as Milliseconds)).resolves.toBe('Async Resolved!');
-      expect(gl.clientWaitSync).toHaveBeenCalledTimes(1);
-    });
-
-    it('rejects when the wait failed', async () => {
-      const gl = makeGl([0x911d]);
-
-      await expect(InputManager.clientWaitAsync(gl as never, {} as never, 0, 1 as Milliseconds)).rejects.toThrow('Async Rejected!');
-    });
-
-    it('polls again after a timeout until the fence signals', async () => {
-      vi.useFakeTimers();
-      const gl = makeGl([0x911b, 0x911b, 0x911c]);
-      const pending = InputManager.clientWaitAsync(gl as never, {} as never, 0, 1 as Milliseconds);
-
-      await vi.advanceTimersByTimeAsync(10);
-
-      await expect(pending).resolves.toBe('Async Resolved!');
-      expect(gl.clientWaitSync).toHaveBeenCalledTimes(3);
-      vi.useRealTimers();
-    });
-  });
-
-  describe('getBufferSubDataAsync', () => {
-    const makeGl = (sync: unknown) => ({
-      SYNC_GPU_COMMANDS_COMPLETE: 1,
-      WAIT_FAILED: 0x911d,
-      TIMEOUT_EXPIRED: 0x911b,
-      fenceSync: vi.fn(() => sync),
-      flush: vi.fn(),
-      clientWaitSync: vi.fn(() => 0x911c),
-      deleteSync: vi.fn(),
-      bindBuffer: vi.fn(),
-      getBufferSubData: vi.fn(),
-    });
-
-    it('throws when no fence can be created', async () => {
-      const gl = makeGl(null);
-
-      await expect(InputManager.getBufferSubDataAsync(gl as never, 1, {} as never, 0, new Uint8Array(4))).rejects.toThrow('Failed to create sync object');
-    });
-
-    it('reads without offset arguments by default and unbinds afterwards', async () => {
-      const gl = makeGl({});
-      const out = new Uint8Array(4);
-
-      const res = await InputManager.getBufferSubDataAsync(gl as never, 7, 'buf' as never, 8, out);
-
-      expect(res).toBe(out);
-      expect(gl.flush).toHaveBeenCalledTimes(1);
-      expect(gl.deleteSync).toHaveBeenCalledTimes(1);
-      expect(gl.getBufferSubData).toHaveBeenCalledWith(7, 8, out);
-      expect(gl.bindBuffer).toHaveBeenNthCalledWith(1, 7, 'buf');
-      expect(gl.bindBuffer).toHaveBeenLastCalledWith(7, null);
-    });
-
-    it('passes only dstOffset when no length is given', async () => {
-      const gl = makeGl({});
-      const out = new Uint8Array(4);
-
-      await InputManager.getBufferSubDataAsync(gl as never, 7, 'buf' as never, 8, out, 2);
-
-      expect(gl.getBufferSubData).toHaveBeenCalledWith(7, 8, out, 2);
-    });
-
-    it('passes dstOffset and length together', async () => {
-      const gl = makeGl({});
-      const out = new Uint8Array(4);
-
-      await InputManager.getBufferSubDataAsync(gl as never, 7, 'buf' as never, 8, out, 2, 3);
-
-      expect(gl.getBufferSubData).toHaveBeenCalledWith(7, 8, out, 2, 3);
-    });
+    im.updatePickMotion(camera);
+    expect(imAny.rotationSkipped_.has(camera)).toBe(true);
+    im.updatePickMotion(camera);
+    expect(imAny.rotationSkipped_.has(camera)).toBe(false);
+    expect(imAny.lastUpdateTime).toBe(0);
   });
 
   describe('showDropdownSubMenu', () => {
@@ -304,8 +180,7 @@ describe('InputManager gates W7', () => {
       buf[offset + 2] = (v >> 16) & 0xff;
     };
 
-    const setup = (numObjects: number, buf: Uint8Array) => {
-      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ pickReadPixelBuffer: buf } as never);
+    const setup = (numObjects: number) => {
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ numObjects } as never);
     };
 
@@ -314,18 +189,18 @@ describe('InputManager gates W7', () => {
 
       idPixel(buf, 0, 500); // beyond numObjects
 
-      setup(10, buf);
+      setup(10);
 
-      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(-1);
+      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(-1);
     });
 
     it('returns the only id found', () => {
       const buf = new Uint8Array(2 * 2 * 4);
 
       idPixel(buf, 4 * 3, 7);
-      setup(10, buf);
+      setup(10);
 
-      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(7);
+      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(7);
     });
 
     it('keeps the nearest pixel per id and resolves overlaps by dot centre', () => {
@@ -334,11 +209,11 @@ describe('InputManager gates W7', () => {
       idPixel(buf, 0, 3); // distance 0 from cursor
       idPixel(buf, 4, 3); // same id, farther: must not replace the nearer sample
       idPixel(buf, 8, 4);
-      setup(10, buf);
+      setup(10);
       // id 4 has the closer dot centre, even though id 3 is nearer in pixels
       vi.spyOn(imAny, 'getPickCentre_').mockImplementation((id: unknown) => (id === 4 ? { x: 0, y: 0 } : { x: 50, y: 50 }));
 
-      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(4);
+      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(4);
     });
 
     it('leaves out dots behind the body that the camera is at', () => {
@@ -349,7 +224,6 @@ describe('InputManager gates W7', () => {
       idPixel(buf, 0, 1); // Under the cursor, but behind the Moon
       idPixel(buf, 12, 2);
       vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({
-        pickReadPixelBuffer: buf,
         positionData: new Float32Array([0, 0, 0, 7000, 0, 0, 385_000, 9000, 0]),
       } as never);
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ numObjects: 10, getObject: () => ({}) } as never);
@@ -357,9 +231,9 @@ describe('InputManager gates W7', () => {
       vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: CameraType.FIXED_TO_EARTH, getCamPos: () => [5000, 0, 0] } as never);
       settingsManager.centerBody = SolarBody.Moon;
       try {
-        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(2);
+        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(2);
         settingsManager.centerBody = SolarBody.Earth;
-        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(1);
+        expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(1);
       } finally {
         settingsManager.centerBody = usualBody;
       }
@@ -391,11 +265,11 @@ describe('InputManager gates W7', () => {
       idPixel(buf, 4, 5); // (col 1, row 0): distance 1 from cursor at (0,0)
       idPixel(buf, 0, 5); // (col 0, row 0): distance 0
       idPixel(buf, 12, 6); // (col 1, row 1): distance 2
-      setup(10, buf);
+      setup(10);
       vi.spyOn(imAny, 'getPickCentre_').mockReturnValue(null);
 
       // No centres: pixel distance breaks the tie, so id 5 (distance 0) wins
-      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 })).toBe(5);
+      expect(imAny.decodePickBox_({ x0: 0, y0: 0, size: 2, cx: 0, cy: 0 }, buf)).toBe(5);
     });
   });
 
@@ -404,7 +278,7 @@ describe('InputManager gates W7', () => {
       vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType: opts.camType ?? CameraType.DEFAULT } as never);
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: () => opts.obj ?? null } as never);
       vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({
-        gl: { drawingBufferWidth: 2000, drawingBufferHeight: 1000 },
+        graphics: { drawingBufferWidth: 2000, drawingBufferHeight: 1000 },
         getScreenCoords: () => opts.screen ?? { x: 0, y: 0, error: false },
       } as never);
     };
@@ -472,7 +346,6 @@ describe('InputManager gates W7', () => {
       imAny.disablePicking_('second');
 
       expect(im.isPickingSupported).toBe(false);
-      expect(im.isAsyncWorking).toBe(false);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toContain('boom');
     });

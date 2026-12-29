@@ -55,7 +55,7 @@
         "howToUse": "Seleccione un satélite y active la capa Franja en tierra. Elija un preajuste o introduzca un ancho de franja o un campo de visión, la inclinación máxima fuera del nadir y la elevación solar mínima. Los ajustes se recuerdan por satélite.",
         "tip1": "Los preajustes son ilustrativos, no especificaciones publicadas de ningún sensor real.",
         "tip2": "El relleno del campo de alcance también sigue el nivel de calidad del menú Gráficos (Medio o superior).",
-        "flatMap": "La franja se oculta en el modo de mapa plano."
+        "flatMap": "En el mapa plano, una línea brillante marca el ancho de la captura actual dentro de la franja."
       }
     }
   }

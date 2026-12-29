@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "詳細な宇宙機モデルを利用できないため、汎用モデルを使用します: {error}",
       "meshVariantsUnavailable": "プロシージャルなモデルバリエーションを利用できないため、無料の基本モデルを使用します: {error}",
       "colorCruncherUpdateDropped": "ColorCruncher の動的更新が破棄されました: {error}",
-      "hoverPickDisabled": "衛星のホバー選択を無効にしました: このブラウザーは WebGL readPixels に対応していません ({error})。クリックでの選択は引き続き使えます。",
+      "hoverPickDisabled": "マウスオーバーとクリックによる衛星の選択が無効になっています（{error}）。",
       "earthInitFailed": "地球の初期化中にエラーが発生しました: {error}",
       "textureLoadFailed": "テクスチャを読み込めませんでした: {url}",
       "solarSystemPackUnavailable": "太陽系パックを利用できないため、内蔵の天体を使用します: {error}",

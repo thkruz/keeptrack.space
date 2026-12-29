@@ -1,5 +1,6 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -322,13 +323,13 @@ export class Camera {
   dotSizesOverride: { minSize: number; maxSize: number; starMinSize: number; opacity: number } | null = null;
 
   /** Resolved viewport rect, falling back to the full drawing buffer. */
-  getViewportRect(gl: WebGL2RenderingContext): CameraViewportRect {
-    return this.viewport ?? { x: 0, y: 0, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+  getViewportRect(surface: DrawingSize): CameraViewportRect {
+    return this.viewport ?? { x: 0, y: 0, width: surface.drawingBufferWidth, height: surface.drawingBufferHeight };
   }
 
   /** Aspect ratio of this camera's viewport (full buffer when no viewport set). */
-  getAspectRatio(gl: WebGL2RenderingContext): number {
-    const rect = this.getViewportRect(gl);
+  getAspectRatio(surface: DrawingSize): number {
+    const rect = this.getViewportRect(surface);
 
     return rect.width / rect.height;
   }
@@ -337,9 +338,9 @@ export class Camera {
    * Converts canvas-relative mouse coordinates (y from TOP) to this camera's
    * viewport-local normalized device coordinates.
    */
-  getViewportNdc(gl: WebGL2RenderingContext, mouseX: number, mouseY: number): { x: number; y: number } {
-    const rect = this.getViewportRect(gl);
-    const topOffset = gl.drawingBufferHeight - (rect.y + rect.height);
+  getViewportNdc(surface: DrawingSize, mouseX: number, mouseY: number): { x: number; y: number } {
+    const rect = this.getViewportRect(surface);
+    const topOffset = surface.drawingBufferHeight - (rect.y + rect.height);
     const x = ((mouseX - rect.x) / rect.width) * 2 - 1;
     const y = -(((mouseY - topOffset) / rect.height) * 2 - 1);
 
@@ -419,16 +420,6 @@ export class Camera {
   /** Camera modes where zooming changes the field of view. */
   private static isFovZoomMode_(type: CameraType): boolean {
     return type === CameraType.PLANETARIUM || type === CameraType.FPS || type === CameraType.ASTRONOMY;
-  }
-
-  /**
-   * TODO: This should be moved to another class
-   */
-  static earthHitTest(gl: WebGL2RenderingContext, gpuPickingFrameBuffer: WebGLFramebuffer, pickReadPixelBuffer: Float32Array, x: number, y: number): boolean {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, gpuPickingFrameBuffer);
-    gl.readPixels(x, gl.drawingBufferHeight - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pickReadPixelBuffer);
-
-    return pickReadPixelBuffer[0] === 0 && pickReadPixelBuffer[1] === 0 && pickReadPixelBuffer[2] === 0;
   }
 
   autoRotate(val?: boolean): void {
@@ -2822,11 +2813,11 @@ export class Camera {
     this.fov = (current + diff * alpha) as Radians;
   }
 
-  static calculatePMatrix(gl: WebGL2RenderingContext, camera?: Camera | null): mat4 {
+  static calculatePMatrix(surface: DrawingSize, camera?: Camera | null): mat4 {
     const depthConfig = DepthManager.getConfig();
     const pMatrix = mat4.create();
     const fov = camera?.fov ?? settingsManager.fieldOfView;
-    const aspect = camera ? camera.getAspectRatio(gl) : gl.drawingBufferWidth / gl.drawingBufferHeight;
+    const aspect = camera ? camera.getAspectRatio(surface) : surface.drawingBufferWidth / surface.drawingBufferHeight;
 
     mat4.perspective(pMatrix, fov, aspect, depthConfig.near, depthConfig.far);
 

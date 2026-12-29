@@ -311,8 +311,6 @@ export {
 } from '@app/engine/utils/dateFormat';
 /** HTML templating. */
 export {
-  /** Template tag for GLSL strings (no transformation; marks the string for editor highlighting). */
-  glsl,
   /** Template tag for HTML strings (whitespace-normalizing; interpolated values are NOT escaped). */
   html,
 } from '@app/engine/utils/development/formatter';

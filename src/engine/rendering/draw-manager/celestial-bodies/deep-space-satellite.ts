@@ -10,6 +10,7 @@ import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { ChebyshevCoefficients } from '@ootk/src/interpolator/ChebyshevCoefficients';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType } from '@ootk/src/main';
@@ -112,7 +113,7 @@ export class DeepSpaceSatellite extends ChebyshevBody {
   /** Set the Chebyshev coefficients after async loading. Marks the satellite as ready. */
   setCoefficients(coefficients: ChebyshevCoefficients[]): void {
     this.interpolator_ = new ChebyshevInterpolator(coefficients);
-    if (this.gl_) {
+    if (this.graphics_) {
       this.isLoaded_ = true;
     }
   }
@@ -129,8 +130,8 @@ export class DeepSpaceSatellite extends ChebyshevBody {
     // No texture for deep-space satellites
   }
 
-  init(gl: WebGL2RenderingContext): Promise<void> {
-    this.gl_ = gl;
+  init(graphics: GraphicsDevice): Promise<void> {
+    this.graphics_ = graphics;
     // Only mark loaded if we already have coefficient data
     if (this.interpolator_) {
       this.isLoaded_ = true;
@@ -189,17 +190,12 @@ export class DeepSpaceSatellite extends ChebyshevBody {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  draw(_sunPosition?: unknown, _tgtBuffer?: unknown): void {
+  draw(_sunPosition?: unknown): void {
     // No-op: deep-space satellites are too small for sphere rendering.
     // 3D mesh rendering is handled by MeshManager when centered.
   }
 
   addOccluder(): boolean {
     return true;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  drawOcclusion(_pMatrix?: unknown, _camMatrix?: unknown, _occlusionPrgm?: unknown, _tgtBuffer?: unknown): void {
-    // No-op: spacecraft is too small to occlude the sun for godrays.
   }
 }

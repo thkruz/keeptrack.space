@@ -190,13 +190,14 @@ const cameraView_: CameraView = Object.freeze({
   getDistFromEarth: () => manager_().getDistFromEarth(),
   calcDistanceBasedOnZoom: (zoom?: number) => manager_().calcDistanceBasedOnZoom(zoom),
   getAspectRatio: () => {
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const renderer = ServiceLocator.getRenderer();
+    const surface = renderer?.graphics;
 
-    if (!gl) {
+    if (!surface) {
       throw new PluginApiUnavailableError('The renderer is not ready, so the camera has no viewport yet.');
     }
 
-    return manager_().getAspectRatio(gl);
+    return manager_().getAspectRatio(surface);
   },
   hasModeDelegate: (type: CameraType) => manager_().hasModeDelegate(type),
 });

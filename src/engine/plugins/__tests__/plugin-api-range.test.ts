@@ -65,7 +65,7 @@ describe('PluginManager registration of a community plugin', () => {
   });
 
   it('constructs a plugin that is built for a newer minor', () => {
-    register('^2.9.0');
+    register(`^${PLUGIN_API_VERSION.split('.')[0]}.99.0`);
     expect(ctorSpy).toHaveBeenCalledTimes(1);
   });
 

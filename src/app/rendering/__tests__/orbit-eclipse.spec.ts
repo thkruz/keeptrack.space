@@ -10,14 +10,20 @@ import { expectCleanBoot, isProBuild, OSS_BASELINE_SKIP } from '@test/e2e/keeptr
  * midnight, so its eclipse arc faces a camera parked over the night side.
  */
 test.describe('Orbit line eclipse dimming @local', () => {
-  // Engine lines on WebGL2: our WebGPU layer returns zeros for this buffer.
   for (const [lines, query] of [
-    ['engine', 'renderer=webgl2&three=0'],
-    ['three.js', 'three=1'],
+    ['WebGL2', 'renderer=webgl2'],
+    ['WebGPU', 'renderer=webgpu'],
   ]) {
     test(`ISS orbit shows one dimmed arc, ${lines} lines @local`, async ({ page }) => {
       await loadFixedIssScene(page, { date: new Date('2008-09-20T12:30:00.000Z'), query });
       test.skip(await isProBuild(page), OSS_BASELINE_SKIP);
+      const isWebGpu = await page.evaluate(() => {
+        type App = { keepTrack: { api: { getRenderer(): { threeHost: { isWebGpu: boolean } } } } };
+
+        return (window as unknown as App).keepTrack.api.getRenderer().threeHost.isWebGpu;
+      });
+
+      expect(isWebGpu).toBe(lines === 'WebGPU');
       await selectFixedIss(page);
       await lookAtLatLon(page, 20, -170, 0.4);
 
@@ -43,7 +49,7 @@ test.describe('Orbit line eclipse dimming @local', () => {
         let dimmed = 0;
         let prev = false;
 
-        // Vertex 0 is the per-frame head patch (w = -1); skip it.
+        // The live head replaces the first vertex at draw time.
         for (let i = 1; i < len; i++) {
           const base = Math.min(f * (len / (i + 1)), 1);
           const isDim = Math.abs(buf[i * 4 + 3] - base * a) < 1e-4 && Math.abs(base * a - base) > 1e-4;

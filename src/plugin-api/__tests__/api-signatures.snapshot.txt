@@ -1613,7 +1613,7 @@
 @keeptrack/plugin-api OwnedLines.capture :: <T>(create: () => T) => T
 @keeptrack/plugin-api OwnedLines.clear :: () => void
 @keeptrack/plugin-api OwnedLines.count :: readonly number
-@keeptrack/plugin-api PLUGIN_API_VERSION :: value "2.9.0"
+@keeptrack/plugin-api PLUGIN_API_VERSION :: value "3.0.0"
 @keeptrack/plugin-api PLUGIN_EMITTABLE_EVENTS :: value readonly [EventBusEvent.celestialBodySelected, EventBusEvent.commandPaletteAction, EventBusEvent.earthLookApplied, EventBusEvent.onFovPredictionReady, EventBusEvent.screenshotComposite, EventBusEvent.settingsChanged, EventBusEvent.shareAction]
 @keeptrack/plugin-api PersonaCapability :: interface
 @keeptrack/plugin-api PersonaCapability.getPersona :: () => string | null
@@ -2759,7 +2759,6 @@
 @keeptrack/plugin-api getTleEpochFields :: value (date: Date) => [string, string]
 @keeptrack/plugin-api getUnique :: value <T>(arr: Array<T>) => Array<T>
 @keeptrack/plugin-api getUrlParams :: value () => Record<string, string>
-@keeptrack/plugin-api glsl :: value (literals: TemplateStringsArray, ...placeholders: Array<any>) => string
 @keeptrack/plugin-api gpAgeHours :: value (epochMs: number | null, atMs: number) => number | null
 @keeptrack/plugin-api gpEpochMs :: value (epochYear: number | undefined | null, epochDay: number | undefined | null) => number | null
 @keeptrack/plugin-api hasCommandPaletteCommands :: value (plugin: unknown) => plugin is ICommandPaletteCapable
@@ -4267,7 +4266,6 @@
 @keeptrack/plugin-api/rendering DotsService.positionData :: readonly ReadonlyFloat32Array
 @keeptrack/plugin-api/rendering DotsService.updateSizeBuffer :: (bufferLen?: number) => void
 @keeptrack/plugin-api/rendering DotsService.velocityData :: readonly ReadonlyFloat32Array
-@keeptrack/plugin-api/rendering ECLIPSE_GLSL :: value string
 @keeptrack/plugin-api/rendering EarthBumpTextureQuality :: enum {OFF = 'off', LOW = '256', MEDIUM = '4k', HIGH = '8k'}
 @keeptrack/plugin-api/rendering EarthCloudTextureQuality :: enum {OFF = 'off', POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '8k'}
 @keeptrack/plugin-api/rendering EarthDayTextureQuality :: enum {POTATO = '512', LOW = '1k', MEDIUM = '2k', HIGH = '4k', ULTRA = '16k'}
@@ -4389,7 +4387,6 @@
 @keeptrack/plugin-api/rendering MoonElements.poleDecDeg :: number
 @keeptrack/plugin-api/rendering MoonElements.poleRaDeg :: number
 @keeptrack/plugin-api/rendering MoonElements.semiMajorAxisKm :: number
-@keeptrack/plugin-api/rendering NIGHT_AS_DAY_GLSL :: value string
 @keeptrack/plugin-api/rendering NIGHT_AS_DAY_SUN_COSINE :: value number
 @keeptrack/plugin-api/rendering NamedSpacecraftPattern :: interface
 @keeptrack/plugin-api/rendering NamedSpacecraftPattern.match :: RegExp
@@ -4410,7 +4407,6 @@
 @keeptrack/plugin-api/rendering OrbitService.tempTransColor :: readonly readonly [number, number, number, number]
 @keeptrack/plugin-api/rendering OrbitService.updateOrbitBuffer :: (id: number, missileParams?: { latList: Degrees[]; lonList: Degrees[]; altList: Kilometers[]; }) => void
 @keeptrack/plugin-api/rendering OrbitService.updateOrbitType :: () => void
-@keeptrack/plugin-api/rendering PAINTED_CLOUDS_GLSL :: value string
 @keeptrack/plugin-api/rendering PLANET_SYSTEM_MOONS :: value Readonly<Partial<Record<SolarBody, ReadonlyArray<SolarBody>>>>
 @keeptrack/plugin-api/rendering PlanetColors :: value Readonly<Record<PlanetColorName, [number, number, number, number]>>
 @keeptrack/plugin-api/rendering PlanetMoonSpec :: interface
@@ -4616,13 +4612,10 @@
 @keeptrack/plugin-api/rendering ViewportPaneView.id :: readonly string
 @keeptrack/plugin-api/rendering ViewportPaneView.isVisible :: readonly boolean
 @keeptrack/plugin-api/rendering ViewportPaneView.rect :: readonly Readonly<CameraViewportRect>
-@keeptrack/plugin-api/rendering WGS84_GLSL :: value "\n const float WGS84_A = 6378.137;\n const float WGS84_B = 6356.7523142;\n const float WGS84_E2 = 0.00669437999014;\n const float WGS84_EP2 = 0.00673949674228;\n\n float geodeticLatitude(vec3 ecef) {\n float p = length(ecef.xy);\n float theta = atan(ecef.z * WGS84_A, p * WGS84_B);\n float sinTheta = sin(theta);\n float cosTheta = cos(theta);\n float num = ecef.z + WGS84_EP2 * WGS84_B * sinTheta * sinTheta * sinTheta;\n float den = p - WGS84_E2 * WGS84_A * cosTheta * cosTheta * cosTheta;\n return atan(num, den);\n }\n "
 @keeptrack/plugin-api/rendering addonColorSchemes :: value Array<typeof ObjectTypeColorScheme | typeof CountryColorScheme | typeof ReentryRiskColorScheme | typeof RcsColorScheme | typeof MissionColorScheme | typeof ConfidenceColorScheme | typeof OrbitalPlaneDensityColorScheme | typeof SpatialDensityColorScheme | typeof SunlightColorScheme | typeof GpAgeColorScheme | typeof SourceColorScheme | typeof VelocityColorScheme | typeof StarlinkColorScheme | typeof SmallSatColorScheme | typeof VisualMagnitudeColorScheme>
 @keeptrack/plugin-api/rendering allPlanetMoons :: value () => readonly SolarBody[]
 @keeptrack/plugin-api/rendering cloudEvolutionPhase :: value (tDays: number) => [number, number, number, number]
 @keeptrack/plugin-api/rendering covarianceDisplayRadii :: value (sigmas: RicSigmas, confidence: number) => vec3 | null
-@keeptrack/plugin-api/rendering createBodyGlyphLookupGlsl :: value () => string
-@keeptrack/plugin-api/rendering createDotStyleGlsl :: value (settings: DeepReadonly<EngineSettings>) => string
 @keeptrack/plugin-api/rendering getTextureStatuses :: value () => TextureStatus[]
 @keeptrack/plugin-api/rendering getTopChromeBottom :: value () => number
 @keeptrack/plugin-api/rendering isBodyRegistered :: value (body: SolarBody) => boolean
@@ -4703,6 +4696,7 @@
 @keeptrack/plugin-api/three EarthGround.normal :: Vec3
 @keeptrack/plugin-api/three EarthGround.point :: Vec3
 @keeptrack/plugin-api/three EarthGround.sunLeft :: Float
+@keeptrack/plugin-api/three EarthGround.sunlight :: Float
 @keeptrack/plugin-api/three EarthGround.toCamera :: Vec3
 @keeptrack/plugin-api/three EarthGround.toSun :: Vec3
 @keeptrack/plugin-api/three EarthGround.uv :: Vec2
@@ -4711,9 +4705,11 @@
 @keeptrack/plugin-api/three EarthSurfaceSteps.finish :: (color: Vec3) => Vec3
 @keeptrack/plugin-api/three EarthSurfaceSteps.ground :: (ground: EarthGround) => Vec3
 @keeptrack/plugin-api/three EarthSurfaceSteps.nightLights :: (diffuse: Float) => Vec3
+@keeptrack/plugin-api/three EarthSurfaceSteps.sunlight :: (normal: Vec3, sun: Vec3, uv: Vec2) => Float
 @keeptrack/plugin-api/three EffectLayer :: interface
 @keeptrack/plugin-api/three EffectLayer.get :: (owner: object) => ThreeEffect<unknown> | null
 @keeptrack/plugin-api/three EffectLayer.hasFailed :: (kind: string, owner: object) => boolean
+@keeptrack/plugin-api/three EffectLayer.prepare :: (kind: string, owner: object, input: unknown) => boolean
 @keeptrack/plugin-api/three EffectLayer.remove :: (owner: object) => void
 @keeptrack/plugin-api/three EffectLayer.retry :: (kind: string) => void
 @keeptrack/plugin-api/three EffectLayer.run :: (kind: string, owner: object, input: unknown, stage: string) => boolean
@@ -4721,7 +4717,6 @@
 @keeptrack/plugin-api/three EffectTools :: interface
 @keeptrack/plugin-api/three EffectTools.compileCompute :: (nodes: THREE.ComputeNode[]) => Promise<void>
 @keeptrack/plugin-api/three EffectTools.isWebGpu :: boolean
-@keeptrack/plugin-api/three EffectTools.picture :: (source: WebGLTexture, kind?: "image" | "layers" | "depth") => THREE.Texture
 @keeptrack/plugin-api/three EffectTools.renderer :: THREE.WebGPURenderer
 @keeptrack/plugin-api/three FinishView :: interface
 @keeptrack/plugin-api/three FinishView.bloomAt :: (uv: Vec2) => Vec3
@@ -4729,7 +4724,7 @@
 @keeptrack/plugin-api/three FinishView.pixel :: Vec2
 @keeptrack/plugin-api/three FinishView.size :: Vec2
 @keeptrack/plugin-api/three PictureNode :: interface
-@keeptrack/plugin-api/three PictureNode.bias :: (amount: number) => PictureNode & Vec4
+@keeptrack/plugin-api/three PictureNode.bias :: (amount: number | Float) => PictureNode & Vec4
 @keeptrack/plugin-api/three PictureNode.depth :: (layer: THREE.Node<"int">) => PictureNode & Vec4
 @keeptrack/plugin-api/three PictureNode.grad :: (dx: Vec2, dy: Vec2) => PictureNode & Vec4
 @keeptrack/plugin-api/three PictureNode.level :: (level: number | Float) => PictureNode & Vec4
@@ -4739,9 +4734,9 @@
 @keeptrack/plugin-api/three PictureNode.value :: THREE.Texture<unknown, THREE.TextureEventMap>
 @keeptrack/plugin-api/three SceneryBlend :: type 'solid' | 'mixed' | 'covered' | 'sky' | 'added' | 'veil' | 'glow' | 'alpha' | 'tint'
 @keeptrack/plugin-api/three SceneryCanvas :: interface
-@keeptrack/plugin-api/three SceneryCanvas.framebuffer :: WebGLFramebuffer
 @keeptrack/plugin-api/three SceneryCanvas.height :: number
-@keeptrack/plugin-api/three SceneryCanvas.texture :: WebGLTexture
+@keeptrack/plugin-api/three SceneryCanvas.isRenderTarget :: readonly true
+@keeptrack/plugin-api/three SceneryCanvas.texture :: THREE.Texture<unknown, THREE.TextureEventMap>
 @keeptrack/plugin-api/three SceneryCanvas.width :: number
 @keeptrack/plugin-api/three SceneryCopies :: interface
 @keeptrack/plugin-api/three SceneryCopies.count :: number
@@ -4759,11 +4754,14 @@
 @keeptrack/plugin-api/three SceneryLayer.add :: (part: SceneryPart) => boolean
 @keeptrack/plugin-api/three SceneryLayer.flush :: () => void
 @keeptrack/plugin-api/three SceneryLayer.hasFailed :: (part: Pick<SceneryPart, "kind" | "owner">) => boolean
+@keeptrack/plugin-api/three SceneryLayer.measurePass :: <T>(draw: () => T, onTime: (ms: number) => void) => T
 @keeptrack/plugin-api/three SceneryLayer.paint :: (canvas: SceneryCanvas, part: SceneryPart) => boolean
 @keeptrack/plugin-api/three SceneryLayer.prepare :: (part: SceneryPart) => boolean
+@keeptrack/plugin-api/three SceneryLayer.readPixels :: (viewport: Int32Array, hdr: boolean) => Promise<Float32Array>
 @keeptrack/plugin-api/three SceneryLayer.remove :: (owner: object) => void
 @keeptrack/plugin-api/three SceneryLayer.removeFamily :: (family: object) => void
 @keeptrack/plugin-api/three SceneryLayer.retry :: (kind: string) => void
+@keeptrack/plugin-api/three SceneryLayer.uploadTextures :: (work: (upload: (texture: THREE.Texture) => void) => void, outOfMemory?: () => void) => void
 @keeptrack/plugin-api/three SceneryLook :: interface
 @keeptrack/plugin-api/three SceneryLook.blend :: SceneryBlend
 @keeptrack/plugin-api/three SceneryLook.clip :: Vec4
@@ -4811,8 +4809,11 @@
 @keeptrack/plugin-api/three SceneryPart.shape :: SceneryShape
 @keeptrack/plugin-api/three SceneryPart.values :: Record<string, SceneryValue>
 @keeptrack/plugin-api/three SceneryPicture :: interface
+@keeptrack/plugin-api/three SceneryPicture.canvas :: HTMLCanvasElement | OffscreenCanvas
 @keeptrack/plugin-api/three SceneryPicture.isLayers :: boolean
-@keeptrack/plugin-api/three SceneryPicture.source :: WebGLTexture
+@keeptrack/plugin-api/three SceneryPicture.native :: THREE.Texture<unknown, THREE.TextureEventMap>
+@keeptrack/plugin-api/three SceneryPicture.premultiplyAlpha :: boolean
+@keeptrack/plugin-api/three SceneryPicture.source :: THREE.Texture<unknown, THREE.TextureEventMap>
 @keeptrack/plugin-api/three SceneryShape :: interface
 @keeptrack/plugin-api/three SceneryShape.indices :: Uint16Array<ArrayBufferLike> | Uint32Array<ArrayBufferLike>
 @keeptrack/plugin-api/three SceneryShape.vertices :: Float32Array<ArrayBufferLike>

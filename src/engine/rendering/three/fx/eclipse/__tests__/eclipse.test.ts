@@ -1,4 +1,3 @@
-import { ECLIPSE_GLSL } from '@app/engine/rendering/draw-manager/eclipse-glsl';
 import { describe, expect, it, vi } from 'vitest';
 import { type EclipseBodies, eclipseMissKm, MOON_RADIUS_KM, SUN_RADIUS_KM, sunlightLeft, sunlightLeftAt } from '../eclipse-math';
 import { eclipseSunlight } from '../eclipse-nodes';
@@ -164,23 +163,6 @@ describe('The distance of the shadow from the Earth', () => {
 
 type Shade = (point: number[], sun: number[], moon: number[]) => number;
 
-/** The GLSL as JavaScript. A part that this does not translate gives NaN or an error. */
-const glslShade = (): Shade => {
-  const code = ECLIPSE_GLSL.replace(/float (\w+)\(([^)]*)\) \{/gu, (_all, name, inputs) => `const ${name} = (${inputs.replace(/\b(?:float|vec3|vec4) /gu, '')}) => {`)
-    .replace(/^(\s*)(?:float|vec3) (\w+) =/gmu, '$1let $2 =')
-    .replace(/(sun|moon)\.xyz - point/gu, 'minus($1, point)')
-    .replace('normalize(toSun) - normalize(toMoon)', 'minus(normalize(toSun), normalize(toMoon))')
-    .replace(/\.w\b/gu, '[3]');
-  const length = (v: number[]) => Math.hypot(...v);
-
-  return new Function('minus', 'length', 'normalize', 'clamp', `const { max, abs, acos, sqrt } = Math;\n${code}\nreturn eclipseSunlight;`)(
-    (a: number[], b: number[]) => b.slice(0, 3).map((x, i) => a[i] - x),
-    length,
-    (v: number[]) => v.map((x) => x / length(v)),
-    (x: number, low: number, high: number) => Math.min(Math.max(x, low), high)
-  );
-};
-
 const tslShade: Shade = (point, sun, moon) => {
   const [p, s, m] = [point, sun, moon].map((v) => numbers(...v));
 
@@ -188,10 +170,9 @@ const tslShade: Shade = (point, sun, moon) => {
 };
 const { numbers } = (await import('three/tsl')) as unknown as { numbers: (...v: number[]) => never };
 
-describe.each([
-  ['GLSL', glslShade()],
-  ['TSL', tslShade],
-])('The shader in %s', (_name, shade) => {
+describe('The shader', () => {
+  const shade = tslShade;
+
   it.each([357_000, 384_400, 406_000])('gives the same light as the reference, with the Moon at %d km', (moonKm) => {
     const here = bodies(moonKm);
     const seen = new Set<string>();

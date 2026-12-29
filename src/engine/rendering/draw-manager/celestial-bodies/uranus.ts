@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
@@ -48,9 +49,9 @@ export class Uranus extends CelestialBody {
     super();
     this.rings_ = new UranusRings(this);
   }
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.rings_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.rings_.init(graphics);
   }
 
   getTexturePath(): string {
@@ -71,18 +72,18 @@ export class Uranus extends CelestialBody {
     this.rings_.update(simTime);
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
 
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.rings_.draw(sunPosition, tgtBuffer);
+    this.rings_.draw(sunPosition);
   }
 }

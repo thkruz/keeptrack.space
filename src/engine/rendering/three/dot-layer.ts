@@ -1,5 +1,4 @@
 import type { PickBox } from '@app/engine/rendering/dots-manager';
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { CpuStage, FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
 import { RADIUS_OF_EARTH } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
@@ -78,6 +77,7 @@ export class DotLayer {
   private extension_: DotExtension | null = null;
   private pickTarget_: THREE.RenderTarget | null = null;
   private pickViews_: PickView[] = [];
+  private pickEpoch_ = 0;
   private pickFrame_ = -1;
   private shape_: DotShape | null = null;
 
@@ -86,9 +86,14 @@ export class DotLayer {
   /**
    * Draws the dots of one pane.
    * @param frame number of the frame; positions are sent once per frame. Null sends them now.
-   * @returns false while the shaders are being prepared, or when they failed. Draw with the engine's own shader then.
+   * @returns false while the shaders are being prepared, or after a failure reported to the host.
    */
-  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean): boolean {
+  draw(data: DotData, view: DotView, shape: DotShape, frame: number | null, isPickable: boolean, debugIds = false): boolean {
+    // A cold shader in one pane must not expose picks from a previous frame.
+    if (frame === null || frame !== this.pickFrame_) {
+      this.pickViews_ = [];
+      this.pickFrame_ = frame ?? -1;
+    }
     if (!this.isExtensionReady_() || data.positions.length < 3) {
       return false;
     }
@@ -111,19 +116,21 @@ export class DotLayer {
     const threeView: ThreeView = { projection: view.matrix, view: IDENTITY, pane: view.pane, stage: GpuStage.dots };
 
     materials.uniforms.set(view, pane, null);
-    if (!this.isWarm_(dots, threeView, null) || !this.isWarm_(ids, threeView, this.getPickTarget_())) {
+    if (!this.isWarm_(dots, threeView) || !this.isWarm_(ids, threeView, this.getPickTarget_())) {
       return false;
     }
     if (isPickable) {
-      this.rememberView_(view, pane, frame);
+      this.rememberView_(view, pane);
     }
-    this.host_.render(dots.scene, threeView);
+    this.host_.render(debugIds ? ids.scene : dots.scene, threeView);
 
     return true;
   }
 
   /** Forgets the last frame, so {@link canPick} is false until the next one. */
   forget(): void {
+    this.pickEpoch_++;
+    this.positionFrame_ = -1;
     this.pickViews_ = [];
   }
 
@@ -138,7 +145,10 @@ export class DotLayer {
    */
   async pick(box: PickBox): Promise<Uint8Array | null> {
     // The last pane drawn is on top.
-    const found = [...this.pickViews_].reverse().find(({ pane }) => contains(pane, box.cx, box.cy));
+    const epoch = this.pickEpoch_;
+    const panes = [...this.pickViews_].reverse();
+    const at = (x: number, y: number) => panes.find(({ pane }) => contains(pane, x, y));
+    const found = at(box.cx, box.cy);
 
     if (!found || !this.shape_) {
       return null;
@@ -153,14 +163,29 @@ export class DotLayer {
 
     materials.uniforms.set(found.view, found.pane, box);
 
-    return this.host_.renderAndRead(pass.scene, target, GpuStage.picking);
+    const bytes = await this.host_.renderAndRead(pass.scene, target, GpuStage.picking);
+
+    if (!bytes || epoch !== this.pickEpoch_) {
+      return null;
+    }
+    // The crop extends outside its viewport at a split or picture-in-picture edge.
+    // Reject pixels owned by another camera, including an overlay above the base pane.
+    if (found.view.pane) {
+      for (let row = 0; row < box.size; row++) {
+        for (let column = 0; column < box.size; column++) {
+          if (at(box.x0 + column, box.y0 + row) !== found) {
+            const start = (row * box.size + column) * 4;
+
+            bytes.fill(0, start, start + 4);
+          }
+        }
+      }
+    }
+
+    return bytes;
   }
 
-  private rememberView_(view: DotView, pane: PaneRect, frame: number | null): void {
-    if (frame === null || frame !== this.pickFrame_) {
-      this.pickViews_ = [];
-      this.pickFrame_ = frame ?? -1;
-    }
+  private rememberView_(view: DotView, pane: PaneRect): void {
     const copy = {
       ...view,
       matrix: mat4.clone(view.matrix),
@@ -190,7 +215,11 @@ export class DotLayer {
             this.extension_ = extension;
           }
         },
-        (error: unknown) => errorManagerInstance.debug(`three.js could not load the extension of the dots: ${error}`)
+        (error: unknown) => {
+          if (loader === this.loader_) {
+            this.host_.fail(error);
+          }
+        }
       );
     }
 
@@ -225,7 +254,7 @@ export class DotLayer {
   }
 
   /** Prepares one shader per call. See `ModelLayer.warmUp_` for the reason. */
-  private isWarm_(pass: Pass, view: ThreeView, target: THREE.RenderTarget | null): boolean {
+  private isWarm_(pass: Pass, view: ThreeView, target?: THREE.RenderTarget): boolean {
     if (pass.state !== 'cold') {
       return pass.state === 'ready';
     }
@@ -239,7 +268,7 @@ export class DotLayer {
       },
       (error: unknown) => {
         pass.state = 'failed';
-        errorManagerInstance.debug(`three.js could not prepare the shader of the dots: ${error}`);
+        this.host_.fail(error);
       }
     );
 

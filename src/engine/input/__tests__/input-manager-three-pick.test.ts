@@ -20,7 +20,6 @@ const pixelsOf = (id: number): Uint8Array => {
 describe('InputManager picks through three.js', () => {
   let im: InputManager;
   let layer: { canPick: boolean; pick: ReturnType<typeof vi.fn> };
-  let staging: Uint8Array;
 
   const pick = () =>
     new Promise<number>((resolve) => {
@@ -33,10 +32,8 @@ describe('InputManager picks through three.js', () => {
     im = new InputManager();
     im.isPickingSupported = true;
     layer = { canPick: true, pick: vi.fn(() => Promise.resolve(pixelsOf(7))) };
-    staging = new Uint8Array(SIZE * SIZE * 4);
     vi.spyOn(dots, 'getDotLayer').mockImplementation(() => layer as never);
     vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({
-      pickReadPixelBuffer: staging,
       getPickBox: (_gl: unknown, x: number, y: number) => ({ x0: x - 1, y0: y - 1, size: SIZE, cx: x, cy: y }),
     } as never);
     vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ numObjects: 100, getObject: () => null } as never);
@@ -51,19 +48,44 @@ describe('InputManager picks through three.js', () => {
     expect(layer.pick).toHaveBeenCalledWith({ x0: 9, y0: 9, size: SIZE, cx: 10, cy: 10 });
   });
 
+  it('discards clicks and diagnostic patches from a replaced device', async () => {
+    const click = pick();
+    const patch = im.getSatIdFromCoordNeighborhood(10, 10, SIZE);
+    expect(layer.pick).toHaveBeenCalledTimes(2);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics: {} } as never);
+    expect(await click).toBe(-1);
+    expect((await patch).id).toBe(-1);
+  });
+
   it('returns -1 when there is nothing to read', async () => {
     layer.pick.mockResolvedValue(null);
 
     expect(await pick()).toBe(-1);
   });
 
-  it('uses the picture of the engine while three.js did not draw the dots', async () => {
+  it('returns a miss before the Three.js pass is ready', async () => {
     layer.canPick = false;
-    const old = vi.spyOn(im, 'getSatIdFromCoord').mockReturnValue(3);
 
-    expect(await pick()).toBe(3);
-    expect(old).toHaveBeenCalled();
+    expect(await pick()).toBe(-1);
     expect(layer.pick).not.toHaveBeenCalled();
+  });
+
+  it('decodes concurrent requests from separate buffers', async () => {
+    layer.pick.mockResolvedValueOnce(pixelsOf(9)).mockResolvedValueOnce(pixelsOf(12));
+
+    expect(await Promise.all([pick(), pick()])).toEqual([9, 12]);
+  });
+
+  it('reports a disabled picker as a miss without reading', async () => {
+    settingsManager.isDisableGpuPicking = true;
+    expect(await pick()).toBe(-1);
+    expect(layer.pick).not.toHaveBeenCalled();
+  });
+
+  it('decodes a mobile diagnostic patch using the clamped cursor position', async () => {
+    const result = await im.getSatIdFromCoordNeighborhood(10, 10, SIZE);
+
+    expect(result).toMatchObject({ id: 7, offsetX: 0, offsetY: 0, hitCount: 9 });
   });
 
   it('stops picking after an error', async () => {

@@ -16,7 +16,6 @@ import {
   evolveCloudCoverage,
   uvFromDirection,
 } from '../cloud-evolution';
-import { CLOUD_EVOLUTION_GLSL } from '../painted-clouds-glsl';
 
 // Deterministic pseudo-random sequence so a failure reproduces.
 function rng(seed: number) {
@@ -214,30 +213,6 @@ describe('cloud evolution', () => {
     expect(worstTen).toBeLessThan(0.2);
   });
 
-  it('ships the GLSL with the same constants', () => {
-    const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${x}`);
-
-    expect(CLOUD_EVOLUTION_GLSL).toContain('float cloudEvolutionCoverage(sampler2D map, vec3 p, float c, vec4 phase, float strength)');
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`smoothstep(${f(CLOUD_EVOLUTION.lo)} + shift, ${f(CLOUD_EVOLUTION.hi)} + shift, n)`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`smoothstep(${f(CLOUD_EVOLUTION.stormLo)} + shift, ${f(CLOUD_EVOLUTION.stormHi)} + shift, m)`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain('ceCrossFade(ceField(p, phase.x), ceField(p, phase.x + 1.0), smoothstep(0.0, 1.0, phase.y))');
-    expect(CLOUD_EVOLUTION_GLSL).toContain('ceCrossFade(ceStormField(p, phase.z), ceStormField(p, phase.z + 1.0), smoothstep(0.0, 1.0, phase.w))');
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`p * ${f(CLOUD_EVOLUTION.stormFreq)}`);
-    const { detailAmp: A, feather: w } = CLOUD_EVOLUTION;
-
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`float cut = ${f(-0.5 * A - w)} + e * ${f(1 + A + 2 * w)};`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`return c * smoothstep(cut - ${f(w)}, cut + ${f(w)}, s);`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`float s = c + ${f(A)} * (cloudEvolutionDetail(map, p) - 0.5);`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`smoothstep(${f(CLOUD_EVOLUTION.detailLo)}, ${f(CLOUD_EVOLUTION.detailHi)}, textureLod(map, uv, lod).r)`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`max(0.0, ${f(CLOUD_EVOLUTION.detailLod)} + log2(float(textureSize(map, 0).x) / ${f(CLOUD_EVOLUTION.detailLodMapWidth)}))`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`float fr = ${f(CLOUD_EVOLUTION.synthFreq)};`);
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`${f(1 - CLOUD_EVOLUTION.synthWeight)} * (w0 * b0 + w1 * b1) / (w0 + w1) + ${f(CLOUD_EVOLUTION.synthWeight)} * ceSynth(p)`);
-    // The GLSL mat3 is column major: its first column is the TS matrix's first column (m[0], m[3], m[6]).
-    const m = CLOUD_DETAIL_ROTATIONS[0];
-
-    expect(CLOUD_EVOLUTION_GLSL).toContain(`mat3(${m[0].toFixed(9)}, ${m[3].toFixed(9)}, ${m[6].toFixed(9)},`);
-  });
-
   describe('W6: time precision and camera independence', () => {
     const msToDays = (ms: number) => ms / 86400000;
     const t0 = Date.parse('2026-09-22T10:00:28.130Z');
@@ -283,23 +258,6 @@ describe('cloud evolution', () => {
       for (const edge of [stormPeriodDays * 8287, stormPeriodDays * 4096]) {
         expect(Math.abs(cloudEvolutionStormNoise(p, edge - 1e-9) - cloudEvolutionStormNoise(p, edge + 1e-9))).toBeLessThan(1e-6);
       }
-    });
-
-    it('reads the borrowed detail at one ground resolution, whatever the map size and with no camera input', () => {
-      expect(cloudDetailLod(8192)).toBe(2);
-      expect(cloudDetailLod(4096)).toBe(1);
-      expect(cloudDetailLod(2048)).toBe(0);
-      expect(cloudDetailLod(1024)).toBe(0);
-      // The coverage function takes no level of detail, derivative or footprint from the caller.
-      const sig = CLOUD_EVOLUTION_GLSL.slice(CLOUD_EVOLUTION_GLSL.indexOf('float cloudEvolutionCoverage('));
-
-      expect(sig.slice(0, sig.indexOf('{'))).not.toMatch(/lod|dFd|fwidth/u);
-      expect(CLOUD_EVOLUTION_GLSL).not.toMatch(/dFdx|dFdy|fwidth|ceLodFromUv/u);
-      // The TS twin's mask is a pure function of (p, c, time, strength, map): the same at every call.
-      const p = directionFromUv(0.52, 0.47);
-      const d = cloudEvolutionDetail(p, () => 0.4);
-
-      expect(evolveCloudCoverage(p, 0.8, 20718.42, 0.5, d)).toBe(evolveCloudCoverage(p, 0.8, 20718.42, 0.5, d));
     });
   });
 });
@@ -348,14 +306,6 @@ describe('cloud evolution field offsets (W9)', () => {
     expect(mean).toBeLessThan(19);
     expect(cloudEvolutionOffset(3137, 0)).not.toEqual(cloudEvolutionOffset(3138, 0));
     expect(cloudEvolutionOffset(3137, 0)).not.toEqual(cloudEvolutionOffset(3137, 3));
-  });
-
-  it('ships the integer hash in the GLSL, with no float hash of the period index', () => {
-    expect(CLOUD_EVOLUTION_GLSL).toContain('x *= 0x7feb352du;');
-    expect(CLOUD_EVOLUTION_GLSL).toContain('x *= 0x846ca68bu;');
-    expect(CLOUD_EVOLUTION_GLSL).toContain('return float(ceHashU(m * 8u + i) >> 8u) * (1.0 / 16777216.0);');
-    expect(CLOUD_EVOLUTION_GLSL).toContain('return 37.0 * vec3(ceHashK(m, s), ceHashK(m, s + 1u), ceHashK(m, s + 2u));');
-    expect(CLOUD_EVOLUTION_GLSL).not.toContain('ceHash(vec3(m');
   });
 });
 

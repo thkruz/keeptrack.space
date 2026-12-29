@@ -3,7 +3,6 @@ import type * as THREE from 'three/webgpu';
 import type { EffectMaker, EffectTools } from './effect-types';
 import { getEffectLoader } from './effects';
 import type { ThreeEffect } from './fx/effect';
-import { EngineTextures } from './model-textures';
 import { checkShaders } from './shader-errors';
 
 interface EffectHost {
@@ -31,23 +30,15 @@ export class EffectLayer {
   private isPreparing_ = false;
 
   constructor(private readonly host_: EffectHost) {
-    const textures = new EngineTextures(host_.isWebGpu);
-
     this.tools_ = {
       isWebGpu: host_.isWebGpu,
       renderer: host_.renderer,
-      picture: (source, kind) => textures.get(source, kind),
       compileCompute: (nodes) => checkShaders(host_.renderer.compileComputeAsync(nodes)),
     };
   }
 
-  /**
-   * Draws the pictures of an effect now. Set the framebuffer, viewport and blending again afterward.
-   * @param owner keeps the effect from frame to frame. A scenery part with the same owner reads it with `p.effect()`.
-   * @param stage name of this work in the frame profiler
-   * @returns false when the caller must use its own shaders: the effect is not ready, or it failed
-   */
-  run(kind: string, owner: object, input: unknown, stage: string): boolean {
+  /** Starts loading or compiling without submitting a draw. */
+  prepare(kind: string, owner: object, input: unknown): boolean {
     const entry = this.entries_.get(owner) ?? this.create_(kind, owner);
 
     if (entry?.state !== 'ready') {
@@ -58,6 +49,15 @@ export class EffectLayer {
 
       return false;
     }
+    return true;
+  }
+
+  /** Draws the effect when ready. Restore framebuffer, viewport and blending afterward. */
+  run(kind: string, owner: object, input: unknown, stage: string): boolean {
+    if (!this.prepare(kind, owner, input)) {
+      return false;
+    }
+    const entry = this.entries_.get(owner)!;
     try {
       return this.host_.use(stage, () => {
         entry.effect.update(input);
@@ -154,7 +154,7 @@ export class EffectLayer {
     if (!load) {
       throw new Error(`Unknown kind of effect: ${kind}`);
     }
-    // A kind that fails to load stays in the set, so the engine keeps its own shaders.
+    // A kind that fails to load stays in the set, so it is not asked for again.
     this.loading_.add(kind);
     load().then(
       (maker) => this.makers_.set(kind, maker),

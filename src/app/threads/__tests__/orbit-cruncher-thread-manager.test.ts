@@ -3,25 +3,21 @@ import { OrbitCruncherMsgType, OrbitDrawTypes } from '@app/webworker/orbit-crunc
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrbitCruncherThreadManager } from '../orbit-cruncher-thread-manager';
 
-// Accurate-shape stubs for the orbit manager + renderer the RESPONSE_DATA path touches.
+// Stubs for the orbit manager the RESPONSE_DATA path touches.
 // We spy on the real ServiceLocator (rather than vi.mock the module) so the shared
 // test environment's other ServiceLocator getters keep working.
 const orbitCache = new Map<number, Float32Array>();
-const glBuffers: Record<number, unknown> = { 7: { id: 'buf7' } };
 const inProgress: Record<number, boolean> = { 7: true };
 const setOrbitAnchor = vi.fn();
 const setOrbitPoints = vi.fn();
-const gl = { ARRAY_BUFFER: 0x8892, DYNAMIC_DRAW: 0x88e8, bindBuffer: vi.fn(), bufferData: vi.fn() };
 
 const stubServiceLocator = () => {
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({
     orbitCache,
-    glBuffers_: glBuffers,
     inProgress_: inProgress,
     setOrbitAnchor,
     setOrbitPoints,
   } as unknown as ReturnType<typeof ServiceLocator.getOrbitManager>);
-  vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as unknown as ReturnType<typeof ServiceLocator.getRenderer>);
 };
 
 afterEach(() => {

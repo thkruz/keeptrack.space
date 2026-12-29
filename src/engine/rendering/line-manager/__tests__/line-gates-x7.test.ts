@@ -245,15 +245,14 @@ describe('line-manager gates x7', () => {
         expect(line.drawCalls_).toEqual([]);
       });
 
-      it('uploads the vertex data, or a single zero vertex when there is none', () => {
-        const gl = ServiceLocator.getRenderer().gl as Any;
-        const spy = vi.spyOn(gl, 'bufferData');
-        const line = new SurfaceLine([strip], white, false);
+      it('keeps the vertex data for Three and a zero vertex for an empty strip', () => {
+        const line = new SurfaceLine([strip], white, false) as Any;
 
         line.setStrips([], false);
-        expect(Array.from(spy.mock.calls.at(-1)![1] as Float32Array)).toEqual([0, 0, 0, 0]);
+        expect(Array.from(line.points_)).toEqual([0, 0, 0, 0]);
         line.setStrips([strip], false);
-        expect((spy.mock.calls.at(-1)![1] as Float32Array).length).toBe(24);
+        expect(line.points_).toHaveLength(24);
+        expect(line.paths_[0].points.buffer).toBe(line.points_.buffer);
       });
 
       it('builds the fill alongside the strips and clears it when none is given', () => {
@@ -273,20 +272,20 @@ describe('line-manager gates x7', () => {
         expect(line.fillCount_).toBe(0);
         line.setFill_([ringPts()], undefined);
         expect(line.fillCount_).toBe(0);
-        expect(line.fillBuf_).toBeNull();
+        expect(line.fillPoints_).toHaveLength(0);
       });
 
-      it('creates the fill buffer once and reuses it, recording the alpha scale', () => {
+      it('rebuilds the fill points and records the alpha scale', () => {
         const line = new SurfaceLine([], white, false) as Any;
 
         line.setFill_([ringPts()], { center: { lat: 10, lon: 20 }, alphaScale: 0.6 });
-        const buf = line.fillBuf_;
+        const buf = line.fillPoints_;
 
         expect(buf).toBeTruthy();
         expect(line.fillAlphaScale_).toBe(0.6);
         expect(line.fillCount_).toBeGreaterThan(0);
         line.setFill_([ringPts()], { center: { lat: 10, lon: 20 } });
-        expect(line.fillBuf_).toBe(buf);
+        expect(line.fillPoints_).toEqual(buf);
         expect(line.fillAlphaScale_).toBe(0.25);
       });
 
@@ -306,73 +305,54 @@ describe('line-manager gates x7', () => {
       });
     });
 
-    describe('draw', () => {
-      const makeGl = () =>
-        ({
-          uniform1i: vi.fn(),
-          uniform4fv: vi.fn(),
-          bindBuffer: vi.fn(),
-          vertexAttribPointer: vi.fn(),
-          drawArrays: vi.fn(),
-          ARRAY_BUFFER: 'AB',
-          FLOAT: 'F',
-          TRIANGLES: 'TRI',
-          LINE_STRIP: 'STRIP',
-          LINES: 'LINES',
-        }) as Any;
-      const lm = { uniforms_: { u_ecfMode: 'ecf', u_anchorMode: 'anchor', u_color: 'color' }, attribs: { a_position: { location: 3 } } } as Any;
+    describe('request', () => {
+      const makeLayer = () => ({ path: vi.fn(), segments: vi.fn(), triangles: vi.fn() });
+      const view = { passWorldOffset: [0, 0, 0] as const };
 
-      it('draws nothing when hidden or when there is nothing to draw', () => {
-        const gl = makeGl();
-        const empty = new SurfaceLine([], white, false);
+      it('skips hidden and empty surfaces', () => {
+        const layer = makeLayer();
         const hidden = new SurfaceLine([strip], white, false) as Any;
 
         hidden.isDraw_ = false;
-        empty.draw(gl, lm);
-        hidden.draw(gl, lm);
-        expect(gl.uniform1i).not.toHaveBeenCalled();
-        expect(gl.drawArrays).not.toHaveBeenCalled();
+        new SurfaceLine([], white, false).request(layer, view);
+        hidden.request(layer, view);
+        expect(layer.path).not.toHaveBeenCalled();
+        expect(layer.segments).not.toHaveBeenCalled();
+        expect(layer.triangles).not.toHaveBeenCalled();
       });
 
-      it('draws strips and dashed segments in ECF mode, then restores the pass mode', () => {
-        const gl = makeGl();
-        const solid = new SurfaceLine([strip], white, false);
-        const dashed = new SurfaceLine([strip], white, true);
+      it('requests Earth-fixed strips and dashed segments', () => {
+        const layer = makeLayer();
 
-        (globalThis as Any).settingsManager.isOrbitCruncherInEcf = false;
-        solid.draw(gl, lm);
-        expect(gl.drawArrays).toHaveBeenCalledWith('STRIP', 0, 6);
-        expect(gl.uniform1i.mock.calls).toEqual([
-          ['ecf', 1],
-          ['anchor', 0],
-          ['ecf', 0],
-        ]);
-        dashed.draw(gl, lm);
-        expect(gl.drawArrays).toHaveBeenLastCalledWith('LINES', 0, 6);
-        (globalThis as Any).settingsManager.isOrbitCruncherInEcf = true;
-        dashed.draw(gl, lm);
-        expect(gl.uniform1i).toHaveBeenLastCalledWith('ecf', 1);
+        new SurfaceLine([strip], white, false).request(layer, view);
+        new SurfaceLine([strip], white, true).request(layer, view);
+        expect(layer.path).toHaveBeenCalledOnce();
+        expect(layer.segments).toHaveBeenCalledOnce();
+        expect(layer.path.mock.calls[0][1].isEarthFixed).toBe(true);
+        expect(layer.segments.mock.calls[0][1].isEarthFixed).toBe(true);
       });
 
-      it('draws the fill first with a scaled alpha, then the outline at full alpha', () => {
-        const gl = makeGl();
-        const line = new SurfaceLine([ringPts()], white, false, { center: { lat: 10, lon: 20 }, alphaScale: 0.5 }) as Any;
+      it('requests the fill before the outline with scaled alpha', () => {
+        const layer = makeLayer();
+        const line = new SurfaceLine([ringPts()], white, false, { center: { lat: 10, lon: 20 }, alphaScale: 0.5 });
 
-        line.draw(gl, lm);
-        expect(gl.uniform4fv.mock.calls.map((c: Any[]) => c[1][3])).toEqual([0.5, 1]);
-        expect(gl.drawArrays.mock.calls[0][0]).toBe('TRI');
-        expect(gl.drawArrays.mock.calls[0][2]).toBe(line.fillVertexCount);
-        expect(gl.drawArrays.mock.calls[1][0]).toBe('STRIP');
+        line.request(layer, view);
+        expect(layer.triangles).toHaveBeenCalledBefore(layer.path);
+        expect(layer.triangles.mock.calls[0][0]).toHaveLength(line.fillVertexCount * 4);
+        expect(layer.triangles.mock.calls[0][1].color[3]).toBe(0.5);
+        expect(layer.path.mock.calls[0][1].color[3]).toBe(1);
       });
 
-      it('draws a fill-only line without outline calls', () => {
-        const gl = makeGl();
+      it('requests a fill without outline calls', () => {
+        const layer = makeLayer();
         const line = new SurfaceLine([ringPts()], white, false, { center: { lat: 10, lon: 20 } }) as Any;
 
+        line.paths_ = [];
         line.drawCalls_ = [];
-        line.draw(gl, lm);
-        expect(gl.drawArrays).toHaveBeenCalledTimes(1);
-        expect(gl.drawArrays.mock.calls[0][0]).toBe('TRI');
+        line.request(layer, view);
+        expect(layer.triangles).toHaveBeenCalledOnce();
+        expect(layer.path).not.toHaveBeenCalled();
+        expect(layer.segments).not.toHaveBeenCalled();
       });
     });
   });

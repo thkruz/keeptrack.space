@@ -28,7 +28,12 @@ export type SceneryValue = number | ArrayLike<number>;
 
 export interface SceneryPicture {
   /** Null while it is not loaded: the shader then reads white. */
-  source: WebGLTexture | null;
+  source: THREE.Texture | null;
+  /** Static canvas owned by this material. Leave source null for these pictures. */
+  canvas?: HTMLCanvasElement | OffscreenCanvas;
+  premultiplyAlpha?: boolean;
+  /** A three.js texture owned and released by the caller. */
+  native?: THREE.Texture;
   /** Tiles in an array texture */
   isLayers?: boolean;
 }
@@ -66,10 +71,11 @@ export interface SceneryCopies {
   moving?: number;
 }
 
-/** A picture of the engine without depth, which a look fills. Its framebuffer holds only this texture. */
+/** A picture without depth, which a look fills. A three.js `RenderTarget` fits; it holds only this texture. */
 export interface SceneryCanvas {
-  framebuffer: WebGLFramebuffer;
-  texture: WebGLTexture;
+  /** Only a three.js `RenderTarget` has this. The caller makes and frees it. */
+  readonly isRenderTarget: true;
+  texture: THREE.Texture;
   width: number;
   height: number;
 }
@@ -103,7 +109,7 @@ export interface SceneryPart {
 export interface PictureNode {
   value: THREE.Texture;
   sample(uv: Vec2): PictureNode & Vec4;
-  bias(amount: number): PictureNode & Vec4;
+  bias(amount: number | Float): PictureNode & Vec4;
   grad(dx: Vec2, dy: Vec2): PictureNode & Vec4;
   depth(layer: THREE.Node<'int'>): PictureNode & Vec4;
   level(level: number | Float): PictureNode & Vec4;
@@ -181,6 +187,8 @@ export interface EarthGround {
   toSun: Vec3;
   /** Light of the Sun on flat ground, 0 to 1. Less in the shadow of the Moon. */
   diffuse: Float;
+  /** Part of the Sun's light that the clouds let through, 0 to 1. The shadow of the Moon is not in it: see `sunLeft`. */
+  sunlight: Float;
   /** Part of the Sun's light that the Moon lets through, 0 to 1. `diffuse` already has it; a glint of its own needs it. */
   sunLeft: Float;
 }
@@ -191,6 +199,8 @@ export interface EarthSurfaceSteps {
   diffuse?: (cosine: Float) => Float;
   /** Color and strength of the night lights for that light */
   nightLights?: (diffuse: Float) => Vec3;
+  /** Direct sunlight left under cloud cover. */
+  sunlight?: (normal: Vec3, sun: Vec3, uv: Vec2) => Float;
   /** After the ground is lit and before clouds cover it */
   ground?: (ground: EarthGround) => Vec3;
   /** After the clouds and before borders and coverage */
@@ -255,7 +265,7 @@ export interface SceneryLayer {
   /** A kind whose code could not be loaded may load once more. */
   retry(kind: string): void;
   add(part: SceneryPart): boolean;
-  /** Fills a picture at once, with a look that has `isPainted`. Set the framebuffer and the viewport again afterward. */
+  /** Fills a picture at once, with a look that has `isPainted`. */
   paint(canvas: SceneryCanvas, part: SceneryPart): boolean;
   /** Frees what a part that will not come back used. */
   remove(owner: object): void;
@@ -263,14 +273,18 @@ export interface SceneryLayer {
   removeFamily(family: object): void;
   /** Draws the collected parts. Call it before you draw something that belongs on top of them. */
   flush(): void;
+  /** Runs `draw` and reports how long the graphics card took for it, when it can tell. */
+  measurePass<T>(draw: () => T, onTime: (ms: number) => void): T;
+  /** Uploads at once, so the caller can close decoded pictures. `outOfMemory` runs when the card could not hold this batch. */
+  uploadTextures(work: (upload: (texture: THREE.Texture) => void) => void, outOfMemory?: () => void): void;
+  /** Colors of the picture that is being drawn, as floats. `hdr`: the target holds bright colors. */
+  readPixels(viewport: Int32Array, hdr: boolean): Promise<Float32Array>;
 }
 
 /** What the engine offers to the code that connects an effect */
 export interface EffectTools {
   isWebGpu: boolean;
   renderer: THREE.WebGPURenderer;
-  /** Lets three.js read a picture of the engine without a copy. Ask again for every frame: the engine can replace it. */
-  picture(source: WebGLTexture, kind?: 'image' | 'layers' | 'depth'): THREE.Texture;
   /** Prepares work of the graphics card that draws nothing. WebGPU only. Fails when a shader does not build. */
   compileCompute(nodes: THREE.ComputeNode[]): Promise<void>;
 }
@@ -279,6 +293,8 @@ export type EffectMaker<Input = unknown> = (tools: EffectTools) => ThreeEffect<I
 
 /** Runs the registered effects. */
 export interface EffectLayer {
+  /** Starts loading or compiling without drawing. True when `run` will draw. */
+  prepare(kind: string, owner: object, input: unknown): boolean;
   /**
    * Draws the pictures of an effect now. Set the framebuffer, viewport and blending again afterward.
    * @param owner keeps the effect from frame to frame. A scenery part with the same owner reads it with `p.effect()`.

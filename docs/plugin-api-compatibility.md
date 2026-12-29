@@ -1,4 +1,4 @@
-# Plugin API compatibility (plugin API 2.0.0)
+# Plugin API compatibility (plugin API 3.0.0)
 
 This page says which parts of KeepTrack a community plugin can rely on across releases, which parts may change in a
 minor release, and which parts are not a contract at all. It applies to plugins in `src/plugins-external/` that
@@ -28,17 +28,14 @@ needs a version bump under these rules.
 
 ### Version, stability per entry point and the checks that enforce them
 
-The plugin API version is `PLUGIN_API_VERSION` (`2.0.0`). A plugin reads it at runtime:
-`import { PLUGIN_API_VERSION } from '@keeptrack/plugin-api'`. A plugin states the range it was written for in
-`keeptrack-plugin.json` (`"pluginApi": "^2.0.0"`). `npm run plugin -- add`, `update` and `doctor` refuse a range the
-host does not satisfy (for example `^1.0.0` against 2.0.0) with a message that names both versions; `--force`
-installs anyway with a warning. A missing range only warns.
+The host publishes `PLUGIN_API_VERSION` (`3.0.0`) from `@keeptrack/plugin-api`. Declare the supported range in
+`keeptrack-plugin.json` with `"pluginApi": "^3.0.0"`. The plugin CLI checks compatibility at installation and update. A community plugin must declare a compatible range to load.
 
 | Entry point | Stability |
 | --- | --- |
 | `@keeptrack/plugin-api` | Stable. Semver as above. |
 | `@keeptrack/plugin-api/analysis`, `/catalog`, `/storage` | Stable. Semver as above. |
-| `@keeptrack/plugin-api/rendering` | The service types (`DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService`, `*View`) and the owned math types are stable. The WebGL building blocks it also exports (meshes, buffers, shaders, celestial bodies) are EXPERIMENTAL and may change in a minor release. |
+| `@keeptrack/plugin-api/rendering` | The service types (`DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService`, `*View`) and the owned math types are stable. The drawing handles and celestial-body registration helpers are EXPERIMENTAL and may change in a minor release. |
 | `@keeptrack/plugin-api/three`, `/three-fx`, and `three/webgpu`, `three/tsl` | EXPERIMENTAL. They follow the renderer and the three.js version of the app, and may change in a minor release. |
 | `@keeptrack/plugin-api/worker` | Stable. For code that runs inside a worker script; do not import the main entry there. |
 | `@keeptrack/plugin-api/testing` | Stable for plugin unit tests. Do not import it from plugin runtime code. |
@@ -64,6 +61,10 @@ Two checks enforce the version rules for the stable entry points:
 
 The example plugin in `docs/examples/plugin-api-tour` compiles against emitted declaration files of the stable entry
 points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
+
+### Changes for 3.0.0
+
+The root `glsl` tag and the rendering subpath’s shader generators and snippets were removed. See the [migration guide](plugin-api-migration.md#plugin-api-300).
 
 ### Decisions for 2.0.0 (2026-12-16)
 
@@ -236,7 +237,7 @@ Availability and errors for each function are in
 | `DotsService`, `OrbitService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0). Removing a member is a breaking change; adding one is not |
 | `UiService`, `SearchService` (type-only) | `@keeptrack/plugin-api` | Stable member list (2.0.0) |
 | `SoundService`, `HoverService`, `LineService`, `ColorSchemeService`, `RendererService` (type-only) | `@keeptrack/plugin-api/rendering` | Stable member list (2.0.0) |
-| `OrbitService.setEcfOrbitCount(count)`, `registerDotsShaderProvider(provider)` | `keepTrackApi.getOrbitManager()`, `@keeptrack/plugin-api/rendering` | Stable (2.0.0) |
+| `OrbitService.setEcfOrbitCount(count)` | `keepTrackApi.getOrbitManager()` | Stable (2.0.0) |
 | `startPluginWorker(scope, script, options?)`, `PluginWorker`, `PluginWorkerOptions`, `PluginWorkerError`, `isPluginWorkerAvailable()` | `@keeptrack/plugin-api` | Stable (2.0.0). Same-origin or `blob:` scripts only; `PluginApiUnavailableError` without `Worker` or after the scope is disposed |
 | Analysis worker protocols (`AzRangeMsgType`, `BpWorkerMsgType`, `CoWorkerMsgType`, `DsWorkerMsgType`, `FovPredMsgType`, their `*OutMsgType` enums and message types) | `@keeptrack/plugin-api/internal`, types only, first-party worker drivers (the type-only worker protocol rule, no row) | Not public. The worker scripts keep their message layout private to the app build |
 | `WebWorkerThreadManager`, the five app analysis thread managers, `adviceManagerInstance` | Removed from `@keeptrack/plugin-api/internal` (2.0.0) | Use `startPluginWorker`; the app starts the help panel |
@@ -331,11 +332,11 @@ These are available to community plugins but may change in a minor release. Pin 
 them.
 
 - `@keeptrack/plugin-api/rendering`: line handles and the line classes the host draws (`SurfaceLine`, `SatToRefLine`,
-  `RefToRefLine`, `SensorToSatLine` and the other `instanceof` targets, `LineColors`), shaders and GLSL snippets. No
+  `RefToRefLine`, `SensorToSatLine` and the other `instanceof` targets, `LineColors`), camera and viewport types. No
   export gives a plugin a WebGL context, a mesh, a buffer or the line manager; the host draws only its own line classes
   (`LineManager.add` refuses a subclass or a replaced `draw`). Built-in plugins that need real GL use the
   `/internal` graphics-hook entries.
-  Celestial bodies are added with `registerPlanetSystem`; `registerBodyProvider` and `registerDustField` take objects that carry the WebGL context, so they are first-party only (`/internal`). The scene-graph base class
+  Celestial bodies are added with `registerPlanetSystem`; `registerBodyProvider` and `registerDustField` are first-party only (`/internal`). The scene-graph base class
   (`CelestialBody`), `Earth` and `ColorSchemeManager` are not exported (2.0.0): use `CelestialBodyView`, the scene
   commands and `ColorSchemeService`. No export of any supported subpath reaches a manager or scene-graph class; the
   type-reach test in `scripts/plugin/__tests__/facade-type-reach.test.ts` fails the build if one does.

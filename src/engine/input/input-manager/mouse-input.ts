@@ -114,7 +114,6 @@ export class MouseInput {
       ServiceLocator.getInputManager().isPointerOverCanvas = !MouseInput.isMouseTaken_();
       this.canvasMouseMove_(e);
       settingsManager.lastInteractionTime = Date.now();
-      ServiceLocator.getInputManager().markPickActivity();
     });
   }
 
@@ -130,7 +129,6 @@ export class MouseInput {
       });
       canvasDOM.addEventListener('mousedown', (e: MouseEvent) => {
         this.canvasMouseDown_(e);
-        ServiceLocator.getInputManager().markPickActivity();
       });
       canvasDOM.addEventListener('mouseup', (e: MouseEvent) => {
         this.canvasMouseUp_(e);

@@ -64,7 +64,7 @@ export function validateManifest(
   // pluginApi is required: the host refuses a community plugin that declares none. Whether the host facade
   // satisfies it is a separate policy (classifyPluginApi): strict in add/update, reported by doctor and sync.
   if (typeof manifest.pluginApi !== 'string' || manifest.pluginApi.length === 0) {
-    errors.push('pluginApi is required (semver range string, e.g. "^2.0.0")');
+    errors.push('pluginApi is required (semver range string, e.g. "^3.0.0")');
   } else if (!semver.validRange(manifest.pluginApi)) {
     errors.push(`pluginApi "${manifest.pluginApi}" is not a valid semver range`);
   }

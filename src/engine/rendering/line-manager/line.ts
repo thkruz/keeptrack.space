@@ -1,18 +1,7 @@
-/* eslint-disable camelcase */
-
-import { settingsManager } from '@app/engine/core/engine-settings';
-import { ServiceLocator } from '@app/engine/core/service-locator';
-import { getLineLayer } from '@app/engine/rendering/three/lines';
 import { vec3, vec4 } from 'gl-matrix';
-import { GlUtils } from '../gl-utils';
 
-/**
- * The draw state a line reads from the line pass (the line manager provides it). Lines draw only inside that pass, so
- * a custom line subclass types its `draw` parameter with this instead of the line manager.
- */
+/** World offsets for line requests in this view. */
 export interface LineDrawContext {
-  readonly uniforms_: Readonly<Record<'u_color' | 'worldOffset' | 'u_ecfMode' | 'u_anchorMode', WebGLUniformLocation>>;
-  readonly attribs: { readonly a_position: { readonly location: number } };
   readonly passWorldOffset: readonly [number, number, number];
   readonly cameraAnchorWorldOffset: readonly [number, number, number];
 }
@@ -36,8 +25,7 @@ export interface LineOptions {
 }
 
 /**
- * Takes the lines of a frame, in place of {@link LineDrawContext} when three.js draws them. The plugin API reaches this
- * file, so the types of the layer itself stay out of it.
+ * Frame requests shared by plugins and the renderer without importing Three.js types.
  */
 export interface LineRequests {
   path(path: LinePath, options: LineOptions): void;
@@ -94,11 +82,8 @@ export const LineColors = {
 /**
  * A line with a start and end point.
  *
- * It requires a precompiled shader program and its attributes to work.
  */
 export abstract class Line implements LineHandle {
-  /** Null for a line made while three.js draws the lines */
-  protected readonly vertBuf_: WebGLBuffer | null = null;
   /** x, y, z, alpha per point */
   protected points_: Float32Array;
   protected color_: vec4;
@@ -124,54 +109,16 @@ export abstract class Line implements LineHandle {
   }
 
   constructor(dataPoints = 2) {
-    if (!getLineLayer()) {
-      this.vertBuf_ = ServiceLocator.getRenderer().gl.createBuffer();
-    }
     this.setPoints_(new Float32Array(dataPoints * 4));
   }
 
-  /** Keeps the points, and uploads them unless three.js draws the lines. */
   protected setPoints_(points: Float32Array): void {
     this.points_ = points;
-    if (!getLineLayer()) {
-      GlUtils.bindBufferDynamicDraw(ServiceLocator.getRenderer().gl, this.vertBuf_, points);
-    }
   }
 
-  /** Asks three.js to draw this line in the current frame. Used in place of {@link draw} when three.js is on. */
   request(layer: LineRequests, lineManager: Pick<LineDrawContext, 'passWorldOffset' | 'cameraAnchorWorldOffset'>): void {
     if (this.isDraw_) {
       layer.segments(this.points_, { color: this.getDrawColor_(), offset: this.isCameraAnchored ? lineManager.cameraAnchorWorldOffset : lineManager.passWorldOffset });
-    }
-  }
-
-  /**
-   * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
-   */
-  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
-    if (!this.isDraw_) {
-      return;
-    }
-
-    gl.uniform4fv(lineManager.uniforms_.u_color, this.getDrawColor_());
-
-    if (this.isCameraAnchored) {
-      gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.cameraAnchorWorldOffset);
-    }
-
-    // The two points are inertial. While orbits are drawn in ECF the pass turns its vertices with the Earth, which would
-    // fix constellation figures to the ground and pull sensor and satellite lines off their objects.
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertBuf_);
-    gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
-
-    gl.drawArrays(gl.LINE_STRIP, 0, 2);
-
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, settingsManager.isOrbitCruncherInEcf ? 1 : 0);
-
-    if (this.isCameraAnchored) {
-      gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.passWorldOffset);
     }
   }
 

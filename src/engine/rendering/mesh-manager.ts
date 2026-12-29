@@ -3,8 +3,11 @@ import { EciArr3 } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import type { OemObject } from '@app/engine/objects/oem-object';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { BaseObject, DEG2RAD, Degrees, Kilometers, PayloadStatus, Radians, Satellite, SpaceObjectType, Sun, TemeVec3, Vec3, Vector3D } from '@ootk/src/main';
 import { mat3, mat4, vec3 } from 'gl-matrix';
+import type { Texture } from 'three/webgpu';
 import type { Mesh } from 'webgl-obj-loader';
 import { FeatureProviders } from '../core/feature-providers';
 import { Scene } from '../core/scene';
@@ -14,9 +17,7 @@ import { EventBusEvent } from '../events/event-bus-events';
 import { errorManagerInstance } from '../utils/errorManager';
 import { modelAwareStandoffKm } from '../utils/transforms';
 import { BufferAttribute } from './buffer-attribute';
-import { OcclusionProgram } from './draw-manager/post-processing';
 import type { SunOccluder } from './draw-manager/sun';
-import { GlUtils } from './gl-utils';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
 import { applyEarthPointingAttitude, type OwnWorldOrbiter } from './mesh/earth-pointing-attitude';
@@ -25,7 +26,7 @@ import { GLBLoader } from './mesh/loaders/glb-loader';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
 import { meshAssetUrls } from './mesh/mesh-assets';
 import type { MeshBounds } from './mesh/mesh-bounds';
-import type { MeshVertexLayout } from './mesh/mesh-layout';
+import { hasModelGeometry, type MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
 import type { PbrGpu } from './mesh/pbr-material';
@@ -61,18 +62,10 @@ export interface MeshFileOptions {
   gltf?: string;
   glb?: string;
 }
-export interface KeepTrackMeshBuffer {
-  vertexBuffer: WebGLBuffer;
-  indexBuffer: WebGLBuffer;
-  vertexCount: number;
-  indexCount: number;
-  useUint32Indices?: boolean;
-}
 export type MeshModel = {
   id: number;
   name: string;
   mesh?: Mesh;
-  buffers?: KeepTrackMeshBuffer;
   geometry?: Geometry;
   material?: Material;
   pbr?: PbrGpu;
@@ -117,7 +110,7 @@ export class MeshManager {
   private static readonly ECI_TO_GL_VIEW_ = mat4.fromValues(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
   /** ECI_TO_GL_VIEW_ * camMatrix * mvMatrix_ for the frame being drawn. */
   private readonly decalModelView_ = mat4.create();
-  private flagAtlasTexture_: WebGLTexture | null = null;
+  private flagAtlasTexture_: Texture | null = null;
   private flagAtlasState_: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 
   mvMatrix_: mat4;
@@ -133,46 +126,31 @@ export class MeshManager {
   earthshine: EarthshineResult = computeEarthshine([0, 0, 0], [0, 0, 0], 0);
   private meshRegistry_: MeshRegistry;
   private meshRenderer_: MeshRenderer;
-  private gl_: WebGL2RenderingContext;
-  isReady: boolean;
+  private graphics_: GraphicsDevice;
+  isReady = false;
 
-  /** True when the selected model's buffers are there and the camera is close enough to draw it. */
+  /** True when the selected model's geometry is ready and the camera is close enough to draw it. */
   get isDrawable(): boolean {
     return this.isReady && !!this.meshRenderer_?.isDrawable;
   }
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer = null as WebGLFramebuffer | null, pass: MeshPass = 'canvas') {
-    if (!this.isReady || !this.meshRenderer_) {
-      return;
-    }
-    this.meshRenderer_.draw(pMatrix, camMatrix, tgtBuffer, pass);
-  }
-
-  /** Draws the model with three.js. False when it could not, and `draw` has to. */
   drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
     return this.isReady && Boolean(this.meshRenderer_?.drawWithThree(view, pass));
   }
 
-  /** What `drawOcclusion` draws, for three.js. False when three.js cannot show it. */
+  /** Append the geometry that masks the Sun, returning false if it is unavailable. */
   addOccluder(occluders: SunOccluder[]): boolean {
     return !this.isReady || !this.meshRenderer_ || this.meshRenderer_.addOccluder(occluders);
   }
 
-  drawOcclusion(pMatrix: mat4, camMatrix: mat4, occlusionPrgm: OcclusionProgram, tgtBuffer: WebGLBuffer) {
-    if (!this.isReady || !this.meshRenderer_) {
-      return;
-    }
-    this.meshRenderer_.drawOcclusion(pMatrix, camMatrix, occlusionPrgm, tgtBuffer);
-  }
-
-  init(gl: WebGL2RenderingContext): void {
+  init(graphics: GraphicsDevice): void {
     try {
       if (settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager) {
         return;
       }
-      this.gl_ = gl;
+      this.graphics_ = graphics;
       this.meshRegistry_ = new MeshRegistry();
-      this.meshRenderer_ = new MeshRenderer(this, gl);
+      this.meshRenderer_ = new MeshRenderer(this, graphics);
       this.meshRegistry_.registerLoader(new OBJLoader(), ['.obj']);
       this.meshRegistry_.registerLoader(new GLBLoader(`${settingsManager.installDirectory}js/glbDecodeWorker.js`, (layers) => this.meshRenderer_.setSurfaceDetail(layers)), [
         '.glb',
@@ -198,7 +176,7 @@ export class MeshManager {
    * rejection. Because the dispatch happens once, this also logs once.
    */
   private loadMesh_(meshName: string): void {
-    this.meshRegistry_.load(meshName, meshAssetUrls(meshName, settingsManager.installDirectory), this.gl_).catch(() => {
+    this.meshRegistry_.load(meshName, meshAssetUrls(meshName, settingsManager.installDirectory), this.graphics_).catch(() => {
       errorManagerInstance.debug(`Failed to load mesh model: ${meshName}`);
     });
   }
@@ -236,7 +214,7 @@ export class MeshManager {
 
     this.setCurrentModel(resolvedMesh);
 
-    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
+    if (!hasModelGeometry(this.currentMeshObject.model) && this.currentMeshObject.model?.name && !this.meshRegistry_.isLoadingOrFailed(modelName)) {
       this.loadMesh_(modelName);
     }
 
@@ -314,7 +292,7 @@ export class MeshManager {
   private loadCurrentMeshIfNeeded_(): void {
     const meshName = this.currentMeshObject.model?.name;
 
-    if (!this.currentMeshObject.model?.buffers?.vertexBuffer && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
+    if (!hasModelGeometry(this.currentMeshObject.model) && meshName && !this.meshRegistry_.isLoadingOrFailed(meshName)) {
       this.loadMesh_(meshName);
     }
   }
@@ -406,7 +384,7 @@ export class MeshManager {
       return;
     }
 
-    const aspect = this.gl_ ? cam.getAspectRatio(this.gl_) : NaN;
+    const aspect = this.graphics_ ? cam.getAspectRatio(this.graphics_) : NaN;
     // Use the narrowest FOV the camera will settle on so the fit holds after the FOV lerp.
     const fovRad = Math.min(cam.fov, settingsManager.fieldOfViewSatellite ?? cam.fov);
     const standoff = modelAwareStandoffKm(null, radiusKm, { fovRad, aspect });
@@ -554,7 +532,7 @@ export class MeshManager {
    * frame (setting on, object has a flag, model has bounds, atlas loaded) after writing
    * {@link decalBasis}; otherwise null. The atlas loads lazily on the first frame that wants it.
    */
-  prepareFlagDecal(camMatrix: mat4): WebGLTexture | null {
+  prepareFlagDecal(camMatrix: mat4): Texture | null {
     const flag = this.currentMeshObject.flag;
     const bounds = this.currentMeshObject.model?.bounds;
 
@@ -579,11 +557,11 @@ export class MeshManager {
   private loadFlagAtlas_(): void {
     const atlasPath = FeatureProviders.meshModel?.flagAtlasPath;
 
-    if (this.flagAtlasState_ !== 'idle' || !this.gl_ || !atlasPath) {
+    if (this.flagAtlasState_ !== 'idle' || !this.graphics_ || !atlasPath) {
       return;
     }
     this.flagAtlasState_ = 'loading';
-    GlUtils.initTexture(this.gl_, `${settingsManager.installDirectory}${atlasPath}`)
+    StaticImages.load(this.graphics_, `${settingsManager.installDirectory}${atlasPath}`)
       .then((texture) => {
         this.flagAtlasTexture_ = texture;
         this.flagAtlasState_ = 'ready';

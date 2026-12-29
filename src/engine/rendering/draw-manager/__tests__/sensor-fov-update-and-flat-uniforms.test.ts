@@ -3,7 +3,6 @@ import { FeatureProviders } from '@app/engine/core/feature-providers';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SensorFovMesh } from '@app/engine/rendering/draw-manager/sensor-fov-mesh';
 import { SensorFovMeshFactory } from '@app/engine/rendering/draw-manager/sensor-fov-mesh-factory';
-import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { Degrees, SpaceObjectType } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
@@ -99,60 +98,48 @@ describe('SensorFovMeshFactory.updateAll', () => {
   });
 });
 
-describe('SensorFovMesh.setFlatMapUniforms_', () => {
+describe('SensorFovMesh flat coverage', () => {
   beforeEach(() => {
     setupStandardEnvironment();
   });
 
   const make = (over: Record<string, unknown>) => {
     const mesh = new SensorFovMesh(withSensor({ lat: 90 as Degrees, lon: 180 as Degrees, minEl: 5, maxEl: 60, minRng: 100, maxRng: 2000, ...over }));
-    const gl = { uniform2f: vi.fn(), uniform1f: vi.fn() };
-
-    mesh['gl_'] = gl as never;
-    mesh.uniforms_ = {
-      u_earthRadius: 'ER',
-      u_sensorLatLon: 'LL',
-      u_azLimits: 'AZ',
-      u_elLimits: 'EL',
-      u_rngLimits: 'RNG',
-    } as never;
-
-    return { mesh, gl };
+    return mesh;
   };
 
-  it('uploads the sensor position in radians, the limits and the Earth radius', () => {
-    const { mesh, gl } = make({ minAz: 10, maxAz: 100 });
+  it('supplies the sensor position in radians and its coverage limits', () => {
+    const mesh = make({ minAz: 10, maxAz: 100 });
 
-    mesh['setFlatMapUniforms_'](true);
+    const coverage = mesh['getFlatCoverage_'](true);
 
-    expect(gl.uniform2f).toHaveBeenCalledWith('LL', Math.PI / 2, Math.PI);
-    expect(gl.uniform2f).toHaveBeenCalledWith('AZ', 10, 90);
-    expect(gl.uniform2f).toHaveBeenCalledWith('EL', 5, 60);
-    expect(gl.uniform2f).toHaveBeenCalledWith('RNG', 100, 2000);
-    expect(gl.uniform1f).toHaveBeenCalledWith('ER', RADIUS_OF_EARTH);
+    expect(coverage.sensorLatLon).toEqual([Math.PI / 2, Math.PI]);
+    expect(coverage.azLimits).toEqual([10, 90]);
+    expect(coverage.elLimits).toEqual([5, 60]);
+    expect(coverage.rngLimits).toEqual([100, 2000]);
   });
 
   it('caps the elevation at the minimum for a bottom-only footprint', () => {
-    const { mesh, gl } = make({ minAz: 10, maxAz: 100 });
+    const mesh = make({ minAz: 10, maxAz: 100 });
 
-    mesh['setFlatMapUniforms_'](false);
+    const coverage = mesh['getFlatCoverage_'](false);
 
-    expect(gl.uniform2f).toHaveBeenCalledWith('EL', 5, 5);
+    expect(coverage.elLimits).toEqual([5, 5]);
   });
 
   it('reports a full 360 degree azimuth span for a full-circle sensor', () => {
-    const { mesh, gl } = make({ minAz: 0, maxAz: 360 });
+    const mesh = make({ minAz: 0, maxAz: 360 });
 
-    mesh['setFlatMapUniforms_'](true);
+    const coverage = mesh['getFlatCoverage_'](true);
 
-    expect(gl.uniform2f).toHaveBeenCalledWith('AZ', 0, 360);
+    expect(coverage.azLimits).toEqual([0, 360]);
   });
 
   it('wraps an azimuth window that crosses north', () => {
-    const { mesh, gl } = make({ minAz: 350, maxAz: 20 });
+    const mesh = make({ minAz: 350, maxAz: 20 });
 
-    mesh['setFlatMapUniforms_'](true);
+    const coverage = mesh['getFlatCoverage_'](true);
 
-    expect(gl.uniform2f).toHaveBeenCalledWith('AZ', -10, 30);
+    expect(coverage.azLimits).toEqual([-10, 30]);
   });
 });

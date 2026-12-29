@@ -1,19 +1,18 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { uniform } from 'three/tsl';
+import { mix, uniform, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
-import { EngineTextures } from './model-textures';
 import { getSceneryLookLoader } from './scenery';
 import { EARTH_TOOLS, SCENERY_LOOKS, type SceneryBlend, type SceneryLook, type SceneryLookMaker } from './scenery-looks';
 import { carry, SceneryParams, type Vec2 } from './scenery-params';
 import { SCENERY_VERTEX_FLOATS, type SceneryCanvas, type SceneryPart, type SceneryShape } from './scenery-types';
-import type { PaneRect, ThreeView } from './three-host';
+import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 
 const NO_MATRIX = new THREE.Matrix4();
 
-/** The factors of the engine's `gl.blendFunc` for the same part */
+/** Blend factors for each scenery part */
 const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.BlendingDstFactor]> = {
   solid: [THREE.OneFactor, THREE.ZeroFactor],
   mixed: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
@@ -26,7 +25,8 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
-interface SceneryHost extends ModelHost {
+interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu' | 'measurePass'> {
+  readonly renderer: Pick<THREE.WebGPURenderer, 'getMaxAnisotropy' | 'initTexture' | 'resetState' | 'backend' | 'getContext'>;
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
   readonly effects?: Pick<EffectLayer, 'get'>;
 }
@@ -63,7 +63,6 @@ export class SceneryLayer {
   private readonly painting_ = new THREE.Scene();
 
   private readonly looks_ = new Map<string, SceneryLookMaker>(Object.entries(SCENERY_LOOKS));
-  private readonly textures_: EngineTextures;
   private readonly entries_ = new WeakMap<object, Entry>();
   private readonly families_ = new WeakMap<object, Program>();
   private readonly indices_ = new WeakMap<SceneryShape['indices'], THREE.BufferAttribute>();
@@ -78,17 +77,69 @@ export class SceneryLayer {
   private readonly releases_: (() => void)[] = [];
 
   constructor(private readonly host_: SceneryHost) {
-    this.textures_ = new EngineTextures(host_.isWebGpu);
     for (const scene of [this.scene, this.painting_]) {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
     }
   }
 
+  measurePass<T>(draw: () => T, onTime: (ms: number) => void): T {
+    return this.host_.measurePass(draw, onTime);
+  }
+
+  /** Eager uploads let the caller close decoded bitmaps immediately. Scope memory checks to one batch. */
+  uploadTextures(work: (upload: (texture: THREE.Texture) => void) => void, outOfMemory?: () => void): void {
+    const { renderer, nativeGpu } = this.host_;
+    const device = nativeGpu?.device;
+
+    if (device && outOfMemory) {
+      device.pushErrorScope('out-of-memory');
+    }
+    try {
+      const max = Math.max(1, renderer.getMaxAnisotropy());
+
+      work((texture) => {
+        texture.anisotropy = Math.min(texture.anisotropy, max);
+        try {
+          renderer.initTexture(texture);
+        } catch (error) {
+          texture.dispose();
+          throw error;
+        }
+      });
+    } finally {
+      if (outOfMemory && device) {
+        void device.popErrorScope().then((error) => {
+          if (error) {
+            outOfMemory();
+          }
+        });
+      }
+    }
+    if (outOfMemory && !device) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+
+      if (gl.getError() === gl.OUT_OF_MEMORY) {
+        outOfMemory();
+      }
+    }
+  }
+
+  /** Snapshot the viewport before the active pass resolves. */
+  readPixels(viewport: Int32Array, hdr: boolean): Promise<Float32Array> {
+    const [x, y, width, height] = viewport;
+    return this.host_.readScenery({ x, y, width, height }, hdr);
+  }
+
+  /** The outer pass remains active while a weather effect renders offscreen. */
+  get activeView(): ThreeView | null {
+    return this.view_;
+  }
+
   begin(view: ThreeView): void {
     this.scene.clear();
     this.view_ = view;
-    const { width, height } = view.target ?? view.pane ?? this.host_.canvasRect;
+    const { width, height } = view.nativeTarget ?? view.pane ?? this.host_.canvasRect;
 
     this.pictureSize_.value.set(width, height);
   }
@@ -104,7 +155,7 @@ export class SceneryLayer {
     if (!entry || entry.program.hasFailed) {
       return false;
     }
-    const place: Place = view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget ? 'target' : 'canvas';
 
     this.update_(entry, part);
     if (!entry.program.ready.has(place)) {
@@ -142,7 +193,7 @@ export class SceneryLayer {
 
       return false;
     }
-    const place: Place = view.target ? 'target' : 'canvas';
+    const place: Place = view.nativeTarget ? 'target' : 'canvas';
 
     const { program } = entry;
 
@@ -165,8 +216,7 @@ export class SceneryLayer {
   /**
    * Fills a picture with a look that has `isPainted`, at once. Parts that wait keep waiting.
    *
-   * Set the framebuffer and the viewport again afterward, also when this returns false: then the caller must draw the
-   * picture itself.
+   * Retry on a later frame while the shader is loading.
    */
   paint(canvas: SceneryCanvas, part: SceneryPart): boolean {
     const outer = this.view_;
@@ -179,8 +229,7 @@ export class SceneryLayer {
     if (!entry || entry.program.hasFailed) {
       return false;
     }
-    const { width, height } = canvas;
-    const view: ThreeView = { ...outer, pane: null, target: { framebuffer: canvas.framebuffer, color: canvas.texture, depth: null, width, height } };
+    const view: ThreeView = { ...outer, pane: null, nativeTarget: canvas };
 
     this.update_(entry, part);
     if (!entry.program.ready.has('painting')) {
@@ -191,7 +240,7 @@ export class SceneryLayer {
     const size = this.pictureSize_.value;
     const { x, y } = size;
 
-    size.set(width, height);
+    size.set(canvas.width, canvas.height);
     this.painting_.add(entry.mesh);
     try {
       this.host_.render(this.painting_, view);
@@ -229,6 +278,8 @@ export class SceneryLayer {
       this.free_(() => {
         this.releaseGeometry_(entry);
         if (!entry.program.isShared) {
+          entry.program.params.dispose();
+          entry.program.look.dispose?.();
           entry.program.material.dispose();
         }
       });
@@ -254,7 +305,11 @@ export class SceneryLayer {
     const program = this.families_.get(family);
 
     this.families_.delete(family);
-    this.free_(() => program?.material.dispose());
+    this.free_(() => {
+      program?.params.dispose();
+      program?.look.dispose?.();
+      program?.material.dispose();
+    });
   }
 
   /**
@@ -345,7 +400,7 @@ export class SceneryLayer {
       return shared;
     }
     const isShared = part.family !== undefined;
-    const params = new SceneryParams(part, this.textures_, {
+    const params = new SceneryParams(part, {
       isWebGpu: this.host_.isWebGpu,
       isShared,
       pictureSize: this.pictureSize_ as unknown as Vec2,
@@ -397,7 +452,16 @@ export class SceneryLayer {
     if (clip) {
       material.vertexNode = clip;
     }
-    material.fragmentNode = color;
+    if (blend === 'sky') {
+      // Both Milky Way sources arrive at 20% intensity. Lift faint dust while
+      // keeping RGB below 0.5, where the sky blend x * (1 - x) peaks.
+      const light = color.rgb.mul(16);
+      const boosted = light.div(light.mul(2).add(1));
+      // The blend brightens midtones, so 45% gives roughly half the visible lift.
+      material.fragmentNode = vec4(mix(color.rgb, boosted, 0.45), color.a);
+    } else {
+      material.fragmentNode = color;
+    }
     if (isPainted) {
       material.depthTest = false;
 

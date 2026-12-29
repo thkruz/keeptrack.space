@@ -1,5 +1,8 @@
 /* eslint-disable dot-notation */
+
 import { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
+import * as THREE from 'three/webgpu';
 import { vi } from 'vitest';
 
 const makeCtx = () => ({
@@ -49,7 +52,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     const sizes = stubOffscreen(ctx);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
     const job = map['createRasterJob_']();
 
     expect(sizes).toEqual([[4096, 2048]]);
@@ -63,7 +66,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(makeCtx());
     const map = fresh();
 
-    map['gl_'] = glWith(2048);
+    map['graphics_'] = graphicsFor(glWith(2048));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -72,7 +75,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(makeCtx());
     const map = fresh();
 
-    map['gl_'] = glWith(undefined);
+    map['graphics_'] = graphicsFor(glWith(undefined));
 
     expect(map['createRasterJob_']()).not.toBeNull();
   });
@@ -81,7 +84,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     stubOffscreen(null);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -90,7 +93,7 @@ describe('PoliticalMap.createRasterJob_', () => {
     vi.stubGlobal('OffscreenCanvas', undefined);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
 
     expect(map['createRasterJob_']()).toBeNull();
   });
@@ -134,7 +137,7 @@ describe('PoliticalMap.getEquirectCanvas', () => {
     stubOffscreen(ctx);
     const map = fresh();
 
-    map['gl_'] = glWith(16384);
+    map['graphics_'] = graphicsFor(glWith(16384));
     map['countries_'] = [country(0), country(10)] as never;
 
     const canvas = await map.getEquirectCanvas();
@@ -149,69 +152,20 @@ describe('PoliticalMap.getEquirectCanvas', () => {
 });
 
 describe('PoliticalMap.uploadTexture_', () => {
-  const makeGl = (hasAniso: boolean) => {
-    const ext = hasAniso ? { TEXTURE_MAX_ANISOTROPY_EXT: 'TMA', MAX_TEXTURE_MAX_ANISOTROPY_EXT: 'MTMA' } : null;
-
-    return {
-      UNPACK_PREMULTIPLY_ALPHA_WEBGL: 1,
-      UNPACK_FLIP_Y_WEBGL: 2,
-      TEXTURE_2D: 3,
-      RGBA: 4,
-      UNSIGNED_BYTE: 5,
-      TEXTURE_WRAP_S: 6,
-      TEXTURE_WRAP_T: 7,
-      REPEAT: 8,
-      CLAMP_TO_EDGE: 9,
-      TEXTURE_MIN_FILTER: 10,
-      TEXTURE_MAG_FILTER: 11,
-      LINEAR_MIPMAP_LINEAR: 12,
-      LINEAR: 13,
-      createTexture: vi.fn(() => 'TEX'),
-      pixelStorei: vi.fn(),
-      bindTexture: vi.fn(),
-      texImage2D: vi.fn(),
-      texParameteri: vi.fn(),
-      texParameterf: vi.fn(),
-      getExtension: vi.fn(() => ext),
-      getParameter: vi.fn(() => 16),
-      generateMipmap: vi.fn(),
-    } as unknown as WebGL2RenderingContext & Record<string, ReturnType<typeof vi.fn>>;
-  };
-
-  const job = { canvas: { tag: 'canvas' }, ctx: {}, countryIdx: 0, ringIdx: 0 } as never;
-
-  it('does nothing without a GL context', () => {
+  it('keeps north up, wraps longitude and clamps latitude', () => {
     const map = fresh();
-
-    map['uploadTexture_'](job);
-
-    expect(map.texture).toBeNull();
-  });
-
-  it('uploads the canvas as a repeating, mipmapped texture and stores it', () => {
-    const map = fresh();
-    const gl = makeGl(false);
-
-    map['gl_'] = gl;
-    map['uploadTexture_'](job);
-
-    expect(gl.texImage2D).toHaveBeenCalledWith(3, 0, 4, 4, 5, { tag: 'canvas' });
-    expect(gl.texParameteri).toHaveBeenCalledWith(3, 6, 8);
-    expect(gl.texParameteri).toHaveBeenCalledWith(3, 7, 9);
-    expect(gl.texParameteri).toHaveBeenCalledWith(3, 10, 12);
-    expect(gl.generateMipmap).toHaveBeenCalledWith(3);
-    expect(gl.bindTexture).toHaveBeenLastCalledWith(3, null);
-    expect(gl.texParameterf).not.toHaveBeenCalled();
-    expect(map.texture).toBe('TEX');
-  });
-
-  it('enables anisotropic filtering when the extension exists', () => {
-    const map = fresh();
-    const gl = makeGl(true);
-
-    map['gl_'] = gl;
-    map['uploadTexture_'](job);
-
-    expect(gl.texParameterf).toHaveBeenCalledWith(3, 'TMA', 16);
+    const canvas = document.createElement('canvas');
+    map['graphics_'] = graphicsFor({} as WebGL2RenderingContext);
+    map['uploadTexture_']({ canvas } as never);
+    expect(map.texture?.image).toBe(canvas);
+    expect(map.texture).toMatchObject({
+      isCanvasTexture: true,
+      flipY: false,
+      premultiplyAlpha: false,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
   });
 });

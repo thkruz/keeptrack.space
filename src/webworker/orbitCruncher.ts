@@ -254,7 +254,7 @@ const updateOrbitData_ = (data: OrbitCruncherInMsgSatelliteUpdate | OrbitCrunche
      * track each frame, and the coarse polyline's chords swayed laterally
      * within the curve's sagitta - a visible shimmer on zoomed-in ECF lines
      * (ECI hides it because the slide is along-track near the satellite). The
-     * per-frame head-vertex patch (OrbitManager.writePathToGpu_) keeps the
+     * per-frame head position (OrbitManager.requestOrbit_) keeps the
      * line glued to the dot between boundary crossings.
      */
     const quantizedNow = Math.floor(now / timeslice) * timeslice;

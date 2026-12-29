@@ -13,13 +13,14 @@ import { isCommunityPlugin, isFirstPartyPluginId } from '@app/engine/plugins/plu
 import type { PluginDescriptor } from '@app/plugins/plugin-descriptor';
 import { externalPluginManifest, externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
 import { PluginManager } from '@app/plugins/plugins';
+import { PLUGIN_API_VERSION } from '@keeptrack/plugin-api';
 import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 const PM = PluginManager as unknown as { initPlugin_(d: PluginDescriptor, r: { mod: Record<string, unknown>; usedPro: boolean }): void };
 
 const declareApi = (key: string): void => {
-  externalPluginMeta[key] = { packageName: key, version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: '^2.0.0' };
+  externalPluginMeta[key] = { packageName: key, version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: `^${PLUGIN_API_VERSION}` };
 };
 
 /** Runs `fn` while `descriptor` is in the external (community) manifest. */

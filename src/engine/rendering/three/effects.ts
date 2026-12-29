@@ -8,7 +8,7 @@ type EffectLoader = () => Promise<EffectMaker>;
 
 const loaders = new Map<string, EffectLoader>();
 
-/** Null when three.js is off: the caller then draws with its own shaders. */
+/** Null until three.js runs, and in tests: draw nothing then. */
 export const getEffectLayer = (): EffectLayer | null => ServiceLocator.getRenderer()?.threeHost?.effects ?? null;
 
 /** Registers a kind of effect. `load` runs only when three.js draws it, so it can import three.js code. */

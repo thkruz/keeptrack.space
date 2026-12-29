@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareMainViewCapture } from '../capture';
 
 describe('prepareMainViewCapture', () => {
-  let renderer: { domElement: { width: number; height: number }; gl: { viewport: ReturnType<typeof vi.fn> }; isCapturing: boolean };
+  let renderer: { domElement: { width: number; height: number }; threeHost: { setPane: ReturnType<typeof vi.fn> }; isCapturing: boolean };
   let scene: { worldShiftOverride: number[] | null };
   let dots: { inViewData: Int8Array; positionData: Float32Array };
   let emit: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    renderer = { domElement: { width: 800, height: 600 }, gl: { viewport: vi.fn() }, isCapturing: false };
+    renderer = { domElement: { width: 800, height: 600 }, threeHost: { setPane: vi.fn() }, isCapturing: false };
     scene = { worldShiftOverride: [1, 2, 3] };
     dots = { inViewData: new Int8Array([1, 0]), positionData: new Float32Array([5, 6, 7]) };
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
@@ -37,7 +37,7 @@ describe('prepareMainViewCapture', () => {
     capture.dispose();
     capture.dispose();
     expect(renderer.domElement).toEqual({ width: 800, height: 600 });
-    expect(renderer.gl.viewport).toHaveBeenLastCalledWith(0, 0, 800, 600);
+    expect(renderer.threeHost.setPane).toHaveBeenLastCalledWith(null);
     expect(scene.worldShiftOverride).toEqual([1, 2, 3]);
     expect([...dots.positionData]).toEqual([5, 6, 7]);
     expect([...dots.inViewData]).toEqual([1, 0]);

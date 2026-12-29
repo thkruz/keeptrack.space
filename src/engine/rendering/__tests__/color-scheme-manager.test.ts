@@ -515,8 +515,6 @@ describe('ColorSchemeManager Block 2', () => {
     renderer.glInit();
 
     colorSchemeManager.init(renderer);
-    colorSchemeManager.colorBuffer = {};
-    colorSchemeManager.pickableBuffer = {};
     colorSchemeManager.calculateColorBuffers = vi.fn();
 
     const mockColorScheme = new ObjectTypeColorScheme();
@@ -530,8 +528,7 @@ describe('ColorSchemeManager Block 2', () => {
     expect(colorSchemeManager.currentColorScheme).toBe(colorSchemeManager.colorSchemeInstances[mockColorScheme.id]);
     expect(colorSchemeManager.currentColorSchemeUpdate).toBe(colorSchemeManager.colorSchemeInstances[mockColorScheme.id].update);
     expect(colorSchemeManager.calculateColorBuffers).toHaveBeenCalledWith(true);
-    expect(mockDotsManager.buffers.color).toBe(colorSchemeManager.colorBuffer);
-    expect(mockDotsManager.buffers.pickability).toBe(colorSchemeManager.pickableBuffer);
+    expect(mockRenderer.gl.createBuffer).not.toHaveBeenCalled();
   });
 
   // Handling invalid or missing color schemes by falling back to default scheme
@@ -556,8 +553,6 @@ describe('ColorSchemeManager Block 2', () => {
     renderer.glInit();
 
     colorSchemeManager.init(renderer);
-    colorSchemeManager.colorBuffer = {};
-    colorSchemeManager.pickableBuffer = {};
     colorSchemeManager.calculateColorBuffers = vi.fn();
 
     settingsManager.defaultColorScheme = 'DefaultColorScheme';
@@ -653,11 +648,7 @@ describe('ColorSchemeManager Block 2', () => {
     expect(() => colorSchemeManager.calculateColorBuffers(true)).not.toThrow();
 
     // Assert
-    expect(mockRenderer.gl.createBuffer).toHaveBeenCalled();
-    expect(colorSchemeManager.colorBuffer).toBeNull();
-    expect(colorSchemeManager.pickableBuffer).toBeNull();
-    expect(mockDotsManager.buffers.color).toBeNull();
-    expect(mockDotsManager.buffers.pickability).toBeNull();
+    expect(mockRenderer.gl.createBuffer).not.toHaveBeenCalled();
   });
 
   // Handling velocity-specific coloring which requires additional data

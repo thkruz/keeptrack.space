@@ -1,95 +1,29 @@
 /* eslint-disable dot-notation */
+
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { vi } from 'vitest';
-import { PostProcessingManager } from '../post-processing';
 import { MilkyWayTextureQuality, SkyBoxSphere } from '../skybox-sphere';
 
-describe('PostProcessingManager.switchFrameBuffer', () => {
-  const make = () => {
-    const pp = new PostProcessingManager();
-
-    pp['frameBufferInfos'] = {
-      one: { frameBuffer: 'ONE' },
-      two: { frameBuffer: 'TWO' },
-    } as never;
-
-    return pp;
-  };
-
-  it('makes buffer two current and buffer one secondary when starting from one', () => {
-    const pp = make();
-
-    pp.curBuffer = 'ONE' as never;
-    pp.switchFrameBuffer();
-
-    expect(pp.curBuffer).toBe('TWO');
-    expect(pp.secBuffer).toBe('ONE');
-  });
-
-  it('makes buffer one current when starting from anything else, and ping-pongs back', () => {
-    const pp = make();
-
-    pp.curBuffer = null;
-    pp.switchFrameBuffer();
-    expect(pp.curBuffer).toBe('ONE');
-    expect(pp.secBuffer).toBe('TWO');
-
-    pp.switchFrameBuffer();
-    expect(pp.curBuffer).toBe('TWO');
-    expect(pp.secBuffer).toBe('ONE');
-  });
-});
-
 describe('SkyBoxSphere', () => {
-  const makeGl = () =>
-    ({
-      FRAMEBUFFER: 1,
-      ONE_MINUS_SRC_COLOR: 2,
-      BLEND: 3,
-      DEPTH_TEST: 4,
-      TRIANGLES: 5,
-      UNSIGNED_SHORT: 6,
-      SRC_ALPHA: 7,
-      ONE_MINUS_SRC_ALPHA: 8,
-      TEXTURE0: 9,
-      TEXTURE_2D: 10,
-      bindFramebuffer: vi.fn(),
-      uniformMatrix3fv: vi.fn(),
-      uniformMatrix4fv: vi.fn(),
-      uniform3fv: vi.fn(),
-      uniform1i: vi.fn(),
-      uniform1f: vi.fn(),
-      activeTexture: vi.fn(),
-      bindTexture: vi.fn(),
-      bindVertexArray: vi.fn(),
-      blendFunc: vi.fn(),
-      enable: vi.fn(),
-      disable: vi.fn(),
-      drawElements: vi.fn(),
-    }) as unknown as WebGL2RenderingContext & Record<string, ReturnType<typeof vi.fn>>;
-
   const use = vi.fn();
+  const makeGl = () => ({ drawingBufferWidth: 800, drawingBufferHeight: 600 }) as WebGL2RenderingContext;
   let sky: SkyBoxSphere;
   let gl: ReturnType<typeof makeGl>;
 
   beforeEach(() => {
     gl = makeGl();
     sky = new SkyBoxSphere();
-    sky['gl_'] = gl;
+    sky['graphics_'] = graphicsFor(gl);
     sky['isLoaded_'] = true;
     sky['isTexturesReady_'] = true;
     sky['settings_'] = { isDrawMilkyWay: true } as never;
-    sky.mesh = {
-      program: { use },
-      material: { uniforms: { normalMatrix: 'NM', modelViewMatrix: 'MV', projectionMatrix: 'PM', worldOffset: 'WO', u_texMilkyWay: 'TEX', u_fMilkyWay: 'FM' } },
-      geometry: { vao: 'VAO', indexLength: 24 },
-    } as never;
     sky.textureMilkyWay[MilkyWayTextureQuality.MEDIUM] = 'MW' as never;
     settingsManager.milkyWayTextureQuality = MilkyWayTextureQuality.MEDIUM;
     settingsManager.isDisableSkybox = false;
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: 'PROJ' } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: 'PROJ', threeHost: { scenery: { add: use } } } as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getCamPos: () => [1, 2, 3] } as never);
     use.mockClear();
   });
@@ -110,38 +44,15 @@ describe('SkyBoxSphere', () => {
       sky.render();
 
       expect(use).not.toHaveBeenCalled();
-      expect(gl.drawElements).not.toHaveBeenCalled();
     });
 
-    it('draws the sphere additively with depth testing off, then restores state', () => {
+    it('submits the panorama with the camera offset and zero longitude at the image center', () => {
       sky.render();
-
       expect(use).toHaveBeenCalledTimes(1);
-      expect(gl.bindFramebuffer).not.toHaveBeenCalled();
-      expect(gl.blendFunc).toHaveBeenNthCalledWith(1, 2, 2);
-      expect(gl.disable).toHaveBeenNthCalledWith(1, 4);
-      expect(gl.drawElements).toHaveBeenCalledWith(5, 24, 6, 0);
-      expect(gl.enable).toHaveBeenLastCalledWith(4);
-      expect(gl.disable).toHaveBeenLastCalledWith(3);
-      expect(gl.blendFunc).toHaveBeenLastCalledWith(7, 8);
-      expect(gl.bindVertexArray).toHaveBeenLastCalledWith(null);
+      const part = use.mock.calls[0][0];
+      expect(part).toMatchObject({ kind: 'sky', offset: [1, 2, 3], pictures: { map: { source: 'MW' } } });
+      expect(Array.from(part.shape.vertices.slice(8 * 17 * 8 + 6, 8 * 17 * 8 + 8))).toEqual([0.5, 0.5]);
     });
-
-    it('binds the target framebuffer when given and uploads the milky way texture and camera offset', () => {
-      sky.render('FB' as never);
-
-      expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, 'FB');
-      expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('PM', false, 'PROJ');
-      expect(gl.uniform3fv).toHaveBeenCalledWith('WO', [1, 2, 3]);
-      expect(gl.bindTexture).toHaveBeenCalledWith(10, 'MW');
-      expect(gl.uniform1f).toHaveBeenCalledWith('FM', 2);
-    });
-  });
-
-  it('is not turned: the picture has right ascension 0h in the middle, as the sphere does on its x axis', () => {
-    sky.update();
-
-    expect([...sky['mvMatrix_']]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   });
 
   describe('background hook', () => {
@@ -153,17 +64,17 @@ describe('SkyBoxSphere', () => {
       const draw = vi.fn(() => true);
 
       SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw };
-      sky.render('FB' as never);
+      sky.render();
 
-      expect(draw).toHaveBeenCalledWith({ gl, projectionCameraMatrix: 'PROJ', framebuffer: 'FB', isSecondaryPass: false });
-      expect(gl.drawElements).not.toHaveBeenCalled();
+      expect(draw).toHaveBeenCalledWith({ drawingBufferWidth: 800, drawingBufferHeight: 600, projectionCameraMatrix: 'PROJ', isSecondaryPass: false });
+      expect(use).not.toHaveBeenCalled();
     });
 
     it('leaves the background to the picture when it does not draw', () => {
       SkyBoxSphere.backgroundHook = { hasDetailFor: () => true, draw: () => false };
       sky.render();
 
-      expect(gl.drawElements).toHaveBeenCalledTimes(1);
+      expect(use).toHaveBeenCalledTimes(1);
     });
 
     it('draws without the picture, which may have failed to load', () => {
@@ -239,7 +150,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('loads the milky way texture for the chosen quality and marks textures ready', async () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: true, isGraySkybox: false, milkyWayTextureQuality: MilkyWayTextureQuality.HIGH } as never;
@@ -254,7 +165,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('defaults the quality, and does not refetch a texture it already has', () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
       const settings = { isDrawMilkyWay: true, isGraySkybox: false } as { milkyWayTextureQuality?: MilkyWayTextureQuality };
 
       sky['settings_'] = settings as never;
@@ -265,7 +176,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('does not load the milky way when it is off', () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
       sky['settings_'] = { isDrawMilkyWay: true, isGraySkybox: false, milkyWayTextureQuality: MilkyWayTextureQuality.OFF } as never;
       sky['initTextures_']();
@@ -274,7 +185,7 @@ describe('SkyBoxSphere', () => {
     });
 
     it('loads the gray skybox once', async () => {
-      const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('GRAY' as never);
+      const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('GRAY' as never);
 
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: false, isGraySkybox: true, installDirectory: '/app/' } as never;
@@ -285,14 +196,13 @@ describe('SkyBoxSphere', () => {
       expect(init).toHaveBeenCalledTimes(1);
       expect(init.mock.calls[0][1]).toBe('/app/textures/skybox1k-gray.jpg');
       expect(sky['textureGraySkybox_']).toBe('GRAY');
-      expect(sky['isReadyGraySkybox_']).toBe(true);
       expect(sky['isTexturesReady_']).toBe(true);
     });
 
     it('warns instead of throwing when a texture fails to load', async () => {
       const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
-      vi.spyOn(GlUtils, 'initTexture').mockRejectedValue(new Error('net'));
+      vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('net'));
       sky['isTexturesReady_'] = false;
       sky['settings_'] = { isDrawMilkyWay: false, isGraySkybox: true, installDirectory: '/app/' } as never;
       sky['initTextures_']();

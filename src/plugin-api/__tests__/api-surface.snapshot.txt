@@ -351,7 +351,6 @@ getTime value
 getTleEpochFields value
 getUnique value
 getUrlParams value
-glsl value
 gpAgeHours value
 gpEpochMs value
 hasCommandPaletteCommands value
@@ -815,8 +814,6 @@ CoWorkerOutMsgType type
 ControllerPanel value
 CustomMesh value
 DepthManager value
-DotsShaderProviderConfig type
-DotsShaderSettings type
 DsMsgCancel type
 DsMsgStartScreening type
 DsOutChunk type
@@ -831,8 +828,6 @@ DsWorkerMsgType type
 DsWorkerOutMsg type
 DsWorkerOutMsgType type
 EarthAtmosphereBindContext type
-EarthAtmosphereProgram type
-EarthAtmosphereRenderHook type
 EarthAtmosphereScenery type
 EarthAuroraHook type
 EarthCloudLayerContext type
@@ -856,9 +851,7 @@ GalileanMoon value
 GlbWorkerClient value
 GroundCamera type
 HostEventBus value
-IDotsShaderProvider type
 KeepTrackApi value
-Mesh value
 NativeGpu type
 NotificationHistoryStore value
 OptionalScenerySnapshot type
@@ -874,7 +867,6 @@ SceneryExposureSettings type
 SceneryTargetHook type
 SceneryTargetSettings type
 ServiceLocator value
-ShaderMaterial value
 ShortcutOverrides value
 SimulationCleaners value
 SkyBackgroundContext type
@@ -885,7 +877,6 @@ StreamedMapView type
 Tooltips value
 TopMenuNavItem type
 WatchlistStore value
-WebGlProgramHelper value
 attachSatInfoBoxHost value
 attachTopMenuNavHost value
 bodySunDirection value
@@ -896,6 +887,9 @@ checkDeclaredPluginApi value
 clearSwath value
 cloudEvolutionValues value
 constructFirstPartyPlugin value
+createCoverageTexture value
+createGroundDetailTexture value
+createTileTexture value
 currentKeepTrack value
 enforceLoginGates value
 enforceLoginGatesAfterNextUpdate value
@@ -910,8 +904,7 @@ getHostColorData value
 getHostRenderer value
 getLoadedPluginInstances value
 getMainCanvas value
-getMainGlContext value
-getMainPostProcessingBuffer value
+getMainGraphics value
 getNativeGpu value
 getSwathTargetId value
 getTopMenuNavItems value
@@ -939,7 +932,6 @@ readMainViewPixels value
 refreshSwath value
 registerBodyGround value
 registerBodyProvider value
-registerDotsShaderProvider value
 registerDustField value
 registerEarthSurfaceOverlay value
 registerFirstPartyPluginIds value
@@ -947,7 +939,6 @@ reinitEarth value
 reinitSkybox value
 renderHostFrame value
 requireMainCanvas value
-requireMainGl value
 resetCapabilitiesForTest value
 restoreOptionalScenery value
 setAccountApiKey value
@@ -992,7 +983,6 @@ ColorScheme value
 ColorSchemeService type
 DotStatus value
 DotsService type
-ECLIPSE_GLSL value
 EarthBumpTextureQuality value
 EarthCloudTextureQuality value
 EarthDayTextureQuality value
@@ -1015,12 +1005,10 @@ MeshVariantPack type
 MilkyWayTextureQuality value
 ModelResolver value
 MoonElements type
-NIGHT_AS_DAY_GLSL value
 NIGHT_AS_DAY_SUN_COSINE value
 NamedSpacecraftPattern type
 OrbitPreview value
 OrbitService type
-PAINTED_CLOUDS_GLSL value
 PLANET_SYSTEM_MOONS value
 PlanetColors value
 PlanetMoonSpec type
@@ -1051,13 +1039,10 @@ ViewportControl type
 ViewportLayout value
 ViewportManager value
 ViewportPaneView type
-WGS84_GLSL value
 addonColorSchemes value
 allPlanetMoons value
 cloudEvolutionPhase value
 covarianceDisplayRadii value
-createBodyGlyphLookupGlsl value
-createDotStyleGlsl value
 getTextureStatuses value
 getTopChromeBottom value
 isBodyRegistered value

@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 
 type Internals = {
   meshRegistry_: unknown;
-  gl_: unknown;
+  graphics_: unknown;
   framedModelKey_: string;
   loadMesh_: (name: string) => void;
 };
@@ -38,7 +38,10 @@ describe('MeshManager.update', () => {
 
   beforeEach(() => {
     mm = new MeshManager();
-    registry = { get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {}, buffers: { vertexBuffer: {} } }), isLoadingOrFailed: vi.fn().mockReturnValue(false) };
+    registry = {
+      get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {}, layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } }),
+      isLoadingOrFailed: vi.fn().mockReturnValue(false),
+    };
     loadSpy = vi.fn();
     mm.currentMeshObject.model = { id: 1, name: 'sat2', mesh: {} as never };
     internals().meshRegistry_ = registry;
@@ -142,7 +145,7 @@ describe('MeshManager.update', () => {
   });
 
   it('does not redispatch a loaded GLB without an OBJ mesh object', () => {
-    registry.get.mockReturnValue({ id: 1, name: 'sat2', buffers: { vertexBuffer: {} } });
+    registry.get.mockReturnValue({ id: 1, name: 'sat2', layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } });
     mm.update(new Date(), makeSat() as never);
     mm.update(new Date(), makeSat() as never);
 
@@ -363,7 +366,7 @@ describe('MeshManager.updateForBody', () => {
 
   it('does not load a model whose mesh is already registered', () => {
     mm.isReady = true;
-    registry.get.mockReturnValue({ id: 2, name: 'probe', buffers: { vertexBuffer: {} } });
+    registry.get.mockReturnValue({ id: 2, name: 'probe', layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } });
     mm.updateForBody([0, 0, 0], 'probe');
 
     expect(loadSpy).not.toHaveBeenCalled();

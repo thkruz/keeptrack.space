@@ -10,7 +10,7 @@ import { Saturn } from '../saturn';
 import { Uranus } from '../uranus';
 import { Venus } from '../venus';
 
-type Drawable = CelestialBody & { draw: (sun: vec3, tgt?: WebGLFramebuffer | null) => void };
+type Drawable = CelestialBody & { draw: (sun: vec3) => void };
 
 const sun = vec3.fromValues(1, 2, 3);
 
@@ -46,7 +46,7 @@ describe.each([
   });
 
   it('draws nothing before the body is loaded', () => {
-    body.draw(sun, null);
+    body.draw(sun);
 
     expect(base).not.toHaveBeenCalled();
   });
@@ -55,7 +55,7 @@ describe.each([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (body as any).isLoaded_ = true;
     settingsManager.isDisablePlanets = true;
-    body.draw(sun, null);
+    body.draw(sun);
 
     expect(base).not.toHaveBeenCalled();
   });
@@ -63,19 +63,18 @@ describe.each([
   it('delegates to the base draw with the sun position and target buffer when loaded', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (body as any).isLoaded_ = true;
-    const fb = {} as WebGLFramebuffer;
 
-    body.draw(sun, fb);
+    body.draw(sun);
 
-    expect(base).toHaveBeenCalledWith(sun, fb);
+    expect(base).toHaveBeenCalledWith(sun);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const a = accessory(body as any);
 
     if (a) {
       // See-through parts wait until every solid body is drawn.
       expect(a.draw).not.toHaveBeenCalled();
-      body.drawTranslucent(sun, fb);
-      expect(a.draw).toHaveBeenCalledWith(sun, fb);
+      body.drawTranslucent(sun);
+      expect(a.draw).toHaveBeenCalledWith(sun);
     }
   });
 });

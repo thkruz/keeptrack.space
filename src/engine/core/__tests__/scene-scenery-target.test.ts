@@ -13,18 +13,18 @@ import { vi } from 'vitest';
 describe('Scene scenery target', () => {
   let scene: any;
   let hook: { isEnabled: ReturnType<typeof vi.fn>; getSettings: ReturnType<typeof vi.fn> };
-  let target: { framebuffer: unknown; begin: ReturnType<typeof vi.fn>; resolve: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn> };
+  let target: { renderTarget: unknown; begin: ReturnType<typeof vi.fn>; resolve: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn> };
   const camera = (cameraType = CameraType.CURRENT, clearColorOverride?: number[]) => ({ cameraType, clearColorOverride }) as any;
 
   beforeEach(() => {
     setupStandardEnvironment();
     scene = ServiceLocator.getScene() as unknown as Scene;
     hook = { isEnabled: vi.fn(() => true), getSettings: vi.fn(() => ({ sunBoost: 4 })) };
-    target = { framebuffer: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), setGround: vi.fn(), reset: vi.fn() };
+    target = { renderTarget: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), setGround: vi.fn(), reset: vi.fn() };
     scene.sceneryTarget = target;
     scene.sceneryTargetHook = hook;
     scene.clearColorOverride = null;
-    scene.gl_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
+    scene.graphics_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);
   });
 
@@ -50,28 +50,11 @@ describe('Scene scenery target', () => {
     });
   });
 
-  describe('sceneryFramebuffer_', () => {
-    it('is null while inactive', () => {
-      scene.isSceneryTargetActive_ = false;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
-    });
-
-    it('is the target framebuffer while active', () => {
-      scene.isSceneryTargetActive_ = true;
-      expect(scene.sceneryFramebuffer_()).toBe(target.framebuffer);
-    });
-
-    it('is null while active without a target', () => {
-      scene.isSceneryTargetActive_ = true;
-      scene.sceneryTarget = null;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
-    });
-
-    it('is null while active when the target has no framebuffer', () => {
-      scene.isSceneryTargetActive_ = true;
-      target.framebuffer = undefined;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
-    });
+  it('shares the native target only while drawing scenery', () => {
+    scene.isSceneryTargetActive_ = true;
+    expect(scene.sceneryView_(camera(), 'model').nativeTarget).toBe(target.renderTarget);
+    scene.isSceneryTargetActive_ = false;
+    expect(scene.sceneryView_(camera(), 'dots').nativeTarget).toBeUndefined();
   });
 
   describe('describeSceneryFrame_', () => {
@@ -177,17 +160,17 @@ describe('Scene scenery target', () => {
       expect(scene.sceneryTarget).not.toBeNull();
     });
 
-    it('unbinds the framebuffer and returns false when the target cannot begin', () => {
+    it('leaves the canvas alone when the target cannot begin', () => {
       target.begin.mockReturnValue(false);
       scene.earth.isHdrSceneTarget = false;
       expect(scene.beginSceneryTarget_(camera())).toBe(false);
-      expect(scene.gl_.bindFramebuffer).toHaveBeenCalledWith(36160, null);
+      expect(scene.graphics_.bindFramebuffer).not.toHaveBeenCalled();
       expect(scene.earth.isHdrSceneTarget).toBe(false);
     });
   });
 
   describe('endSceneryTarget_', () => {
-    const renderer = () => ({ postProcessingManager: { curBuffer: { x: 1 } } }) as any;
+    const renderer = () => ({}) as any;
 
     it('does nothing while inactive', () => {
       const r = renderer();
@@ -195,7 +178,6 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = false;
       scene.endSceneryTarget_(r);
       expect(target.resolve).not.toHaveBeenCalled();
-      expect(r.postProcessingManager.curBuffer).toEqual({ x: 1 });
     });
 
     it('resolves, deactivates and resets the buffer', () => {
@@ -208,7 +190,6 @@ describe('Scene scenery target', () => {
       expect(target.resolve).toHaveBeenCalledWith(hook);
       expect(scene.isSceneryTargetActive_).toBe(false);
       expect(scene.earth.isHdrSceneTarget).toBe(false);
-      expect(r.postProcessingManager.curBuffer).toBeNull();
     });
 
     it('deactivates without resolving when the hook is gone', () => {

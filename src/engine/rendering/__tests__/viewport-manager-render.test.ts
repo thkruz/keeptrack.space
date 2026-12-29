@@ -29,7 +29,13 @@ describe('ViewportManager render path', () => {
   let manager: ViewportManager;
   let mainCamera: Camera;
   let gl: WebGL2RenderingContext;
-  let renderer: { gl: WebGL2RenderingContext; sensorPos: unknown; render: ReturnType<typeof vi.fn>; projectionCameraMatrix?: unknown };
+  let renderer: {
+    threeHost: { clearCanvas: ReturnType<typeof vi.fn>; setPane: ReturnType<typeof vi.fn> };
+    graphics: WebGL2RenderingContext;
+    sensorPos: unknown;
+    render: ReturnType<typeof vi.fn>;
+    projectionCameraMatrix?: unknown;
+  };
 
   beforeEach(() => {
     setupStandardEnvironment();
@@ -38,7 +44,7 @@ describe('ViewportManager render path', () => {
     mainCamera = new Camera();
     Container.getInstance().registerSingleton(Singletons.MainCamera, mainCamera);
     gl = makeGl();
-    renderer = { gl, sensorPos: { lat: 1 }, render: vi.fn() };
+    renderer = { threeHost: { clearCanvas: vi.fn(), setPane: vi.fn() }, graphics: gl, sensorPos: { lat: 1 }, render: vi.fn() };
     vi.spyOn(Camera.prototype, 'draw').mockImplementation(() => undefined);
     vi.spyOn(Camera, 'calculatePMatrix').mockReturnValue(new Float32Array(16).fill(2) as never);
   });
@@ -107,16 +113,15 @@ describe('ViewportManager render path', () => {
 
       expect(renderer.render).toHaveBeenCalledTimes(2);
       expect(activeDuringRender).toEqual([mainCamera, secondary.camera]);
-      expect(gl.clear).toHaveBeenCalledTimes(1);
-      expect(gl.scissor).toHaveBeenCalledTimes(2);
+      expect(renderer.threeHost.clearCanvas).toHaveBeenCalledExactlyOnceWith(null);
+      expect(renderer.threeHost.setPane).toHaveBeenCalledTimes(3);
       // only the secondary camera rebuilds its projection
       expect(Camera.calculatePMatrix).toHaveBeenCalledTimes(1);
       expect(Camera.calculatePMatrix).toHaveBeenCalledWith(gl, secondary.camera);
       expect(secondary.camera.projectionMatrix).toEqual(new Float32Array(16).fill(2));
       expect(renderer.projectionCameraMatrix).toBeDefined();
       // whole canvas restored at the end
-      expect(gl.viewport).toHaveBeenLastCalledWith(0, 0, 1920, 1080);
-      expect(gl.disable).toHaveBeenLastCalledWith(gl.SCISSOR_TEST);
+      expect(renderer.threeHost.setPane).toHaveBeenLastCalledWith(null);
     });
 
     it('clears the active pass after a render, so a later applyPassViewport is a no-op', () => {
@@ -124,11 +129,11 @@ describe('ViewportManager render path', () => {
       manager.ensureMainViewport(mainCamera);
       manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL);
       manager.renderAll(renderer as never, {} as never, mainCamera);
-      const calls = (gl.scissor as ReturnType<typeof vi.fn>).mock.calls.length;
+      const calls = renderer.threeHost.setPane.mock.calls.length;
 
       manager.applyPassViewport(gl);
 
-      expect((gl.scissor as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
+      expect(renderer.threeHost.setPane.mock.calls.length).toBe(calls);
     });
 
     it('skips hidden panes and still clears the active pass when render throws', () => {
@@ -142,10 +147,10 @@ describe('ViewportManager render path', () => {
 
       expect(() => manager.renderAll(renderer as never, {} as never, mainCamera)).toThrow('boom');
       expect(renderer.render).toHaveBeenCalledTimes(1);
-      const calls = (gl.scissor as ReturnType<typeof vi.fn>).mock.calls.length;
+      const calls = renderer.threeHost.setPane.mock.calls.length;
 
       manager.applyPassViewport(gl);
-      expect((gl.scissor as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
+      expect(renderer.threeHost.setPane.mock.calls.length).toBe(calls);
     });
   });
 
@@ -168,11 +173,9 @@ describe('ViewportManager render path', () => {
       });
       manager.renderAll(renderer as never, {} as never, mainCamera);
 
-      const paneCall = (gl.viewport as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[2] !== 1920);
-
-      expect(paneCall).toBeDefined();
-      expect(seen[0]).toMatchObject({ x: paneCall![0], width: paneCall![2] });
-      expect(gl.enable).toHaveBeenCalledWith(gl.SCISSOR_TEST);
+      const pane = renderer.threeHost.setPane.mock.calls[0][0];
+      expect(pane.width).toBeLessThan(1920);
+      expect(seen[0]).toEqual(pane);
     });
 
     it('leaves the main pane viewport null in PIP layout', () => {

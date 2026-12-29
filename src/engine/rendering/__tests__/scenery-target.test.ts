@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildResolveFragment, findFloatColorExtension, isSamePlan, planSceneryAttachments, SCENERY_BLOOM_LEVELS } from '../scenery-target';
+import { findFloatColorExtension, isSamePlan, planSceneryAttachments, SCENERY_BLOOM_LEVELS } from '../scenery-target';
 
 describe('planSceneryAttachments', () => {
   it('returns null for a zero or negative size', () => {
@@ -43,15 +43,5 @@ describe('findFloatColorExtension', () => {
 
   it('returns null when neither exists, so the feature turns itself off', () => {
     expect(findFloatColorExtension({ getExtension: () => null } as never)).toBeNull();
-  });
-});
-
-describe('buildResolveFragment', () => {
-  it('copies depth through gl_FragDepth and calls the hook function', () => {
-    const src = buildResolveFragment('vec3 sceneryResolve(vec3 a, vec3 b, vec2 c) { return a; }');
-
-    expect(src).toContain('gl_FragDepth');
-    expect(src).toContain('sceneryResolve(');
-    expect(src).toContain('#version 300 es');
   });
 });

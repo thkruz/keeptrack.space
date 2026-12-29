@@ -1,8 +1,30 @@
 # Migrating a plugin from KeepTrack v13 to v14
 
-This guide is for authors of community plugins. KeepTrack v14 ships plugin API 2.0.0
-(`PLUGIN_API_VERSION`). The reference for every export is [plugin-api.md](plugin-api.md); this page lists
-what you have to change and in what order.
+Check the host's `PLUGIN_API_VERSION` before choosing a manifest range. See [plugin-api.md](plugin-api.md) for the public entry points.
+
+## Plugin API 3.0.0
+
+Three.js now owns drawing on WebGPU and WebGL2. Remove these imports before updating the manifest.
+
+| Removed export | Migration |
+| --- | --- |
+| `glsl` | Remove the shader tag. For ordinary strings use template literals. |
+| `createDotStyleGlsl`, `createBodyGlyphLookupGlsl` | Use the host's dot rendering and the `DotStatus` and `BodyGlyph` enums. |
+| `NIGHT_AS_DAY_GLSL`, `PAINTED_CLOUDS_GLSL`, `WGS84_GLSL`, `ECLIPSE_GLSL` | Use host rendering services. The rendering facade no longer exposes shader source. |
+
+The `/three` types no longer mention WebGL objects.
+
+| Changed type | Migration |
+| --- | --- |
+| `SceneryPicture.source` (`WebGLTexture`) | Pass a three.js `Texture`, or a canvas in `canvas`. |
+| `SceneryCanvas` | It is now a three.js `RenderTarget`. |
+| `EffectTools.picture` | Removed. Textures that an effect gets are already three.js textures. |
+
+`getSceneryLayer()`, `getEffectLayer()` and `getSurfaceLayer()` return null until the renderer has started. There is no older shader path to fall back to.
+
+Community plugins can use the line and overlay APIs. Custom shader injection has no public replacement.
+Test the plugin with both renderers and declare `"pluginApi": "^3.0.0"` for this host.
+Only include API 2 in the supported range if you also tested the plugin on a 2.x host.
 
 ## Color schemes
 
@@ -14,7 +36,7 @@ Use `ObjectTypeColorScheme` for the default palette. It distinguishes active and
 2. Replace the removed APIs (table below), and every write to settings, camera or time with its command
    ("Settings, camera and time are read-only").
 3. Replace imports of other plugins with `getCapability(key)` ("Using another plugin" below).
-4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+4. Set `"engine": ">=14.0.0 <15.0.0"` and `"pluginApi": "^3.0.0"` in `keeptrack-plugin.json`.
    If you port into a fresh `npm run plugin -- create` scaffold, keep its `bottomIconCallback` bridge: a v13 click
    handler moves into `onBottomIconClick()`, which runs only through that bridge.
 5. Run `npm run plugin -- doctor <name>`. It lists each import that is still outside the facade and
@@ -34,7 +56,7 @@ A plugin may import only the specifiers below, `ootk`, `vitest`, and its own fil
 | `@keeptrack/plugin-api/storage` | `PersistenceManager`, `StorageKey` |
 | `@keeptrack/plugin-api/catalog` | sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, country and launch-site data |
 | `@keeptrack/plugin-api/analysis` | `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | Line handles and line classes the host draws (`SurfaceLine`, `SatToRefLine`, `LineColors`), GLSL snippets and enums. No GL context, mesh or buffer types; those are first-party only. Experimental: it follows the renderer and can change in a minor release |
+| `@keeptrack/plugin-api/rendering` | Line handles and line classes the host draws (`SurfaceLine`, `SatToRefLine`, `LineColors`) and enums. No GL context, mesh or buffer types. Experimental: it follows the renderer and can change in a minor release |
 
 `@app/*`, `@engine/*`, `@ootk/*`, `@public/*` and `@test/*` are rejected. For `ootk` use the public
 package name; it resolves to the copy inside KeepTrack, so `instanceof` works across the boundary.
@@ -109,7 +131,7 @@ from `@keeptrack/plugin-api` (see "Web workers" in `docs/plugin-api.md`), and ta
 
 ### Still present in v14, planned for removal in v15
 
-Fourteen deprecated APIs stay in v14 because code or saved data still uses them (or, for
+Fifteen deprecated APIs stay in v14 because code or saved data still uses them (or, for
 `PersistenceManager.validateStorage()`, so plugin code that calls it keeps compiling) and the replacement does not
 behave identically. You can keep using them in v14; plan to move off them before v15. What to use instead:
 
@@ -117,6 +139,7 @@ behave identically. You can keep using them in v14; plan to move off them before
 - `settingsManager.isSatLabelModeOn`: use `settingsManager.satLabelMode`. The old flag is still read from saved settings and URLs.
 - `settingsManager.earthPoliticalTextureQuality`: no replacement; the value is ignored (borders are drawn from GeoJSON). It stays so saved settings and URLs that name it keep loading. Stop writing it.
 - `settingsManager.hqOceanGlint`: use `oceanQuality` (`'off'`, `'low'` or `'high'`). The old value is ignored.
+- `settingsManager.isThreeEnabled`: no replacement; three.js always draws the scene since Plugin API 3.0.0 and the value is ignored. Stop writing it.
 - `SensorMath.getTearData` and `SensorMath.getTearr`: use `computeTearr(sat, sensor, date)` from `@keeptrack/plugin-api/analysis`. It takes one sensor and does not read the selection; the old methods stay until v15.
 - `SatMath.getAngleBetweenSatellitesAndSun(sat1, sat2, sunVec)`: `sat1.sunAngleTo(sat2, sunPosition, date)` from `ootk`. It propagates to `date`; the old method used the stored positions, so results differ slightly. The old method stays until v15.
 - `DetailedSensor` legacy FOV bounds (`checkFovBoundsLegacy_`, a private method): call `sensor.isRaeInFov(az, el, rng)`.
@@ -133,7 +156,7 @@ The rows below are checked by hand and by the surface snapshot, not by the remov
 | --- | --- |
 | `import { Mesh, CustomMesh, BufferAttribute, ShaderMaterial, DepthManager, WebGlProgramHelper } from '@keeptrack/plugin-api/rendering'` | Nothing public. A community plugin cannot create GL meshes, buffers, shaders or depth passes; draw with the line classes, `setFovCone` / `setFovFrustum` and the scene commands. Built-in plugins import them from `@keeptrack/plugin-api/internal` |
 | `mat4`, `vec3` from `@keeptrack/plugin-api/rendering` | Plain `[x, y, z]` tuples (`PluginVec3`, `PluginVec4`) in the API; do the maths with `ootk` or your own code |
-| `registerDotsShaderProvider`, `IDotsShaderProvider`, `DotsShaderProviderConfig` | Nothing public (first-party graphics hook) |
+| Legacy WebGL dot shader providers | Removed. First-party Three.js extensions use `registerDotExtension` internally. |
 | `PlanetMoon`, `GalileanMoon`, `AnalyticMoon`, `Asteroid` classes; `EarthAtmosphereRenderHook`, `EarthCloudLayerHook`, `EarthSurfaceOverlay`, `SceneryTargetHook`, `PoliticalMap` | Nothing public (first-party graphics hooks). Register a moon system or a dust field with `registerPlanetSystem` / `registerDustField` |
 | `class MyLine extends Line`, `line.draw(gl, lineManager)`, `LineDrawContext` | Nothing. The host draws its own line classes only; a subclass or a `draw` override is refused by `LineManager.add`. Build lines with `SurfaceLine`, `SatToRefLine`, `RefToRefLine` and `LineService` |
 | `SatSelection` fields and `reset` / `init`; `Tooltips.reset` / `install` / `initTooltips` | Read-only views: `select`, `setSecondary` and the readers remain |
@@ -194,8 +217,7 @@ A key chosen at runtime (a row in a settings table) uses `updateSetting(key, val
 `UpdatableSettingKey` (narrow a string with `isUpdatableSettingKey`). Everything else has a named command.
 
 The `SettingsManager`, `Camera` and `TimeManager` classes are no longer exported. Types that named them use the views:
-`TimeManager` becomes `TimeView`, `Camera` becomes `CameraView`, and shader code that took `SettingsManager` takes
-`DotsShaderSettings` from `@keeptrack/plugin-api/rendering`. `TimeManager.currentEpoch(date)` is
+`TimeManager` becomes `TimeView` and `Camera` becomes `CameraView`. `TimeManager.currentEpoch(date)` is
 `getTleEpochFields(date)`.
 
 ### Camera modes and input sources
@@ -244,7 +266,7 @@ services, reads `undefined` at run time. [plugin-api.md](plugin-api.md#manager-s
 | `keepTrackApi.getHoverManager().setHoverId(...)` and other members | `HoverService`: `hoveringSat` (read-only), `getHoverId()` | `const id = keepTrackApi.getHoverManager().hoveringSat;` |
 | `import { lineManagerInstance, LineManager } from '@keeptrack/plugin-api/rendering'` | `keepTrackApi.getLineManager()`, typed `LineService` | `keepTrackApi.getLineManager().createSat2Sun(sat);` |
 | `keepTrackApi.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(count)` | `setEcfOrbitCount(count)` on the orbit service (`RangeError` unless an integer of 0 or more) | `keepTrackApi.getOrbitManager().setEcfOrbitCount(3);` |
-| `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | `registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` (`TypeError` for a provider missing a hook; returns a `Disposable`) | `this.addDisposable(registerDotsShaderProvider(provider));` |
+| `keepTrackApi.getDotsManager().registerShaderProvider(provider)` | Removed | No public replacement |
 | `keepTrackApi.getRenderer().update()`, `render()`, `updatePMatrix()`, `glInit()` | Nothing for community plugins: the frame loop is the host's. `RendererService` keeps `sensorPos`, `projectionCameraMatrix`, `isCapturing`, `dt` | `const { dt } = keepTrackApi.getRenderer();` |
 | A `Line` subclass whose `draw(gl, lineManager: LineManager)` reads the manager | Nothing: the host draws its own line classes (`LineDrawContext` is not exported). Create lines with the line service and remove them with `line.remove()` | `lines.createRef2Ref(a, b, color)` |
 
@@ -321,7 +343,7 @@ bus, and makes the manager views read-only. Each removal and its replacement:
 | `HostEventBus.getInstance().methods.altCanvasResize()`, `.screenshotShouldCropSquare()` | `isScreenshotCanvasResizing()`, `isSquareScreenshotRequested()` | `if (isScreenshotCanvasResizing()) { return centredRect; }` |
 | `onLineAdded` / `onLinesCleared` listener typed as the line manager | The payload is a `LineOverlayState` (`lines`, read-only) | `on(EventBusEvent.onLineAdded, ({ lines }) => lines.some(isMine))` |
 | `ColorSchemeManager`, `Earth`, `CelestialBody` classes (from `/rendering`) | `getColorSchemeManager()` (`ColorSchemeService`), the scene commands and `getScene().getBody(id)` (`CelestialBodyView`); first-party code that builds a body gets the four classes and `ProvidedBody` from `/internal` | `import { type ProvidedBody } from '@keeptrack/plugin-api/internal'` |
-| `registerBodyProvider(kind, ids, build)` from `/rendering` | First-party only: `registerBodyProvider`, `BodyProviderBuild` and `ProvidedBody` moved to `/internal` (a body object holds the WebGL context); community plugins use `registerPlanetSystem` and the scene commands | `import { registerBodyProvider } from '@keeptrack/plugin-api/internal'` |
+| `registerBodyProvider(kind, ids, build)` from `/rendering` | First-party only: `registerBodyProvider`, `BodyProviderBuild` and `ProvidedBody` moved to `/internal`; community plugins use `registerPlanetSystem` and the scene commands | `import { registerBodyProvider } from '@keeptrack/plugin-api/internal'` |
 
 ## keepTrackApi getters
 
@@ -544,7 +566,7 @@ per call would cost more than the read. Writes go through commands.
 
 | Removed or changed | Replacement | Example |
 | --- | --- | --- |
-| `getRenderer().gl` and `.domElement` | Community plugins: none, draw code is the host's. First-party: `requireMainGl()`, `getMainGlContext()`, `requireMainCanvas()`, `getMainCanvas()` from `/internal` | `const gl = requireMainGl();` |
+| `getRenderer().gl` and `.domElement` | Community plugins use host rendering services. First-party plugins use `getMainGraphics()` for dimensions and Three.js hooks for drawing. |
 | `getRenderer().postProcessingManager` | First-party: `getMainPostProcessingBuffer()` from `/internal` | `getMainPostProcessingBuffer()` |
 | `getColorSchemeManager().colorData` written to | First-party: `getHostColorData()` from `/internal`; community code reads `ColorSchemeService.colorData` (read-only) | `getHostColorData()` |
 | `HostEventBus` plus manual `drawOptionalScenery` handler surgery | `snapshotOptionalScenery()`, `suspendOptionalScenery()`, `stripLateOptionalScenery(s)`, `restoreOptionalScenery(s)` from `/internal` | `const s = snapshotOptionalScenery();` |

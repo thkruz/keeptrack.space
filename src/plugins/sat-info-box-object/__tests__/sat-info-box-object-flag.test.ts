@@ -4,6 +4,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { ISettingNumberControl, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { MeshRenderer } from '@app/engine/rendering/mesh/mesh-renderer';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
+import * as models from '@app/engine/rendering/three/models';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SatInfoBoxObject } from '@app/plugins/sat-info-box-object/sat-info-box-object';
 import { EL } from '@app/plugins/sat-info-box-object/sat-info-box-object-html';
@@ -91,7 +92,7 @@ describe('SatInfoBoxObject flag decal settings', () => {
     expect(settingsManager.flagDecalScale).toBe(0.2);
   });
 
-  it('turning the toggle off makes the renderer write uFlagEnabled = 0 for a flagged model', () => {
+  it('omits the flag from the Three.js frame when disabled', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const gl = global.mocks.glMock as any;
 
@@ -116,7 +117,7 @@ describe('SatInfoBoxObject flag decal settings', () => {
       name: 'm',
       mesh: {} as never,
       layout: new OBJ.Layout(OBJ.Layout.POSITION, OBJ.Layout.NORMAL, OBJ.Layout.UV, OBJ.Layout.AMBIENT, OBJ.Layout.DIFFUSE, OBJ.Layout.SPECULAR, OBJ.Layout.SPECULAR_EXPONENT),
-      buffers: { vertexBuffer: {}, indexBuffer: {}, vertexCount: 3, indexCount: 3 },
+      geometry: { vertices: new Float32Array(60), indices: new Uint16Array([0, 1, 2]) } as never,
       bounds: { min: vec3.create(), max: vec3.create(), center: vec3.fromValues(0, 0, 0), radius: 1 },
     };
     internals.setFlag_({ country: 'US' }, 1);
@@ -124,15 +125,15 @@ describe('SatInfoBoxObject flag decal settings', () => {
     internals.flagAtlasTexture_ = { atlas: true };
 
     const renderer = new MeshRenderer(mm, gl);
-    const f1 = vi.spyOn(gl, 'uniform1f');
-    const enabledWrites = () => f1.mock.calls.filter(([loc]) => (loc as { name?: string }).name === 'uFlagEnabled').map(([, v]) => v);
-
+    const draw = vi.fn();
+    vi.spyOn(models, 'getModelLayer').mockReturnValue({ draw } as never);
+    const view = { view: mat4.create() } as never;
     toggle().set(true);
-    renderer.draw(mat4.create(), mat4.create());
+    renderer.drawWithThree(view);
+    expect(draw).toHaveBeenCalledWith(expect.objectContaining({ flag: expect.objectContaining({ atlas: internals.flagAtlasTexture_ }) }), view, 'canvas');
     toggle().set(false);
-    renderer.draw(mat4.create(), mat4.create());
-
-    expect(enabledWrites()).toEqual([1, 0]);
+    renderer.drawWithThree(view);
+    expect(draw).toHaveBeenLastCalledWith(expect.objectContaining({ flag: null }), view, 'canvas');
   });
 });
 

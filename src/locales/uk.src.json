@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Деталізовані моделі космічних апаратів недоступні, використовуються загальні моделі: {error}",
       "meshVariantsUnavailable": "Процедурні варіанти моделей недоступні, використовуються безкоштовні базові моделі: {error}",
       "colorCruncherUpdateDropped": "Динамічне оновлення ColorCruncher відкинуто: {error}",
-      "hoverPickDisabled": "Вибір супутників наведенням вимкнено: браузер не підтримує WebGL readPixels ({error}). Вибір клацанням і далі працює.",
+      "hoverPickDisabled": "Вибір супутників наведенням вказівника та клацанням вимкнено ({error}).",
       "earthInitFailed": "Помилка ініціалізації Землі: {error}",
       "textureLoadFailed": "Не вдалося завантажити текстуру: {url}",
       "solarSystemPackUnavailable": "Пакет Сонячної системи недоступний, використовуються вбудовані тіла: {error}",

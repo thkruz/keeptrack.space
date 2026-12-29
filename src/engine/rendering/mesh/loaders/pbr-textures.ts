@@ -1,93 +1,98 @@
-import type { PbrGpu, PbrSource } from '../pbr-material';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
+import * as THREE from 'three/webgpu';
+import { StaticImages } from '../../three/static-images';
+import { releaseMipPixels } from '../model-mipmaps';
+import type { PbrGpu, PbrSource, PbrTexture } from '../pbr-material';
 
-/** Decode asynchronously; retain only GPU images after upload. No work in the draw loop. */
-export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSource): Promise<PbrGpu> {
-  const textures: WebGLTexture[] = [];
+// glTF sampler enums are WebGL numbers, distinct from the Three.js constants.
+const wrap = (value: number) => {
+  if (value === 10497) {
+    return THREE.RepeatWrapping;
+  }
+  return value === 33648 ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping;
+};
+const filter = (value: number) => (value === 9728 ? THREE.NearestFilter : THREE.LinearFilter);
+const mipFilters = [THREE.NearestMipmapNearestFilter, THREE.LinearMipmapNearestFilter, THREE.NearestMipmapLinearFilter, THREE.LinearMipmapLinearFilter] as const;
+const compressedFormats: Record<string, THREE.CompressedPixelFormat> = {
+  bc7: THREE.RGBA_BPTC_Format,
+  astc: THREE.RGBA_ASTC_4x4_Format,
+  etc2: THREE.RGBA_ETC2_EAC_Format,
+};
+
+function workerTexture(result: NonNullable<PbrTexture['transcoded']>): THREE.Texture {
+  const { levels, target } = result;
+  const { width, height, data } = levels[0];
+  if (result.compressed) {
+    const format = compressedFormats[target];
+    if (!format) {
+      throw new Error('Unsupported compressed GLB texture');
+    }
+    return new THREE.CompressedTexture(levels, width, height, format);
+  }
+  const texture = new THREE.DataTexture(data, width, height);
+  texture.mipmaps = levels;
+  return texture;
+}
+
+/** Upload one decoded picture at a time so the bitmap can be released before the next decode. */
+export async function uploadPbrTextures(graphics: GraphicsDevice, source: PbrSource): Promise<PbrGpu> {
+  const textures: THREE.Texture[] = [];
   let pixels = 0;
   let textureBytes = 0;
   const textureFormats: string[] = [];
   const widths: number[] = [];
-
+  const anisotropy = Math.min(8, StaticImages.anisotropy(graphics));
   try {
-    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
-    const maxAnisotropy = anisotropy ? Math.min(8, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
-
     for (const image of source.textures) {
-      if (image.mimeType === 'image/ktx2') {
-        const result = image.transcoded;
-        if (!result?.levels.length) {
-          throw new Error('KTX2 texture was not transcoded by worker');
-        }
-        widths.push(result.levels[0].width);
-        pixels += result.levels[0].width * result.levels[0].height;
-        if (pixels > 16 * 1024 * 1024) {
-          throw new Error('GLB texture resolution budget exceeded');
-        }
-        const texture = gl.createTexture();
-        if (!texture) {
-          throw new Error('Could not allocate KTX2 texture');
-        }
-        textures.push(texture);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        for (const [level, mip] of result.levels.entries()) {
-          if (result.compressed) {
-            gl.compressedTexImage2D(gl.TEXTURE_2D, level, result.internalFormat, mip.width, mip.height, 0, mip.data);
-          } else {
-            gl.texImage2D(gl.TEXTURE_2D, level, result.internalFormat, mip.width, mip.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, mip.data);
-          }
-          textureBytes += mip.data.byteLength;
-        }
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, image.wrapS);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, image.wrapT);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, image.minFilter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, image.magFilter);
-        if (anisotropy) {
-          gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, maxAnisotropy);
-        }
-        textureFormats.push(result.target);
-        continue;
+      const result = image.mimeType === 'image/ktx2' ? image.transcoded : undefined;
+      if (image.mimeType === 'image/ktx2' && !result?.levels.length) {
+        throw new Error('KTX2 texture was not transcoded by worker');
       }
-      // biome-ignore lint/performance/noAwaitInLoops: bound decoded image memory to one image at a time
-      const bitmap = await createImageBitmap(new Blob([image.bytes as Uint8Array<ArrayBuffer>], { type: image.mimeType }), {
-        colorSpaceConversion: 'none',
-        premultiplyAlpha: 'none',
-        imageOrientation: 'none',
-      });
+      const bitmap = result
+        ? null
+        : // biome-ignore lint/performance/noAwaitInLoops: bound decoded image memory to one image at a time
+          await createImageBitmap(new Blob([image.bytes as Uint8Array<ArrayBuffer>], { type: image.mimeType }), {
+            colorSpaceConversion: 'none',
+            premultiplyAlpha: 'none',
+            imageOrientation: 'none',
+          });
       try {
-        widths.push(bitmap.width);
-        pixels += bitmap.width * bitmap.height;
-        if (bitmap.width > 4096 || bitmap.height > 4096 || pixels > 16 * 1024 * 1024) {
+        const { width, height } = result ? result.levels[0] : bitmap!;
+        pixels += width * height;
+        if (width > 4096 || height > 4096 || pixels > 16 * 1024 * 1024) {
           throw new Error('GLB texture resolution budget exceeded');
         }
-        const texture = gl.createTexture();
-        if (!texture) {
-          throw new Error('Could not allocate GLB texture');
-        }
+        widths.push(width);
+        const texture = result ? workerTexture(result) : new THREE.Texture(bitmap!);
         textures.push(texture);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        // WebGL2 SRGB8_ALPHA8 decodes before filtering/mipmap generation. Data maps stay linear.
-        gl.texImage2D(gl.TEXTURE_2D, 0, image.srgb ? 0x8c43 : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, image.wrapS);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, image.wrapT);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, image.minFilter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, image.magFilter);
-        if (image.minFilter >= 9984) {
-          gl.generateMipmap(gl.TEXTURE_2D);
+        texture.colorSpace = image.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        texture.flipY = false;
+        texture.wrapS = wrap(image.wrapS);
+        texture.wrapT = wrap(image.wrapT);
+        texture.minFilter = mipFilters[image.minFilter - 9984] ?? filter(image.minFilter);
+        texture.magFilter = filter(image.magFilter);
+        texture.anisotropy = anisotropy;
+        texture.generateMipmaps = !result && image.minFilter >= 9984;
+        texture.needsUpdate = true;
+        if (result) {
+          texture.onUpdate = releaseMipPixels;
         }
-        for (let width = bitmap.width, height = bitmap.height; ; width = Math.max(1, width >> 1), height = Math.max(1, height >> 1)) {
-          textureBytes += width * height * 4;
-          if (image.minFilter < 9984 || (width === 1 && height === 1)) {
-            break;
+        StaticImages.initialize(graphics, texture);
+        textureFormats.push(result?.target ?? (image.srgb ? 'srgb8-alpha8' : 'rgba8'));
+        if (result) {
+          for (const level of result.levels) {
+            textureBytes += level.data.byteLength;
           }
-        }
-        textureFormats.push(image.srgb ? 'srgb8-alpha8' : 'rgba8');
-        if (anisotropy) {
-          gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, maxAnisotropy);
+        } else {
+          for (let w = width, h = height; ; w = Math.max(1, w >> 1), h = Math.max(1, h >> 1)) {
+            textureBytes += w * h * 4;
+            if (!texture.generateMipmaps || (w === 1 && h === 1)) {
+              break;
+            }
+          }
         }
       } finally {
-        bitmap.close();
+        bitmap?.close();
       }
     }
     for (const { material } of source.groups) {
@@ -98,10 +103,8 @@ export async function uploadPbrTextures(gl: WebGLRenderingContext, source: PbrSo
     return { groups: source.groups, textures, textureBytes, textureFormats };
   } catch (error) {
     for (const texture of textures) {
-      gl.deleteTexture(texture);
+      texture.dispose();
     }
     throw error;
-  } finally {
-    gl.bindTexture(gl.TEXTURE_2D, null);
   }
 }

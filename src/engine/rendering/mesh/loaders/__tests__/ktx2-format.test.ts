@@ -1,3 +1,4 @@
+import { graphicsFor } from '@app/engine/rendering/graphics-device';
 import { vi } from 'vitest';
 import { detectKtxTarget, inspectKtx2 } from '../ktx2-format';
 
@@ -44,9 +45,9 @@ describe('KTX2 validation and GPU targets', () => {
   });
   it('prefers BC7, caches capability detection, and has an RGBA fallback', () => {
     const gl = { getExtension: vi.fn(() => ({})) };
-    expect(detectKtxTarget(gl as unknown as WebGLRenderingContext)).toBe('bc7');
-    expect(detectKtxTarget(gl as unknown as WebGLRenderingContext)).toBe('bc7');
+    expect(detectKtxTarget(graphicsFor(gl as unknown as WebGLRenderingContext))).toBe('bc7');
+    expect(detectKtxTarget(graphicsFor(gl as unknown as WebGLRenderingContext))).toBe('bc7');
     expect(gl.getExtension).toHaveBeenCalledOnce();
-    expect(detectKtxTarget({ getExtension: () => null } as unknown as WebGLRenderingContext)).toBe('rgba');
+    expect(detectKtxTarget(graphicsFor({ getExtension: () => null } as unknown as WebGLRenderingContext))).toBe('rgba');
   });
 });

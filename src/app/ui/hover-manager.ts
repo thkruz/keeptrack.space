@@ -8,7 +8,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
@@ -783,26 +783,23 @@ export class HoverManager {
     }
 
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const gl = ServiceLocator.getRenderer().gl;
 
     this.hoveringSat = i;
     if (i === this.lasthoveringSat) {
       return;
     }
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.colorBuffer);
-
     const primarySatId = FocusTarget.getInstance().primaryId;
     const isLastHoverNeedsUpdate = this.lasthoveringSat !== -1 && this.lasthoveringSat !== primarySatId;
     const isNewHHoverNeedsUpdate = this.hoveringSat !== -1 && this.hoveringSat !== primarySatId;
 
-    this.setHoverDotColor_(gl, isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate, colorSchemeManagerInstance);
-    this.setHoverDotSize_(gl, isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate);
+    this.setHoverDotColor_(isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate, colorSchemeManagerInstance);
+    this.setHoverDotSize_(isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate);
 
     this.lasthoveringSat = this.hoveringSat;
   }
 
-  private setHoverDotColor_(gl: WebGL2RenderingContext, isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean, colorSchemeManagerInstance: ColorSchemeManager) {
+  private setHoverDotColor_(isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean, colorSchemeManagerInstance: ColorSchemeManager) {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // If Old Select Sat Picked Color it Correct Color
@@ -819,32 +816,26 @@ export class HoverManager {
         colorSchemeManagerInstance.colorData[this.lasthoveringSat * 4 + 2] = newColor[2]; // B
         colorSchemeManagerInstance.colorData[this.lasthoveringSat * 4 + 3] = newColor[3]; // A
 
-        gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat * 4 * 4, new Float32Array(newColor));
         ServiceLocator.getDotsManager().edits.onColorChanged(this.lasthoveringSat, newColor);
       }
     }
 
     // If New Hover Sat Picked Color it
     if (isNewHHoverNeedsUpdate) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat * 4 * 4, new Float32Array(settingsManager.hoverColor));
       ServiceLocator.getDotsManager().edits.onColorChanged(this.hoveringSat, settingsManager.hoverColor);
     }
   }
 
-  private setHoverDotSize_(gl: WebGL2RenderingContext, isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean) {
+  private setHoverDotSize_(isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean) {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
     if (isLastHoverNeedsUpdate) {
       dotsManagerInstance.sizeData[this.lasthoveringSat] = dotsManagerInstance.getSize(this.lasthoveringSat);
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat, new Int8Array([dotsManagerInstance.sizeData[this.lasthoveringSat]]));
       dotsManagerInstance.edits.onStatusChanged();
     }
 
     if (isNewHHoverNeedsUpdate) {
       dotsManagerInstance.sizeData[this.hoveringSat] = DotStatus.Hover;
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat, new Int8Array([DotStatus.Hover]));
       dotsManagerInstance.edits.onStatusChanged();
     }
   }

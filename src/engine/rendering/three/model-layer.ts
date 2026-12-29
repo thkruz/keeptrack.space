@@ -1,8 +1,8 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, vec3 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
-import { DIRECTIONS_PER_FRAME, SHADOW_SIZES, SUN_MOVED_COS } from '../mesh/mesh-shadow';
-import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround } from '../mesh/mesh-shadow-shader';
+import { hasModelGeometry } from '../mesh/mesh-layout';
+import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround, DIRECTIONS_PER_FRAME, SHADOW_SIZES, SUN_MOVED_COS } from '../mesh/mesh-shadow';
 import { cellsPerUv, featureSize, mapFlags } from '../mesh/pbr-bindings';
 import { SurfaceClass } from '../mesh/surface-class';
 import type { MeshModel } from '../mesh-manager';
@@ -12,7 +12,6 @@ import { registerThreeEffect } from './effects';
 import type { ModelShadowInput, ModelShadows } from './fx/model-shadows/model-shadows';
 import { prepare } from './line-batches';
 import { EARTH_LIGHT_SCALE, type ModelMaterialData, ModelMaterials } from './model-materials';
-import { EngineTextures } from './model-textures';
 import type { ModelFrame, ModelPass } from './model-types';
 import type { ThreeView } from './three-host';
 
@@ -32,7 +31,7 @@ export interface ModelHost {
 
 interface ShadowedModelHost extends ModelHost {
   /** Draws the shadow pictures */
-  readonly effects: Pick<EffectLayer, 'run' | 'get' | 'remove'>;
+  readonly effects: Pick<EffectLayer, 'run' | 'get' | 'remove' | 'hasFailed'>;
 }
 
 /** Read by the shaders, out of what a vertex may hold */
@@ -49,20 +48,17 @@ NO_TEXTURE.needsUpdate = true;
 const AMBIENT_VIEWS = Array.from({ length: AMBIENT_DIRECTIONS }, (_, i) => axesAround(ambientDirection(i)));
 const NO_CENTER = [0, 0, 0];
 
-const isSupported = ({ geometry, layout }: MeshModel): boolean => Boolean(geometry?.vertices && layout);
-
 /** The parts of a model. A model without PBR materials is one part. */
 const groupsOf = ({ pbr, geometry }: MeshModel) => pbr?.groups ?? [{ start: 0, count: geometry!.indices.length, material: null }];
 
 type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial[]>;
 
-/** Draws the selected satellite model. The engine's textures are shared, not copied. */
+/** Draws the selected satellite model. The model owns its native textures. */
 export class ModelLayer {
   readonly scene = new THREE.Scene();
   /** The same parts, writing only their depth */
   private readonly depthScene_ = new THREE.Scene();
 
-  private readonly textures_: EngineTextures;
   private readonly rotation_ = mat3.create();
   private readonly toView_ = mat3.create();
   private readonly scratch_ = vec3.create();
@@ -79,7 +75,6 @@ export class ModelLayer {
   private readonly warm_ = new Set<string>();
 
   constructor(private readonly host_: ShadowedModelHost) {
-    this.textures_ = new EngineTextures(host_.isWebGpu);
     for (const scene of [this.scene, this.depthScene_]) {
       scene.matrixAutoUpdate = false;
       scene.matrixWorldAutoUpdate = false;
@@ -87,19 +82,25 @@ export class ModelLayer {
   }
 
   /**
-   * False when the caller must draw the model itself: until the shaders are ready, and after they failed.
+   * Returns true only when the pass was submitted.
    * A 'depth' pass only repeats a model that was drawn before.
    */
   draw(frame: ModelFrame, view: ThreeView, pass: ModelPass = 'canvas'): boolean {
     const { model } = frame;
 
-    if (!isSupported(model) || (model === this.model_ && this.passes_.get(pass) === 'failed')) {
+    if (!hasModelGeometry(model) || (model === this.model_ && this.passes_.get(pass) === 'failed')) {
       return false;
     }
     const shadows = pass === 'depth' ? (this.host_.effects.get(this) as ModelShadows | null) : this.drawShadows_(frame);
 
-    if (!shadows || (pass === 'depth' && model !== this.model_)) {
+    if ((!shadows && !this.host_.effects.hasFailed(SHADOW_EFFECT, this)) || (pass === 'depth' && model !== this.model_)) {
       return false;
+    }
+    // A failed effect should leave the satellite visible. Depth and color textures
+    // need different shader bindings, so rebuild the materials on a mode change.
+    if (this.materials_ && (this.materials_.sunPicture.value === NO_TEXTURE) !== !shadows) {
+      this.dispose_();
+      this.materials_ = null;
     }
     this.materials_ ??= new ModelMaterials(this.host_.depth, this.host_.isWebGpu, { ...this.pictures_(frame, shadows), flag: NO_TEXTURE });
     if (model !== this.model_) {
@@ -166,13 +167,13 @@ export class ModelLayer {
       return;
     }
     const target = next ? prepare(new THREE.Mesh(mesh.geometry, next)) : mesh;
-    const model = this.model_;
+    const activeMesh = this.mesh_;
 
     target.matrixWorld.copy(mesh.matrixWorld);
     this.compiling_ = this.host_.compile(target, view).then(
       () => {
         this.compiling_ = null;
-        if (this.model_ !== model) {
+        if (this.mesh_ !== activeMesh) {
           return;
         }
         if (next) {
@@ -183,10 +184,10 @@ export class ModelLayer {
       },
       (error: unknown) => {
         this.compiling_ = null;
-        if (this.model_ === model) {
+        if (this.mesh_ === activeMesh) {
           this.passes_.set(pass, 'failed');
           if (![...this.passes_.values()].includes('ready')) {
-            // The engine's own shader makes its own shadows.
+            // No remaining pass needs the shadow maps.
             this.host_.effects.remove(this);
           }
         }
@@ -195,8 +196,8 @@ export class ModelLayer {
     );
   }
 
-  private pictures_({ detail }: ModelFrame, shadows: ModelShadows) {
-    return { sun: shadows.lightPicture, ambient: shadows.ambientPicture, detail: this.textures_.get(detail, 'layers') };
+  private pictures_({ detail }: ModelFrame, shadows: ModelShadows | null) {
+    return { sun: shadows?.lightPicture ?? NO_TEXTURE, ambient: shadows?.ambientPicture ?? NO_TEXTURE, detail: detail };
   }
 
   private setModel_(model: MeshModel): void {
@@ -253,12 +254,12 @@ export class ModelLayer {
 
     return this.materials_!.create(
       data,
-      material.maps.map((map) => (map >= 0 ? this.textures_.get(textures[map]) : NO_TEXTURE)),
+      material.maps.map((map) => (map >= 0 ? textures[map] : NO_TEXTURE)),
       material.doubleSided
     );
   }
 
-  private update_(frame: ModelFrame, view: ThreeView, pass: ModelPass, shadows: ModelShadows, materials: ModelMaterials): void {
+  private update_(frame: ModelFrame, view: ThreeView, pass: ModelPass, shadows: ModelShadows | null, materials: ModelMaterials): void {
     const { earthshine, flag, model, shadowQuality } = frame;
     const u = materials.uniforms;
     const pictures = this.pictures_(frame, shadows);
@@ -292,7 +293,7 @@ export class ModelLayer {
     u.isSceneReferred.value = pass === 'scenery' ? 1 : 0;
 
     u.isFlagOn.value = flag ? 1 : 0;
-    materials.flag.value = flag ? this.textures_.get(flag.atlas) : NO_TEXTURE;
+    materials.flag.value = flag?.atlas ?? NO_TEXTURE;
     if (flag) {
       u.flagCell.value.fromArray(flag.cell as number[]);
       u.flagCenter.value.fromArray(flag.center as number[]);
@@ -304,12 +305,15 @@ export class ModelLayer {
     }
 
     const s = materials.shadows.uniforms;
+    s.isSunOn.value = shadows?.hasLight ? 1 : 0;
+    s.isAmbientOn.value = shadows?.hasAmbient ? 1 : 0;
+    if (!shadows) {
+      return;
+    }
     const radius = model.bounds?.radius ?? 0;
     const axes = shadows.lightAxes;
     const sizes = shadowQuality === 'off' || radius <= 0 ? { sun: 1, tile: 1 } : SHADOW_SIZES[shadowQuality];
 
-    s.isSunOn.value = shadows.hasLight ? 1 : 0;
-    s.isAmbientOn.value = shadows.hasAmbient ? 1 : 0;
     s.center.value.fromArray((model.bounds?.center ?? NO_CENTER) as number[]);
     s.scale.value = radius > 0 ? 1 / radius : 1;
     s.x.value.fromArray(axes.x as number[]);

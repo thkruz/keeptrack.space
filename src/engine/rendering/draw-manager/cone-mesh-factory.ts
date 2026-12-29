@@ -1,7 +1,7 @@
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { BaseObject, Degrees } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
+import type { SurfaceLayer } from '../three/surface-layer';
 import { ConeMesh, ConeSettings } from './cone-mesh';
 import { CustomMeshFactory } from './custom-mesh-factory';
 
@@ -11,9 +11,9 @@ export class ConeMeshFactory extends CustomMeshFactory<ConeMesh> {
     color: [0.2, 1.0, 1.0, 0.15],
   };
 
-  drawAll(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer) {
+  drawAll(surfaces: SurfaceLayer) {
     this.meshes.forEach((mesh) => {
-      mesh.draw(pMatrix, camMatrix, tgtBuffer);
+      mesh.draw(surfaces);
     });
   }
 

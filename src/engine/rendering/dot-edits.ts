@@ -1,7 +1,4 @@
-/**
- * Remembers what changed in the dots, for the three.js renderer. The engine's own renderer writes single dots straight
- * into its GPU buffers, and some of those colors (hovered, selected) are in no array.
- */
+/** Tracks catalog refreshes and per-dot overrides for the Three.js layer. */
 export class DotEditLog {
   private colorVersion_ = 0;
   private statusVersion_ = 0;

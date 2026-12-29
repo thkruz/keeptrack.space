@@ -28,16 +28,14 @@ describe('LineManager.init selectSatData handler', () => {
     EventBus.getInstance().emit(EventBusEvent.selectSatData, sat as never, 0);
   };
 
-  it('looks up the polar-view uniforms from the linked program', () => {
-    const gl = ServiceLocator.getRenderer().gl;
-    const spy = vi.spyOn(gl, 'getUniformLocation');
-    const other = new LineManager();
+  it('passes sensor coordinates and the ENU transform to the polar view', () => {
+    const setView = vi.fn();
+    const { sensorEcef, ecefToEnu } = ServiceLocator.getDotsManager();
 
-    other.init();
-
-    const names = spy.mock.calls.map((c) => c[1]);
-
-    expect(names).toEqual(expect.arrayContaining(['u_polarViewMode', 'u_sensorEcef', 'u_ecefToEnu', 'u_polarRadius']));
+    ServiceLocator.getMainCamera().cameraType = CameraType.POLAR_VIEW;
+    vi.spyOn(ServiceLocator.getRenderer(), 'threeHost', 'get').mockReturnValue({ lines: { setView } } as never);
+    lm.setThreeView();
+    expect(setView).toHaveBeenCalledWith(expect.objectContaining({ mode: 'polar', sensorEcef, ecefToEnu }));
   });
 
   it('draws the sensor-to-satellite fov for a selected satellite in a normal camera mode', () => {

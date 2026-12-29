@@ -136,7 +136,7 @@
       "heroMeshesUnavailable": "Modelli dettagliati dei veicoli spaziali non disponibili, si usano i modelli generici: {error}",
       "meshVariantsUnavailable": "Varianti procedurali dei modelli non disponibili, si usano gli archetipi gratuiti: {error}",
       "colorCruncherUpdateDropped": "Aggiornamento dinamico di ColorCruncher scartato: {error}",
-      "hoverPickDisabled": "Selezione dei satelliti al passaggio del mouse disattivata: WebGL readPixels non è supportato in questo browser ({error}). La selezione con clic funziona ancora.",
+      "hoverPickDisabled": "La selezione dei satelliti al passaggio del mouse e al clic è disattivata ({error}).",
       "earthInitFailed": "Errore durante l'inizializzazione della Terra: {error}",
       "textureLoadFailed": "Impossibile caricare la texture: {url}",
       "solarSystemPackUnavailable": "Pacchetto Sistema Solare non disponibile, si usano i corpi integrati: {error}",

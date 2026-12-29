@@ -4,13 +4,16 @@ import {
   clearSwath,
   followMoon,
   getEarthSurface,
-  getMainGlContext,
+  getGraphicsApiName,
+  getMainGraphics,
+  getNativeGpu,
   getSwathTargetId,
   isEarthReady,
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
   isSecondaryPane,
+  presentMainCanvas,
   refreshSwath,
   reinitEarth,
   reinitSkybox,
@@ -25,11 +28,9 @@ import {
 } from '../internal-commands';
 
 const makeEarth = () => ({
-  atmosphereHook: null as unknown,
+  atmosphereScenery: null as unknown,
   cloudLayerHook: null as unknown,
   auroraHook: null as unknown,
-  atmosphereMesh: null as unknown,
-  shaders: { atmosphereVert: '', atmosphereFrag: '', surfaceVert: 'sv', surfaceFrag: 'sf' },
   surfaceMesh: { id: 'stock' } as unknown,
   textureDay: { high: {} } as Record<string, unknown>,
   textureNight: {} as Record<string, unknown>,
@@ -37,57 +38,60 @@ const makeEarth = () => ({
   textureBump: {} as Record<string, unknown>,
   isCloudAltitudeFade: true,
   init: vi.fn(),
-  buildAtmosphereMesh: vi.fn(),
-  rebuildAtmosphereMesh: vi.fn(),
 });
 
 describe('first-party graphics commands', () => {
   let earth: ReturnType<typeof makeEarth>;
   let scene: Record<string, unknown>;
   let swath: { targetId: number; setTarget: ReturnType<typeof vi.fn>; setParams: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
-  const gl = { tag: 'gl' };
+  const graphics = { tag: 'graphics' };
 
   beforeEach(() => {
     earth = makeEarth();
     swath = { targetId: 7, setTarget: vi.fn(), setParams: vi.fn(), refresh: vi.fn(), clear: vi.fn() };
     scene = {
       earth,
-      skybox: { init: vi.fn(), textureMilkyWay: { high: {} } },
+      skybox: { reload: vi.fn(), textureMilkyWay: { high: {} } },
       sceneryTarget: { isUsable: false },
       setSceneryTargetHook: vi.fn(),
       drawTimeArray: [1, 2, 3],
       swathFactory: swath,
     };
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(scene as never);
-    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as never);
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics } as never);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('setEarthAtmosphere installs shaders and hook, then builds or rebuilds the shell', () => {
-    const hook = { bind: vi.fn() };
-
-    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: hook as never }, { rebuild: false })).toBe(true);
-    expect(earth.shaders.atmosphereVert).toBe('v');
-    expect(earth.shaders.atmosphereFrag).toBe('f');
-    expect(earth.atmosphereHook).toBe(hook);
-    expect(earth.buildAtmosphereMesh).toHaveBeenCalledTimes(1);
-    earth.atmosphereMesh = {};
-    setEarthAtmosphere({ vertexShader: 'v2', fragmentShader: 'f2', hook: null }, { rebuild: true });
-    expect(earth.atmosphereHook).toBeNull();
-    expect(earth.rebuildAtmosphereMesh).toHaveBeenCalledTimes(1);
+  it('reports the WebGL2 host', () => {
+    const renderer = { gl: {}, threeHost: { isWebGpu: false } };
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
+    expect(getGraphicsApiName()).toBe('webgl2');
   });
 
-  it('rejects empty shader strings', () => {
-    expect(() => setEarthAtmosphere({ vertexShader: '', fragmentShader: 'f', hook: null }, { rebuild: false })).toThrow(TypeError);
+  it('presents and exposes the device through the active Three.js host', () => {
+    const threeHost = { present: vi.fn(), isWebGpu: true, nativeGpu: {} };
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost, graphics } as never);
+    presentMainCanvas();
+    expect(threeHost.present).toHaveBeenCalledOnce();
+    expect(getGraphicsApiName()).toBe('webgpu');
+    expect(getNativeGpu()).toBe(threeHost.nativeGpu);
+  });
+
+  it('sets the atmosphere look and rejects invalid names and heights', () => {
+    const look = { kind: 'earthScattering', shellHeightKm: 105 };
+    expect(setEarthAtmosphere(look)).toBe(true);
+    expect(earth.atmosphereScenery).toBe(look);
+    expect(() => setEarthAtmosphere({ kind: '' })).toThrow(TypeError);
+    expect(() => setEarthAtmosphere({ ...look, shellHeightKm: NaN })).toThrow(TypeError);
   });
 
   it('earth commands return false or no-op before the scene exists', () => {
     vi.spyOn(ServiceLocator, 'getScene').mockReturnValue(null as never);
     expect(isEarthReady()).toBe(false);
-    expect(setEarthAtmosphere({ vertexShader: 'v', fragmentShader: 'f', hook: null }, { rebuild: false })).toBe(false);
+    expect(setEarthAtmosphere({ kind: 'earthShell' })).toBe(false);
     expect(setEarthCloudLayerHook(null)).toBe(false);
     expect(setEarthAuroraHook(null)).toBe(false);
     expect(setSceneryTargetHook(null)).toBe(false);
@@ -146,13 +150,12 @@ describe('first-party graphics commands', () => {
     expect(earth.isCloudAltitudeFade).toBe(true);
   });
 
-  it('getEarthSurface reads the shaders and swaps the surface mesh on the earth', () => {
+  it('getEarthSurface exposes readiness and the active Three.js look', () => {
     const surface = getEarthSurface();
 
-    expect(surface?.shaders.surfaceVert).toBe('sv');
-    expect(surface?.surfaceMesh).toEqual({ id: 'stock' });
-    surface!.surfaceMesh = { id: 'hq' } as never;
-    expect(earth.surfaceMesh).toEqual({ id: 'hq' });
+    expect(surface?.isReady).toBe(true);
+    surface!.surfaceScenery = { kind: 'hq' };
+    expect(surface?.surfaceScenery.kind).toBe('hq');
     expect(getEarthSurface()).toBe(surface);
   });
 
@@ -160,12 +163,12 @@ describe('first-party graphics commands', () => {
     reinitEarth();
     expect(earth.init).toHaveBeenCalledTimes(1);
     reinitSkybox();
-    expect((scene.skybox as { init: ReturnType<typeof vi.fn> }).init).toHaveBeenCalledWith(gl);
+    expect((scene.skybox as { reload: ReturnType<typeof vi.fn> }).reload).toHaveBeenCalledOnce();
     expect(isEarthTextureLoaded('day', 'high')).toBe(true);
     expect(isEarthTextureLoaded('night', 'high')).toBe(false);
     expect(isMilkyWayTextureLoaded('high')).toBe(true);
     expect(isMilkyWayTextureLoaded('ultra')).toBe(false);
-    expect(getMainGlContext()).toBe(gl);
+    expect(getMainGraphics()).toBe(graphics);
   });
 
   it('isSecondaryPane follows the pane that is being drawn, and is false without split view', () => {

@@ -124,27 +124,26 @@ describe('HoverManager gates y2', () => {
   });
 
   describe('setHoverDotColor_', () => {
-    const makeGl = () => ({ ARRAY_BUFFER: 1, bufferSubData: vi.fn() });
+    const spyColor = () => vi.spyOn(ServiceLocator.getDotsManager().edits, 'onColorChanged');
 
     it('restores the previous satellite color from the current scheme', () => {
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: vi.fn(() => ({ id: 3 })) } as never);
-      const gl = makeGl();
+      const changed = spyColor();
       const scheme = {
         currentColorScheme: { update: vi.fn(() => ({ color: [0.5, 0.25, 0.75, 1] })) },
         colorData: new Float32Array(40),
       };
 
       hoverManager.lasthoveringSat = 3;
-      hoverManager['setHoverDotColor_'](gl as never, true, false, scheme as never);
+      hoverManager['setHoverDotColor_'](true, false, scheme as never);
 
       expect(Array.from(scheme.colorData.slice(12, 16))).toEqual([0.5, 0.25, 0.75, 1]);
-      expect(gl.bufferSubData).toHaveBeenCalledTimes(1);
-      expect(gl.bufferSubData.mock.calls[0][1]).toBe(3 * 16);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed.mock.calls[0][0]).toBe(3);
     });
 
     it('uses currentColorSchemeUpdate when no scheme object exists', () => {
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: vi.fn(() => ({ id: 1 })) } as never);
-      const gl = makeGl();
       const scheme = {
         currentColorScheme: null,
         currentColorSchemeUpdate: vi.fn(() => ({ color: [1, 0, 0, 1] })),
@@ -152,7 +151,7 @@ describe('HoverManager gates y2', () => {
       };
 
       hoverManager.lasthoveringSat = 1;
-      hoverManager['setHoverDotColor_'](gl as never, true, false, scheme as never);
+      hoverManager['setHoverDotColor_'](true, false, scheme as never);
 
       expect(scheme.currentColorSchemeUpdate).toHaveBeenCalledTimes(1);
       expect(scheme.colorData[4]).toBe(1);
@@ -160,24 +159,23 @@ describe('HoverManager gates y2', () => {
 
     it('does nothing for the old sat when it is missing from the catalog', () => {
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: vi.fn(() => null) } as never);
-      const gl = makeGl();
+      const changed = spyColor();
 
-      hoverManager['setHoverDotColor_'](gl as never, true, false, { colorData: new Float32Array(8) } as never);
+      hoverManager['setHoverDotColor_'](true, false, { colorData: new Float32Array(8) } as never);
 
-      expect(gl.bufferSubData).not.toHaveBeenCalled();
+      expect(changed).not.toHaveBeenCalled();
     });
 
     it('paints the new hovered satellite with the hover color', () => {
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: vi.fn() } as never);
-      const gl = makeGl();
+      const changed = spyColor();
 
       settingsManager.hoverColor = [0, 1, 0, 1] as never;
       hoverManager.hoveringSat = 5;
-      hoverManager['setHoverDotColor_'](gl as never, false, true, {} as never);
+      hoverManager['setHoverDotColor_'](false, true, {} as never);
 
-      expect(gl.bufferSubData).toHaveBeenCalledTimes(1);
-      expect(gl.bufferSubData.mock.calls[0][1]).toBe(5 * 16);
-      expect(Array.from(gl.bufferSubData.mock.calls[0][2] as Float32Array)).toEqual([0, 1, 0, 1]);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed).toHaveBeenCalledWith(5, [0, 1, 0, 1]);
     });
   });
 });

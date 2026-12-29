@@ -145,8 +145,8 @@ function findAppIconPaths(file: string, text: string): { line: number; path: str
     const isText = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node);
     const path = isText ? APP_ICON.exec(node.text)?.[1] : undefined;
 
-    // An import of such a file is reported as an import
-    if (path && !(node as ts.StringLiteral).text.startsWith('@')) {
+    // The plugin's own file ('./img/icons/a.png') is fine, and an import from the app ('@public/...') is reported as an import
+    if (path && !/^[.@]/u.test((node as ts.StringLiteral).text)) {
       found.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, path });
     }
     ts.forEachChild(node, visit);

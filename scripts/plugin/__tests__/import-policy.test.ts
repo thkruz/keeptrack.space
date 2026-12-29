@@ -71,7 +71,7 @@ describe('checkPluginImports', () => {
     writeFileSync(
       join(dir, 'index.ts'),
       [
-        "import own from './my-icon.png';",
+        "import own from './img/icons/my-icon.png';",
         "// 'img/icons/comment.png' is not used",
         "export const a = { image: 'img/icons/flag.png', own };",
         'export const b = (id: string) => `<img id="${id}" src="/img/icons/map.png">`;',

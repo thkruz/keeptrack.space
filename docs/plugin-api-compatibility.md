@@ -64,6 +64,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 
 ### Changes for 3.0.0
 
+Camera moves: `moveCamera`, `whenCameraArrives` and `finishCameraMove` are new. The view no longer turns with Earth's rotation
+while it is centered on another body.
+
 The root `glsl` tag and the rendering subpath’s shader generators and snippets were removed. See the [migration guide](plugin-api-migration.md#plugin-api-300).
 
 ### Decisions for 2.0.0 (2026-12-16)

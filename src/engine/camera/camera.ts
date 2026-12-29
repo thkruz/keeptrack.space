@@ -59,8 +59,9 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
 import { GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
 import { CameraInputHandler } from './camera-input-handler';
+import { CameraMoves } from './camera-move';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
-import { CameraType } from './camera-type';
+import { type CameraArrival, type CameraMoveTarget, CameraType } from './camera-type';
 import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
@@ -138,6 +139,7 @@ export class Camera {
   state = new CameraState();
   inputHandler = new CameraInputHandler(this);
   readonly transition = new CameraTransition();
+  private readonly moves_ = new CameraMoves();
 
   /**
    * Fraction of the view's flat-curve zoom level used as the scroll-out floor. Chosen so the
@@ -440,6 +442,26 @@ export class Camera {
       return;
     }
     this.state.isAutoRotate = val;
+  }
+
+  /** True in the views where {@link moveTo} works: those that orbit the center body. */
+  get canMove(): boolean {
+    return CameraMoves.isPossible(this);
+  }
+
+  /** Go to a direction and a distance in a fixed time (ms), and hold them. See {@link CameraMoves}. */
+  moveTo(target: CameraMoveTarget, duration: number): Promise<CameraArrival> {
+    return this.moves_.start(this, target, duration);
+  }
+
+  /** Resolves when the running move or flight ends, or at once when there is none. */
+  whenArrived(): Promise<CameraArrival> {
+    return this.moves_.whenArrived(this);
+  }
+
+  /** Go to the end of whatever is moving the camera at once. */
+  finishMove(): void {
+    this.moves_.finish(this);
   }
 
   camSnap(pitch: Radians, yaw: Radians): void {
@@ -1470,6 +1492,7 @@ export class Camera {
     this.updateFovLerp_(dt);
 
     this.updateCameraSnapMode(dt);
+    this.moves_.update(this);
 
     this.updateEarthRotationCompensation_();
     this.clampCamPitch_();
@@ -1477,6 +1500,7 @@ export class Camera {
     // Wrap camYaw to [0, TAU) — use modulo to handle multi-revolution overflow
     this.state.camYaw = <Radians>(((this.state.camYaw % TAU) + TAU) % TAU);
 
+    this.moves_.afterUpdate(this);
     this.syncEarthCenteredAngles_();
     this.getModeDelegate_(this.cameraType)?.afterUpdate?.(this, dt);
   }
@@ -1537,8 +1561,8 @@ export class Camera {
    * so the camera stays fixed to geographic coordinates
    */
   private updateEarthRotationCompensation_(): void {
-    // A plugin that draws the ground of another body holds the camera above it.
-    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation || this.ground) {
+    // Around another body nothing turns with Earth. A plugin that draws the ground of one holds the camera above it.
+    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation || this.ground || settingsManager.centerBody !== SolarBody.Earth) {
       this.state.hasPrevGmst = false;
 
       return;

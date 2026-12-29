@@ -308,6 +308,10 @@ export class GraphicsSettings {
    */
   isDrawMilkyWay = true;
   /**
+   * How much the Milky Way in space views is brightened, from 0 (as in the picture) to 1.
+   */
+  milkyWayBoost = 0.45;
+  /**
    * Default resolution for Milky Way texture
    */
   milkyWayTextureQuality: MilkyWayTextureQuality;

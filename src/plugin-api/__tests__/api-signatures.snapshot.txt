@@ -896,6 +896,7 @@
 @keeptrack/plugin-api GraphicsSettings.meshListOverride :: Array<string>
 @keeptrack/plugin-api GraphicsSettings.meshOverride :: string
 @keeptrack/plugin-api GraphicsSettings.meshRotation :: { x: number; y: number; z: number; }
+@keeptrack/plugin-api GraphicsSettings.milkyWayBoost :: number
 @keeptrack/plugin-api GraphicsSettings.milkyWayTextureQuality :: MilkyWayTextureQuality
 @keeptrack/plugin-api GraphicsSettings.modelsOnSatelliteViewOverride :: boolean
 @keeptrack/plugin-api GraphicsSettings.noMeshManager :: boolean
@@ -2324,6 +2325,7 @@
 @keeptrack/plugin-api SettingsView.maxAnalystSats :: readonly number
 @keeptrack/plugin-api SettingsView.maxMissiles :: readonly number
 @keeptrack/plugin-api SettingsView.maxZoomDistance :: readonly Kilometers
+@keeptrack/plugin-api SettingsView.milkyWayBoost :: readonly number
 @keeptrack/plugin-api SettingsView.milkyWayTextureQuality :: readonly MilkyWayTextureQuality
 @keeptrack/plugin-api SettingsView.minZoomDistance :: readonly Kilometers
 @keeptrack/plugin-api SettingsView.minimumSearchCharacters :: readonly number

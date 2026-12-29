@@ -509,7 +509,7 @@ export class SatInfoBoxObject extends KeepTrackPlugin implements ISettingsMultiC
     if (obj.isMissile()) {
       const missile = obj as MissileObject;
 
-      missile.launchVehicle = missile.desc.split('(')[1].split(')')[0]; // Remove the () from the booster type
+      missile.launchVehicle = missile.desc?.split('(')[1]?.split(')')[0] ?? ''; // Remove the () from the booster type
       satVehicleDom.innerHTML = escapeHtml(missile.launchVehicle);
     } else {
       const sat = obj as Satellite;

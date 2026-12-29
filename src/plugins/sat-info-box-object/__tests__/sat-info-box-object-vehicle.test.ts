@@ -59,6 +59,15 @@ describe('SatInfoBoxObject updateLaunchVehicleCorrelationTable_', () => {
     expect(vehicleEl().innerHTML).toBe('F101');
   });
 
+  it.each([undefined, '', 'No booster type'])('shows no booster type for the missile description %j', (desc) => {
+    const missile = { isMissile: () => true, desc, launchVehicle: 'old' };
+
+    p().updateLaunchVehicleCorrelationTable_(missile);
+
+    expect(missile.launchVehicle).toBe('');
+    expect(vehicleEl().innerHTML).toBe('');
+  });
+
   it('escapes the booster type of a missile', () => {
     p().updateLaunchVehicleCorrelationTable_({ isMissile: () => true, desc: 'X (<i>b</i>)', launchVehicle: '' });
 

@@ -256,6 +256,11 @@ export abstract class CelestialBody {
   loadTexture(): void {
     const graphics = this.graphics_;
 
+    // A body can be chosen before init() ran (moons come last). init() then loads the picture chosen here.
+    if (!graphics) {
+      return;
+    }
+
     StaticImages.load(graphics, this.getTexturePath())
       .then((texture) => {
         this.map_?.dispose?.();

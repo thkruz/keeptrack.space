@@ -62,7 +62,7 @@ export function runSync(opts: SyncOptions = {}): number {
     }
   }
   if (banned > 0) {
-    log.error(`${banned} import(s) outside the public plugin API; fix them before building (npm run plugin -- doctor).`);
+    log.error(`${banned} problem(s) with imports or icons in external plugins; fix them before building (npm run plugin -- doctor).`);
 
     return 1;
   }

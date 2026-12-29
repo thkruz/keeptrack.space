@@ -101,9 +101,7 @@ export function setDrawnGround(ground: { eye: readonly number[]; turn: readonly 
 
 /** Most layers that a picture with layers can have on this graphics card */
 export function mostPictureLayers(): number {
-  const { gl } = ServiceLocator.getRenderer();
-
-  return gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number;
+  return ServiceLocator.getRenderer().graphics!.maxTextureLayers;
 }
 
 /** Moves the closest distance of the zoom (km). The camera stays in place, or else goes up and down with the limit. */

@@ -1,8 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { mostPictureLayers } from '@app/plugin-api/ground-camera';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { graphicsFor } from '../graphics-device';
 import type { WebGpuSession } from '../webgpu/webgpu-session';
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('native renderer queries', () => {
+  it.each([
+    ['WebGPU', { nativeGpu: {}, device: { limits: { maxTextureArrayLayers: 2048 } } }],
+    ['WebGL2', { MAX_ARRAY_TEXTURE_LAYERS: 0x88ff, getParameter: (name: number) => (name === 0x88ff ? 2048 : null) }],
+  ])('tells plugins the most picture layers on %s', (_name, source) => {
+    // On WebGPU the renderer has no WebGL context.
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl: null, graphics: graphicsFor(source as unknown as WebGpuSession) } as never);
+
+    expect(mostPictureLayers()).toBe(2048);
+  });
+
   it('uses the native session for dimensions, device features, diagnostics and loss', () => {
     const session = {
       nativeGpu: {},

@@ -10,7 +10,7 @@ export interface NativeGraphicsSource extends DrawingSize {
   readonly samples: number;
   readonly adapterInfo?: { readonly vendor: string; readonly architecture: string; readonly description: string } | null;
   readonly device: {
-    readonly limits: { readonly maxTextureDimension2D: number; readonly maxSampledTexturesPerShaderStage: number };
+    readonly limits: { readonly maxTextureDimension2D: number; readonly maxTextureArrayLayers: number; readonly maxSampledTexturesPerShaderStage: number };
     readonly features: Iterable<string> & { has(name: string): boolean };
     pushErrorScope(filter: 'out-of-memory'): void;
     popErrorScope(): Promise<object | null>;
@@ -54,6 +54,11 @@ export class GraphicsDevice {
   get maxRenderbufferSize(): number {
     const src = this.source_;
     return 'nativeGpu' in src ? src.device.limits.maxTextureDimension2D : Number(src.getParameter(src.MAX_RENDERBUFFER_SIZE));
+  }
+  /** Most layers that a picture with layers can have */
+  get maxTextureLayers(): number {
+    const src = this.source_;
+    return 'nativeGpu' in src ? src.device.limits.maxTextureArrayLayers : Number(src.getParameter((src as WebGL2RenderingContext).MAX_ARRAY_TEXTURE_LAYERS));
   }
   get textureUnits(): number {
     const src = this.source_;

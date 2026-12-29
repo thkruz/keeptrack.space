@@ -1,5 +1,6 @@
 import {
   createTooltip,
+  DataFeed,
   EventBus,
   EventBusEvent,
   findObjectIdByNorad,
@@ -16,6 +17,7 @@ import {
   jumpToTime,
   KeepTrackPlugin,
   MenuMode,
+  type NoticeFeedItem,
   pluginT7e,
   selectSat,
   ToastMsgType,
@@ -68,6 +70,17 @@ type Fetcher = (query: KtocNoticeQuery) => Promise<KtocFetchResult>;
 
 const l = pluginT7e('KtocNoticesPlugin');
 
+const toFeedItem = (notice: KtocNotice): NoticeFeedItem => ({
+  id: notice.notice_id,
+  noradId: notice.norad_id,
+  eventType: notice.event_type,
+  title: notice.title,
+  url: notice.url,
+  status: notice.status,
+  eventMs: notice.event_date_ms,
+  updatedMs: notice.updated_ms,
+});
+
 /**
  * KTOC Notices: the public feed of KTOC (KeepTrack Operations Center) event
  * notices (relocations, departures, fragmentations, ...) from the KeepTrack
@@ -93,6 +106,11 @@ export class KtocNoticesPlugin extends KeepTrackPlugin {
   private selectedNoticeId_: string | null = null;
   private readonly fetcher_: Fetcher;
   readonly infoBoxSection: KtocNoticesInfoBoxSection;
+  /** The answer of the last request for all notices, for the menu's own message when it failed */
+  private lastResult_: KtocFetchResult | null = null;
+  private readonly feed_ = new DataFeed(() => this.requestAllNotices_());
+  /** Offers the newest notices to other plugins; absent while this plugin is not loaded. */
+  protected readonly noticeFeedCapability_ = this.scope_.provideCapability('noticeFeed', this.feed_.capability);
 
   constructor(fetcher: Fetcher = fetchKtocNotices) {
     super();
@@ -321,13 +339,13 @@ export class KtocNoticesPlugin extends KeepTrackPlugin {
     }
 
     const revision = ++this.requestRevision_;
-    const query: KtocNoticeQuery = this.noradFilter_ === null ? {} : { norad: this.noradFilter_ };
+    const request = this.noradFilter_ === null ? this.loadAllNotices_() : this.fetcher_({ norad: this.noradFilter_ });
 
     this.isLoading_ = true;
     this.setRefreshDisabled_(true);
     this.showStatus_(l('labels.loading'));
 
-    this.fetcher_(query).then((result) => {
+    request.then((result) => {
       if (revision !== this.requestRevision_) {
         return;
       }
@@ -345,6 +363,26 @@ export class KtocNoticesPlugin extends KeepTrackPlugin {
       this.cache_.set(key, result.notices);
       this.setNotices_(result.notices);
     });
+  }
+
+  /** All notices go through the feed, so that the menu and other plugins share one request. */
+  private async loadAllNotices_(): Promise<KtocFetchResult> {
+    await this.feed_.load();
+
+    return this.lastResult_ ?? { ok: false, failure: 'network' };
+  }
+
+  private async requestAllNotices_(): Promise<NoticeFeedItem[]> {
+    this.lastResult_ = null;
+    const result = await this.fetcher_({});
+
+    this.lastResult_ = result;
+    if (isKtocFetchError(result)) {
+      throw new Error(result.failure);
+    }
+    this.cache_.set('all', result.notices);
+
+    return result.notices.map(toFeedItem);
   }
 
   private showFailure_(result: KtocFetchError, isKeepingList: boolean): void {

@@ -41,6 +41,7 @@ ChipList value
 Classification value
 ClassificationString type
 ClickDragOptions type
+CloseApproach type
 ColorInformation type
 ColorPick value
 ColorSchemeLegend type
@@ -50,6 +51,7 @@ CovarianceBubbleTarget type
 CustomSensorsCapability type
 DISPLAY_SETTING_KEYS value
 DRAWER_PLUGIN_ITEM_SELECTOR value
+DataFeed value
 DeepReadonly type
 DetailedSensor value
 DisplaySettings type
@@ -69,6 +71,8 @@ EventBusEvent value
 ExportFormat type
 FavoritesCapability type
 FeatureProviders value
+FeedCapability type
+FeedState type
 FilterPluginSettings type
 FocusTarget value
 FocusTargetView type
@@ -121,6 +125,7 @@ KeepTrackPlugin value
 KeepTrackPluginsConfiguration type
 KeyboardShortcutRegistry value
 KeyboardShortcutsCapability type
+LaunchFeedItem type
 LaunchSiteInfo type
 LineOverlayState type
 LinkConstellation type
@@ -140,6 +145,7 @@ MouseView type
 NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NULLABLE_SETTING_KEYS value
+NoticeFeedItem type
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
 ObjectGroupView type
@@ -172,6 +178,7 @@ PluginWorkerError type
 PluginWorkerOptions type
 RawManagerGetter type
 RecentDrawerItem type
+ReentryFeedItem type
 RegisteredShortcut type
 RemovedGetter type
 ReplaceCatalogObjectOptions type

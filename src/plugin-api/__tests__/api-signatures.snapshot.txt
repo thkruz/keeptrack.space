@@ -299,6 +299,14 @@
 @keeptrack/plugin-api ClickDragOptions.leftOffset :: number
 @keeptrack/plugin-api ClickDragOptions.maxWidth :: number
 @keeptrack/plugin-api ClickDragOptions.minWidth :: number
+@keeptrack/plugin-api CloseApproach :: interface
+@keeptrack/plugin-api CloseApproach.first :: readonly { readonly noradId: number; readonly name: string; }
+@keeptrack/plugin-api CloseApproach.id :: readonly string
+@keeptrack/plugin-api CloseApproach.maxProbability :: readonly number
+@keeptrack/plugin-api CloseApproach.missDistanceKm :: readonly number
+@keeptrack/plugin-api CloseApproach.second :: readonly { readonly noradId: number; readonly name: string; }
+@keeptrack/plugin-api CloseApproach.timeMs :: readonly number
+@keeptrack/plugin-api CloseApproach.utc :: readonly string
 @keeptrack/plugin-api ColorInformation :: object type
 @keeptrack/plugin-api ColorInformation.color :: [number, number, number, number]
 @keeptrack/plugin-api ColorInformation.marker :: boolean
@@ -331,6 +339,12 @@
 @keeptrack/plugin-api CustomSensorsCapability.makeSavedSiteCurrent :: (id: string) => void
 @keeptrack/plugin-api DISPLAY_SETTING_KEYS :: value readonly ["enableHoverOrbits", "enableHoverOverlay", "isBlackEarth", "isDisableLaunchSites", "isDisablePlanets", "isDisableSensors", "isDisableStars", "isDisableTimeMachineToasts", "isDrawAsteroidBelt", "isDrawAtmosphere", "isDrawAurora", "isDrawCloudsMap", "isDrawCovarianceEllipsoid", "isDrawEarth", "isDrawFlagDecals", "isDrawFlatMapTerminator", "isDrawGraticule", "isDrawInCoverageLines", "isDrawMilkyWay", "isDrawNightAsDay", "isDrawOrbits", "isDrawPoliticalLabels", "isDrawPoliticalMap", "isDrawSun", "isDrawSwath", "isDrawSwathFieldOfRegard", "isGraySkybox", "isOrbitCruncherInEcf", "isSatLabelModeOn", "isShowEpochAge", "isShowObjectLabels", "isShowSensorLabels", "isSkipTleInterpolation", "isUseSunTexture", "covarianceConfidenceLevel", "flagDecalScale", "numberOfEcfOrbitsToDraw", "orbitEclipseAlpha", "orbitFadeFactor", "satLabelMode", "sizeOfSun", "theme", "themeNightLightsGain", "drawCameraWidget", "isDrawBumpMap", "isDrawOrbitEclipse", "isDrawSpecMap", "isDrawTrailingOrbits", "isEarthAmbientLighting", "isEarthGrayScale", "isEciOnHover", "isShowConfidenceLevels", "isShowNextPass", "showOrbitThroughEarth", "orbitGroupAlpha", "orbitSegments"]
 @keeptrack/plugin-api DRAWER_PLUGIN_ITEM_SELECTOR :: value string
+@keeptrack/plugin-api DataFeed :: class
+@keeptrack/plugin-api DataFeed.capability :: readonly FeedCapability<T>
+@keeptrack/plugin-api DataFeed.isLoading :: readonly boolean
+@keeptrack/plugin-api DataFeed.isQuiet :: readonly boolean
+@keeptrack/plugin-api DataFeed.load :: ({ isQuiet }?: { isQuiet?: boolean; }) => Promise<FeedState>
+@keeptrack/plugin-api DataFeed.onDidChange :: (listener: (state: FeedState) => void) => Disposable
 @keeptrack/plugin-api DeepReadonly :: type T extends string | number | boolean | bigint | symbol | null | undefined ? T // primitives, including branded numbers such as Degrees : T extends (...args: never[]) => unknown ? T : T extends ReadonlySet<infer U> ? ReadonlySet<DeepReadonly<U>> : T extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<K, DeepReadonly<V>> : T extends object ? { readonly [P in keyof T]: DeepReadonly<T[P]> } : T
 @keeptrack/plugin-api DetailedSensor :: class
 @keeptrack/plugin-api DetailedSensor.active :: boolean
@@ -713,6 +727,13 @@
 @keeptrack/plugin-api FavoritesCapability :: interface
 @keeptrack/plugin-api FavoritesCapability.handleExternalFavoritesChange :: () => void
 @keeptrack/plugin-api FeatureProviders :: value Readonly<{ readonly timeReplay: import("src/engine/core/feature-providers").TimeReplayProvider; readonly watchedObjects: import("src/engine/core/feature-providers").WatchedObjectsProvider; readonly fieldOfView: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly surveillanceFence: import("src/engine/core/feature-providers").SensorOverlayProvider; readonly propRateControl: import("src/engine/core/feature-providers").PropRateControlProvider; readonly nightToggle: import("src/engine/core/feature-providers").NightToggleProvider; readonly meshModel: import("src/engine/core/feature-providers").MeshModelProvider; setTimeReplay: (provider: import("src/engine/core/feature-providers").TimeReplayProvider & object) => void; setWatchedObjects: (provider: import("src/engine/core/feature-providers").WatchedObjectsProvider & object) => void; setFieldOfView: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setSurveillanceFence: (provider: import("src/engine/core/feature-providers").SensorOverlayProvider & object) => void; setPropRateControl: (provider: import("src/engine/core/feature-providers").PropRateControlProvider & object) => void; setNightToggle: (provider: import("src/engine/core/feature-providers").NightToggleProvider & object) => void; setMeshModel: (provider: import("src/engine/core/feature-providers").MeshModelProvider & object) => void; isAnySensorOverlayActive: () => boolean; }>
+@keeptrack/plugin-api FeedCapability :: interface
+@keeptrack/plugin-api FeedCapability.getItems :: () => readonly Readonly<T>[]
+@keeptrack/plugin-api FeedCapability.lastLoadedAt :: readonly number
+@keeptrack/plugin-api FeedCapability.load :: () => Promise<FeedState>
+@keeptrack/plugin-api FeedCapability.onDidChange :: (listener: (state: FeedState) => void) => Disposable
+@keeptrack/plugin-api FeedCapability.state :: readonly FeedState
+@keeptrack/plugin-api FeedState :: type 'not-loaded' | 'loading' | 'ready' | 'failed'
 @keeptrack/plugin-api FilterPluginSettings :: interface
 @keeptrack/plugin-api FilterPluginSettings.australia :: boolean
 @keeptrack/plugin-api FilterPluginSettings.celestrakSatellites :: boolean
@@ -1460,6 +1481,16 @@
 @keeptrack/plugin-api KeyboardShortcutRegistry :: value Pick<typeof HostKeyboardShortcutRegistry, "getAll" | "register" | "registerInfo" | "shortcutsConflict" | "resolveModifiers" | "getEffective" | "findOwner" | "getAllForDisplay" | "getForPlugin" | "getConflicts" | "formatShortcutKeys" | "formatShortcut">
 @keeptrack/plugin-api KeyboardShortcutsCapability :: interface
 @keeptrack/plugin-api KeyboardShortcutsCapability.getShortcuts :: () => readonly IKeyboardShortcut[]
+@keeptrack/plugin-api LaunchFeedItem :: interface
+@keeptrack/plugin-api LaunchFeedItem.agency :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.country :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.location :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.missionName :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.missionType :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.name :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.rocket :: readonly string
+@keeptrack/plugin-api LaunchFeedItem.windowEndMs :: readonly number
+@keeptrack/plugin-api LaunchFeedItem.windowStartMs :: readonly number
 @keeptrack/plugin-api LaunchSiteInfo :: interface
 @keeptrack/plugin-api LaunchSiteInfo.lat :: readonly Degrees
 @keeptrack/plugin-api LaunchSiteInfo.lon :: readonly Degrees
@@ -1568,6 +1599,15 @@
 @keeptrack/plugin-api NOOP_DISPOSABLE :: value Disposable
 @keeptrack/plugin-api NO_FOCUS_ID :: value -1
 @keeptrack/plugin-api NULLABLE_SETTING_KEYS :: value ReadonlyArray<keyof SettingsView>
+@keeptrack/plugin-api NoticeFeedItem :: interface
+@keeptrack/plugin-api NoticeFeedItem.eventMs :: readonly number
+@keeptrack/plugin-api NoticeFeedItem.eventType :: readonly string
+@keeptrack/plugin-api NoticeFeedItem.id :: readonly string
+@keeptrack/plugin-api NoticeFeedItem.noradId :: readonly number
+@keeptrack/plugin-api NoticeFeedItem.status :: readonly string
+@keeptrack/plugin-api NoticeFeedItem.title :: readonly string
+@keeptrack/plugin-api NoticeFeedItem.updatedMs :: readonly number
+@keeptrack/plugin-api NoticeFeedItem.url :: readonly string
 @keeptrack/plugin-api NotificationHistoryStore :: value Readonly<Pick<typeof HostNotificationHistoryStore, "limit" | "unreadCount" | "getEntries" | "record" | "subscribe">>
 @keeptrack/plugin-api OBSERVER_SETTING_KEYS :: value readonly ["geolocation", "geolocationUsed", "gpsElevationMask"]
 @keeptrack/plugin-api ObjectGroupView :: interface
@@ -1648,13 +1688,17 @@
 @keeptrack/plugin-api PluginCapabilityMap.account :: AccountCapability
 @keeptrack/plugin-api PluginCapabilityMap.batchReports :: BatchReportsCapability
 @keeptrack/plugin-api PluginCapabilityMap.burnHistory :: BurnHistoryCapability
+@keeptrack/plugin-api PluginCapabilityMap.closeApproachFeed :: FeedCapability<CloseApproach>
 @keeptrack/plugin-api PluginCapabilityMap.commandPalette :: CommandPaletteCapability
 @keeptrack/plugin-api PluginCapabilityMap.customSensors :: CustomSensorsCapability
 @keeptrack/plugin-api PluginCapabilityMap.favorites :: FavoritesCapability
 @keeptrack/plugin-api PluginCapabilityMap.keyboardShortcuts :: KeyboardShortcutsCapability
+@keeptrack/plugin-api PluginCapabilityMap.launchFeed :: FeedCapability<LaunchFeedItem>
 @keeptrack/plugin-api PluginCapabilityMap.menu :: MenuCapability
 @keeptrack/plugin-api PluginCapabilityMap.missiles :: MissilesCapability
+@keeptrack/plugin-api PluginCapabilityMap.noticeFeed :: FeedCapability<NoticeFeedItem>
 @keeptrack/plugin-api PluginCapabilityMap.persona :: PersonaCapability
+@keeptrack/plugin-api PluginCapabilityMap.reentryFeed :: FeedCapability<ReentryFeedItem>
 @keeptrack/plugin-api PluginCapabilityMap.savedSearches :: SavedSearchesCapability
 @keeptrack/plugin-api PluginCapabilityMap.scenarioState :: ScenarioStateCapability
 @keeptrack/plugin-api PluginCapabilityMap.selection :: SelectionCapability
@@ -1850,6 +1894,12 @@
 @keeptrack/plugin-api RecentDrawerItem :: interface
 @keeptrack/plugin-api RecentDrawerItem.id :: readonly string
 @keeptrack/plugin-api RecentDrawerItem.t :: readonly number
+@keeptrack/plugin-api ReentryFeedItem :: interface
+@keeptrack/plugin-api ReentryFeedItem.decayMs :: readonly number
+@keeptrack/plugin-api ReentryFeedItem.id :: readonly string
+@keeptrack/plugin-api ReentryFeedItem.messageMs :: readonly number
+@keeptrack/plugin-api ReentryFeedItem.noradId :: readonly number
+@keeptrack/plugin-api ReentryFeedItem.windowMinutes :: readonly number
 @keeptrack/plugin-api RegisteredShortcut :: interface
 @keeptrack/plugin-api RegisteredShortcut.defaultShortcut :: IKeyboardShortcut
 @keeptrack/plugin-api RegisteredShortcut.id :: string

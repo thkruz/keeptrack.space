@@ -64,6 +64,41 @@ describe('Close approaches panel', () => {
     expect(panel.active()).toBe(true);
   });
 
+  it('puts the action of another plugin beside each row, with the data of its pass', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) }));
+    const parent = document.createElement('div');
+
+    parent.innerHTML = screenSection();
+    const root = parent.querySelector('#kt-near') as HTMLElement;
+    const jump = vi.fn();
+    const clicked = vi.fn();
+    const panel = bindScreen(root, true, jump, undefined, (approach) => {
+      const el = document.createElement('button');
+
+      el.className = 'my-action';
+      el.addEventListener('click', () => clicked(approach));
+
+      return el;
+    });
+
+    panel.onOpen();
+    await vi.waitFor(() => expect(root.querySelector('.my-action')).not.toBeNull());
+    (root.querySelector('.my-action') as HTMLElement).click();
+
+    expect(jump).not.toHaveBeenCalled();
+    expect(clicked).toHaveBeenCalledExactlyOnceWith({
+      id: 'kt-1-100001-2026-11-04T00:02:00.000Z',
+      first: { noradId: 1, name: '<img src="bad">' },
+      second: { noradId: 100001, name: 'secondary' },
+      utc: pass.utc,
+      timeMs: Date.UTC(2026, 10, 4, 0, 2),
+      missDistanceKm: 0.02,
+      maxProbability: 0.002,
+    });
+    expect(root.querySelector('.kt-near-pass .my-action')).toBeNull();
+  });
+
   it('offers the daily GP screen on compact startup without fetching until selected', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(file.start));
     const network = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), blob: () => Promise.resolve(blob(file)) });

@@ -1,4 +1,6 @@
 import {
+  type CloseApproach,
+  DataFeed,
   EventBus,
   EventBusEvent,
   errorManagerInstance,
@@ -24,7 +26,7 @@ import { apiFetch } from '@keeptrack/plugin-api/catalog';
 import CollisionsPng from '@public/img/icons/collisions.png';
 import './collisions.css';
 import { getCatalog } from '@keeptrack/plugin-api';
-import { approachUrl, bindScreen, screenSection } from './near-miss-panel';
+import { approachUrl, bindScreen, passId, screenSection } from './near-miss-panel';
 
 //  Updated to match KeepTrack API v2
 export interface CollisionEvent {
@@ -44,6 +46,16 @@ export interface CollisionEvent {
   MAX_PROB: number;
 }
 
+const toCloseApproach = (event: CollisionEvent): CloseApproach => ({
+  id: String(event.ID),
+  first: { noradId: event.SAT1, name: event.SAT1_NAME },
+  second: { noradId: event.SAT2, name: event.SAT2_NAME },
+  utc: event.TOCA,
+  timeMs: Date.parse(event.TOCA),
+  missDistanceKm: event.MIN_RNG,
+  maxProbability: event.MAX_PROB ?? null,
+});
+
 export class Collisions extends KeepTrackPlugin {
   readonly id = 'Collisions';
   dependencies_ = [];
@@ -53,7 +65,9 @@ export class Collisions extends KeepTrackPlugin {
   private selectSatIdOnCruncher_: number | null = null;
   protected collisionList_: CollisionEvent[] = [];
   private isLoggedIn_ = false;
-  private isFetching_ = false;
+  private readonly feed_ = new DataFeed(() => this.requestCollisions_());
+  /** Offers the compact list to other plugins; absent while this plugin is not loaded. */
+  protected readonly closeApproachFeedCapability_ = this.scope_.provideCapability('closeApproachFeed', this.feed_.capability);
 
   // =========================================================================
   // Composition-based configuration methods
@@ -212,12 +226,13 @@ export class Collisions extends KeepTrackPlugin {
         root,
         this.usesHostedScreen_(),
         (pass) => {
-          this.openPass_(pass.utc, pass.a, pass.b, `kt-${pass.a}-${pass.b}-${pass.utc}`);
+          this.openPass_(pass.utc, pass.a, pass.b, passId(pass));
         },
         () => {
           this.updateToolbarForLoginState_();
           this.fetchCollisionData_();
-        }
+        },
+        (approach) => this.createPassAction_(approach)
       );
       if (this.isMenuButtonActive) {
         this.screen_.onOpen();
@@ -256,37 +271,45 @@ export class Collisions extends KeepTrackPlugin {
   }
 
   private fetchCollisionData_(): void {
-    if (settingsManager.offlineMode || this.isFetching_ || (this.screen_?.active() ?? this.usesHostedScreen_())) {
+    if (settingsManager.offlineMode || (this.screen_?.active() ?? this.usesHostedScreen_())) {
       return;
     }
-    this.isFetching_ = true;
+    this.feed_.load();
+  }
 
-    apiFetch(approachUrl('compact'), { credentials: 'omit', redirect: 'error' })
-      .then((response) => {
-        if (response.ok === false) {
-          throw new Error('Compact screening download failed');
-        }
+  private async requestCollisions_(): Promise<CloseApproach[]> {
+    if (settingsManager.offlineMode) {
+      throw new Error('Offline');
+    }
+    try {
+      const response = await apiFetch(approachUrl('compact'), { credentials: 'omit', redirect: 'error' });
 
-        return response.json();
-      })
-      .then((collisionList: CollisionEvent[]) => {
-        this.collisionList_ = collisionList;
-        this.createTable_();
+      if (response.ok === false) {
+        throw new Error('Compact screening download failed');
+      }
+      const list = (await response.json()) as CollisionEvent[];
 
-        if (this.collisionList_.length === 0) {
-          errorManagerInstance.warn(t7e('plugins.Collisions.errorMsgs.noCollisionsData'));
-        }
+      if (!Array.isArray(list)) {
+        throw new Error('The answer has no list of close approaches');
+      }
+      this.collisionList_ = list;
+      this.createTable_();
 
-        hideEl('Collisions-fetch-btn');
-        showEl('Collisions-refresh-btn', 'flex');
-      })
-      .catch(() => {
+      if (this.collisionList_.length === 0 && !this.feed_.isQuiet) {
         errorManagerInstance.warn(t7e('plugins.Collisions.errorMsgs.noCollisionsData'));
-        this.refreshEmptyState_();
-      })
-      .finally(() => {
-        this.isFetching_ = false;
-      });
+      }
+
+      hideEl('Collisions-fetch-btn');
+      showEl('Collisions-refresh-btn', 'flex');
+
+      return list.map(toCloseApproach);
+    } catch (e) {
+      if (!this.feed_.isQuiet) {
+        errorManagerInstance.warn(t7e('plugins.Collisions.errorMsgs.noCollisionsData'));
+      }
+      this.refreshEmptyState_();
+      throw e;
+    }
   }
 
   private onUserLogin_(): void {
@@ -360,6 +383,15 @@ export class Collisions extends KeepTrackPlugin {
    */
   protected refreshEmptyState_(): void {
     // Overridden by Pro.
+  }
+
+  /**
+   * An extra control for one row of the daily screen, placed after the row. Its clicks do not open the row. The OSS menu
+   * has none.
+   */
+  protected createPassAction_(_approach: CloseApproach): HTMLElement | null {
+    // Overridden by Pro.
+    return null;
   }
 
   private eventClicked_(row: number) {

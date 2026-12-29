@@ -254,6 +254,12 @@
       "category": "graphics-hook"
     },
     {
+      "file": "src/plugins-pro/kruczek-space/flight-graphics.ts",
+      "pattern": "^three(?:/(?:tsl|webgpu))?$",
+      "reason": "First-party game graphics hook for flight geometry and presentation.",
+      "category": "graphics-hook"
+    },
+    {
       "file": "src/plugins-pro/kruczek-space/flame/flame-look.ts",
       "pattern": "^three/(?:tsl|webgpu)$",
       "reason": "First-party graphics hook (permanent, not debt): this file is three.js shader code. It is loaded only while three.js draws.",
@@ -1462,9 +1468,7 @@
           "BorrowedCamera",
           "borrowMainCamera",
           "getMainCanvas",
-          "getMainPostProcessingBuffer",
-          "getSceneryLayer",
-          "requireMainGl"
+          "getSceneryLayer"
         ],
         "reason": "First-party game: flies its own craft with a camera whose origin moves every frame, and draws the craft and ground into the main view."
       },
@@ -1488,35 +1492,25 @@
         "file": "src/plugins-pro/kruczek-space/recovery-effects.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager",
-          "WebGlProgramHelper"
+          "DepthManager"
         ],
         "reason": "First-party graphics: draws the reentry glow, parachutes and legs with the scene's logarithmic depth."
       },
       {
-        "file": "src/plugins-pro/kruczek-space/recovery-feature.ts",
+        "file": "src/plugins-pro/kruczek-space/flight-graphics.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "requireMainGl"
+          "getHostRenderer"
         ],
-        "reason": "Needs the scene's WebGL context to draw the recovery effects."
+        "reason": "Composite the flight layer through the active Three.js host."
       },
       {
         "file": "src/plugins-pro/kruczek-space/space-renderer.ts",
         "kind": "graphics-hook",
         "symbols": [
-          "DepthManager",
-          "WebGlProgramHelper"
+          "DepthManager"
         ],
         "reason": "First-party graphics: draws the rocket, ground and exhaust with the scene's logarithmic depth."
-      },
-      {
-        "file": "src/plugins-pro/kruczek-space/star-field.ts",
-        "kind": "graphics-hook",
-        "symbols": [
-          "WebGlProgramHelper"
-        ],
-        "reason": "First-party graphics: draws the stars behind the scene."
       },
       {
         "file": "src/plugins-pro/curiosity-scene/curiosity-scene.ts",

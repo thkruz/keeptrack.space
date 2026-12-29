@@ -24,11 +24,7 @@ const hasWebGpuFailed = (): boolean => {
 };
 
 /** `?renderer=webgl2` or `?renderer=webgpu` in the address wins over the setting. */
-export const isWebGpuWanted = (setting: RendererBackend, requiresWebGl2 = __EDITION__ === 'kruczek-space'): boolean => {
-  // The game's flight renderer still calls native WebGL2, including when a URL overrides the preference.
-  if (requiresWebGl2) {
-    return false;
-  }
+export const isWebGpuWanted = (setting: RendererBackend): boolean => {
   const param = new URLSearchParams(globalThis.location?.search ?? '').get('renderer');
   const choice = param === 'webgpu' || param === 'webgl2' ? param : setting;
 

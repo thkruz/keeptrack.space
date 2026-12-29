@@ -104,13 +104,11 @@ export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
 export { type ExclusiveView } from '@app/engine/rendering/exclusive-view';
 export { cancelGraphicsTrial, failGraphicsTrial, hasGraphicsTrialFailed, passGraphicsTrial, startGraphicsTrial } from '@app/engine/rendering/graphics-trial';
-export { Mesh } from '@app/engine/rendering/mesh';
 export { GlbWorkerClient } from '@app/engine/rendering/mesh/loaders/glb-worker-client';
 export { uploadPbrTextures } from '@app/engine/rendering/mesh/loaders/pbr-textures';
 export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
-export { ShaderMaterial } from '@app/engine/rendering/shader-material';
 export type { DotExtension, DotPixelNodes, DotVertexNodes } from '@app/engine/rendering/three/dot-types';
 export { registerDotExtension } from '@app/engine/rendering/three/dots';
 export type { EffectMaker, EffectTools } from '@app/engine/rendering/three/effect-types';
@@ -123,7 +121,6 @@ export type { SceneryLookMaker } from '@app/engine/rendering/three/scenery-looks
 export type { SurfaceShape } from '@app/engine/rendering/three/surface-types';
 export { getSurfaceLayer } from '@app/engine/rendering/three/surfaces';
 export { createGroundDetailTexture, createTileTexture } from '@app/engine/rendering/three/terrain-textures';
-export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
 export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
@@ -270,8 +267,6 @@ export {
   stripLateOptionalScenery,
   suspendOptionalScenery,
 } from './internal-commands';
-/** WebGL2-only imports for the separate game edition. */
-export { getMainPostProcessingBuffer, requireMainGl } from './legacy-game-graphics';
 export { getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
 export { getHostRenderer } from './services-runtime';

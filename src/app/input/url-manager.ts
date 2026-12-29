@@ -390,6 +390,7 @@ export abstract class UrlManager {
     'debugFailTexture',
     'debugFailStatus',
     'debugFailCount',
+    'renderer',
     // Read by the Kruczek Space plugin itself
     'ks-site',
     'ks-day',

@@ -413,6 +413,7 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
       'debugFailTexture',
       'debugFailStatus',
       'debugFailCount',
+      'renderer',
     ])('%s does not log an unknown parameter', (key) => {
       parse(`?${key}=1`);
       ready();

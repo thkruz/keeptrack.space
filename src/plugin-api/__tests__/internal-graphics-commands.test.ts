@@ -26,7 +26,6 @@ import {
   setSwathParams,
   setSwathTarget,
 } from '../internal-commands';
-import { requireMainGl } from '../legacy-game-graphics';
 
 const makeEarth = () => ({
   atmosphereScenery: null as unknown,
@@ -66,11 +65,10 @@ describe('first-party graphics commands', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps raw GL unavailable to normal plugins even when WebGL2 is active', () => {
+  it('reports the WebGL2 host', () => {
     const renderer = { gl: {}, threeHost: { isWebGpu: false } };
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer as never);
     expect(getGraphicsApiName()).toBe('webgl2');
-    expect(requireMainGl).toThrow(/game edition/u);
   });
 
   it('presents and exposes the device through the active Three.js host', () => {

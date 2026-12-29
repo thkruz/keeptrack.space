@@ -377,6 +377,8 @@ from the public `keepTrackApi` for the same reason. Which manager members you ca
 | `uiManager.doSearch(str, true)` | `runSearch(str, { showResults: false })` |
 | `doSearch` plus `isGroupHighlightHeld` / `isResultsOpen` | `highlightSearchGroup(str)`, `releaseSearchGroupHighlight()` |
 | `searchManager.getLastResultGroup()?.ids` | `getSearchResultIds()` |
+| clicking `.planets-menu-item[data-planet]` rows | `listWorlds()` and `goToWorld(id)`, which says why it did not go |
+| your own search box for things that are not satellites | `addSearchEntrySource(() => entries)` |
 | `registerSearchAliasSource(fn)` | `addSearchAliasSource(fn)`, disposed on teardown |
 | `keyboard.keyStates.clear()` | `releaseHeldKeys()` |
 | `uiManager.pluginDrawer.open()` / `close()` / `setDefaultOpenGroups(keys)` | `openDrawer()`, `closeDrawer()`, `setDrawerDefaultOpenGroups(keys)` |

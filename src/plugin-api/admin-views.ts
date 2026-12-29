@@ -70,6 +70,9 @@ export const FeatureProviders = Object.freeze({
   get nightToggle() {
     return HostFeatureProviders.nightToggle;
   },
+  get worlds() {
+    return HostFeatureProviders.worlds;
+  },
   get meshModel() {
     return HostFeatureProviders.meshModel;
   },
@@ -79,6 +82,7 @@ export const FeatureProviders = Object.freeze({
   setSurveillanceFence: setProvider_<Parameters<Providers['setSurveillanceFence']>[0] & object>('setSurveillanceFence', (p) => HostFeatureProviders.setSurveillanceFence(p)),
   setPropRateControl: setProvider_<Parameters<Providers['setPropRateControl']>[0] & object>('setPropRateControl', (p) => HostFeatureProviders.setPropRateControl(p)),
   setNightToggle: setProvider_<Parameters<Providers['setNightToggle']>[0] & object>('setNightToggle', (p) => HostFeatureProviders.setNightToggle(p)),
+  setWorlds: setProvider_<Parameters<Providers['setWorlds']>[0] & object>('setWorlds', (p) => HostFeatureProviders.setWorlds(p)),
   setMeshModel: setProvider_<Parameters<Providers['setMeshModel']>[0] & object>('setMeshModel', (p) => HostFeatureProviders.setMeshModel(p)),
   isAnySensorOverlayActive: (): boolean => HostFeatureProviders.isAnySensorOverlayActive(),
 });

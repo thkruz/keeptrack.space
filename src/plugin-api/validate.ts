@@ -76,3 +76,10 @@ export function requireNorad(fn: string, value: unknown): number | string {
 
   throw new TypeError(`${fn}: norad must be a catalog number or a non-empty string`);
 }
+
+/** Throws a TypeError when `value` is not a function. */
+export function requireFunction(fn: string, name: string, value: unknown): void {
+  if (typeof value !== 'function') {
+    throw new TypeError(`${fn}: ${name} must be a function, got ${typeof value}`);
+  }
+}

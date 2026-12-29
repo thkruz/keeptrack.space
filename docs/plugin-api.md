@@ -370,9 +370,41 @@ commands, these now check their input:
 | `getSensor()` | `PluginApiUnavailableError` before the sensor manager exists |
 | `searchForIds`, `searchStringForIds`, `showSearchResults` | an array of non-negative integer indices |
 | `runSearch(query)`, `highlightSearchGroup(query)` | `query` is a string (`TypeError`) |
+| `addSearchEntrySource(source)` | `source` is a function (`TypeError`) |
+| `goToWorld(id)` | `id` is a string (`TypeError`); an unknown id is a result, not an error |
 | `getEarthScreenPoint(x, y)` | finite |
 | `selectGroup`, `filterGroupIds`, `setGroupOverlayHidden` | a group (`TypeError`), a function, a boolean |
 | `getLinkConstellationIds(name)` | a known constellation (`RangeError`) |
+
+
+### Worlds and search entries
+
+`listWorlds()` gives the sun, planets, dwarf planets, asteroids and moons of this build with their name, kind, parent
+and mean radius. `goToWorld(id)` centers the view on one and says why when it does not go (`unknown`,
+`not-in-this-build`, `not-loaded` or `unavailable`).
+
+`addSearchEntrySource(source)` puts your own entries in the search box, above the satellites:
+
+```ts
+this.scope_.track(
+  addSearchEntrySource(() =>
+    listWorlds()
+      .filter((world) => world.canVisit)
+      .map(({ id, name }) => ({
+        id,
+        label: name,
+        badge: 'World',
+        onSelect: () => (goToWorld(id).went ? undefined : `${name} is not available`),
+      }))
+  )
+);
+```
+
+The host does the matching (exact, start of the name, start of a word, inside a word; then `aliases`), Enter picks the
+first entry, and a text returned by `onSelect` is shown as a message. Call `refreshSearchResults()` when the entries
+change while the list is open. The search also lists the planets of the catalog; when
+your entries replace them, call
+`updateSearchSettings({ searchableTypes: { ...settingsManager.searchableTypes, planet: false } })`.
 
 ## Catalog, colour scheme, capture and readout commands
 

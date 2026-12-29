@@ -5,6 +5,7 @@ import {
   clearCameraPan,
   EventBus,
   EventBusEvent,
+  FeatureProviders,
   getEl,
   html,
   type IBottomIconConfig,
@@ -28,6 +29,10 @@ import {
   toast,
   updateCameraSettings,
   useHighestQualityBodyTexture,
+  type WorldInfo,
+  type WorldKind,
+  type WorldRefusal,
+  type WorldVisitResult,
   zoomCameraToDistance,
 } from '@keeptrack/plugin-api';
 import { allPlanetMoons, isInPlanetSystem, parentPlanetOf } from '@keeptrack/plugin-api/rendering';
@@ -36,6 +41,8 @@ import { Kilometers, WGS84_A } from 'ootk';
 import {
   allBodies,
   asteroids,
+  type BodyCategory,
+  categoryOf,
   DWARF_PLANETS,
   displayGroups,
   isEarthMoonOnly,
@@ -51,6 +58,18 @@ import {
 import { type BodyViewConfig, getBodyViewConfig } from './planets-core';
 import './planets-menu.css';
 import { getCatalog } from '@keeptrack/plugin-api';
+
+const WORLD_KINDS: Readonly<Record<BodyCategory, WorldKind>> = {
+  planets: 'planet',
+  dwarfPlanets: 'dwarf-planet',
+  asteroids: 'asteroid',
+  moons: 'moon',
+  otherCelestialBodies: 'star',
+};
+
+/** Mean radii (km) of the two worlds that the scene does not hold as bodies. */
+const EARTH_RADIUS_KM = 6371;
+const SUN_RADIUS_KM = 695700;
 
 export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPaletteCapable {
   readonly id = 'PlanetsMenuPlugin';
@@ -326,6 +345,61 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     return isSelectableBody(planetName as SolarBody);
   }
 
+  /** Every world the menu knows, for the plugin API's `listWorlds`. */
+  private listWorlds_(): WorldInfo[] {
+    const parents = new Map<SolarBody, SolarBody>();
+    const primaries = [...PLANETS, ...DWARF_PLANETS, ...asteroids()];
+
+    for (const body of primaries) {
+      for (const moon of satellitesOf(body)) {
+        parents.set(moon, body);
+      }
+    }
+
+    return [...OTHER_CELESTIAL_BODIES, ...primaries, ...moons()].map((id) => ({
+      id,
+      name: this.bodyName_(id),
+      kind: WORLD_KINDS[categoryOf(id) ?? 'planets'],
+      parentId: id === SolarBody.Sun ? null : (parents.get(id) ?? SolarBody.Sun),
+      radiusKm: PlanetsMenuPlugin.radiusKm_(id),
+      canVisit: isSelectableBody(id) && !settingsManager.isDisablePlanets,
+    }));
+  }
+
+  private static radiusKm_(id: SolarBody): number | null {
+    if (id === SolarBody.Earth) {
+      return EARTH_RADIUS_KM;
+    }
+
+    return id === SolarBody.Sun ? SUN_RADIUS_KM : (keepTrackApi.getScene().getBody(id)?.radiusKm ?? null);
+  }
+
+  /** Why {@link changePlanet} would not go to this body, or null when it would. */
+  private static refusal_(id: SolarBody): WorldRefusal | null {
+    if (settingsManager.isDisablePlanets) {
+      return 'unavailable';
+    }
+    if (!isKnownBody(id)) {
+      return 'unknown';
+    }
+    if (!isSelectableBody(id)) {
+      return 'not-in-this-build';
+    }
+
+    return PlanetsMenuPlugin.radiusKm_(id) === null ? 'not-loaded' : null;
+  }
+
+  private goToWorld_(id: string): WorldVisitResult {
+    const reason = PlanetsMenuPlugin.refusal_(id as SolarBody);
+
+    if (reason) {
+      return { went: false, reason };
+    }
+    this.changePlanet(id as SolarBody);
+
+    return { went: true };
+  }
+
   changePlanet(planetName: SolarBody) {
     // Reject unknown bodies and bodies that are listed but not yet loaded.
     if (!isKnownBody(planetName) || isPlanned(planetName)) {
@@ -435,6 +509,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
 
   addHtml(): void {
     super.addHtml();
+    FeatureProviders.setWorlds({ list: () => this.listWorlds_(), goTo: (id) => this.goToWorld_(id) });
     this.isPlanetsDisabled_ = settingsManager.isDisablePlanets;
     EventBus.getInstance().on(EventBusEvent.uiManagerFinal, this.uiManagerFinal_.bind(this));
     EventBus.getInstance().on(EventBusEvent.endOfDraw, this.checkPlanetsDisabledState_.bind(this));

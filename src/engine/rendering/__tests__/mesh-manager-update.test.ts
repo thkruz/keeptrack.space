@@ -194,6 +194,35 @@ describe('MeshManager.update', () => {
     expect(Array.from(mm.mvMatrix_.slice(12, 15))).toEqual([1, 2, 3]);
   });
 
+  describe('a craft that orbits another world', () => {
+    const own = { position: [0, 0, 1838], velocity: [0, 1.6, 0] };
+
+    it.each([
+      ['stable', { type: SpaceObjectType.PAYLOAD, velocity: { x: 6, y: 4, z: 0 } }],
+      ['otherwise tumbling', {}],
+    ])('points a craft at its own world and leaves it in place (%s)', (_name, over) => {
+      worldShift = [-6999, 2, 3];
+      settingsManager.meshRotation = { x: 0, y: 0, z: 90 } as never;
+      mm.update(new Date(), makeSat({ ...over, aboveOwnWorld: () => own }) as never);
+
+      // The 90 degree manual roll turns the zenith axis onto -X of the model.
+      expect(-mm.mvMatrix_[0]).toBeCloseTo(0, 6);
+      expect(-mm.mvMatrix_[2]).toBeCloseTo(-1, 6);
+      expect(-mm.mvMatrix_[9]).toBeCloseTo(1, 6);
+      expect(Array.from(mm.mvMatrix_.slice(12, 15))).toEqual([1, 2, 3]);
+      expect(mm.nMatrix_[2]).toBeCloseTo(1, 6);
+    });
+
+    it.each([
+      ['null', null],
+      ['an unusable position', { position: [0, 0, 0], velocity: [1, 0, 0] }],
+    ])('points at the Earth when the craft returns %s', (_name, value) => {
+      mm.update(new Date(), makeSat({ type: SpaceObjectType.PAYLOAD, velocity: { x: 0, y: 4, z: 0 }, aboveOwnWorld: () => value }) as never);
+
+      expect(Array.from(mm.mvMatrix_.slice(4, 7))).toEqual([1, 0, 0]);
+    });
+  });
+
   it('preserves explicit tumble on a retired payload', () => {
     mm.update(new Date(), makeSat({ type: SpaceObjectType.PAYLOAD, status: PayloadStatus.NONOPERATIONAL }) as never);
     expect(mm.currentMeshObject.rotation.z).toBeCloseTo(20, 6);

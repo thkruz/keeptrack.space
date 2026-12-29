@@ -18,6 +18,8 @@
       "@keeptrack/plugin-api/analysis": ["../../../build/plugin-api-declarations/src/plugin-api/analysis.d.ts"],
       "@keeptrack/plugin-api/catalog": ["../../../build/plugin-api-declarations/src/plugin-api/catalog.d.ts"],
       "@keeptrack/plugin-api/rendering": ["../../../build/plugin-api-declarations/src/plugin-api/rendering.d.ts"],
+      "@keeptrack/plugin-api/three": ["../../../build/plugin-api-declarations/src/plugin-api/three.d.ts"],
+      "@keeptrack/plugin-api/three-fx": ["../../../build/plugin-api-declarations/src/plugin-api/three-fx.d.ts"],
       "@keeptrack/plugin-api/storage": ["../../../build/plugin-api-declarations/src/plugin-api/storage.d.ts"],
       "@keeptrack/plugin-api/worker": ["../../../build/plugin-api-declarations/src/plugin-api/worker.d.ts"],
       "@keeptrack/plugin-api/testing": ["../../../build/plugin-api-declarations/src/plugin-api/testing.d.ts"],

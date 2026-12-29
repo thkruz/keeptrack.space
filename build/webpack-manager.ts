@@ -276,6 +276,8 @@ export class WebpackManager {
           '@keeptrack/plugin-api/internal$': `${dirName}/../src/plugin-api/internal.ts`,
           '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
+          '@keeptrack/plugin-api/three$': `${dirName}/../src/plugin-api/three.ts`,
+          '@keeptrack/plugin-api/three-fx$': `${dirName}/../src/plugin-api/three-fx.ts`,
           '@keeptrack/plugin-api/worker$': `${dirName}/../src/plugin-api/worker.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
@@ -530,6 +532,7 @@ export class WebpackManager {
     // only built (and only present) for pro profiles - never bundled into OSS.
     if (this.config.isPro) {
       entry.tipAndCueWorker = ['./src/plugins-pro/tip-and-cue/tipAndCueWorker.ts'];
+      entry.moonGroundWorker = ['./src/plugins-pro/moon-ground/ground-worker.ts'];
       entry.eclipseWorker = ['./src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts'];
       entry.coverageWorker = ['./src/plugins-pro/coverage-analysis/coverageWorker.ts'];
       entry.tocaPocaWorker = ['./src/plugins-pro/toca-poca-plugin/tocaPocaWorker.ts'];

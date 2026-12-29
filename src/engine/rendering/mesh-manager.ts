@@ -20,7 +20,7 @@ import { BufferAttribute } from './buffer-attribute';
 import type { SunOccluder } from './draw-manager/sun';
 import { Material } from './material';
 import { computeDecalBasis, type DecalBasis } from './mesh/decal-math';
-import { applyEarthPointingAttitude } from './mesh/earth-pointing-attitude';
+import { applyEarthPointingAttitude, type OwnWorldOrbiter } from './mesh/earth-pointing-attitude';
 import { computeEarthshine, type EarthshineResult } from './mesh/earthshine';
 import { GLBLoader } from './mesh/loaders/glb-loader';
 import { OBJLoader } from './mesh/loaders/webgl-obj-loader';
@@ -303,6 +303,10 @@ export class MeshManager {
       const eye = drawPosition.map((coord) => coord / 1e11) as EciArr3;
 
       this.updateRotationAlongTrajectory_(eye, sat as MissileObject);
+    } else if (this.pointAtOwnWorld_(sat as OwnWorldOrbiter)) {
+      this.applyManualRotation_();
+
+      return;
     } else if (this.isEarthPointing_(sat as Satellite | OemObject)) {
       const velocities = ServiceLocator.getDotsManager().velocityData;
       const offset = Number(sat.id) * 3;
@@ -330,6 +334,13 @@ export class MeshManager {
     }
 
     this.applyStoredAndManualRotation_();
+  }
+
+  /** False when the craft does not say where its own world is: the Earth then counts as its world. */
+  private pointAtOwnWorld_(craft: OwnWorldOrbiter): boolean {
+    const own = craft.aboveOwnWorld?.();
+
+    return own ? applyEarthPointingAttitude(this.mvMatrix_, own.position, own.velocity) : false;
   }
 
   private applyStoredAndManualRotation_(): void {

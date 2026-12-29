@@ -32,11 +32,11 @@ or {
     if ($source <: r"['\"]@keeptrack/plugin-api/testing['\"]") {
         not $filename <: r".*(?:__tests__|\.test\.|\.spec\.).*"
     } else {
-        not $source <: r"['\"](?:@keeptrack/plugin-api(?:/(?:analysis|catalog|rendering|storage|worker))?|ootk|vitest|\.\.?/[^'\"]*)['\"]"
+        not $source <: r"['\"](?:@keeptrack/plugin-api(?:/(?:analysis|catalog|rendering|storage|three|three-fx|worker))?|three/(?:webgpu|tsl)|ootk|vitest|\.\.?/[^'\"]*)['\"]"
     },
     register_diagnostic(
         span = $source,
-        message = "External plugins may import only @keeptrack/plugin-api, its public subpaths (/analysis, /catalog, /rendering, /storage, /worker; /testing from test files only), ootk, vitest, and their own relative files. @keeptrack/plugin-api/internal is first-party only.",
+        message = "External plugins may import only @keeptrack/plugin-api, its public subpaths (/analysis, /catalog, /rendering, /storage, /three, /three-fx, /worker; /testing from test files only), three/webgpu, three/tsl, ootk, vitest, and their own relative files. @keeptrack/plugin-api/internal is first-party only.",
         severity = "error"
     )
 }

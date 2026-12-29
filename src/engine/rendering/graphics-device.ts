@@ -1,13 +1,27 @@
-import type { WebGpuSession } from './webgpu/webgpu-session';
-
 export interface DrawingSize {
   readonly drawingBufferWidth: number;
   readonly drawingBufferHeight: number;
 }
 
+/** The part of a WebGPU session read here. Written out, so the public types that name GraphicsDevice need no WebGPU globals. */
+export interface NativeGraphicsSource extends DrawingSize {
+  readonly nativeGpu: object;
+  readonly canvas: HTMLCanvasElement | OffscreenCanvas;
+  readonly samples: number;
+  readonly adapterInfo?: { readonly vendor: string; readonly architecture: string; readonly description: string } | null;
+  readonly device: {
+    readonly limits: { readonly maxTextureDimension2D: number; readonly maxSampledTexturesPerShaderStage: number };
+    readonly features: Iterable<string> & { has(name: string): boolean };
+    pushErrorScope(filter: 'out-of-memory'): void;
+    popErrorScope(): Promise<object | null>;
+  };
+  isContextLost?(): boolean;
+  errors(): string[];
+}
+
 const devices = new WeakMap<object, GraphicsDevice>();
 
-export function graphicsFor(source: WebGLRenderingContext | WebGpuSession): GraphicsDevice {
+export function graphicsFor(source: WebGLRenderingContext | NativeGraphicsSource): GraphicsDevice {
   let graphics = devices.get(source);
 
   if (!graphics) {
@@ -19,7 +33,7 @@ export function graphicsFor(source: WebGLRenderingContext | WebGpuSession): Grap
 }
 
 export class GraphicsDevice {
-  constructor(private readonly source_: WebGLRenderingContext | WebGpuSession) {}
+  constructor(private readonly source_: WebGLRenderingContext | NativeGraphicsSource) {}
 
   get drawingBufferWidth() {
     return this.source_.drawingBufferWidth;

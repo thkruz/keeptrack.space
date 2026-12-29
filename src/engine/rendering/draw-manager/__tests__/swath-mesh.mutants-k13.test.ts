@@ -80,6 +80,9 @@ describe('Three.js swath ribbons', () => {
       }
     }
     expect(edge).toBeCloseTo(width / 4, 1);
+    // The cap triangles take the colors of the original vertices
+    expect(shape.colors.length / 4).toBe(shape.vertices.length / 3);
+    expect([...shape.colors].filter((value: number) => !Number.isFinite(value))).toEqual([]);
   });
 
   it('bounds vertex count and reuses the CPU array for a smaller ribbon', () => {

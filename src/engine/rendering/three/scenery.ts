@@ -8,7 +8,7 @@ import type { SceneryPart, SceneryValue } from './scenery-types';
 
 const loaders = new Map<string, () => Promise<SceneryLookMaker>>();
 
-/** Null when three.js is off: the caller then draws with its own shaders. */
+/** Null until three.js runs, and in tests: draw nothing then. */
 export const getSceneryLayer = (): SceneryLayer | null => ServiceLocator.getRenderer()?.threeHost?.scenery ?? null;
 
 /** Place of a planet, moon, ring or shell of air, and the directions that light it. Summed in doubles. */

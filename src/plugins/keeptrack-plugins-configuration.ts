@@ -129,6 +129,7 @@ export type KeepTrackPluginsConfiguration = {
   ColorMenu?: PluginConfiguration;
   PlanetsMenuPlugin?: PluginConfiguration;
   CuriosityScene?: PluginConfiguration;
+  MoonGround?: PluginConfiguration;
   DeepSpaceMissionsPlugin?: PluginConfiguration;
   KruczekSpacePlugin?: PluginConfiguration;
   CraftworksPlugin?: PluginConfiguration;

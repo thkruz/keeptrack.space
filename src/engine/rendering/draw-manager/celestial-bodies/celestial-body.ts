@@ -20,9 +20,10 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { EpochUTC, J2000, Kilometers, KilometersPerSecond, Satellite, Seconds, SpaceObjectType, TEME, TemeVec3, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
-import type { Texture } from 'three/webgpu';
+import type { Texture } from 'three';
 import { DOT_HIDE_BODY_RADII } from '../../body-glyph';
 import { OrbitPathLine } from '../../line-manager/orbit-path';
+import { bodyGroundOf } from '../../three/body-ground';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
 import type { SunOccluder } from '../sun';
@@ -312,8 +313,10 @@ export abstract class CelestialBody {
 
   protected canReusePosition_(simTime: Date): boolean {
     const nowMs = simTime.getTime();
+    // The ground of the centered world can fill the view, where a step once a second shows.
+    const intervalMs = settingsManager.centerBody === this.getName() ? Math.min(1, this.minimumPositionUpdateIntervalMs_) : this.minimumPositionUpdateIntervalMs_;
 
-    if (!Number.isNaN(this.lastPositionUpdateSimMs_) && Math.abs(nowMs - this.lastPositionUpdateSimMs_) < this.minimumPositionUpdateIntervalMs_) {
+    if (!Number.isNaN(this.lastPositionUpdateSimMs_) && Math.abs(nowMs - this.lastPositionUpdateSimMs_) < intervalMs) {
       return true;
     }
 
@@ -392,7 +395,9 @@ export abstract class CelestialBody {
       return false;
     }
 
-    return scenery.add(this.sceneryPart_(shape, sunPosition));
+    const part = this.sceneryPart_(shape, sunPosition);
+
+    return bodyGroundOf(this.getName())?.(part, scenery) || scenery.add(part);
   }
 
   /** What three.js needs for this body besides its map and relief. Plain types: this class is part of the public plugin API. */

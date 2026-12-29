@@ -1,4 +1,5 @@
-import type { RenderTarget, Texture } from 'three/webgpu';
+// The core entry: these types are part of the main plugin API, and three/webgpu needs WebGPU globals that a plugin may not have.
+import type { RenderTarget, Texture } from 'three';
 
 /** Number, two to four numbers, or a matrix (9 or 16 numbers, column-major), that a shader of the scenery reads. */
 export type SceneryValue = number | ArrayLike<number>;

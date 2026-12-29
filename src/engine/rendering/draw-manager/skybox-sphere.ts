@@ -5,7 +5,7 @@ import { t7e } from '@app/engine/locales/keys';
 import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import type { Texture } from 'three/webgpu';
+import type { Texture } from 'three';
 import { getSceneryLayer } from '../three/scenery';
 import { skySphere } from './sky-sphere';
 /* eslint-disable no-useless-escape */

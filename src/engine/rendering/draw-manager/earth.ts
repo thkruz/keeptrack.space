@@ -44,7 +44,8 @@ import { FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
 import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, Sun, TEME, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
-import { DataTexture, type Texture } from 'three/webgpu';
+import type { Texture } from 'three';
+import { DataTexture } from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { PersistenceManager, StorageKey } from '../../utils/persistence-manager';
 import { DepthManager } from '../depth-manager';
@@ -62,7 +63,8 @@ import {
   EarthSpecTextureQuality,
   EarthTextureStyle,
 } from './earth-quality-enums';
-import { buildSurfaceLighting, cameraPositionFromView, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
+import { buildSurfaceLighting, cameraPositionFromView, type EarthEclipse, type EarthSurfaceOverlay, EarthSurfaceOverlayRegistry } from './earth-surface-layers';
+import { MoonShadow } from './moon-shadow';
 import { NIGHT_AS_DAY_SUN_COSINE } from './night-as-day';
 import { PoliticalMap } from './political-map';
 import { politicalMapFade } from './political-map-fade';
@@ -103,6 +105,15 @@ export interface EarthAtmosphereScenery {
   prepare?(ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, Texture | null> };
 }
 
+/** The Sun in scene axes (TEME, km). `Sun.eci` gives J2000, which is 0.38 degrees away from them in 2027. */
+const sunTeme = (time: Date): Vector3D<Kilometers> => {
+  const still = new Vector3D(0 as KilometersPerSecond, 0 as KilometersPerSecond, 0 as KilometersPerSecond);
+
+  return new J2000(new EpochUTC((time.getTime() / 1000) as Seconds), Sun.eci(time), still).toTEME().position;
+};
+
+const NO_BODY = [0, 0, 0, 0] as const;
+
 /** Per-frame positions in the translated render frame, in km. */
 export interface EarthAtmosphereBindContext {
   /** Unit vector toward the Sun, same frame as the shell vertices after modelViewMatrix. */
@@ -128,6 +139,8 @@ export interface EarthAtmosphereBindContext {
    * evaluates its per-sample Sun cosine with `nightAsDaySun` (night-as-day.ts), which leaves the lit side as it is.
    */
   minSunCosine: number;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /** Per-frame values the engine hands to a plugin that draws its own layer on the Earth. Positions are in the render frame, in km. */
@@ -149,6 +162,8 @@ export interface EarthLayerContext {
   isHdrTarget: boolean;
   /** True for the second pane of a split or picture-in-picture layout, which is drawn after the main one in the same frame. */
   isSecondaryPane: boolean;
+  /** The shadow of the Moon on air and clouds. Missing with "night as day", which hides the shadow. */
+  eclipse?: EarthEclipse;
 }
 
 /** What an {@link EarthCloudLayerHook} gets on top of {@link EarthLayerContext}. */
@@ -238,7 +253,7 @@ export class Earth {
   private readonly surfaceOverlays_ = new EarthSurfaceOverlayRegistry();
   private glowDirection_ = 1;
   private glowNumber_ = 0;
-  private modelViewMatrix_: mat4;
+  private modelViewMatrix_: mat4 = mat4.create();
   textureDay: Record<string, Texture | null> = {
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.POTATO]: null,
     [settingsManager.earthTextureStyle + EarthDayTextureQuality.LOW]: null,
@@ -484,7 +499,12 @@ export class Earth {
       logDepthBufFC: DepthManager.getConfig().logDepthBufFC,
       isHdrTarget: this.isHdrSceneTarget,
       isSecondaryPane: ViewportManager.getInstance().isSecondaryRenderPass(),
+      eclipse: this.airEclipse_(),
     };
+  }
+
+  private airEclipse_(): EarthEclipse | undefined {
+    return settingsManager.isDrawNightAsDay ? undefined : this.moonShadow_;
   }
 
   /**
@@ -640,7 +660,7 @@ export class Earth {
    */
   update(): void {
     const gmst = ServiceLocator.getTimeManager().gmst;
-    const sunPos = Sun.eci(ServiceLocator.getTimeManager().simulationTimeObj);
+    const sunPos = sunTeme(ServiceLocator.getTimeManager().simulationTimeObj);
 
     if (this.isDrawOrbitPath && settingsManager.centerBody !== SolarBody.Earth && settingsManager.centerBody !== SolarBody.Moon) {
       this.drawFullOrbitPath();
@@ -662,6 +682,7 @@ export class Earth {
 
     mat4.rotateZ(this.modelViewMatrix_, this.modelViewMatrix_, gmst);
 
+    this.moonShadow_.update(ServiceLocator.getTimeManager().simulationTimeObj);
     this.updateAuroraGlow_();
     this.updateCloudState_();
   }
@@ -808,6 +829,7 @@ export class Earth {
 
   private readonly stockSurface_: EarthSurfaceScenery = { kind: 'earth' };
   private surfaceScenery_ = this.stockSurface_;
+  private readonly moonShadow_ = new MoonShadow();
 
   /** What the surface looks like with three.js. A plugin that changes the surface shader sets its own. */
   get surfaceScenery(): EarthSurfaceScenery {
@@ -870,6 +892,8 @@ export class Earth {
       ...cloudEvolutionValues(this.cloudTimeDays_, sm.cloudEvolutionStrength ?? 0),
       borderOpacity: sm.isDrawPoliticalMap ? this.politicalFade_ : 0,
       coverageOpacity: this.isDrawCoverageOverlay ? this.coverageOverlayOpacity : 0,
+      eclipseSun: this.moonShadow_.sun,
+      eclipseMoon: this.moonShadow_.moon,
     };
   }
 
@@ -959,6 +983,7 @@ export class Earth {
         cloudEvolutionStrength: settingsManager.cloudEvolutionStrength ?? 0,
         politicalTexture: this.activePoliticalTexture_(),
         politicalFade: this.politicalFade_,
+        eclipse: this.moonShadow_,
       },
     });
   }
@@ -1026,6 +1051,8 @@ export class Earth {
         cameraAltitude: ctx.cameraAltitudeKm,
         minSunCosine: ctx.minSunCosine ?? 0,
         isHdr: Number(ctx.isHdrTarget),
+        eclipseSun: ctx.eclipse?.sun ?? NO_BODY,
+        eclipseMoon: ctx.eclipse?.moon ?? NO_BODY,
         ...own?.values,
       },
       pictures: Object.fromEntries(Object.entries(own?.pictures ?? {}).map(([name, source]) => [name, { source }])),
@@ -1055,6 +1082,7 @@ export class Earth {
       polarRadiusKm: WGS84_B_KM,
       isHdrTarget: this.isHdrSceneTarget,
       minSunCosine: settingsManager.isDrawNightAsDay ? NIGHT_AS_DAY_SUN_COSINE : 0,
+      eclipse: this.airEclipse_(),
     };
   }
 

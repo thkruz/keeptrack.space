@@ -32,7 +32,7 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD, Kilometers, TemeVec3 } from '@ootk/src/main';
 import { Body, RotationAxis as rotationAxis } from 'astronomy-engine';
 import { mat4, vec2, vec3 } from 'gl-matrix';
-import type { Texture } from 'three/webgpu';
+import type { Texture } from 'three';
 import { getSceneryLayer, registerSceneryLook } from '../three/scenery';
 import type { ThreeView } from '../three/three-host';
 import { skySphere } from './sky-sphere';

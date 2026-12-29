@@ -36,6 +36,7 @@ The host publishes `PLUGIN_API_VERSION` (`3.0.0`) from `@keeptrack/plugin-api`. 
 | `@keeptrack/plugin-api` | Stable. Semver as above. |
 | `@keeptrack/plugin-api/analysis`, `/catalog`, `/storage` | Stable. Semver as above. |
 | `@keeptrack/plugin-api/rendering` | The service types (`DotsService`, `OrbitService`, `LineService`, `ColorSchemeService`, `RendererService`, `*View`) and the owned math types are stable. The drawing handles and celestial-body registration helpers are EXPERIMENTAL and may change in a minor release. |
+| `@keeptrack/plugin-api/three`, `/three-fx`, and `three/webgpu`, `three/tsl` | EXPERIMENTAL. They follow the renderer and the three.js version of the app, and may change in a minor release. |
 | `@keeptrack/plugin-api/worker` | Stable. For code that runs inside a worker script; do not import the main entry there. |
 | `@keeptrack/plugin-api/testing` | Stable for plugin unit tests. Do not import it from plugin runtime code. |
 | `ootk` | The astrodynamics package, versioned by its own releases. |

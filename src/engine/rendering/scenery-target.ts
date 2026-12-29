@@ -5,6 +5,7 @@ import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { GpuStage } from '@app/engine/utils/frame-profiler';
 import { mat4 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
+import type { DrawnGround } from '../camera/camera';
 import { DepthManager } from './depth-manager';
 import type { SceneryExposureSettings, SceneryFocusSettings, SceneryTemporalSettings } from './scenery-passes';
 import { halton, modelFarKm, reproject, type SceneryFrame, type SceneryReprojection, viewDepthOf } from './scenery-reprojection';
@@ -156,6 +157,13 @@ export class SceneryTarget {
   /** What the frame shows, for the passes that need depth or motion. Call between begin() and resolve(). */
   setFrame(frame: SceneryFrame): void {
     this.frame_ = frame;
+  }
+
+  /** Tells it about ground that was drawn after {@link setFrame}. */
+  setGround(ground: DrawnGround | null): void {
+    if (this.frame_) {
+      this.frame_.ground = ground;
+    }
   }
 
   /** False once the target gave up (no float format, allocation or shader failure). */

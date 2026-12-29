@@ -2,7 +2,8 @@ import { ToastMsgType } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { keepTrackApi } from '@keeptrack/plugin-api';
-import { getHostRenderer, registerDotExtension } from '@keeptrack/plugin-api/internal';
+import { getHostRenderer } from '@keeptrack/plugin-api/internal';
+import { registerDotExtension } from '@keeptrack/plugin-api/three';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 

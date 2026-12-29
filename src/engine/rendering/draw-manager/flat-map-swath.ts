@@ -12,8 +12,10 @@ export function projectSwath(shape: SurfaceShape): SurfaceShape {
 
   function addVertex(i: number, x: number, y: number): number {
     const index = vertices.length / 3;
+    // The three world copies share the colors of the original vertices.
+    const color = (i % count) * 4;
     vertices.push(x, y, 1);
-    colors.push(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
+    colors.push(rgba[color], rgba[color + 1], rgba[color + 2], rgba[color + 3]);
 
     return index;
   }

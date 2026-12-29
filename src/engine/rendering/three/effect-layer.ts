@@ -154,7 +154,7 @@ export class EffectLayer {
     if (!load) {
       throw new Error(`Unknown kind of effect: ${kind}`);
     }
-    // A kind that fails to load stays in the set, so the engine keeps its own shaders.
+    // A kind that fails to load stays in the set, so it is not asked for again.
     this.loading_.add(kind);
     load().then(
       (maker) => this.makers_.set(kind, maker),

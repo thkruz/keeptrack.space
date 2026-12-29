@@ -1,4 +1,4 @@
-# closure files: 552 (facade 47, ootk 259, app 246); third-party exceptions: 2
+# closure files: 576 (facade 50, ootk 259, app 245); third-party exceptions: 2
 # App modules and third-party packages still in the public type closure. This list can only shrink.
 # Regenerate after removing one: UPDATE_API_CLOSURE=1 npx vitest run scripts/plugin/__tests__/api-closure.test.ts
 src/app/analysis/best-pass-calculator.d.ts
@@ -141,7 +141,7 @@ src/engine/rendering/color-schemes/starlink-color-scheme.d.ts
 src/engine/rendering/color-schemes/sunlight-color-scheme.d.ts
 src/engine/rendering/color-schemes/velocity-color-scheme.d.ts
 src/engine/rendering/color-schemes/visual-magnitude-color-scheme.d.ts
-src/engine/rendering/dots-shaders-base.d.ts
+src/engine/rendering/dot-style.d.ts
 src/engine/rendering/draw-manager/celestial-bodies/analytic-moon.d.ts
 src/engine/rendering/draw-manager/celestial-bodies/body-registry.d.ts
 src/engine/rendering/draw-manager/celestial-bodies/celestial-body.d.ts
@@ -157,11 +157,10 @@ src/engine/rendering/draw-manager/earth-surface-layers.d.ts
 src/engine/rendering/draw-manager/earth.d.ts
 src/engine/rendering/draw-manager/godray-samples.d.ts
 src/engine/rendering/draw-manager/night-as-day.d.ts
-src/engine/rendering/draw-manager/painted-clouds-glsl.d.ts
-src/engine/rendering/draw-manager/post-processing.d.ts
+src/engine/rendering/draw-manager/painted-cloud-opacity.d.ts
 src/engine/rendering/draw-manager/skybox-sphere.d.ts
 src/engine/rendering/draw-manager/sun.d.ts
-src/engine/rendering/flat-geometry.d.ts
+src/engine/rendering/graphics-device.d.ts
 src/engine/rendering/irregular-body-shape.d.ts
 src/engine/rendering/line-manager.d.ts
 src/engine/rendering/line-manager/line.d.ts
@@ -169,12 +168,9 @@ src/engine/rendering/line-manager/obj-to-obj-line.d.ts
 src/engine/rendering/line-manager/orbit-path.d.ts
 src/engine/rendering/line-manager/path.d.ts
 src/engine/rendering/line-manager/ref-to-ref-line.d.ts
-src/engine/rendering/material.d.ts
-src/engine/rendering/mesh.d.ts
-src/engine/rendering/shaders/wgs84-glsl.d.ts
 src/engine/rendering/sphere-geometry.d.ts
 src/engine/rendering/texture-load-registry.d.ts
-src/engine/rendering/webgl-program.d.ts
+src/engine/rendering/three/scenery-types.d.ts
 src/engine/sensors/DetailedSensor.d.ts
 src/engine/simulation/simulation-cleaners.d.ts
 src/engine/threads/position-cruncher-messages.d.ts

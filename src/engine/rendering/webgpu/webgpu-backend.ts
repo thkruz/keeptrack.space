@@ -69,6 +69,7 @@ export const createWebGpuSession = async (canvas: HTMLCanvasElement, replaceCanv
       requiredFeatures: FEATURES.filter((f) => adapter.features.has(f)) as GPUFeatureName[],
       requiredLimits: {
         maxTextureDimension2D: limits.maxTextureDimension2D,
+        maxTextureArrayLayers: limits.maxTextureArrayLayers,
         maxBufferSize: limits.maxBufferSize,
         maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize,
       },

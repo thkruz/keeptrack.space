@@ -13,6 +13,15 @@ import { errorManagerInstance } from '@app/engine/utils/errorManager';
  * overlay receives the lighting inputs as values and reproduces whatever part of the blend it needs.
  */
 
+/**
+ * The Sun and the Moon for the shadow of the Moon: centers from the middle of the Earth in world axes (km), and their
+ * radii (km) in w. The radius of the Moon is 0 while its shadow misses the Earth.
+ */
+export interface EarthEclipse {
+  readonly sun: readonly [number, number, number, number];
+  readonly moon: readonly [number, number, number, number];
+}
+
 /** Lighting inputs the Earth surface shader uses this frame (see `Earth.surfaceValues_`). */
 export interface EarthSurfaceLighting {
   /** Unit vector toward the Sun in world (ECI) space; the surface normals are rotated into the same space. */
@@ -34,7 +43,7 @@ export interface EarthSurfaceLighting {
   /** Painted cloud opacity multiplier: the zoom and satellite-lock fade times the maximum opacity (cloud-visibility.ts). */
   readonly cloudOpacity: number;
   /** The painted-cloud coverage texture (red channel), when loaded; overlays that shade by cloud cover sample it. */
-  readonly cloudTexture?: import('three/webgpu').Texture | null;
+  readonly cloudTexture?: import('three').Texture | null;
   /** The painted clouds' drift (subtract from u). */
   readonly cloudPosition?: number;
   /** Simulation time in days since the Unix epoch for cloud evolution. */
@@ -42,9 +51,13 @@ export interface EarthSurfaceLighting {
   /** `settingsManager.cloudEvolutionStrength` (0 = off). */
   readonly cloudEvolutionStrength?: number;
   /** The political map overlay (RGBA, same uv as the surface), or null while it is off; an overlay that covers the surface adds it back. */
-  readonly politicalTexture?: import('three/webgpu').Texture | null;
+  readonly politicalTexture?: import('three').Texture | null;
   /** Border overlay strength 0..1 at this camera altitude (political-map-fade.ts); multiply its alpha by it. */
   readonly politicalFade?: number;
+  /**
+   * The shadow of the Moon. Shade with `eclipseSunlight` (three/fx/eclipse).
+   */
+  readonly eclipse?: EarthEclipse;
 }
 
 /** Everything an overlay needs to draw on the surface in step with the base mesh. */

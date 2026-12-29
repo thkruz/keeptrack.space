@@ -40,6 +40,21 @@ export class OrbitManager {
   private updateAllThrottle_ = 0;
   orbitCache = new Map<number, Float32Array>();
 
+  /**
+   * The simulation times (ms) between which the worker would answer with the same points, for each satellite orbit.
+   * The worker starts its samples on a grid of time steps, so the points change only when the time enters a new step.
+   */
+  private readonly unchangedBetween_ = new Map<number, { from: number; to: number; isEcf: boolean }>();
+  /** Goes up when a setting or elements change, so that an answer to an older request does not count as current */
+  private orbitGeneration_ = 0;
+  /** {@link orbitGeneration_} at the last request of each orbit. The polar view has none: its samples start elsewhere. */
+  private readonly requestedIn_ = new Map<number, number>();
+  /** Orbits looked at in one call of {@link updateAllVisibleOrbits}, and orbits requested in it at most */
+  private static readonly REFRESH_CHECKS_ = 500;
+  private static readonly REFRESH_REQUESTS_ = 5;
+  /** Julian date of 1970-01-01 */
+  private static readonly UNIX_EPOCH_JD_ = 2440587.5;
+
   /** Missile and OEM paths reuse their arrays until the track changes. */
   private readonly lastVariablePath_ = new Map<number, Float32Array>();
 
@@ -95,6 +110,46 @@ export class OrbitManager {
     }
   }
 
+  /**
+   * Remembers how long the points that just arrived stay the same. Without sample times the orbit counts as changed,
+   * and the next refresh asks for it again.
+   */
+  setOrbitSampleTimes(satId: number, sampleJd0: number | undefined, sampleStepMin: number | undefined, isEcf: boolean): void {
+    if (sampleJd0 === undefined || sampleStepMin === undefined || !(sampleStepMin > 0) || this.requestedIn_.get(satId) !== this.orbitGeneration_) {
+      this.unchangedBetween_.delete(satId);
+
+      return;
+    }
+    const from = (sampleJd0 - OrbitManager.UNIX_EPOCH_JD_) * 86_400_000;
+
+    this.unchangedBetween_.set(satId, { from, to: from + sampleStepMin * 60_000, isEcf });
+  }
+
+  /** Whether the worker would answer with the points that this orbit already has */
+  private isOrbitCurrent_(satId: number, simTimeMs: number): boolean {
+    const span = this.unchangedBetween_.get(satId);
+
+    return span !== undefined && simTimeMs >= span.from && simTimeMs < span.to && span.isEcf === settingsManager.isOrbitCruncherInEcf && !this.isPolarView_();
+  }
+
+  private noteOrbitRequest_(satId: number, isPolarView: boolean): void {
+    if (isPolarView) {
+      this.requestedIn_.delete(satId);
+    } else {
+      this.requestedIn_.set(satId, this.orbitGeneration_);
+    }
+  }
+
+  /** The points of all orbits are out of date, also those that the worker is computing now */
+  private invalidateOrbits_(): void {
+    this.orbitGeneration_++;
+    this.unchangedBetween_.clear();
+  }
+
+  private isPolarView_(): boolean {
+    return ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
+  }
+
   /** Stores the float64 anchor for an object's (anchor-relative) orbit buffer. */
   setOrbitAnchor(satId: number, anchor: [number, number, number]): void {
     this.orbitAnchors_.set(satId, anchor);
@@ -141,11 +196,13 @@ export class OrbitManager {
 
   /** Re-request the active orbits after an eclipse setting change. */
   orbitEclipseSettingChanged(): void {
+    this.invalidateOrbits_();
     this.reRequestActiveOrbits_();
   }
 
   /** Push a changed orbitFadeFactor to the orbit cruncher and redraw the visible orbits. */
   orbitFadeSettingChanged(): void {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw, settingsManager.orbitFadeFactor);
     this.reRequestActiveOrbits_();
   }
@@ -158,6 +215,7 @@ export class OrbitManager {
     if (!Number.isInteger(count) || count < 0) {
       throw new RangeError(`setEcfOrbitCount: count must be a whole number >= 0, got ${String(count)}`);
     }
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSettingsUpdate(count);
   }
 
@@ -178,6 +236,8 @@ export class OrbitManager {
     // Clear state
     this.inProgress_ = [];
     this.orbitCache.clear();
+    this.invalidateOrbits_();
+    this.requestedIn_.clear();
     this.lastVariablePath_.clear();
     this.orbitAnchors_.clear();
     this.paths_.clear();
@@ -393,6 +453,7 @@ export class OrbitManager {
     this.lastVariablePath_.clear();
     this.orbitAnchors_.clear();
     this.paths_.clear();
+    this.invalidateOrbits_();
     this.inProgress_ = [];
     this.reRequestActiveOrbits_();
   }
@@ -453,8 +514,16 @@ export class OrbitManager {
         if (this.updateAllThrottle_ >= currentSearchSats.length) {
           this.updateAllThrottle_ = 0;
         }
-        for (let i = 0; this.updateAllThrottle_ < currentSearchSats.length && i < 5; this.updateAllThrottle_++, i++) {
-          this.updateOrbitBuffer(currentSearchSats[this.updateAllThrottle_]);
+        const simTimeMs = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+        const end = Math.min(this.updateAllThrottle_ + OrbitManager.REFRESH_CHECKS_, currentSearchSats.length);
+
+        for (let requests = 0; this.updateAllThrottle_ < end && requests < OrbitManager.REFRESH_REQUESTS_; this.updateAllThrottle_++) {
+          const id = currentSearchSats[this.updateAllThrottle_];
+
+          if (!this.isOrbitCurrent_(id, simTimeMs)) {
+            this.updateOrbitBuffer(id);
+            requests++;
+          }
         }
       }
     }
@@ -463,15 +532,8 @@ export class OrbitManager {
   changeOrbitBufferData(id: number, tle1: string, tle2: string): void {
     const simTime = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
 
-    this.orbitThreadMgr.sendSatelliteUpdate(
-      id,
-      simTime,
-      settingsManager.isOrbitCruncherInEcf,
-      ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW,
-      tle1,
-      tle2,
-      this.getEclipseParams_(simTime)
-    );
+    this.noteOrbitRequest_(id, this.isPolarView_());
+    this.orbitThreadMgr.sendSatelliteUpdate(id, simTime, settingsManager.isOrbitCruncherInEcf, this.isPolarView_(), tle1, tle2, this.getEclipseParams_(simTime));
   }
 
   /**
@@ -491,6 +553,7 @@ export class OrbitManager {
 
   /** Bulk form of changeOrbitBufferData: new elements for many objects, one worker message, no orbit built yet. */
   changeOrbitBufferDataBatch(ids: number[], tle1s: string[], tle2s: string[]): void {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendSatelliteTleBatch(ids, tle1s, tle2s);
   }
 
@@ -519,7 +582,7 @@ export class OrbitManager {
     }
 
     if (!this.inProgress_[id] && !obj.isStatic()) {
-      const isPolarView = ServiceLocator.getMainCamera().cameraType === CameraType.POLAR_VIEW;
+      const isPolarView = this.isPolarView_();
       const simTime = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
 
       if (obj.isMissile()) {
@@ -535,6 +598,7 @@ export class OrbitManager {
       } else {
         // Then it is a satellite
         this.orbitThreadMgr.sendSatelliteUpdate(Number(id), simTime, settingsManager.isOrbitCruncherInEcf, isPolarView, undefined, undefined, this.getEclipseParams_(simTime));
+        this.noteOrbitRequest_(Number(id), isPolarView);
         this.inProgress_[id] = true;
       }
     }
@@ -798,6 +862,7 @@ export class OrbitManager {
   }
 
   updateOrbitType() {
+    this.invalidateOrbits_();
     this.orbitThreadMgr.sendChangeOrbitType(settingsManager.isDrawTrailingOrbits ? OrbitDrawTypes.TRAIL : OrbitDrawTypes.ORBIT);
   }
 }

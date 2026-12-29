@@ -27,6 +27,7 @@ const ALLOWED_MODULES = new Set([
   'src/engine/utils/transforms.ts',
   'src/webworker/shared/pass-worker-helpers.ts',
   'src/webworker/shared/sgp4-wasm-backend-handler.ts',
+  'src/plugin-api/sun-position.ts',
 ]);
 
 /** Tokens that mean DOM access or an app singleton. Matched on code with comments and strings blanked. */

@@ -3437,6 +3437,7 @@
 @keeptrack/plugin-api/analysis screeningSigmasKm :: value (tle1: string, tle2: string) => ScreeningSigmasKm | null
 @keeptrack/plugin-api/analysis selectPair :: value (primaryId: number | null, secondaryId: number | null) => boolean
 @keeptrack/plugin-api/analysis smoothstep :: value (edge0: number, edge1: number, x: number) => number
+@keeptrack/plugin-api/analysis sunTeme :: value (time: Date) => Vector3D<Kilometers>
 @keeptrack/plugin-api/analysis trackRaeFailure :: value (getRae: GetRaeFn) => { getRae: GetRaeFn; failed: () => boolean; peakElDeg: (sensor: DetailedSensor) => number | null; }
 @keeptrack/plugin-api/analysis trustBands :: value (epochMs: number, windowStartMs: number, windowEndMs: number) => Band[]
 @keeptrack/plugin-api/analysis trustLevel :: value (days: number) => TrustLevel
@@ -7960,5 +7961,6 @@
 @keeptrack/plugin-api/worker handleSgp4WasmBackendMsg :: value (data: Sgp4WasmBackendMsgData) => void
 @keeptrack/plugin-api/worker isSgp4WasmBackendMsg :: value (data: unknown) => data is Sgp4WasmBackendMsgData
 @keeptrack/plugin-api/worker jday :: value (year: number, month: number, day: number, hour: number, minute: number, second: number) => number
+@keeptrack/plugin-api/worker sunTeme :: value (time: Date) => Vector3D<Kilometers>
 @keeptrack/plugin-api/worker workerCheckIsInViewMasked :: value (sensor: DetailedSensor, rae: PassRae) => boolean
 @keeptrack/plugin-api/worker workerGetRae :: value (now: Date, satrec: SatelliteRecord, sensor: DetailedSensor) => PassRae

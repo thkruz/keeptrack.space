@@ -29,6 +29,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { Planet } from '@app/engine/objects/planet';
 import { getAccountKeyDefault, registerAccountKeyApplier } from '@app/engine/persistence/account-key-appliers';
 import type { SunOccluder } from '@app/engine/rendering/draw-manager/sun';
@@ -41,7 +42,7 @@ import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { ViewportManager } from '@app/engine/rendering/viewport-manager';
 import { RADIUS_OF_EARTH, WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { FrameProfiler, GpuStage } from '@app/engine/utils/frame-profiler';
-import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, Sun, TEME, Vector3D } from '@ootk/src/main';
+import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond, Seconds, TEME, Vector3D } from '@ootk/src/main';
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
 import type { Texture } from 'three';
@@ -104,13 +105,6 @@ export interface EarthAtmosphereScenery {
    */
   prepare?(ctx: EarthAtmosphereBindContext): { values: Record<string, number | number[]>; pictures: Record<string, Texture | null> };
 }
-
-/** The Sun in scene axes (TEME, km). `Sun.eci` gives J2000, which is 0.38 degrees away from them in 2027. */
-const sunTeme = (time: Date): Vector3D<Kilometers> => {
-  const still = new Vector3D(0 as KilometersPerSecond, 0 as KilometersPerSecond, 0 as KilometersPerSecond);
-
-  return new J2000(new EpochUTC((time.getTime() / 1000) as Seconds), Sun.eci(time), still).toTEME().position;
-};
 
 const NO_BODY = [0, 0, 0, 0] as const;
 

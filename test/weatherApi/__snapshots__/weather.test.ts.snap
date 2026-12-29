@@ -2120,7 +2120,7 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
       "passes": [
         {
           "end": 2025-04-21T03:25:30.000Z,
-          "start": 2025-04-21T01:37:30.000Z,
+          "start": 2025-04-21T01:39:30.000Z,
         },
         {
           "end": 2025-04-21T11:53:00.000Z,
@@ -9736,12 +9736,12 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
     {
       "passes": [
         {
-          "end": 2025-04-21T01:13:00.000Z,
+          "end": 2025-04-21T01:14:30.000Z,
           "start": 2025-04-21T01:00:00.000Z,
         },
         {
-          "end": 2025-04-22T01:13:00.000Z,
-          "start": 2025-04-21T13:03:00.000Z,
+          "end": 2025-04-22T01:14:30.000Z,
+          "start": 2025-04-21T13:04:00.000Z,
         },
       ],
       "sensor": DetailedSensor {
@@ -9911,8 +9911,8 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
     {
       "passes": [
         {
-          "end": 2025-04-21T16:03:00.000Z,
-          "start": 2025-04-21T04:42:00.000Z,
+          "end": 2025-04-21T16:04:00.000Z,
+          "start": 2025-04-21T04:43:30.000Z,
         },
       ],
       "sensor": DetailedSensor {
@@ -10082,12 +10082,12 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
     {
       "passes": [
         {
-          "end": 2025-04-21T12:30:30.000Z,
-          "start": 2025-04-21T01:37:30.000Z,
+          "end": 2025-04-21T12:31:30.000Z,
+          "start": 2025-04-21T01:39:30.000Z,
         },
         {
           "end": 2025-04-22T01:59:30.000Z,
-          "start": 2025-04-22T01:38:30.000Z,
+          "start": 2025-04-22T01:40:00.000Z,
         },
       ],
       "sensor": DetailedSensor {
@@ -10257,12 +10257,12 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
     {
       "passes": [
         {
-          "end": 2025-04-21T04:34:30.000Z,
+          "end": 2025-04-21T04:35:30.000Z,
           "start": 2025-04-21T01:00:00.000Z,
         },
         {
           "end": 2025-04-22T01:59:30.000Z,
-          "start": 2025-04-21T18:21:30.000Z,
+          "start": 2025-04-21T18:23:30.000Z,
         },
       ],
       "sensor": DetailedSensor {
@@ -10432,12 +10432,12 @@ exports[`SensorTimeline Weather Integration > should correctly calculate passes 
     {
       "passes": [
         {
-          "end": 2025-04-21T03:11:00.000Z,
+          "end": 2025-04-21T03:12:00.000Z,
           "start": 2025-04-21T01:00:00.000Z,
         },
         {
           "end": 2025-04-22T01:59:30.000Z,
-          "start": 2025-04-21T16:21:30.000Z,
+          "start": 2025-04-21T16:23:00.000Z,
         },
       ],
       "sensor": DetailedSensor {

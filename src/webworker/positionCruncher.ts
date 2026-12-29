@@ -24,6 +24,7 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { interpolateMissileSample } from '@app/engine/objects/missile-interpolation';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import {
@@ -817,7 +818,7 @@ export const checkForNaN = (satPos: Float32Array, satVel: Float32Array): void =>
 
 export const updateSatCache = (now: Date, j: number, gmst: GreenwichMeanSiderealTime, gmstNext: number, isSunExclusion: boolean, cycleDtSec = 0) => {
   const badObjectIds: number[] = [];
-  // Recomputed lazily once per cycle; the previous per-satellite Sun.eci() calls
+  // Recomputed lazily once per cycle; the previous per-satellite sunTeme() calls
   // cost tens of milliseconds per cycle in sunlight view
   cycleSunEci_ = null;
 
@@ -1103,13 +1104,13 @@ const markSatelliteAsBad_ = (i: number): void => {
 };
 
 /** Sun ECI position computed once per propagation cycle (identical for every satellite). */
-let cycleSunEci_: ReturnType<typeof Sun.eci> | null = null;
+let cycleSunEci_: ReturnType<typeof sunTeme> | null = null;
 
 /**
  * Updates a satellite's sunlight status (umbral/penumbral/sun) into the satInSun array.
  */
 const updateSatelliteSunStatus_ = (i: number, now: Date, position: TemeVec3): void => {
-  cycleSunEci_ ??= Sun.eci(now);
+  cycleSunEci_ ??= sunTeme(now);
   const lighting = Sun.lightingRatio(new Vector3D(position.x, position.y, position.z), cycleSunEci_);
 
   satInSun[i] = SunStatus.SUN;

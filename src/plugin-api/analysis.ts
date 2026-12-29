@@ -90,6 +90,8 @@ export { evalArithmetic } from '@app/engine/utils/safe-arithmetic';
 export { smoothstep } from '@app/engine/utils/smoothstep';
 /** Coordinate and date transforms. */
 export { jday, lat2pitch, lon2yaw } from '@app/engine/utils/transforms';
+/** Position of the Sun in TEME (km), the frame of SGP4 positions, GMST and the scene. ootk's `Sun.eci` gives J2000. */
+export { sunTeme } from './sun-position';
 /** Options of {@link waitForCruncher}: the host picks the worker, so there is no `cruncher` field. */
 export type WaitForCruncherOptions = Omit<Parameters<typeof waitOnCruncher_>[0], 'cruncher'>;
 

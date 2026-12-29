@@ -1,6 +1,7 @@
 import { SatPassTimes } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { t7e } from '@app/engine/locales/keys';
+import { sunTeme } from '@app/engine/math/sun-teme';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import {
   BaseObject,
@@ -22,7 +23,6 @@ import {
   Sgp4,
   SpaceObjectType,
   StateVectorSgp4,
-  Sun,
   TAU,
   TemeVec3,
 } from '@ootk/src/main';
@@ -553,7 +553,7 @@ export class SensorMath {
    */
   static getLightingState(satPos: TemeVec3 | null | undefined, sensor: DetailedSensor, now: Date): { sunlit: boolean | null; siteDark: boolean | null; sunElDeg: number | null } {
     const { gmst } = calcGmst(now);
-    const sunPos = Sun.eci(now);
+    const sunPos = sunTeme(now);
     const sitePos = llaRad2eci(sensor.llaRad(), gmst);
     // Geodetic normal of the site (lat/lon rotated into ECI by GMST), as the Pro planner's site.up
     const lla = sensor.llaRad();
@@ -604,7 +604,7 @@ export class SensorMath {
 
   static checkIfVisibleForOptical(sat: BaseObject, sensor: DetailedSensor, now: Date): boolean {
     const { gmst } = calcGmst(now);
-    const sunPos = Sun.eci(now);
+    const sunPos = sunTeme(now);
     const sensorPos = llaRad2eci(sensor.llaRad(), gmst);
 
     sensor.position = sensorPos;

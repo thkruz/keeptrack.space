@@ -17,6 +17,7 @@ const ALLOWED_MODULES = new Set([
   'src/app/analysis/best-pass-calculator.ts',
   'src/app/sensors/pass-edge.ts',
   'src/engine/conjunction/conjunction-tca.ts',
+  'src/engine/math/sun-teme.ts',
   'src/engine/math/tca-search.ts',
   'src/engine/rendering/shaders/wgs84-ellipsoid.ts',
   'src/engine/sensors/DetailedSensor.ts',
@@ -26,6 +27,7 @@ const ALLOWED_MODULES = new Set([
   'src/engine/utils/transforms.ts',
   'src/webworker/shared/pass-worker-helpers.ts',
   'src/webworker/shared/sgp4-wasm-backend-handler.ts',
+  'src/plugin-api/sun-position.ts',
 ]);
 
 /** Tokens that mean DOM access or an app singleton. Matched on code with comments and strings blanked. */
@@ -161,7 +163,7 @@ describe('@keeptrack/plugin-api/worker', () => {
 
   beforeAll(async () => {
     api = await import('@keeptrack/plugin-api/worker');
-  });
+  }, 120_000);
 
   it('imports in a node environment and exports the worker-side helpers', () => {
     for (const name of [

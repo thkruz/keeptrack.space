@@ -36,10 +36,9 @@ export async function collectStyleViolations(page: Page, root: string): Promise<
 
     if (scope === '#custom-sensor-menu') {
       check('#custom-sensor-menu .input-field > label', { 'white-space': 'normal', 'text-overflow': 'clip' });
-      check('#cs-add-replace-note', { 'padding-left': '21px', 'z-index': '3' });
-      if (phone) {
-        check('#cs-submit', { position: 'static' });
-      }
+      check('#cs-add-replace-note', { 'padding-left': '21px' });
+      // Never pinned: a sticky Add button covered the fields above it (#154, #1019).
+      check('#cs-submit', { position: 'relative' });
     }
     if (scope === '#watchlist-menu') {
       check('#watchlist-menu .watchlist-add-row .input-field', { 'margin-bottom': '0px' });

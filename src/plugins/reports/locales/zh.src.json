@@ -117,7 +117,13 @@
           "passCaveat": "站点本地时间使用 {zone} 时区。时间窗仅表示几何可见性，不证明可以接收到信号。最大仰角精确到最接近的秒。",
           "passCaveatDisplay": "本地时间使用显示时区 {zone}。时间窗仅表示几何可见性，不证明可以接收到信号。最大仰角精确到最接近的秒。",
           "sensorCoverage": "仅涵盖传感器 {sensor}。",
-          "sensorCoverageOthers": "仅涵盖传感器 {sensor}。其他 {count} 个活动传感器或站点未包含在内。"
+          "sensorCoverageOthers": "仅涵盖传感器 {sensor}。其他 {count} 个活动传感器或站点未包含在内。",
+          "dataSource": "数据来源",
+          "received": "接收时间 {time}",
+          "catalog": "目录",
+          "catalogLoaded": "加载时间 {time}",
+          "catalogBundled": "应用自带的副本，加载时间 {time}",
+          "catalogSnapshot": "快照 {id}"
         },
         "titles": {
           "aer": "方位角、仰角、距离报告",

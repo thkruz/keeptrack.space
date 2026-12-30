@@ -22,6 +22,10 @@
       "tooltip": "Source des données pour les informations du satellite",
       "notRecorded": "Non renseigné"
     },
+    "Received": {
+      "label": "Reçu",
+      "tooltip": "Quand les données d'orbite affichées ont été reçues de leur source"
+    },
     "Confidence": {
       "label": "Confiance",
       "tooltip": "Élevée : probablement à moins de 1 km de la position affichée. Moyenne : à moins de 10 km. Faible : à plus de 10 km. Basé sur la source et l'ancienneté des données.",

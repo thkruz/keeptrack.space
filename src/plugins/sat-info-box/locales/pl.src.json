@@ -22,6 +22,10 @@
       "tooltip": "Źródło danych o satelicie",
       "notRecorded": "Nie zapisano"
     },
+    "Received": {
+      "label": "Odebrano",
+      "tooltip": "Kiedy pokazane dane orbitalne odebrano ze źródła"
+    },
     "Confidence": {
       "label": "Pewność",
       "tooltip": "Wysoka: prawdopodobnie do 1 km od pokazanej pozycji. Średnia: do 10 km. Niska: ponad 10 km. Na podstawie źródła i wieku danych.",

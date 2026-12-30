@@ -50,8 +50,10 @@ import {
   type ScreeningDiff,
   screeningSigmasKm,
 } from '@keeptrack/plugin-api/analysis';
+import { getElsetReceivedAt, getPositionError } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from 'ootk';
+import { catalogInfo, catalogText, dataSourceText } from './report-data-source';
 import { doc, docEn, fillDoc } from './report-i18n';
 import { formatReportTime, ReportData, ReportTable, ReportText, tleEpochFromLine1 } from './reports-core';
 import { formatPc, riskLevelFromPc, type WindowedDiff } from './screening-diff';
@@ -98,7 +100,7 @@ export interface AnalysisEnv {
 }
 
 /** NORAD number of the object an analyst satellite was derived from (shared with the screening tools). */
-export { analystParentSccNum };
+export { analystParentSccNum, catalogText, dataSourceText };
 
 // =============================================================================
 // Building blocks
@@ -210,6 +212,12 @@ const cosparIdOf = (sat: Satellite): string | null => (sat.intlDes && !isPlaceho
 
 const gpAgeHoursOf = (env: AnalysisEnv, sourceEpoch: Date | null): number | null => (sourceEpoch ? (env.analysisEpoch.getTime() - sourceEpoch.getTime()) / MS_PER_HOUR : null);
 
+const positionErrorOf = (sat: Satellite, date: Date): AnalysisObjectSummary['positionError'] => {
+  const error = getPositionError(sat, date);
+
+  return error && { km: error.km, basis: error.basis, band: error.band };
+};
+
 /**
  * Object summary block (name, ids, TLE epoch, GP age, Pc sigmas, mean elements).
  *
@@ -231,6 +239,9 @@ export const buildObjectSummary = (sat: Satellite, role: AnalysisObjectRole, env
     cosparId: cosparIdOf(sat),
     tleEpochIso: epoch ? epoch.toISOString() : null,
     gpAgeHours: gpAgeHoursOf(env, sourceEpoch),
+    dataSource: source.source || null,
+    dataReceivedIso: getElsetReceivedAt(source)?.toISOString() ?? null,
+    positionError: positionErrorOf(source, env.analysisEpoch),
     ricSigmasKm: ricSigmas(source),
     meanElements: meanElementsOf(sat),
     isAnalystObject: parent !== null,
@@ -434,6 +445,7 @@ const baseState = (kind: AnalysisKind, env: AnalysisEnv, missionImpact: MissionI
   generatedAtIso: env.analysisEpoch.toISOString(),
   generatedWallClockIso: env.wallClock.toISOString(),
   appVersion: env.appVersion,
+  catalog: catalogInfo(),
   analysisEpochIso: env.analysisEpoch.toISOString(),
   ricConvention: RIC_CONVENTION,
   pcConvention: PC_CONVENTION,
@@ -464,6 +476,7 @@ const headerBlock = (title: string, state: ConjunctionAnalysisState): string =>
   `${doc('header.date')}: ${state.generatedAtIso}\n` +
   `${doc('header.generatedWallClock')}: ${state.generatedWallClockIso}\n` +
   `${doc('header.appVersion')}: ${state.appVersion}\n` +
+  (state.catalog ? `${doc('header.catalog')}: ${catalogText(state.catalog)}\n` : '') +
   `${doc('header.ricConvention')}: ${state.ricConvention}\n\n`;
 
 /** Object comparison table: one column per object. */
@@ -477,6 +490,7 @@ const objectsTable = (objects: AnalysisObjectSummary[]): ReportTable => {
       [doc('objects.noradId'), ...cell((o) => o.noradId ?? doc('header.none'))],
       [doc('objects.cosparId'), ...cell((o) => o.cosparId ?? doc('header.none'))],
       [doc('objects.tleEpoch'), ...cell((o) => fmtIsoTime(o.tleEpochIso))],
+      [doc('header.dataSource'), ...cell((o) => assumedCell(o, dataSourceText(o.dataSource, o.dataReceivedIso)))],
       [doc('objects.gpAge'), ...cell((o) => assumedCell(o, fmtAge(o.gpAgeHours)))],
       [doc('objects.sigma'), ...cell((o) => assumedCell(o, fmtSigmas(o.ricSigmasKm)))],
       [doc('objects.derivedFrom'), ...cell((o) => o.derivedFromNoradId ?? '-')],

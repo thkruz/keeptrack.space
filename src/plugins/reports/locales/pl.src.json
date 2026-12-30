@@ -117,7 +117,13 @@
           "passCaveat": "Czasy lokalne stanowiska używają strefy {zone}. Okna pokazują tylko dostęp geometryczny, a nie dowód, że sygnał można odebrać. Maksymalna elewacja jest doprecyzowana do najbliższej sekundy.",
           "passCaveatDisplay": "Czasy lokalne używają strefy wyświetlania {zone}. Okna pokazują tylko dostęp geometryczny, a nie dowód, że sygnał można odebrać. Maksymalna elewacja jest doprecyzowana do najbliższej sekundy.",
           "sensorCoverage": "Dotyczy wyłącznie czujnika {sensor}.",
-          "sensorCoverageOthers": "Dotyczy wyłącznie czujnika {sensor}. Pozostałe aktywne czujniki lub stanowiska ({count}) nie są uwzględnione."
+          "sensorCoverageOthers": "Dotyczy wyłącznie czujnika {sensor}. Pozostałe aktywne czujniki lub stanowiska ({count}) nie są uwzględnione.",
+          "dataSource": "Źródło danych",
+          "received": "odebrano {time}",
+          "catalog": "Katalog",
+          "catalogLoaded": "wczytano {time}",
+          "catalogBundled": "kopia dostarczona z aplikacją, wczytana {time}",
+          "catalogSnapshot": "wersja {id}"
         },
         "titles": {
           "aer": "Raport azymut, elewacja, odległość",

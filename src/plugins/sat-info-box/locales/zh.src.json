@@ -22,6 +22,10 @@
       "tooltip": "卫星信息的数据来源",
       "notRecorded": "未记录"
     },
+    "Received": {
+      "label": "接收时间",
+      "tooltip": "所示轨道数据从来源接收的时间"
+    },
     "Confidence": {
       "label": "置信度",
       "tooltip": "高：很可能在所示位置 1 km 以内。中：10 km 以内。低：超过 10 km。基于数据来源和数据时效。",

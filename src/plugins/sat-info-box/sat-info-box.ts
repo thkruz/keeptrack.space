@@ -30,7 +30,15 @@ import {
   writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
-import { CONFIDENCE_BAND_CSS_COLOR, country2flagIcon, formatPositionErrorKm, getPositionError, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import {
+  CONFIDENCE_BAND_CSS_COLOR,
+  country2flagIcon,
+  formatPositionErrorKm,
+  getElsetReceivedAt,
+  getPositionError,
+  isSyntheticVimpel,
+  OemSatellite,
+} from '@keeptrack/plugin-api/catalog';
 import { attachSatInfoBoxHost, HostEventBus } from '@keeptrack/plugin-api/internal';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -609,6 +617,10 @@ export class SatInfoBox extends KeepTrackPlugin {
           <div class="sat-info-value" id="${EL.SOURCE}">USSF</div>
         </div>
         <div class="sat-info-row sat-only-info">
+          <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.Received.tooltip')}">${t7e('satInfoBox.Received.label')}</div>
+          <div class="sat-info-value" id="${EL.RECEIVED}">2026-01-01 00:00 UTC</div>
+        </div>
+        <div class="sat-info-row sat-only-info">
           <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.Confidence.tooltip')}">${t7e('satInfoBox.Confidence.label')}</div>
           <div class="sat-info-value" id="${EL.CONFIDENCE}">${t7e('satInfoBox.Confidence.high' as Parameters<typeof t7e>[0])}</div>
         </div>
@@ -785,6 +797,7 @@ export class SatInfoBox extends KeepTrackPlugin {
       setInnerHtml(EL.INTL_DES, notAvailable);
       setInnerHtml(EL.OBJNUM, notAvailable);
       setInnerHtml(EL.SOURCE, notAvailable);
+      setInnerHtml(EL.RECEIVED, notAvailable);
     } else if (obj instanceof OemSatellite) {
       SatInfoBox.updateOemIdentifierRows_(obj, notAvailable);
     } else {
@@ -798,6 +811,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     setInnerHtml(EL.INTL_DES, oemSat.intlDes ? escapeHtml(oemSat.intlDes) : notAvailable);
     setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
     setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
+    setInnerHtml(EL.RECEIVED, notAvailable);
   }
 
   private updateCatalogIdentifierRows_(sat: Satellite, notAvailable: string): void {
@@ -815,6 +829,10 @@ export class SatInfoBox extends KeepTrackPlugin {
     }
 
     setInnerHtml(EL.SOURCE, escapeHtml(SatInfoBox.formatSourceName(sat.source ?? CatalogSource.CELESTRAK)));
+
+    const receivedAt = getElsetReceivedAt(sat);
+
+    setInnerHtml(EL.RECEIVED, receivedAt ? `${receivedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC` : notAvailable);
 
     this.updateConfidenceDom_(sat);
   }

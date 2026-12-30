@@ -692,6 +692,7 @@ CONFIDENCE_BAND_CSS_COLOR value
 CONFIDENCE_THRESHOLDS value
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
+CatalogProvenance type
 CatalogReplacement type
 CatalogSearch value
 CustomSensorFormValues type
@@ -757,6 +758,7 @@ formatCustomSensorLocation value
 formatInTimeZone value
 formatPositionErrorKm value
 getApiKeyRevision value
+getCatalogProvenance value
 getConfidence value
 getCountryDisplayName value
 getCountryGroupValues value
@@ -764,6 +766,7 @@ getCountryMapList value
 getCustomSensorDefaultDisplayName value
 getDisplayTimeZone value
 getDisplayZoneChoices value
+getElsetReceivedAt value
 getHostLabel value
 getPositionError value
 getSavedSite value

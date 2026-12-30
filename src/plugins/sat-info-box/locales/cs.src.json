@@ -22,6 +22,10 @@
       "tooltip": "Zdroj dat o satelitu",
       "notRecorded": "Nezaznamenáno"
     },
+    "Received": {
+      "label": "Přijato",
+      "tooltip": "Kdy byla zobrazená data o dráze přijata ze zdroje"
+    },
     "Confidence": {
       "label": "Spolehlivost",
       "tooltip": "Vysoká: pravděpodobně do 1 km od zobrazené polohy. Střední: do 10 km. Nízká: více než 10 km. Na základě zdroje a stáří dat.",

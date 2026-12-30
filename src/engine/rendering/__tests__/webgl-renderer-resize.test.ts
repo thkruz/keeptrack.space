@@ -186,7 +186,7 @@ describe('WebGLRenderer.resizeCanvas', () => {
       expect(dom.style.width).toBe('');
     });
 
-    it('clamps an explicit ratio to the 1 to 3 range', () => {
+    it('clamps an explicit ratio to the 0.5 to 3 range', () => {
       settingsManager.canvasPixelRatio = 10;
       renderer.resizeCanvas();
 
@@ -196,7 +196,8 @@ describe('WebGLRenderer.resizeCanvas', () => {
       dom.width = 1;
       renderer.resizeCanvas();
 
-      expect(dom.width).toBe(1000);
+      expect(dom.width).toBe(500);
+      expect(dom.style.width).toBe('1000px');
     });
 
     it('treats an unset ratio as 1', () => {

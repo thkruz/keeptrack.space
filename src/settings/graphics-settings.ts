@@ -283,8 +283,8 @@ export class GraphicsSettings {
    * Backing-store scale for the WebGL canvas. 1 (default) renders at CSS pixels —
    * the historical behavior, which on high-DPR phones means rendering at 1/2–1/3
    * of native resolution and upscaling (visible aliasing). 0 = automatic:
-   * min(window.devicePixelRatio, 2), the mobile sweet spot. Values > 1 are used
-   * as-is (clamped to 3). Fill-rate cost scales with the square of this value.
+   * min(window.devicePixelRatio, 2), the mobile sweet spot. Other values are used
+   * as-is, from 0.5 (fewer pixels, for slow computers) to 3. Fill-rate cost scales with the square of this value.
    */
   canvasPixelRatio = 1;
   /**
@@ -496,6 +496,11 @@ export class GraphicsSettings {
    * 0 turns it off and restores the previous look exactly; 1 is the default.
    */
   meshEarthshineStrength = 1;
+  /**
+   * Light, from 0 to 1, that the sides facing away from the Sun get on 3D models without PBR materials. A higher value
+   * keeps a craft readable where no planet is near to light its dark side. In eclipse the models have a higher floor already.
+   */
+  meshLightFloor = 0.1;
   /** Shadows a 3D satellite model casts on itself: sharp ones from the Sun, soft ones where parts are close together. */
   satelliteShadowQuality: 'off' | 'low' | 'high' = 'high';
   /**

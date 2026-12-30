@@ -139,6 +139,8 @@ export class Camera {
   state = new CameraState();
   inputHandler = new CameraInputHandler(this);
   readonly transition = new CameraTransition();
+  /** From the Earth. Beyond it, a phone keeps following the selected craft. */
+  private static readonly DEEP_SPACE_FOLLOW_KM_ = 1_000_000;
   private readonly moves_ = new CameraMoves();
 
   /**
@@ -161,6 +163,10 @@ export class Camera {
 
   private chaseSpeed_ = 0.0005;
   private wasDragging_ = false;
+  /** See {@link jumpToFollowDistance} */
+  private isZoomJumpPending_ = false;
+  /** See {@link setViewShift} */
+  private viewShift_: [number, number] = [0, 0];
   private fpsLastTime_ = <Milliseconds>0;
   private isRayCastingEarth_ = false;
   private panMovementSpeed_ = 0.5;
@@ -1437,8 +1443,13 @@ export class Camera {
         }
       }
 
-      // Only the opt-in low-altitude flight needs continuous mobile follow.
-      if (settingsManager.isMobileModeEnabled && !(isOemObject(sat) && sat.followRenderedPosition)) {
+      if (this.isZoomJumpPending_) {
+        this.isZoomJumpPending_ = false;
+        this.state.zoomLevel = this.state.zoomTarget;
+      }
+
+      // A phone lets go of the zoom after the first frame, except where the object would get away from the camera.
+      if (settingsManager.isMobileModeEnabled && !Camera.needsSteadyFollow_(sat)) {
         this.state.camZoomSnappedOnSat = false;
       }
     }
@@ -1451,6 +1462,31 @@ export class Camera {
     }
 
     this.updateSatShaderSizes();
+  }
+
+  /** Go to the follow distance of the selected object at the next frame, without easing. */
+  jumpToFollowDistance(): void {
+    this.isZoomJumpPending_ = true;
+    this.state.camZoomSnappedOnSat = true;
+  }
+
+  /** Low-altitude flights that ask for it, and craft in deep space, which can move millions of km while the camera comes closer. */
+  private static needsSteadyFollow_(sat: Satellite | MissileObject): boolean {
+    if (isOemObject(sat) && sat.followRenderedPosition) {
+      return true;
+    }
+    const { x, y, z } = sat.position;
+
+    return Math.hypot(x, y, z) > Camera.DEEP_SPACE_FOLLOW_KM_;
+  }
+
+  /**
+   * Move the picture on the screen without turning the camera, for example to center a scene above a panel.
+   * Shares of the picture's width and height; positive is right and up. It stays until it is set again.
+   */
+  setViewShift(x: number, y: number): void {
+    this.viewShift_ = [x, y];
+    ServiceLocator.getRenderer().updatePMatrix();
   }
 
   panUp() {
@@ -2851,6 +2887,16 @@ export class Camera {
     const eciToOpenGlMat: mat4 = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
 
     mat4.mul(pMatrix, pMatrix, eciToOpenGlMat); // pMat = pMat * ecioglMat
+
+    const [shiftX, shiftY] = camera?.viewShift_ ?? [0, 0];
+
+    if (shiftX !== 0 || shiftY !== 0) {
+      // The picture is 2 units wide and high, and w is the last row.
+      for (let c = 0; c < 16; c += 4) {
+        pMatrix[c] += 2 * shiftX * pMatrix[c + 3];
+        pMatrix[c + 1] += 2 * shiftY * pMatrix[c + 3];
+      }
+    }
 
     return pMatrix;
   }

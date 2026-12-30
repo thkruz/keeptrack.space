@@ -191,6 +191,7 @@ export interface EngineSettings {
   isThreeEnabled: boolean;
   isUseSunTexture: boolean;
   meshEarthshineStrength: number;
+  meshLightFloor: number;
   meshOverride: string | null;
   meshRotation: { x: number; y: number; z: number };
   milkyWayTextureQuality: MilkyWayTextureQuality;
@@ -246,6 +247,7 @@ export interface EngineSettings {
   zFar: number;
   // ui
   activeMenuMode: MenuMode;
+  drawerFooter: { version?: string; links?: { key: string; href: string; label: string }[] } | null;
   disableUI: boolean;
   hiResHeight: number | null;
   hiResWidth: number | null;

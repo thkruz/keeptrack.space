@@ -138,6 +138,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   modelsOnSatelliteViewOverride: 'graphics',
   noMeshManager: 'graphics',
   meshEarthshineStrength: 'graphics',
+  meshLightFloor: 'graphics',
   satelliteShadowQuality: 'graphics',
   isFlagDecalsFeatureEnabled: 'graphics',
   isDrawFlagDecals: 'graphics',
@@ -149,6 +150,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
 
   // UI
   activeMenuMode: 'ui',
+  drawerFooter: 'ui',
   disableUI: 'ui',
   isMobileModeEnabled: 'ui',
   isDisableBottomMenu: 'ui',

@@ -166,6 +166,36 @@ describe('StaticImages.load retry policy', () => {
     expect(status?.attempts).toBe(1);
   });
 
+  it('downloads a picture once for every body that asks for it at the same time, and again later', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => makeOkResponse());
+
+    vi.stubGlobal('fetch', fetchMock);
+    const load = () => StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/shared.png');
+    const all = Promise.all([load(), load(), load()]);
+
+    await vi.runAllTimersAsync();
+    expect(new Set(await all).size).toBe(3);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const later = load();
+
+    await vi.runAllTimersAsync();
+    await later;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries for each body when the shared download breaks off', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => makeOkResponse()).mockResolvedValueOnce(makeBodyFailureResponse());
+
+    vi.stubGlobal('fetch', fetchMock);
+    const load = () => StaticImages.load(graphicsFor(fakeGl), 'http://example.test/textures/broken.png');
+    const all = Promise.all([load(), load()]);
+
+    await vi.runAllTimersAsync();
+    expect(await all).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it.each([
     [0x0505, true],
     [0, false],

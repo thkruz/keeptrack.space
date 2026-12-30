@@ -400,6 +400,7 @@ isScreenshotCanvasResizing value
 isSquareScreenshotRequested value
 isThisNode value
 isUpdatableSettingKey value
+jumpToFollowDistance value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
@@ -490,6 +491,7 @@ setCameraFollowDistance value
 setCameraLookDirection value
 setCameraMode value
 setCameraOrientation value
+setCameraViewShift value
 setCameraZoom value
 setCatalogReferenceTime value
 setColorThemeEntry value

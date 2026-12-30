@@ -90,6 +90,9 @@ export interface MeshObject {
   flag?: { objectId: number; enabled: boolean; cell: Float32Array };
 }
 
+/** Within this distance the Sun is in the same direction as from Earth, to about 0.4 degrees; farther out each craft gets its own light. */
+const EARTH_LIGHT_RADIUS_KM = 1_000_000;
+
 export class MeshManager {
   calculateNadirYaw_: () => Radians;
   currentMeshObject: MeshObject = {
@@ -239,7 +242,6 @@ export class MeshManager {
       return;
     }
 
-    // Catalog objects are lit with earth.lightDirection (see draw side).
     this.lightDirection = null;
 
     this.updateModel_(selectedDate, sat);
@@ -264,6 +266,11 @@ export class MeshManager {
       y: renderedPos[1],
       z: renderedPos[2],
     };
+    if (Math.hypot(...renderedPos) > EARTH_LIGHT_RADIUS_KM) {
+      const { x, y, z } = Scene.getInstance().sun.eci;
+
+      this.lightDirection = vec3.normalize(vec3.create(), [x - renderedPos[0], y - renderedPos[1], z - renderedPos[2]]);
+    }
     this.earthshine = computeEarthshine(renderedPos, ServiceLocator.getScene().earth.lightDirection, settingsManager.meshEarthshineStrength);
     // Presentation models need soft fill on the night side. Ordinary satellite lighting stays physical.
     if (FeatureProviders.meshModel?.hasModelOverride?.(sat)) {

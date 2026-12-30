@@ -239,6 +239,10 @@ self.addEventListener('fetch', (e) => {
   }
 
   // --- Navigation: network-first (revalidated, never the HTTP cache) with a 3 s timeout, cache under '/' so all query-param variants share one entry ---
+  // The Craftworks editor is another page in a frame. Stored under '/', it would replace KeepTrack offline.
+  if (e.request.mode === 'navigate' && url.pathname.includes('/craftworks/')) {
+    return;
+  }
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetchWithTimeout(e.request, SHELL_TIMEOUT_MS)

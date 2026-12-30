@@ -1,7 +1,7 @@
 import { mat4 } from 'gl-matrix';
 import { v4 as uuidv4 } from 'uuid';
 import { BufferAttribute } from './buffer-attribute';
-import { GlUtils } from './gl-utils';
+import type { SceneryShape } from './three/scenery-types';
 
 export interface GeometryParams {
   type?: string;
@@ -27,30 +27,23 @@ export class BufferGeometry {
   readonly type: string;
 
   /**
-   * Allows for vertices to be re-used across multiple triangles; this is called using "indexed triangles".
-   * Each triangle is associated with the indices of three vertices. This attribute therefore stores the index of each vertex for each triangular face.
-   * If this attribute is not set, the {@link THREE.WebGLRenderer | renderer}  assumes that each three contiguous positions represent a single triangle.
-   * @defaultValue `null`
-   */
-  index: WebGLBuffer;
-
-  /**
-   * Combination of geometry and uv buffers
-   */
-  combinedBuffer: WebGLBuffer;
-
-  /**
    * The local model-view matrix for this object.
    */
   localMvMatrix = mat4.create();
 
+  private shape_: Partial<SceneryShape> = {};
+
+  /** Vertices and indices for three.js: replaced on each change. */
+  get sceneryShape(): { vertices: Float32Array; indices: Uint16Array | Uint32Array } | null {
+    return this.shape_.vertices && this.shape_.indices ? (this.shape_ as SceneryShape) : null;
+  }
+
+  private keep_(part: Partial<SceneryShape>): void {
+    this.shape_ = { ...this.shape_, ...part };
+  }
+
   static id = -1;
-  indexLength: number;
-  /** GL enum for drawElements: gl.UNSIGNED_SHORT or gl.UNSIGNED_INT */
-  indexType: number = 0x1403; // gl.UNSIGNED_SHORT
   attributes: Record<string, BufferAttribute>;
-  gl: WebGL2RenderingContext;
-  vao: WebGLVertexArrayObject;
 
   /**
    * Create a new instance of {@link BufferGeometry}
@@ -63,52 +56,17 @@ export class BufferGeometry {
     this.setAttributes(this.attributes);
   }
 
-  /**
-   * Initialize the vertex array object
-   */
-  initVao({ program }: { program: WebGLProgram }) {
-    const gl = this.gl;
+  setVertices(array: number[] | Float32Array) {
+    const vertices = array instanceof Float32Array ? array : new Float32Array(array);
 
-    gl.useProgram(program);
-
-    this.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.vao);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.combinedBuffer);
-
-    for (const key in this.attributes) {
-      if (!Object.hasOwn(this.attributes, key)) {
-        continue;
-      }
-      const attribute = this.attributes[key];
-
-      gl.enableVertexAttribArray(attribute.location);
-      gl.vertexAttribPointer(attribute.location, attribute.vertices, gl.FLOAT, false, attribute.stride, attribute.offset);
-    }
-
-    if (this.index) {
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.index);
-    }
-
-    gl.bindVertexArray(null);
+    this.keep_({ vertices });
+    return vertices;
   }
 
-  setCombinedBuffer(gl: WebGL2RenderingContext, array: number[]) {
-    this.combinedBuffer = GlUtils.createArrayBuffer(gl, new Float32Array(array));
-  }
-
-  getCombinedBuffer() {
-    return this.combinedBuffer;
-  }
-
-  setIndex(gl: WebGL2RenderingContext, array: number[] | Uint16Array | Uint32Array) {
-    this.indexLength = array.length;
-
+  setIndices(array: number[] | Uint16Array | Uint32Array) {
     if (array instanceof Uint16Array || array instanceof Uint32Array) {
-      this.indexType = array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-      this.index = GlUtils.createElementArrayBuffer(gl, array);
-
-      return;
+      this.keep_({ indices: array });
+      return array;
     }
 
     // Use 32-bit indices when vertex count exceeds Uint16 range
@@ -120,17 +78,10 @@ export class BufferGeometry {
       }
     }
 
-    if (maxVal > 65535) {
-      this.indexType = gl.UNSIGNED_INT;
-      this.index = GlUtils.createElementArrayBuffer(gl, new Uint32Array(array));
-    } else {
-      this.indexType = gl.UNSIGNED_SHORT;
-      this.index = GlUtils.createElementArrayBuffer(gl, new Uint16Array(array));
-    }
-  }
+    const indices = maxVal > 65535 ? new Uint32Array(array) : new Uint16Array(array);
 
-  getIndex() {
-    return this.index;
+    this.keep_({ indices });
+    return indices;
   }
 
   setAttribute(name: string, value: BufferAttribute) {
@@ -147,9 +98,7 @@ export class BufferGeometry {
     const clone = new BufferGeometry();
 
     clone.attributes = this.attributes;
-    clone.index = this.index;
-    clone.indexLength = this.indexLength;
-    clone.combinedBuffer = this.combinedBuffer;
+    clone.shape_ = this.shape_;
     clone.localMvMatrix = this.localMvMatrix;
 
     return clone;

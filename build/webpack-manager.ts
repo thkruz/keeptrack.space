@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
 import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
+import { GAME_EDITION, GAME_MESHES } from './lib/game-files';
+import { MARS_MESHES } from './lib/product-scope';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
@@ -44,18 +46,18 @@ export class WebpackManager {
    * Everything else the app loads at runtime lives in `public/` and is served straight from
    * there, but these assets are Pro content and cannot sit in the OSS tree - so the pro build
    * copies them into the same `textures/` path the free build serves from `public/`, which is
-   * what lets `CelestialBody` ask for `textures/europa4k.jpg` without knowing which build it
+   * what lets `CelestialBody` ask for `textures/europa-usgs4k.jpg` without knowing which build it
    * is in.
    *
    * The pack's meshes (Lucy, Parker Solar Probe) moved to the one Pro mesh directory that
    * {@link createProMeshAssetPlugins_} copies - two copy patterns writing the same
    * `meshes/<name>.obj` was a collision waiting to happen.
    *
-   * Returns nothing at all for an OSS build: no pack, no copy, and the bodies that would have
+   * Returns nothing at all for an OSS build, or a build about Earth and the Moon only: no pack, no copy, and the bodies that would have
    * used these assets are not registered either.
    */
   private static createSolarSystemPackAssetPlugins_(dirName: string): CopyRspackPlugin[] {
-    if (!this.config.isPro) {
+    if (!this.config.isPro || this.config.productScope === 'earth-moon') {
       return [];
     }
 
@@ -107,9 +109,29 @@ export class WebpackManager {
     // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
     return [
       new CopyRspackPlugin({
-        patterns: [{ from: proMeshes, to: '../meshes' }],
+        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: [...(this.isGameBuild_() ? [] : [GAME_MESHES]), ...(this.config.productScope === 'earth-moon' ? [MARS_MESHES] : [])] } }],
       }),
     ];
+  }
+
+  /** Copies the Pro pack's own textures into the build, beside the base textures. */
+  private static createProTextureAssetPlugins_(dirName: string): CopyRspackPlugin[] {
+    const textures = `${dirName}/../src/plugins-pro/public/textures`;
+
+    // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
+    return this.config.isPro && existsSync(textures) ? [new CopyRspackPlugin({ patterns: [{ from: textures, to: '../textures' }] })] : [];
+  }
+
+  private static isGameBuild_(): boolean {
+    return this.config.edition === GAME_EDITION;
+  }
+
+  /** The Craftworks editor is a page of its own, built in its own repo and kept in the Pro pack. Only the game has it. */
+  private static createCraftworksPlugins_(dirName: string): CopyRspackPlugin[] {
+    const page = `${dirName}/../src/plugins-pro/public/craftworks`;
+
+    // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
+    return this.config.isPro && this.isGameBuild_() && existsSync(page) ? [new CopyRspackPlugin({ patterns: [{ from: page, to: '../craftworks' }] })] : [];
   }
 
   static createConfig(config: BuildConfig, isWatch: boolean = false): Configuration[] {
@@ -128,6 +150,7 @@ export class WebpackManager {
       __IS_PRO__: JSON.stringify(this.config.isPro),
       __GLB_MESH_NAMES__: JSON.stringify(this.glbMeshNames_(dirName)),
       __EDITION__: JSON.stringify(this.config.edition),
+      __PRODUCT_SCOPE__: JSON.stringify(this.config.productScope),
       __PROPAGATOR_BACKEND__: JSON.stringify(this.config.propagatorBackend),
       __DEV_API_KEY__: JSON.stringify(resolveDevApiKey(config.mode ?? 'development', isWatch || config.isWatch, `./${config.envFilePath}`)),
       __TURNSTILE_SITE_KEY__: JSON.stringify(config.PUBLIC_TURNSTILE_SITE_KEY ?? ''),
@@ -255,16 +278,22 @@ export class WebpackManager {
           '@keeptrack/plugin-api/internal$': `${dirName}/../src/plugin-api/internal.ts`,
           '@keeptrack/plugin-api/rendering$': `${dirName}/../src/plugin-api/rendering.ts`,
           '@keeptrack/plugin-api/storage$': `${dirName}/../src/plugin-api/storage.ts`,
+          '@keeptrack/plugin-api/three$': `${dirName}/../src/plugin-api/three.ts`,
+          '@keeptrack/plugin-api/three-fx$': `${dirName}/../src/plugin-api/three-fx.ts`,
           '@keeptrack/plugin-api/worker$': `${dirName}/../src/plugin-api/worker.ts`,
           '@keeptrack/plugin-api$': `${dirName}/../src/plugin-api/index.ts`,
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
           ootk$: `${dirName}/../src/engine/ootk/src/main.ts`,
+          // The package's own bundle is a development build that wraps every module in `eval`, which the
+          // Content-Security-Policy blocks (Pro issue #589). Build it from its source instead.
+          'webgl-obj-loader$': `${dirName}/../node_modules/webgl-obj-loader/src/index.ts`,
           '@klgs/passes': `${dirName}/../vendor/klgs/packages/passes/src`,
         },
       },
       module: {
         rules: [
+          ...(this.isGameBuild_() ? [] : [{ test: /src[\\/](?:engine[\\/]locales[\\/]keys\.ts|locales[\\/][^\\/]+\.json)$/u, enforce: 'pre' as const, use: [`${dirName}/lib/drop-game-text-loader.mjs`] }]),
           {
             // The worker subpath is a pure re-export barrel (pinned by src/plugin-api/__tests__/worker-subpath.test.ts):
             // marking it side-effect free lets a worker that imports one helper skip the modules behind the others.
@@ -321,7 +350,7 @@ export class WebpackManager {
             // re-type-checked the whole program on every build child.
             test: /\.tsx?$/u,
             loader: 'builtin:swc-loader',
-            exclude: [/node_modules/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
+            exclude: [/node_modules[\\/](?!.*webgl-obj-loader[\\/]src[\\/])/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
             options: {
               jsc: {
                 parser: {
@@ -331,6 +360,11 @@ export class WebpackManager {
                 target: 'es2022',
               },
             },
+          },
+          {
+            // Its index re-exports types, which are gone once the files are transpiled one by one.
+            test: /webgl-obj-loader[\\/]src[\\/]/u,
+            parser: { reexportExportsPresence: false },
           },
           {
             // JS is transpiled by rspack's builtin SWC (no babel-loader). This
@@ -382,7 +416,7 @@ export class WebpackManager {
         // build never share minified modules, and a profile that aliases a different asset
         // (configs/<profile>/logo.png) never reuses another profile's resolved module.
         version: `${mode}-${createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 16)}`,
-        buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, '../package.json')],
+        buildDependencies: [resolve(buildRoot, 'webpack-manager.ts'), resolve(buildRoot, 'lib/drop-game-text-loader.mjs'), resolve(buildRoot, '../package.json')],
         storage: {
           type: 'filesystem',
           directory: 'node_modules/.cache/rspack',
@@ -435,6 +469,8 @@ export class WebpackManager {
           this.createVersionFilePlugin_(`${dirName}/../${subFolder}`),
           ...this.createSolarSystemPackAssetPlugins_(dirName),
           ...this.createProMeshAssetPlugins_(dirName),
+          ...this.createProTextureAssetPlugins_(dirName),
+          ...this.createCraftworksPlugins_(dirName),
           new HtmlRspackPlugin({
             filename: '../index.html',
             template: './public/index.html',
@@ -506,6 +542,7 @@ export class WebpackManager {
     // only built (and only present) for pro profiles - never bundled into OSS.
     if (this.config.isPro) {
       entry.tipAndCueWorker = ['./src/plugins-pro/tip-and-cue/tipAndCueWorker.ts'];
+      entry.moonGroundWorker = ['./src/plugins-pro/moon-ground/ground-worker.ts'];
       entry.eclipseWorker = ['./src/plugins-pro/eclipse-solar-analysis/eclipseWorker.ts'];
       entry.coverageWorker = ['./src/plugins-pro/coverage-analysis/coverageWorker.ts'];
       entry.tocaPocaWorker = ['./src/plugins-pro/toca-poca-plugin/tocaPocaWorker.ts'];

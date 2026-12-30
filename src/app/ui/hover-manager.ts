@@ -3,12 +3,13 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { CONFIDENCE_BAND_CSS_COLOR, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
+import { CONFIDENCE_BAND_CSS_COLOR } from '@app/engine/data/orbit-confidence';
+import { formatPositionErrorKm, getPositionError } from '@app/engine/data/satellite-position-error';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, KM_PER_AU, LandObject, Satellite, SpaceObjectType, Star, spaceObjType2Str } from '@ootk/src/main';
@@ -608,21 +609,20 @@ export class HoverManager {
     }
   }
 
-  /** The "(score)" text and its colour for the hover card name line; blank and black when confidence levels are off. */
+  /** The "(~0.5 km)" position error and its color for the hover card name line; blank and black when confidence levels are off. */
   private static confidenceDisplay_(sat: Satellite): { confidenceScoreString: string; color: string } {
     let confidenceScoreString = '';
     let color: string = 'black';
 
     if (settingsManager.isShowConfidenceLevels) {
-      const confidenceScore = getConfidence(sat);
-
-      color = CONFIDENCE_BAND_CSS_COLOR[confidenceBand(confidenceScore)];
-
-      confidenceScoreString = ` (${confidenceScore.toString()})`;
+      const error = getPositionError(sat, ServiceLocator.getTimeManager().simulationTimeObj);
 
       if (settingsManager.dataSources.externalTLEsOnly) {
         confidenceScoreString = ` (${t7e('hoverManager.external')})`;
         color = 'gray';
+      } else if (error) {
+        confidenceScoreString = ` (~${formatPositionErrorKm(error.km)})`;
+        color = CONFIDENCE_BAND_CSS_COLOR[error.band];
       }
     }
 
@@ -783,26 +783,23 @@ export class HoverManager {
     }
 
     const colorSchemeManagerInstance = ServiceLocator.getColorSchemeManager();
-    const gl = ServiceLocator.getRenderer().gl;
 
     this.hoveringSat = i;
     if (i === this.lasthoveringSat) {
       return;
     }
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorSchemeManagerInstance.colorBuffer);
-
     const primarySatId = FocusTarget.getInstance().primaryId;
     const isLastHoverNeedsUpdate = this.lasthoveringSat !== -1 && this.lasthoveringSat !== primarySatId;
     const isNewHHoverNeedsUpdate = this.hoveringSat !== -1 && this.hoveringSat !== primarySatId;
 
-    this.setHoverDotColor_(gl, isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate, colorSchemeManagerInstance);
-    this.setHoverDotSize_(gl, isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate);
+    this.setHoverDotColor_(isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate, colorSchemeManagerInstance);
+    this.setHoverDotSize_(isLastHoverNeedsUpdate, isNewHHoverNeedsUpdate);
 
     this.lasthoveringSat = this.hoveringSat;
   }
 
-  private setHoverDotColor_(gl: WebGL2RenderingContext, isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean, colorSchemeManagerInstance: ColorSchemeManager) {
+  private setHoverDotColor_(isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean, colorSchemeManagerInstance: ColorSchemeManager) {
     const catalogManagerInstance = ServiceLocator.getCatalogManager();
 
     // If Old Select Sat Picked Color it Correct Color
@@ -819,29 +816,27 @@ export class HoverManager {
         colorSchemeManagerInstance.colorData[this.lasthoveringSat * 4 + 2] = newColor[2]; // B
         colorSchemeManagerInstance.colorData[this.lasthoveringSat * 4 + 3] = newColor[3]; // A
 
-        gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat * 4 * 4, new Float32Array(newColor));
+        ServiceLocator.getDotsManager().edits.onColorChanged(this.lasthoveringSat, newColor);
       }
     }
 
     // If New Hover Sat Picked Color it
     if (isNewHHoverNeedsUpdate) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat * 4 * 4, new Float32Array(settingsManager.hoverColor));
+      ServiceLocator.getDotsManager().edits.onColorChanged(this.hoveringSat, settingsManager.hoverColor);
     }
   }
 
-  private setHoverDotSize_(gl: WebGL2RenderingContext, isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean) {
+  private setHoverDotSize_(isLastHoverNeedsUpdate: boolean, isNewHHoverNeedsUpdate: boolean) {
     const dotsManagerInstance = ServiceLocator.getDotsManager();
 
     if (isLastHoverNeedsUpdate) {
       dotsManagerInstance.sizeData[this.lasthoveringSat] = dotsManagerInstance.getSize(this.lasthoveringSat);
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.lasthoveringSat, new Int8Array([dotsManagerInstance.sizeData[this.lasthoveringSat]]));
+      dotsManagerInstance.edits.onStatusChanged();
     }
 
     if (isNewHHoverNeedsUpdate) {
       dotsManagerInstance.sizeData[this.hoveringSat] = DotStatus.Hover;
-      gl.bindBuffer(gl.ARRAY_BUFFER, dotsManagerInstance.buffers.size);
-      gl.bufferSubData(gl.ARRAY_BUFFER, this.hoveringSat, new Int8Array([DotStatus.Hover]));
+      dotsManagerInstance.edits.onStatusChanged();
     }
   }
 }

@@ -88,8 +88,6 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     csm.lastColorScheme = csm.currentColorScheme;
     vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
     vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
-    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
-    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
     const logged = vi.spyOn(errorManagerInstance, 'log');
     // The test clock is frozen: move it on so this account value is newer than the ones earlier tests merged
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_000);
@@ -111,8 +109,6 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     csm.lastColorScheme = csm.currentColorScheme;
     vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
     vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
-    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
-    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
     PersistenceManager.getInstance().removeItem(StorageKey.COLOR_SCHEME);
     const save = vi.spyOn(PersistenceManager.getInstance(), 'saveItem');
 
@@ -131,8 +127,6 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     csm.lastColorScheme = csm.currentColorScheme;
     vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
     vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
-    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
-    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 240_000);
 
     await mergeAccountValues({ [StorageKey.COLOR_SCHEME]: 'SchemeFromANewerBuild' });
@@ -152,8 +146,6 @@ describe('ColorSchemeManager applies account-synced values live', () => {
     csm.lastColorScheme = csm.currentColorScheme;
     vi.spyOn(ServiceLocator.getUiManager(), 'colorSchemeChangeAlert').mockImplementation(() => undefined);
     vi.spyOn(csm, 'calculateColorBuffers').mockImplementation(() => undefined);
-    csm.colorBuffer = csm.colorBuffer ?? ({} as WebGLBuffer);
-    csm.pickableBuffer = csm.pickableBuffer ?? ({} as WebGLBuffer);
 
     csm.setColorScheme(csm.colorSchemeInstances[settingsManager.defaultColorScheme], true);
 

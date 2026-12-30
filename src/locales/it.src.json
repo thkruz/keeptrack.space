@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Valido dalle {time} UTC, l'ora dell'ultima accensione. Prima, questo satellite era ancora sulla vecchia orbita.",
     "orbitPreview": "Anteprima orbita",
     "unknown": "Sconosciuto",
     "close": "Chiudi",
@@ -89,7 +90,7 @@
       "disablingGodrays": "Il tuo computer è in difficoltà! Disattivazione raggi divini.",
       "disablingAurora": "Il tuo computer è in difficoltà! Disattivazione aurora.",
       "disablingAtmosphere": "Il tuo computer è in difficoltà! Disattivazione atmosfera.",
-      "disablingMoon": "Il tuo computer è in difficoltà! Disattivazione Luna.",
+      "disablingMoon": "Il tuo computer è in difficoltà! Disattivazione pianeti.",
       "disablingMilkyWay": "Il tuo computer è in difficoltà! Disattivazione Via Lattea.",
       "disablingSun": "Il tuo computer è in difficoltà! Disattivazione Sole."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "Modelli dettagliati dei veicoli spaziali non disponibili, si usano i modelli generici: {error}",
       "meshVariantsUnavailable": "Varianti procedurali dei modelli non disponibili, si usano gli archetipi gratuiti: {error}",
       "colorCruncherUpdateDropped": "Aggiornamento dinamico di ColorCruncher scartato: {error}",
-      "hoverPickDisabled": "Selezione dei satelliti al passaggio del mouse disattivata: WebGL readPixels non è supportato in questo browser ({error}). La selezione con clic funziona ancora.",
+      "hoverPickDisabled": "La selezione dei satelliti al passaggio del mouse e al clic è disattivata ({error}).",
       "earthInitFailed": "Errore durante l'inizializzazione della Terra: {error}",
       "textureLoadFailed": "Impossibile caricare la texture: {url}",
       "solarSystemPackUnavailable": "Pacchetto Sistema Solare non disponibile, si usano i corpi integrati: {error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "Seleziona prima un satellite",
     "reasonSelectTleSatellite": "Seleziona un satellite con un'orbita (TLE) per usarlo",
     "reasonSelectSatelliteOrLaunchSite": "Seleziona un satellite o un sito di lancio per usarlo",
-    "reasonEnablePlanets": "Attiva i pianeti nelle Impostazioni per usarlo",
+    "reasonEnablePlanets": "I pianeti sono disattivati",
     "reasonAddToWatchlist": "Aggiungi prima dei satelliti alla tua lista di osservazione",
     "reasonFreeAccount": "Sbloccato con un account gratuito",
     "openPluginMenu": "Apri il menu dei plugin",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "Sei offline. Funzionano ancora: il catalogo caricato e la propagazione orbitale. Non disponibili finché non ti riconnetti: aggiornamento del catalogo, sincronizzazione dell'account e accesso.",
     "catalogAge": "Dati del catalogo salvati {{age}}.",
-    "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati."
+    "catalogStale": "Dati del catalogo salvati {{age}}; potrebbero essere non aggiornati.",
+    "oldCatalog": "Impossibile caricare i dati satellitari più recenti. Le posizioni usano una copia ({{age}}) e potrebbero essere errate. Ricarica la pagina per riprovare."
   },
   "staleVersion": {
     "message": "KeepTrack è stato aggiornato e una parte dell'app non si è caricata. Ricarica la pagina per ottenere la nuova versione.",

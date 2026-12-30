@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "自 {time} UTC（最后一次点火的时间）起有效。在此之前，该卫星仍在原轨道上。",
     "orbitPreview": "轨道预览",
     "unknown": "未知",
     "close": "关闭",
@@ -89,7 +90,7 @@
       "disablingGodrays": "您的计算机运行困难！正在禁用上帝光线。",
       "disablingAurora": "您的计算机运行困难！正在禁用极光。",
       "disablingAtmosphere": "您的计算机运行困难！正在禁用大气层。",
-      "disablingMoon": "您的计算机运行困难！正在禁用月球。",
+      "disablingMoon": "您的计算机运行困难！正在禁用行星。",
       "disablingMilkyWay": "您的计算机运行困难！正在禁用银河系。",
       "disablingSun": "您的计算机运行困难！正在禁用太阳。"
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "精细航天器模型不可用，已回退到通用模型：{error}",
       "meshVariantsUnavailable": "程序化模型变体不可用，已回退到免费原型：{error}",
       "colorCruncherUpdateDropped": "ColorCruncher 动态更新已丢弃：{error}",
-      "hoverPickDisabled": "已禁用悬停选取卫星：此浏览器不支持 WebGL readPixels（{error}）。点击选择仍然可用。",
+      "hoverPickDisabled": "已禁用悬停和点击选择卫星的功能（{error}）。",
       "earthInitFailed": "初始化地球时出错：{error}",
       "textureLoadFailed": "无法加载纹理：{url}",
       "solarSystemPackUnavailable": "太阳系资源包不可用，已回退到内置天体：{error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "请先选择卫星",
     "reasonSelectTleSatellite": "请选择带有轨道数据（TLE）的卫星",
     "reasonSelectSatelliteOrLaunchSite": "请选择卫星或发射场",
-    "reasonEnablePlanets": "请在设置中开启行星",
+    "reasonEnablePlanets": "行星已关闭",
     "reasonAddToWatchlist": "请先将卫星添加到监视列表",
     "reasonFreeAccount": "免费账户即可解锁",
     "openPluginMenu": "打开插件菜单",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "您已离线。仍可使用：已加载的目录和轨道传播。重新连接前不可用：目录刷新、账户同步和登录。",
     "catalogAge": "目录数据保存于{{age}}。",
-    "catalogStale": "目录数据保存于{{age}}；可能已过时。"
+    "catalogStale": "目录数据保存于{{age}}；可能已过时。",
+    "oldCatalog": "无法加载最新的卫星数据。当前位置使用{{age}}的副本，可能不准确。请重新加载页面以重试。"
   },
   "staleVersion": {
     "message": "KeepTrack 已更新，应用的一部分无法加载。请刷新页面以获取新版本。",

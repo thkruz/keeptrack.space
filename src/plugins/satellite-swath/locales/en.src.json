@@ -55,7 +55,7 @@
         "howToUse": "Select a satellite and turn on the Ground Swath layer. Pick a preset or enter a swath width or field of view, the maximum off-nadir tilt and the minimum Sun elevation. Settings are remembered per satellite.",
         "tip1": "Presets are illustrative, not published specifications for any real sensor.",
         "tip2": "The field-of-regard fill also follows the Graphics menu quality level (Medium and above).",
-        "flatMap": "The swath is hidden in flat-map mode."
+        "flatMap": "On the flat map, a bright line marks the current imaging span across the swath."
       }
     }
   }

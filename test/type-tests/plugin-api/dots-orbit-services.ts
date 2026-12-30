@@ -31,7 +31,7 @@ orbits.clearSelectOrbit();
 dots.positionData = new Float32Array(3);
 // @ts-expect-error -- the orbit worker manager is not part of the service type
 export const worker = orbits.orbitThreadMgr;
-// @ts-expect-error -- shader providers register through registerDotsShaderProvider, not the service
+// @ts-expect-error -- dot extensions register through the internal API
 export const register = dots.registerShaderProvider;
 
 export const unused = [DotsManager, OrbitManager];

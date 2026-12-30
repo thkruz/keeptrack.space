@@ -1,6 +1,7 @@
 import type { WorkSheet } from '@e965/xlsx';
 import {
   type ClickDragOptions,
+  DataFeed,
   dateFormat,
   EventBus,
   EventBusEvent,
@@ -12,6 +13,7 @@ import {
   type IHelpConfig,
   KeepTrackPlugin,
   keepTrackApi,
+  type LaunchFeedItem,
   MenuMode,
   openColorbox,
   SoundNames,
@@ -136,6 +138,25 @@ const toLaunchInfo = (launchLibResult: LaunchResult, unknown: string): LaunchInf
   rocketURL: rocketText(launchLibResult, 'wiki_url'),
 });
 
+const msOrNull = (date: Date | null): number | null => {
+  const ms = date?.getTime() ?? Number.NaN;
+
+  // A missing time comes through as 1970 or as an invalid date
+  return ms > 0 ? ms : null;
+};
+
+const toFeedItem = (launch: LaunchInfoObject): LaunchFeedItem => ({
+  name: launch.name,
+  agency: launch.agency,
+  country: launch.country,
+  location: launch.location,
+  rocket: launch.rocket,
+  missionName: launch.missionName,
+  missionType: launch.missionType,
+  windowStartMs: msOrNull(launch.windowStart),
+  windowEndMs: msOrNull(launch.windowEnd),
+});
+
 /** Error message for an HTTP 429, so the rate-limit toast replaces the generic one. */
 const RATE_LIMITED = 'TheSpaceDevs rate limited';
 
@@ -164,7 +185,9 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   readonly id = 'TheSpaceDevLaunchCalendarPlugin';
   dependencies_ = [];
   private isLoggedIn_ = false;
-  private isFetching_ = false;
+  private readonly feed_ = new DataFeed(() => this.requestLaunches_());
+  /** Offers the launches to other plugins; absent while this plugin is not loaded. */
+  protected readonly launchFeedCapability_ = this.scope_.provideCapability('launchFeed', this.feed_.capability);
   requiresInternet = true;
 
   bottomIconElementName: string = 'menu-launch-calendar';
@@ -308,10 +331,9 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   }
 
   private fetchLaunchData_(): void {
-    if (this.isFetching_) {
+    if (this.feed_.isLoading && !this.feed_.isQuiet) {
       return;
     }
-    this.isFetching_ = true;
 
     // The Space Devs detailed query is slow; show the non-modal async
     // indicator (a small ring under the top bar) so the user knows the
@@ -319,14 +341,25 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
     showAsyncIndicator(l('msgs.fetching'));
     hideEl('launch-calendar-fetch-btn');
 
+    this.feed_.load().then(() => hideAsyncIndicator());
+  }
+
+  private async requestLaunches_(): Promise<LaunchFeedItem[]> {
     const apiUrl = window.location.hostname === 'localhost' ? 'lldev' : 'll';
     const apiRoot = `https://${apiUrl}.thespacedevs.com/2.0.0/`;
 
-    fetch(`${apiRoot}launch/upcoming/?format=json&limit=20&mode=detailed`)
-      .then((resp) => TheSpaceDevLaunchCalendarPlugin.parseFetchResponse_(resp))
-      .then((data: { results?: LaunchInfoData[] } | null) => this.onFetchSuccess_(data))
-      .catch((e: unknown) => TheSpaceDevLaunchCalendarPlugin.onFetchError_(e, apiRoot))
-      .finally(() => this.onFetchSettled_());
+    try {
+      this.onFetchSuccess_(await TheSpaceDevLaunchCalendarPlugin.parseFetchResponse_(await fetch(`${apiRoot}launch/upcoming/?format=json&limit=20&mode=detailed`)));
+
+      return this.launchList.map(toFeedItem);
+    } catch (e) {
+      if (!this.feed_.isQuiet) {
+        TheSpaceDevLaunchCalendarPlugin.onFetchError_(e, apiRoot);
+      }
+      throw e;
+    } finally {
+      this.onFetchSettled_();
+    }
   }
 
   private static parseFetchResponse_(resp: Response): Promise<{ results?: LaunchInfoData[] } | null> {
@@ -342,9 +375,12 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
 
   private onFetchSuccess_(data: { results?: LaunchInfoData[] } | null): void {
     // Replace the list (and the table) only once a new list has arrived.
-    this.processData({ results: Array.isArray(data?.results) ? data.results : [] });
+    if (!Array.isArray(data?.results)) {
+      throw new Error('The answer has no list of launches');
+    }
+    this.processData({ results: data.results });
     this.renderTable_();
-    if (this.launchList.length > 0) {
+    if (this.launchList.length > 0 && !this.feed_.isQuiet) {
       // The launch list is showing: first launch-analyst step (no catalog subject)
       this.scope_.reportAction();
     }
@@ -359,9 +395,6 @@ export class TheSpaceDevLaunchCalendarPlugin extends KeepTrackPlugin {
   }
 
   private onFetchSettled_(): void {
-    this.isFetching_ = false;
-    hideAsyncIndicator();
-
     if (this.launchList.length > 0) {
       hideEl('launch-calendar-fetch-btn');
       showEl('launch-calendar-refresh-btn', 'flex');

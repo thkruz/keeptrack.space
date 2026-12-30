@@ -21,7 +21,6 @@
 
 import { type Disposable, toDisposable } from '@app/engine/core/disposable';
 import type { SolarBody } from '@app/engine/core/interfaces';
-import type { mat4 } from 'gl-matrix';
 import type { CelestialBody } from './celestial-body';
 
 /**
@@ -157,11 +156,10 @@ export function createRegisteredBodies(kind: RegisteredBodyKind): Partial<Record
  * The procedural asteroid belt, as the engine sees it.
  *
  * Declared here rather than imported because the implementation is Pro content and the free
- * build must compile without it. Only the two calls `Scene` makes are in the contract.
+ * build must compile without it.
  */
 export interface SolarSystemDustField {
-  init(gl: WebGL2RenderingContext): void;
-  draw(pMvCamMatrix: mat4, simTime: Date, worldShift: readonly [number, number, number], targetBuffer: WebGLFramebuffer | null): void;
+  draw(simTime: Date, worldShift: readonly [number, number, number], height: number): void;
 }
 
 let dustField_: SolarSystemDustField | null = null;

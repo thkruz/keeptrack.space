@@ -24,10 +24,11 @@ import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BufferGeometry } from '@app/engine/rendering/buffer-geometry';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { IrregularBodyGeometry } from '@app/engine/rendering/irregular-body-geometry';
 import { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
 import { J2000, Kilometers, SpaceObjectType, Vector3D } from '@ootk/src/main';
-import { mat3, mat4, vec3 } from 'gl-matrix';
+import { mat4, vec3 } from 'gl-matrix';
 import { CelestialBody } from './celestial-body';
 import { j2000ToTemeRotation } from './orbit-path-samples';
 
@@ -107,20 +108,20 @@ export abstract class PlanetMoon extends CelestialBody {
    * the draw and the per-frame update - including the dot position write, which would
    * otherwise park a Phobos dot 9375 km from the center of the Earth.
    */
-  async init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     if (settingsManager.isDisablePlanets) {
       return;
     }
 
-    await super.init(gl);
+    await super.init(graphics);
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
+  protected createGeometry_(): BufferGeometry | Promise<BufferGeometry> {
     if (!this.shape) {
-      return super.createGeometry_(gl);
+      return super.createGeometry_();
     }
 
-    return new IrregularBodyGeometry(gl, {
+    return IrregularBodyGeometry.create(this.graphics_, {
       shape: this.shape,
       widthSegments: this.NUM_WIDTH_SEGS,
       heightSegments: this.NUM_HEIGHT_SEGS,
@@ -277,7 +278,7 @@ export abstract class PlanetMoon extends CelestialBody {
 
     this.updateOrbitPathForProximity_();
 
-    this.modelViewMatrix_ = mat4.clone(this.mesh.geometry.localMvMatrix);
+    this.modelViewMatrix_ = mat4.clone(this.geometry_.localMvMatrix);
 
     if (!Scene.getInstance().isCenteredOn(this.getName())) {
       // One small translate (the planet as drawn, plus the offset) rather than the base
@@ -292,17 +293,12 @@ export abstract class PlanetMoon extends CelestialBody {
     }
 
     mat4.multiply(this.modelViewMatrix_, this.modelViewMatrix_, this.bodyFixedRotation_(simTime, parentToMoonTeme));
-    mat3.normalFromMat4(this.normalMatrix_, this.modelViewMatrix_);
 
     this.calculateRelativeSatPos();
     this.updateDotVisibility_();
 
-    const positionData = ServiceLocator.getDotsManager().positionData;
-
-    if (positionData && this.planetObject?.id) {
-      positionData[Number(this.planetObject.id) * 3] = this.position[0];
-      positionData[Number(this.planetObject.id) * 3 + 1] = this.position[1];
-      positionData[Number(this.planetObject.id) * 3 + 2] = this.position[2];
+    if (this.planetObject?.id) {
+      ServiceLocator.getDotsManager().setPosition(Number(this.planetObject.id), this.position[0], this.position[1], this.position[2]);
     }
   }
 

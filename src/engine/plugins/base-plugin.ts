@@ -167,6 +167,9 @@ export abstract class KeepTrackPlugin {
    */
   bottomIconElementName: string;
 
+  /** Locale key of the name in the menus and in help, for a plugin that has another name in this build */
+  readonly nameKey?: string;
+
   /**
    * The label of the bottom icon element.
    * This should be set in the localization files! Not in the plugin itself.
@@ -889,7 +892,7 @@ export abstract class KeepTrackPlugin {
   private describeLoneShortcut_(shortcuts: IKeyboardShortcut[]): void {
     if (shortcuts.length === 1 && !shortcuts[0].description && this.bottomIconLabel) {
       // addHtml() localizes bottomIconLabel later, so read the translated label directly here.
-      const name = this.t7eIfFound_(`plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
+      const name = this.t7eIfFound_(this.nameKey ?? `plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
 
       shortcuts[0].description = t7e('keyboard.toggleMenu' as TranslationKey, { name });
     }
@@ -1022,10 +1025,10 @@ export abstract class KeepTrackPlugin {
   private localizeLabels_(): void {
     this.sideMenuSecondaryOptions.leftOffset = typeof this.sideMenuSecondaryOptions.leftOffset === 'number' ? this.sideMenuSecondaryOptions.leftOffset : null;
 
-    this.helpTitle = this.t7eIfFound_(`plugins.${this.id}.title`) ?? this.helpTitle ?? this.sideMenuTitle;
+    this.helpTitle = this.t7eIfFound_(this.nameKey ?? `plugins.${this.id}.title`) ?? this.helpTitle ?? this.sideMenuTitle;
     this.helpBody = this.t7eIfFound_(`plugins.${this.id}.helpBody`) ?? this.helpBody;
-    this.sideMenuTitle = this.t7eIfFound_(`plugins.${this.id}.title`) ?? this.sideMenuTitle;
-    this.bottomIconLabel = this.t7eIfFound_(`plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
+    this.sideMenuTitle = this.t7eIfFound_(this.nameKey ?? `plugins.${this.id}.title`) ?? this.sideMenuTitle;
+    this.bottomIconLabel = this.t7eIfFound_(this.nameKey ?? `plugins.${this.id}.bottomIconLabel`) ?? this.bottomIconLabel;
   }
 
   /**

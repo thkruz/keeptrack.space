@@ -79,6 +79,13 @@
         "shortcutToggle": "Toggle the Planets menu",
         "shortcutHome": "Set Earth as the center body",
         "shortcutCenterEarth": "Center the camera on Earth"
+      },
+      "earthMoon": {
+        "name": "Earth and Moon",
+        "notHere": "{body} is not part of this edition of KeepTrack",
+        "toggleMenu": "Toggle the Earth and Moon menu",
+        "overview": "Center the camera on Earth or on the Moon, to study objects in cislunar space together with the catalog of objects around Earth.",
+        "howToUse": "<ol><li>Open <strong>Earth and Moon</strong> from the drawer or press <strong>P</strong>.</li><li>Click <strong>Moon</strong>. The camera centers on it, and you can zoom in close to its ground.</li><li>Press <strong>Home</strong> to return to Earth, or <strong>Shift</strong>+<strong>Home</strong> to center Earth in the view.</li></ol>"
       }
     }
   }

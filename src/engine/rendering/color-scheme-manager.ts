@@ -65,6 +65,11 @@ import { VisualMagnitudeColorScheme } from './color-schemes/visual-magnitude-col
 import { buildColorDataArrays } from './color-worker/color-data-builder';
 import { FilterState, SettingsFlags } from './color-worker/color-worker-messages';
 import { WebGLRenderer } from './webgl-renderer';
+
+/** Colors that follow the simulation clock are redone after it moves this far, at most this often. */
+const PARAMS_SIM_STEP_MS = 10 * 60_000;
+const PARAMS_RESEND_MS = 1000;
+
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
@@ -85,14 +90,11 @@ export class ColorSchemeManager {
     VisualMagnitudeColorScheme: new VisualMagnitudeColorScheme(),
   };
   private readonly DOTS_PER_CALC = 350;
-  private gl_: WebGL2RenderingContext;
   currentColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   /** True while an account scheme this build lacks is shown as the fallback: the fallback is not saved. */
   private isDisplayOnlyApply_ = false;
   lastColorScheme: ColorScheme = this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
   isUseGroupColorScheme = false;
-  colorBuffer: WebGLBuffer | null = null;
-  colorBufferOneTime = false;
   // Colors are all 0-255
   colorData = new Float32Array(0);
   /** Clean color data before FOV fade overlay — used to avoid compounding alpha multiplication. */
@@ -118,11 +120,9 @@ export class ColorSchemeManager {
     sensor: true,
     inFOV: true,
   };
-  pickableBuffer: WebGLBuffer | null = null;
-  pickableBufferOneTime = false;
   pickableData = new Int8Array(0);
   /**
-   * Bumped on every upload of {@link pickableData}, which overwrites the whole buffer.
+   * Bumped on every upload of {@link pickableData}, including partial updates.
    *
    * Anything that pokes a single dot's pickability outside the color scheme loses that write
    * here, and cannot tell that it did. Watching this counter is how such a caller knows to
@@ -149,6 +149,9 @@ export class ColorSchemeManager {
   private workerReady_ = false; // true once worker has received catalog; useWorkerMode_ can be toggled per-scheme
   private catalogSeqNum_ = 0;
   /** The out-of-group color last sent to the worker (NaN = never sent). */
+  /** Simulation time of the params last sent to the worker, and when they were sent. */
+  private paramsSimTimeMs_ = 0;
+  private paramsSentAtMs_ = Number.NEGATIVE_INFINITY;
   private readonly lastSentTransparent_: [number, number, number, number] = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
 
   /** Scheme IDs the color worker knows how to compute. Plugin schemes not in this set fall back to main-thread. */
@@ -180,8 +183,6 @@ export class ColorSchemeManager {
    * event re-creates everything for a new catalog.
    */
   resetForCatalogSwap(): void {
-    this.colorBufferOneTime = false;
-    this.pickableBufferOneTime = false;
     this.colorData = new Float32Array(0);
     this.pickableData = new Int8Array(0);
     this.isColorBufferDirty_ = true;
@@ -196,8 +197,16 @@ export class ColorSchemeManager {
   }
 
   calcColorBufsNextCruncher(): void {
+    const cruncher = ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker | null | undefined;
+
+    // Builds without a catalog turn the workers off (isDisablePropagationWorkers), so there is no message to wait for.
+    if (!cruncher) {
+      this.calculateColorBuffers();
+
+      return;
+    }
     waitForCruncher({
-      cruncher: ServiceLocator.getCatalogManager().satCruncherThread?.worker as Worker,
+      cruncher,
       cb: () => {
         ServiceLocator.getColorSchemeManager().calculateColorBuffers();
       },
@@ -303,10 +312,12 @@ export class ColorSchemeManager {
       }
       // If we don't do this then every time the color refreshes it will undo any effect being applied outside of this loop
       this.applyFovFadeOverlay_();
-      // The chunked recolor loop above rewrote a window of dots this frame.
-      this.isColorBufferDirty_ = true;
       this.setSelectedAndHoverBuffer_();
-      this.sendColorBufferToGpu();
+      // Overlays can also change dots outside the recolored window.
+      if (isForceRecolor || this.lastUploadedSelSat_ >= 0 || this.lastUploadedSecSat_ >= 0 || this.lastUploadedHovSat_ >= 0) {
+        this.isColorBufferDirty_ = true;
+      }
+      this.sendColorBufferToGpu(firstDotToColor, lastDotToColor);
     } catch (e) {
       this.currentColorScheme ??= this.colorSchemeInstances[settingsManager.defaultColorScheme] ?? Object.values(this.colorSchemeInstances)[0];
       this.lastColorScheme = this.currentColorScheme;
@@ -317,8 +328,7 @@ export class ColorSchemeManager {
     }
   }
 
-  init(renderer: WebGLRenderer, threadsRegistry?: WebWorkerThreadManager[]): void {
-    this.gl_ = renderer.gl;
+  init(_renderer: WebGLRenderer, threadsRegistry?: WebWorkerThreadManager[]): void {
     this.colorTheme =
       settingsManager.colors ??
       <ColorSchemeColorMap & ObjectTypeColorSchemeColorMap>{
@@ -342,21 +352,6 @@ export class ColorSchemeManager {
 
     this.loadHiddenLegendFlags_();
     this.resetObjectTypeFlags();
-    this.colorBuffer = renderer.gl.createBuffer();
-    this.pickableBuffer = renderer.gl.createBuffer();
-
-    /*
-     * `DotsManager.buffers` holds a copy of these references, taken once in setColorScheme.
-     * Creating fresh buffers here without re-pointing it leaves that copy addressing a buffer
-     * nothing reads, which is how per-dot pickability writes went silently nowhere.
-     */
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
-
-    if (dotsManagerInstance?.buffers) {
-      dotsManagerInstance.buffers.color = this.colorBuffer;
-      dotsManagerInstance.buffers.pickability = this.pickableBuffer;
-    }
-
     // Initialize color worker if registry is provided
     if (threadsRegistry && !settingsManager.isDisablePropagationWorkers) {
       this.initColorWorker_(threadsRegistry);
@@ -446,11 +441,35 @@ export class ColorSchemeManager {
       }
       const data = this.colorCruncher_.consumeColorData();
 
-      if (data && data.colorData.length === this.colorData.length) {
-        this.colorData.set(data.colorData);
-        this.pickableData.set(data.pickableData);
-        this.hideDockedDots_();
-        this.isColorBufferDirty_ = true;
+      if (data && data.colorData.length === this.colorData.length && data.pickableData.length === this.pickableData.length) {
+        this.hideDockedDots_(data.colorData, data.pickableData);
+        let first = 0;
+        let end = data.pickableData.length;
+
+        // Trim unchanged ends. A few bodies can change pickability even on an idle globe.
+        if (
+          !this.isColorBufferDirty_ &&
+          !this.fovFadeAlpha_ &&
+          !this.objectColorOverrides_.size &&
+          !ServiceLocator.getDotsManager()?.edits.colors.size &&
+          this.lastUploadedSelSat_ < 0 &&
+          this.lastUploadedSecSat_ < 0 &&
+          this.lastUploadedHovSat_ < 0
+        ) {
+          while (first < end && this.matchesWorkerDot_(first, data.colorData, data.pickableData)) {
+            first++;
+          }
+          if (first === end) {
+            return;
+          }
+          while (end > first && this.matchesWorkerDot_(end - 1, data.colorData, data.pickableData)) {
+            end--;
+          }
+        } else {
+          this.isColorBufferDirty_ = true;
+        }
+        this.colorData.set(data.colorData.subarray(first * 4, end * 4), first * 4);
+        this.pickableData.set(data.pickableData.subarray(first, end), first);
         // Save clean copy before overlay so setFovFadeAlpha can reapply without compounding
         if (this.fovFadeAlpha_) {
           if (!this.cleanColorData_ || this.cleanColorData_.length !== this.colorData.length) {
@@ -460,7 +479,7 @@ export class ColorSchemeManager {
         }
         this.applyFovFadeOverlay_();
         this.setSelectedAndHoverBuffer_();
-        this.sendColorBufferToGpu();
+        this.sendColorBufferToGpu(first, end);
       }
     });
 
@@ -534,6 +553,7 @@ export class ColorSchemeManager {
         // Still need to apply selected/hover overlay each frame for responsiveness
         this.setSelectedAndHoverBuffer_();
         this.sendColorBufferToGpu();
+        this.refreshParamsForClock_();
 
         return;
       }
@@ -795,7 +815,6 @@ export class ColorSchemeManager {
 
   setColorScheme(scheme: ColorScheme, isForceRecolor?: boolean) {
     try {
-      const dotsManagerInstance = ServiceLocator.getDotsManager();
       const uiManagerInstance = ServiceLocator.getUiManager();
 
       EventBus.getInstance().emit(EventBusEvent.colorSchemeLayerChange, scheme.id);
@@ -833,12 +852,6 @@ export class ColorSchemeManager {
       }
 
       this.calculateColorBuffers(isForceRecolor);
-      if (this.colorBuffer && this.pickableBuffer) {
-        dotsManagerInstance.buffers.color = this.colorBuffer;
-        dotsManagerInstance.buffers.pickability = this.pickableBuffer;
-      } else {
-        throw new Error('Color or pickable buffer is not initialized');
-      }
 
       /*
        * Save here, not in calculateColorBuffers — worker-mode schemes bail out of that method early. A stored id this
@@ -884,13 +897,25 @@ export class ColorSchemeManager {
   }
 
   /** The color worker knows nothing about docking, so blank the docked vehicles in its result. */
-  private hideDockedDots_(): void {
+  private hideDockedDots_(colors: Float32Array, picking: Int8Array): void {
     for (const id of getDockedIds()) {
-      if (id * 4 + 3 < this.colorData.length) {
-        this.colorData.fill(0, id * 4, id * 4 + 4);
-        this.pickableData[id] = Pickable.No;
+      if (id * 4 + 3 < colors.length) {
+        colors.fill(0, id * 4, id * 4 + 4);
+        picking[id] = Pickable.No;
       }
     }
+  }
+
+  private matchesWorkerDot_(id: number, colors: Float32Array, picking: Int8Array): boolean {
+    const i = id * 4;
+
+    return (
+      picking[id] === this.pickableData[id] &&
+      colors[i] === this.colorData[i] &&
+      colors[i + 1] === this.colorData[i + 1] &&
+      colors[i + 2] === this.colorData[i + 2] &&
+      colors[i + 3] === this.colorData[i + 3]
+    );
   }
 
   private getColorIfDisabledSat_(objectData: BaseObject[], i: number): ColorInformation | null {
@@ -1298,40 +1323,24 @@ export class ColorSchemeManager {
   }
 
   /**
-   * Sends the color buffer to the GPU
+   * Notify the Three.js layer to refresh color and pickability on its next draw.
    */
-  private sendColorBufferToGpu() {
-    // Nothing changed since the last upload and both buffers are already
-    // allocated on the GPU: skip the ~1 MB re-upload entirely. (An unallocated
-    // buffer — OneTime false — still needs its initial bufferData below.)
-    if (!this.isColorBufferDirty_ && this.colorBufferOneTime && this.pickableBufferOneTime) {
+  private sendColorBufferToGpu(firstDot = 0, endDot = 0) {
+    // Both worker and main-thread updates can supply a changed range.
+    const full = this.isColorBufferDirty_;
+
+    if (!full && endDot <= firstDot) {
       return;
     }
 
     // Worker replies can still arrive while the scene is waiting for context recovery.
     if (ServiceLocator.getRenderer()?.isContextLost) {
+      this.isColorBufferDirty_ = true;
+
       return;
     }
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.colorBuffer);
-    // And update it
-    if (!this.colorBufferOneTime) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.colorData, gl.DYNAMIC_DRAW);
-      this.colorBufferOneTime = true;
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.colorData);
-    }
-
-    // Next the buffer for which objects can be picked -- different than what color they are on the pickable frame (that is in the dots class)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pickableBuffer);
-    if (!this.pickableBufferOneTime) {
-      gl.bufferData(gl.ARRAY_BUFFER, this.pickableData, gl.DYNAMIC_DRAW);
-      this.pickableBufferOneTime = true;
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pickableData);
-    }
     this.pickableUploadGeneration++;
+    ServiceLocator.getDotsManager()?.edits.onColorsReplaced();
 
     this.isColorBufferDirty_ = false;
   }
@@ -1723,7 +1732,19 @@ export class ColorSchemeManager {
 
     const params = this.calculateParams_();
 
+    this.paramsSimTimeMs_ = ServiceLocator.getTimeManager()?.simulationTimeObj?.getTime() ?? 0;
+    this.paramsSentAtMs_ = performance.now();
     this.colorCruncher_.sendParamsUpdate(params);
+  }
+
+  /** The worker only recolors when told to, so a scheme that follows the simulation clock needs its date sent again. */
+  private refreshParamsForClock_(): void {
+    if (!this.currentColorScheme?.followsSimulationTime || performance.now() - this.paramsSentAtMs_ < PARAMS_RESEND_MS) {
+      return;
+    }
+    if (Math.abs(ServiceLocator.getTimeManager().simulationTimeObj.getTime() - this.paramsSimTimeMs_) >= PARAMS_SIM_STEP_MS) {
+      this.forwardParamsToWorker_();
+    }
   }
 
   private forwardGroupToWorker_(): void {

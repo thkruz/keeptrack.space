@@ -3,27 +3,11 @@ import { RingGeometry } from '@app/engine/rendering/ring-geometry';
 import { mat4, vec3 } from 'gl-matrix';
 import { describe, expect, it, vi } from 'vitest';
 
-const makeGl = () =>
-  ({
-    createBuffer: vi.fn(() => ({}) as WebGLBuffer),
-    bindBuffer: vi.fn(),
-    bufferData: vi.fn(),
-    ARRAY_BUFFER: 0x8892,
-    ELEMENT_ARRAY_BUFFER: 0x8893,
-    STATIC_DRAW: 0x88e4,
-    UNSIGNED_SHORT: 0x1403,
-    UNSIGNED_INT: 0x1405,
-  }) as unknown as WebGL2RenderingContext;
-
 describe('RingGeometry vertex layout', () => {
   const upload = (isSkipTexture: boolean) => {
-    const gl = makeGl();
-
-    const ring = new RingGeometry(gl, { innerRadius: 1, outerRadius: 3, thetaSegments: 4, phiSegments: 2, isSkipTexture });
+    const ring = new RingGeometry({ innerRadius: 1, outerRadius: 3, thetaSegments: 4, phiSegments: 2, isSkipTexture });
     expect(ring.getSortedIndices().length).toBeGreaterThan(0);
-    const calls = (gl.bufferData as ReturnType<typeof vi.fn>).mock.calls.filter((c) => c[1] instanceof Float32Array);
-
-    return calls[0][1] as Float32Array;
+    return ring.sceneryShape!.vertices;
   };
 
   it('packs position, normal and uv (8 floats per vertex) by default', () => {

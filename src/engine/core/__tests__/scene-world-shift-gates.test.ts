@@ -231,7 +231,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('update', () => {
-    it('updates every body family, the skybox, lines and factories', () => {
+    it('updates every body family, lines and factories', () => {
       const time = new Date('2025-01-01T00:00:00Z');
       const fake = () => ({ update: vi.fn() });
       const planet = fake();
@@ -249,7 +249,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       const sunEci = vi.spyOn(scene.sun, 'updateEci').mockImplementation(() => undefined);
       const sunUpdate = vi.spyOn(scene.sun, 'update').mockImplementation(() => undefined);
       const earth = vi.spyOn(scene.earth, 'update').mockImplementation(() => undefined);
-      const skybox = vi.spyOn(scene.skybox, 'update').mockImplementation(() => undefined);
       const shift = vi.spyOn(scene, 'updateWorldShift').mockImplementation(() => undefined);
       const lines = vi.spyOn(ServiceLocator.getLineManager(), 'update').mockImplementation(() => undefined);
       const factorySpies = factories.map((name) => vi.spyOn(scene[name], 'updateAll').mockImplementation(() => undefined));
@@ -263,7 +262,6 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       for (const body of [planet, moon, dwarf, asteroid, probe]) {
         expect(body.update).toHaveBeenCalledWith(time);
       }
-      expect(skybox).toHaveBeenCalledTimes(1);
       expect(lines).toHaveBeenCalledTimes(1);
       for (const factory of factorySpies) {
         expect(factory).toHaveBeenCalledTimes(1);
@@ -272,8 +270,8 @@ describe('Scene world shift, update, transparent pass and clear', () => {
   });
 
   describe('renderTransparent', () => {
-    const camera = { projectionMatrix: 'proj', matrixWorldInverse: 'view' } as any;
-    const renderer = { postProcessingManager: { curBuffer: 'buf' } } as any;
+    const surfaces = {};
+    const renderer = { threeHost: { surfaces } } as any;
     let draws: Record<string, ReturnType<typeof vi.spyOn>>;
 
     const arrange = (selected: { selectedSat: number; secondarySat: number } | null, poses: { box: boolean; primary: boolean; secondary: boolean }) => {
@@ -294,7 +292,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       arrange({ selectedSat: 1, secondarySat: 2 }, { box: true, primary: true, secondary: true });
       vi.spyOn(EventBus.getInstance().methods, 'shouldSkipTransparentObjects').mockReturnValue(true);
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
       expect(draws.primary).not.toHaveBeenCalled();
@@ -303,7 +301,7 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws nothing when the select-sat plugin is absent', () => {
       arrange(null, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
     });
@@ -311,17 +309,17 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws the search box and primary bubble for a selected satellite', () => {
       arrange({ selectedSat: 3, secondarySat: -1 }, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
-      expect(draws.box).toHaveBeenCalledWith('proj', 'view', 'buf');
-      expect(draws.primary).toHaveBeenCalledWith('proj', 'view', 'buf');
+      expect(draws.box).toHaveBeenCalledWith(surfaces);
+      expect(draws.primary).toHaveBeenCalledWith(surfaces);
       expect(draws.secondary).not.toHaveBeenCalled();
     });
 
     it('skips shapes without a valid pose', () => {
       arrange({ selectedSat: 3, secondarySat: -1 }, { box: false, primary: false, secondary: false });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.box).not.toHaveBeenCalled();
       expect(draws.primary).not.toHaveBeenCalled();
@@ -330,99 +328,41 @@ describe('Scene world shift, update, transparent pass and clear', () => {
     it('draws the secondary bubble when a secondary satellite is selected', () => {
       arrange({ selectedSat: -1, secondarySat: 5 }, { box: true, primary: true, secondary: true });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
-      expect(draws.secondary).toHaveBeenCalledWith('proj', 'view', 'buf');
+      expect(draws.secondary).toHaveBeenCalledWith(surfaces);
       expect(draws.box).not.toHaveBeenCalled();
     });
 
     it('skips the secondary bubble without a valid pose', () => {
       arrange({ selectedSat: -1, secondarySat: 5 }, { box: true, primary: true, secondary: false });
 
-      scene.renderTransparent(renderer, camera);
+      scene.renderTransparent(renderer);
 
       expect(draws.secondary).not.toHaveBeenCalled();
     });
   });
 
   describe('clear', () => {
-    let gl: any;
-    let renderer: any;
-    let saved: Record<string, unknown>;
-
+    const clearCanvas = vi.fn();
+    const pane = { x: 2, y: 3, width: 400, height: 200 };
     beforeEach(() => {
-      gl = {
-        FRAMEBUFFER: 'FB',
-        COLOR_BUFFER_BIT: 1,
-        DEPTH_BUFFER_BIT: 2,
-        bindFramebuffer: vi.fn(),
-        clearColor: vi.fn(),
-        clear: vi.fn(),
-      };
-      scene.gl_ = gl;
-      scene.frameBuffers = { gpuPicking: 'pick', godrays: 'rays' };
+      clearCanvas.mockClear();
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { clearCanvas } } as never);
+      vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ activePane: pane } as never);
       scene.clearColorOverride = null;
-      renderer = { shouldRenderPicking: true };
-      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue(renderer);
-      saved = { isDisableGpuPicking: sm.isDisableGpuPicking, isDisableGodrays: sm.isDisableGodrays };
     });
-
-    afterEach(() => {
-      Object.assign(sm, saved);
-    });
-
-    it('clears picking, godrays and the canvas in that order', () => {
-      sm.isDisableGpuPicking = false;
-      sm.isDisableGodrays = false;
-
+    it('clears the active pane once', () => {
       scene.clear();
-
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual(['pick', 'rays', null]);
-      expect(gl.clear).toHaveBeenCalledTimes(3);
+      expect(clearCanvas).toHaveBeenCalledExactlyOnceWith(pane, undefined);
     });
-
-    it('skips the picking clear when picking is disabled or idle', () => {
-      sm.isDisableGodrays = true;
-      sm.isDisableGpuPicking = true;
-      scene.clear();
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-
-      gl.bindFramebuffer.mockClear();
-      sm.isDisableGpuPicking = false;
-      renderer.shouldRenderPicking = false;
-      scene.clear();
-      expect(gl.bindFramebuffer.mock.calls.map((c: unknown[]) => c[1])).toEqual([null]);
-    });
-
-    it('skips the godrays clear when godrays are disabled', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
-
-      scene.clear();
-
-      expect(gl.bindFramebuffer).not.toHaveBeenCalledWith('FB', 'rays');
-    });
-
-    it('applies a scene clear color override for the canvas clear and then restores black', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
+    it('uses the camera override unless the scene has its own', () => {
+      const camera = { clearColorOverride: [0.5, 0.5, 0.5, 1] };
+      scene.clear(camera);
+      expect(clearCanvas).toHaveBeenLastCalledWith(pane, camera.clearColorOverride);
       scene.clearColorOverride = [0.1, 0.2, 0.3, 1];
-
-      scene.clear();
-
-      expect(gl.clearColor.mock.calls).toEqual([
-        [0.1, 0.2, 0.3, 1],
-        [0, 0, 0, 1],
-      ]);
-    });
-
-    it('uses the camera clear color override when the scene has none', () => {
-      sm.isDisableGpuPicking = true;
-      sm.isDisableGodrays = true;
-
-      scene.clear({ clearColorOverride: [0.5, 0.5, 0.5, 1] });
-
-      expect(gl.clearColor.mock.calls[0]).toEqual([0.5, 0.5, 0.5, 1]);
+      scene.clear(camera);
+      expect(clearCanvas).toHaveBeenLastCalledWith(pane, scene.clearColorOverride);
     });
   });
 });

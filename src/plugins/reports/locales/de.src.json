@@ -117,7 +117,14 @@
           "passCaveat": "Ortszeiten der Station verwenden die Zone {zone}. Die Fenster zeigen nur geometrische Sichtbarkeit, keinen Nachweis, dass ein Signal empfangen werden kann. Die Maximalelevation ist auf die nächste Sekunde genau berechnet.",
           "passCaveatDisplay": "Ortszeiten verwenden die Anzeigezone {zone}. Die Fenster zeigen nur geometrische Sichtbarkeit, keinen Nachweis, dass ein Signal empfangen werden kann. Die Maximalelevation ist auf die nächste Sekunde genau berechnet.",
           "sensorCoverage": "Gilt nur für den Sensor {sensor}.",
-          "sensorCoverageOthers": "Gilt nur für den Sensor {sensor}. {count} weitere aktive Sensoren oder Standorte sind nicht enthalten."
+          "sensorCoverageOthers": "Gilt nur für den Sensor {sensor}. {count} weitere aktive Sensoren oder Standorte sind nicht enthalten.",
+          "dataSource": "Datenquelle",
+          "received": "empfangen {time}",
+          "validFrom": "Gültig ab (letzte Zündung)",
+          "catalog": "Katalog",
+          "catalogLoaded": "geladen {time}",
+          "catalogBundled": "mit der App gelieferte Kopie, geladen {time}",
+          "catalogSnapshot": "Stand {id}"
         },
         "titles": {
           "aer": "Bericht Azimut, Elevation, Entfernung",
@@ -353,6 +360,9 @@
           "noEncounter": "Keine größte Annäherung im Suchfenster; vergrößern Sie das Fenster oder rücken Sie die Simulationszeit näher an das Ereignis.",
           "windowMismatchManeuver": "Die Screening-Läufe vorher und nachher decken unterschiedliche Zeiträume ab; Ereignisse nahe den Fenstergrenzen können falsch eingestuft sein.",
           "windowMismatchCompare": "Die beiden Screening-Läufe decken unterschiedliche Zeiträume ab; Ereignisse nahe den Fenstergrenzen können falsch eingestuft sein.",
+          "comparedFromBurn": "Verglichen werden nur Annäherungen nach der letzten Zündung, ab {time} UTC. Annäherungen vor der Zündung fehlen hier.",
+          "searchFromBurn": "Die größte Annäherung wird erst ab der letzten Zündung gesucht, {time}. Davor war der manövrierte Satellit noch auf seiner alten Umlaufbahn.",
+          "comparedUncertain": "Diese Objekte prüfen: {ids}. Die andere Suche enthielt nur eine Annäherung außerhalb der verglichenen Zeit; sie sind also vielleicht nicht wirklich neu oder entfallen. Zur Sicherheit das ursprüngliche Objekt ab der Zündung erneut prüfen.",
           "noScreeningRuns": "Keine Screening-Läufe verfügbar.",
           "noSensor": "Kein Sensor ausgewählt; wählen Sie einen Sensor, um Überflugfenster aufzulisten.",
           "uncertaintyAssumed": "Die 1-Sigma-Unsicherheit und das GP-Alter des Analyseobjekts sind von seinem Elternobjekt ({parent}) übernommen, und die Pc der größten Annäherung verwendet dessen Kovarianz. Ausführungsfehler des Manövers werden nicht modelliert."

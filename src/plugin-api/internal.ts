@@ -20,6 +20,8 @@
  * @packageDocumentation
  */
 
+/** Whether the loaded catalog is too old for the clock to say LIVE. */
+export { isCatalogOld } from '@app/app/data/catalog-freshness';
 /**
  * The catalog loader: replaces the catalog for every plugin, so only the first-party plugins that own a catalog source
  * (import, browse, historic, scenario restore) reach it. Kind `store-owner`.
@@ -35,6 +37,8 @@ export { SatSelection } from '@app/app/ui/sat-selection';
 export { Tooltips } from '@app/app/ui/tooltips';
 /** Host slot the top menu plugin fills; app features add nav buttons and the plugin drawer lists them. */
 export { attachTopMenuNavHost, getTopMenuNavItems, type TopMenuNavItem } from '@app/app/ui/top-menu-nav';
+/** Lets a first-party view that covers the whole page stop and restart the drawing. */
+export { getActiveEngine } from '@app/engine/core/host';
 /**
  * The app's event bus class with the host operations (`unregisterAllEvents`, `disposeOwner`, `runAs`, `init`, the raw
  * `events` table and the hook-query `methods`). First-party only; the public `EventBus` subscribes and emits.
@@ -79,17 +83,17 @@ export { checkDeclaredPluginApi } from '@app/engine/plugins/plugin-api-range';
  */
 export { BufferAttribute } from '@app/engine/rendering/buffer-attribute';
 export { DepthManager } from '@app/engine/rendering/depth-manager';
-export { type DotsShaderProviderConfig, type DotsShaderSettings, type IDotsShaderProvider } from '@app/engine/rendering/dots-shader-provider';
 export { AnalyticMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/analytic-moon';
 export { Asteroid } from '@app/engine/rendering/draw-manager/celestial-bodies/asteroid';
 export { registerDustField } from '@app/engine/rendering/draw-manager/celestial-bodies/body-registry';
 export { GalileanMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/galilean-moon';
 export { PlanetMoon } from '@app/engine/rendering/draw-manager/celestial-bodies/planet-moon';
 export type { StreamedMap, StreamedMapHook, StreamedMapView } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
+export { cloudEvolutionValues } from '@app/engine/rendering/draw-manager/cloud-evolution';
 export { CustomMesh } from '@app/engine/rendering/draw-manager/custom-mesh';
 export {
   type EarthAtmosphereBindContext,
-  type EarthAtmosphereRenderHook,
+  type EarthAtmosphereScenery,
   type EarthAuroraHook,
   type EarthCloudLayerContext,
   type EarthCloudLayerHook,
@@ -99,15 +103,16 @@ export { type EarthSurfaceDrawContext, type EarthSurfaceOverlay } from '@app/eng
 export { PoliticalMap } from '@app/engine/rendering/draw-manager/political-map';
 export { type SkyBackgroundContext, type SkyBackgroundHook } from '@app/engine/rendering/draw-manager/skybox-sphere';
 export { type ExclusiveView } from '@app/engine/rendering/exclusive-view';
-export { Mesh } from '@app/engine/rendering/mesh';
+export { cancelGraphicsTrial, failGraphicsTrial, hasGraphicsTrialFailed, passGraphicsTrial, startGraphicsTrial } from '@app/engine/rendering/graphics-trial';
 export { GlbWorkerClient } from '@app/engine/rendering/mesh/loaders/glb-worker-client';
 export { uploadPbrTextures } from '@app/engine/rendering/mesh/loaders/pbr-textures';
 export { GLB_VERTEX_FLOATS } from '@app/engine/rendering/mesh/mesh-layout';
 export { type SceneryExposureSettings } from '@app/engine/rendering/scenery-passes';
 export { type SceneryTargetHook, type SceneryTargetSettings } from '@app/engine/rendering/scenery-target';
-export { ShaderMaterial } from '@app/engine/rendering/shader-material';
-export { WebGlProgramHelper } from '@app/engine/rendering/webgl-program';
-export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+export { type BodyGround, registerBodyGround } from '@app/engine/rendering/three/body-ground';
+export { createCoverageTexture } from '@app/engine/rendering/three/overlay-textures';
+export { createGroundDetailTexture, createTileTexture } from '@app/engine/rendering/three/terrain-textures';
+export { type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 export { SimulationCleaners } from '@app/engine/simulation/simulation-cleaners';
 export { NotificationHistoryStore } from '@app/engine/ui/notification-history-store';
 /**
@@ -204,25 +209,28 @@ export { type BodyProviderBuild, type ProvidedBody, registerBodyProvider } from 
 /** First-party cross-plugin access: the live plugin by id and every loaded instance. Never public: an instance carries account state and write-capable members. */
 export { resetCapabilitiesForTest } from './capabilities';
 /** First-party graphics hooks: earth atmosphere and surface, cloud layer, scenery target, graphics re-init and timing, swath. */
+export { type GroundCamera, mostPictureLayers, readGroundCamera, setDrawnGround, setGroundUnderCamera, setZoomFloor, turnGroundCamera, untiltGroundCamera } from './ground-camera';
 export {
+  type BorrowedCamera,
   bodySunDirection,
+  borrowMainCamera,
   centeredBodyMatrix,
   clearSwath,
-  type EarthAtmosphereProgram,
   type EarthTextureKind,
+  followMoon,
   getEarthMapTextures,
   getEarthSurface,
   getGraphicsApiName,
   getHostColorData,
   getMainCanvas,
-  getMainGlContext,
-  getMainPostProcessingBuffer,
+  getMainGraphics,
   getNativeGpu,
   getSwathTargetId,
   isEarthReady,
   isEarthTextureLoaded,
   isMilkyWayTextureLoaded,
   isSceneryTargetUsable,
+  isSecondaryPane,
   type OptionalScenerySnapshot,
   presentMainCanvas,
   readMainViewPixels,
@@ -232,7 +240,6 @@ export {
   reinitSkybox,
   renderHostFrame,
   requireMainCanvas,
-  requireMainGl,
   restoreOptionalScenery,
   setCloudAltitudeFade,
   setDebugMobilePicking,
@@ -254,4 +261,4 @@ export {
 } from './internal-commands';
 export { getLoadedPluginInstances } from './plugins';
 /** The host renderer with its frame-loop members: first-party render passes only (exact pairs in the exceptions file). */
-export { getHostRenderer, registerDotsShaderProvider } from './services-runtime';
+export { getHostRenderer } from './services-runtime';

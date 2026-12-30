@@ -231,12 +231,10 @@ export function setBodyDotSize(id: SolarBody | string, size: number): boolean {
     throw new RangeError(`setBodyDotSize: size must be a finite number >= 0, got ${String(size)}`);
   }
   const target = id === 'Earth' ? ((scene_()?.earth as unknown as CelestialBody | undefined) ?? null) : bodyOf_(id);
-  const gl = ServiceLocator.getRenderer()?.gl;
-
-  if (!target?.planetObject || !gl) {
+  if (!target?.planetObject) {
     return false;
   }
-  target.planetObject.setHoverDotSize(gl, size);
+  target.planetObject.setHoverDotSize(size);
 
   return true;
 }
@@ -264,8 +262,8 @@ export function setSearchBoxSize(u: number, v: number, w: number): void {
 export type CovarianceBubbleTarget = 'primary' | 'secondary';
 
 /**
- * Radii of the covariance bubble drawn around the primary or secondary object, km (radial, in-track, cross-track).
- * The bubble shows while `isDrawCovarianceEllipsoid` is on; the host builds its buffers when needed. The radii are also kept on the
+ * Radii of the covariance bubble drawn around the primary or secondary object, km (radial, cross-track, in-track).
+ * The bubble shows while `isDrawCovarianceEllipsoid` is on; the host creates the Three.js shape when needed. The radii are also kept on the
  * selection (`SatSelection.getInstance().primarySatCovMatrix` or `secondarySatCovMatrix`), the values a reselect rebuilds the bubble from.
  * TypeError for a bad target, RangeError for a radius that is negative or not finite.
  */
@@ -280,12 +278,7 @@ export function setCovarianceBubbleRadii(target: CovarianceBubbleTarget, radii: 
   }
   const value: [number, number, number] = [requireKm_(fn, 'radii[0]', radii[0]), requireKm_(fn, 'radii[1]', radii[1]), requireKm_(fn, 'radii[2]', radii[2])];
   const scene = requireScene_(fn);
-  const gl = ServiceLocator.getRenderer()?.gl;
-
-  if (!gl) {
-    throw new PluginApiUnavailableError(`${fn}: the renderer is not built yet`);
-  }
-  (target === 'primary' ? scene.primaryCovBubble : scene.secondaryCovBubble).setRadii(gl, value);
+  (target === 'primary' ? scene.primaryCovBubble : scene.secondaryCovBubble).setRadii(value);
   // The selection keeps the same radii, so the bubble can be rebuilt after a reselect (`SatSelection.primarySatCovMatrix`).
   if (target === 'primary') {
     HostSatSelection.getInstance().primarySatCovMatrix = value;

@@ -26,6 +26,8 @@ describe('buildInfoBoxText', () => {
 describe('getClockMode', () => {
   it('classifies live, paused and simulated', () => {
     expect(getClockMode(1, 1000, 1500)).toBe('live');
+    expect(getClockMode(1, 1000, 1500, true)).toBe('oldData');
+    expect(getClockMode(0, 1000, 1000, true)).toBe('paused');
     expect(getClockMode(0, 1000, 1000)).toBe('paused');
     expect(getClockMode(1, 1000, 100000)).toBe('simulated');
     expect(getClockMode(10, 1000, 1000)).toBe('simulated');

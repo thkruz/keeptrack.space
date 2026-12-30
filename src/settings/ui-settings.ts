@@ -34,6 +34,12 @@ export { SatLabelMode };
 export class UiSettings {
   activeMenuMode: MenuMode = 0; // MenuMode.CATALOG
 
+  /**
+   * The version text and the links at the bottom of the drawer, for an app that is built on the engine.
+   * Null shows KeepTrack's own; an empty list of links shows none.
+   */
+  drawerFooter: { version?: string; links?: { key: string; href: string; label: string }[] } | null = null;
+
   // UI Enable/Disable
   /**
    * Disable main user interface. Currently an all or nothing package.

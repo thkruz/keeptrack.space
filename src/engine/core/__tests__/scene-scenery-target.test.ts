@@ -1,7 +1,11 @@
 import { CameraType } from '@app/engine/camera/camera-type';
+import { settingsManager } from '@app/engine/core/engine-settings';
+import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
+import { CelestialBody } from '@app/engine/rendering/draw-manager/celestial-bodies/celestial-body';
+import { RADIUS_OF_EARTH } from '@app/engine/utils/constants';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
@@ -9,18 +13,18 @@ import { vi } from 'vitest';
 describe('Scene scenery target', () => {
   let scene: any;
   let hook: { isEnabled: ReturnType<typeof vi.fn>; getSettings: ReturnType<typeof vi.fn> };
-  let target: { framebuffer: unknown; begin: ReturnType<typeof vi.fn>; resolve: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn> };
+  let target: { renderTarget: unknown; begin: ReturnType<typeof vi.fn>; resolve: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn> };
   const camera = (cameraType = CameraType.CURRENT, clearColorOverride?: number[]) => ({ cameraType, clearColorOverride }) as any;
 
   beforeEach(() => {
     setupStandardEnvironment();
     scene = ServiceLocator.getScene() as unknown as Scene;
     hook = { isEnabled: vi.fn(() => true), getSettings: vi.fn(() => ({ sunBoost: 4 })) };
-    target = { framebuffer: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), reset: vi.fn() };
+    target = { renderTarget: { fb: 1 }, begin: vi.fn(() => true), resolve: vi.fn(), setGround: vi.fn(), reset: vi.fn() };
     scene.sceneryTarget = target;
     scene.sceneryTargetHook = hook;
     scene.clearColorOverride = null;
-    scene.gl_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
+    scene.graphics_ = { bindFramebuffer: vi.fn(), FRAMEBUFFER: 36160, isContextLost: () => true };
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);
   });
 
@@ -46,27 +50,42 @@ describe('Scene scenery target', () => {
     });
   });
 
-  describe('sceneryFramebuffer_', () => {
-    it('is null while inactive', () => {
-      scene.isSceneryTargetActive_ = false;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
+  it('shares the native target only while drawing scenery', () => {
+    scene.isSceneryTargetActive_ = true;
+    expect(scene.sceneryView_(camera(), 'model').nativeTarget).toBe(target.renderTarget);
+    scene.isSceneryTargetActive_ = false;
+    expect(scene.sceneryView_(camera(), 'dots').nativeTarget).toBeUndefined();
+  });
+
+  describe('describeSceneryFrame_', () => {
+    const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1];
+    const world = (worldMatrix: number[] | null) =>
+      Object.assign(Object.create(CelestialBody.prototype), { modelViewMatrix_: worldMatrix, relativeSatPos: { x: 1, y: 2, z: 3 }, RADIUS: 2439.7 });
+    const describeFrame = () => scene.describeSceneryFrame_({ projectionCameraMatrix: matrix, meshManager: { currentMeshObject: {} } }, camera());
+
+    afterEach(() => {
+      settingsManager.centerBody = SolarBody.Earth;
     });
 
-    it('is the target framebuffer while active', () => {
-      scene.isSceneryTargetActive_ = true;
-      expect(scene.sceneryFramebuffer_()).toBe(target.framebuffer);
+    it('describes the Earth when it is centered', () => {
+      settingsManager.centerBody = SolarBody.Earth;
+      expect(describeFrame().body).toMatchObject({ radiusKm: RADIUS_OF_EARTH, key: SolarBody.Earth });
     });
 
-    it('is null while active without a target', () => {
-      scene.isSceneryTargetActive_ = true;
-      scene.sceneryTarget = null;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
+    it('describes another centered world where it is drawn, offset included', () => {
+      settingsManager.centerBody = SolarBody.Mercury;
+      vi.spyOn(scene, 'getBodyById').mockReturnValue(world(matrix));
+
+      const { body } = describeFrame();
+
+      expect(body).toMatchObject({ radiusKm: 2439.7, key: SolarBody.Mercury });
+      expect(Array.from(body.matrix)).toEqual([...matrix.slice(0, 12), 9, 18, 27, 1]);
     });
 
-    it('is null while active when the target has no framebuffer', () => {
-      scene.isSceneryTargetActive_ = true;
-      target.framebuffer = undefined;
-      expect(scene.sceneryFramebuffer_()).toBeNull();
+    it('describes no body before the centered world has a place', () => {
+      settingsManager.centerBody = SolarBody.Mercury;
+      vi.spyOn(scene, 'getBodyById').mockReturnValue(world(null));
+      expect(describeFrame().body).toBeNull();
     });
   });
 
@@ -141,17 +160,17 @@ describe('Scene scenery target', () => {
       expect(scene.sceneryTarget).not.toBeNull();
     });
 
-    it('unbinds the framebuffer and returns false when the target cannot begin', () => {
+    it('leaves the canvas alone when the target cannot begin', () => {
       target.begin.mockReturnValue(false);
       scene.earth.isHdrSceneTarget = false;
       expect(scene.beginSceneryTarget_(camera())).toBe(false);
-      expect(scene.gl_.bindFramebuffer).toHaveBeenCalledWith(36160, null);
+      expect(scene.graphics_.bindFramebuffer).not.toHaveBeenCalled();
       expect(scene.earth.isHdrSceneTarget).toBe(false);
     });
   });
 
   describe('endSceneryTarget_', () => {
-    const renderer = () => ({ postProcessingManager: { curBuffer: { x: 1 } } }) as any;
+    const renderer = () => ({}) as any;
 
     it('does nothing while inactive', () => {
       const r = renderer();
@@ -159,7 +178,6 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = false;
       scene.endSceneryTarget_(r);
       expect(target.resolve).not.toHaveBeenCalled();
-      expect(r.postProcessingManager.curBuffer).toEqual({ x: 1 });
     });
 
     it('resolves, deactivates and resets the buffer', () => {
@@ -168,10 +186,10 @@ describe('Scene scenery target', () => {
       scene.isSceneryTargetActive_ = true;
       scene.earth.isHdrSceneTarget = true;
       scene.endSceneryTarget_(r);
+      expect(target.setGround).toHaveBeenCalled();
       expect(target.resolve).toHaveBeenCalledWith(hook);
       expect(scene.isSceneryTargetActive_).toBe(false);
       expect(scene.earth.isHdrSceneTarget).toBe(false);
-      expect(r.postProcessingManager.curBuffer).toBeNull();
     });
 
     it('deactivates without resolving when the hook is gone', () => {

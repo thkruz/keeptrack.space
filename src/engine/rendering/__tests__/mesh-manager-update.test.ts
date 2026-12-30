@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 
 type Internals = {
   meshRegistry_: unknown;
-  gl_: unknown;
+  graphics_: unknown;
   framedModelKey_: string;
   loadMesh_: (name: string) => void;
 };
@@ -38,7 +38,10 @@ describe('MeshManager.update', () => {
 
   beforeEach(() => {
     mm = new MeshManager();
-    registry = { get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {}, buffers: { vertexBuffer: {} } }), isLoadingOrFailed: vi.fn().mockReturnValue(false) };
+    registry = {
+      get: vi.fn().mockReturnValue({ id: 1, name: 'sat2', mesh: {}, layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } }),
+      isLoadingOrFailed: vi.fn().mockReturnValue(false),
+    };
     loadSpy = vi.fn();
     mm.currentMeshObject.model = { id: 1, name: 'sat2', mesh: {} as never };
     internals().meshRegistry_ = registry;
@@ -82,6 +85,14 @@ describe('MeshManager.update', () => {
     expect(mm.mvMatrix_[12]).toBeCloseTo(11, 6);
     expect(mm.mvMatrix_[13]).toBeCloseTo(22, 6);
     expect(mm.mvMatrix_[14]).toBeCloseTo(33, 6);
+  });
+
+  it('lights a craft far from Earth from the Sun as seen from the craft', () => {
+    // As far out as the Sun and level with it: seen from here the Sun is to the left, seen from Earth it is ahead.
+    renderedPos = [1e8, 1e8, 0];
+    mm.update(new Date(), makeSat() as never);
+
+    expect(Array.from(mm.lightDirection!)).toEqual([0, -1, 0]);
   });
 
   it('uses the generic model and no flag while no model provider is registered', () => {
@@ -142,7 +153,7 @@ describe('MeshManager.update', () => {
   });
 
   it('does not redispatch a loaded GLB without an OBJ mesh object', () => {
-    registry.get.mockReturnValue({ id: 1, name: 'sat2', buffers: { vertexBuffer: {} } });
+    registry.get.mockReturnValue({ id: 1, name: 'sat2', layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } });
     mm.update(new Date(), makeSat() as never);
     mm.update(new Date(), makeSat() as never);
 
@@ -189,6 +200,35 @@ describe('MeshManager.update', () => {
     expect(Array.from(mm.mvMatrix_.slice(4, 7))).toEqual([1, 0, 0]);
     expect(-mm.mvMatrix_[9]).toBeCloseTo(1, 6);
     expect(Array.from(mm.mvMatrix_.slice(12, 15))).toEqual([1, 2, 3]);
+  });
+
+  describe('a craft that orbits another world', () => {
+    const own = { position: [0, 0, 1838], velocity: [0, 1.6, 0] };
+
+    it.each([
+      ['stable', { type: SpaceObjectType.PAYLOAD, velocity: { x: 6, y: 4, z: 0 } }],
+      ['otherwise tumbling', {}],
+    ])('points a craft at its own world and leaves it in place (%s)', (_name, over) => {
+      worldShift = [-6999, 2, 3];
+      settingsManager.meshRotation = { x: 0, y: 0, z: 90 } as never;
+      mm.update(new Date(), makeSat({ ...over, aboveOwnWorld: () => own }) as never);
+
+      // The 90 degree manual roll turns the zenith axis onto -X of the model.
+      expect(-mm.mvMatrix_[0]).toBeCloseTo(0, 6);
+      expect(-mm.mvMatrix_[2]).toBeCloseTo(-1, 6);
+      expect(-mm.mvMatrix_[9]).toBeCloseTo(1, 6);
+      expect(Array.from(mm.mvMatrix_.slice(12, 15))).toEqual([1, 2, 3]);
+      expect(mm.nMatrix_[2]).toBeCloseTo(1, 6);
+    });
+
+    it.each([
+      ['null', null],
+      ['an unusable position', { position: [0, 0, 0], velocity: [1, 0, 0] }],
+    ])('points at the Earth when the craft returns %s', (_name, value) => {
+      mm.update(new Date(), makeSat({ type: SpaceObjectType.PAYLOAD, velocity: { x: 0, y: 4, z: 0 }, aboveOwnWorld: () => value }) as never);
+
+      expect(Array.from(mm.mvMatrix_.slice(4, 7))).toEqual([1, 0, 0]);
+    });
   });
 
   it('preserves explicit tumble on a retired payload', () => {
@@ -334,7 +374,7 @@ describe('MeshManager.updateForBody', () => {
 
   it('does not load a model whose mesh is already registered', () => {
     mm.isReady = true;
-    registry.get.mockReturnValue({ id: 2, name: 'probe', buffers: { vertexBuffer: {} } });
+    registry.get.mockReturnValue({ id: 2, name: 'probe', layout: { stride: 12 }, geometry: { vertices: new Float32Array(9), indices: new Uint16Array([0, 1, 2]) } });
     mm.updateForBody([0, 0, 0], 'probe');
 
     expect(loadSpy).not.toHaveBeenCalled();

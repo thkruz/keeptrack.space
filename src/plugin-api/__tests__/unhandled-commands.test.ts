@@ -1,6 +1,7 @@
 import { Camera } from '@app/engine/camera/camera';
 import { CameraType } from '@app/engine/camera/camera-type';
 import { Container } from '@app/engine/core/container';
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { Singletons } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
@@ -11,12 +12,14 @@ import {
   clearCameraPan,
   holdCameraOrientation,
   isUpdatableSettingKey,
+  jumpToFollowDistance,
   releaseCameraSpeedModifiers,
   restoreCameraState,
   restorePluginSettings,
   saveCameraState,
   setCameraFollowDistance,
   setCameraLookDirection,
+  setCameraViewShift,
   setCatalogReferenceTime,
   snapCameraView,
   syncSimulationClock,
@@ -39,6 +42,10 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
     beforeEach(() => {
       camera = new Camera();
       Container.getInstance().registerSingleton(Singletons.MainCamera, camera);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
     });
 
     it('sets the look direction and stops rotation momentum', () => {
@@ -68,11 +75,69 @@ describe('Plugin API 2.0 commands for the unhandled write sites', () => {
 
     it('snaps the view with current and target values equal', () => {
       camera.state.isAutoPitchYawToTarget = true;
+      camera.state.camPitchSpeed = 0.2;
+      camera.state.camYawSpeed = -0.3;
       snapCameraView(0.5 as Radians, 1 as Radians, 0.4);
       expect([camera.state.camPitch, camera.state.camPitchTarget, camera.state.camYaw, camera.state.camYawTarget]).toEqual([0.5, 0.5, 1, 1]);
       expect([camera.state.zoomLevel, camera.state.zoomTarget]).toEqual([0.4, 0.4]);
       expect(camera.state.isAutoPitchYawToTarget).toBe(false);
+      expect([camera.state.camPitchSpeed, camera.state.camYawSpeed]).toEqual([0, 0]);
       expect(() => snapCameraView(0 as Radians, 0 as Radians, 2)).toThrow(RangeError);
+    });
+
+    it('moves the picture on the screen by a share of its size', () => {
+      const surface = { drawingBufferWidth: 1600, drawingBufferHeight: 900 } as never;
+      const onScreen = () => {
+        const m = Camera.calculatePMatrix(surface, camera);
+        const [x, y, z] = [120, 800, -90];
+        const at = (r: number) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
+
+        return [at(0) / at(3), at(1) / at(3)];
+      };
+
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ updatePMatrix: vi.fn() } as never);
+      const before = onScreen();
+
+      setCameraViewShift(0.1, 0.25);
+      expect(ServiceLocator.getRenderer().updatePMatrix).toHaveBeenCalled();
+      expect(onScreen()[0] - before[0]).toBeCloseTo(0.2, 5);
+      expect(onScreen()[1] - before[1]).toBeCloseTo(0.5, 5);
+      setCameraViewShift(0, 0);
+      expect(onScreen()).toEqual(before);
+      expect(() => setCameraViewShift(0, 2)).toThrow(RangeError);
+    });
+
+    it('jumps to the follow distance once, and eases after that', () => {
+      const sat = { position: { x: 0, y: 9000, z: 2000 }, active: false, isMissile: () => false, isSatellite: () => true } as never;
+
+      vi.spyOn(FocusTarget, 'getInstance').mockReturnValue({ primaryId: 5, getPrimaryObject: () => sat } as never);
+      camera.state.camDistBuffer = 100 as Kilometers;
+      camera.state.camSnapToSat.altitude = 3000 as never;
+      camera.state.zoomLevel = 0.9;
+      jumpToFollowDistance();
+      camera.snapToSat(sat, new Date(), false);
+      expect(camera.state.zoomLevel).toBe(camera.state.zoomTarget);
+      expect(camera.calcDistanceBasedOnZoom()).toBeCloseTo(Math.hypot(9000, 2000) + 100, 3);
+
+      camera.state.zoomLevel = 0.9;
+      camera.snapToSat(sat, new Date(), false);
+      expect(camera.state.zoomLevel).toBe(0.9);
+    });
+
+    it.each([
+      ['lets go of the zoom near the Earth', 9000, false],
+      ['keeps following a craft in deep space', 1_500_000, true],
+    ])('on a phone, %s', (_name, distance, isFollowed) => {
+      const sat = { position: { x: 0, y: distance, z: 0 }, active: false, isMissile: () => false, isSatellite: () => true } as never;
+      vi.spyOn(FocusTarget, 'getInstance').mockReturnValue({ primaryId: 5, getPrimaryObject: () => sat } as never);
+      const wasMobile = settingsManager.isMobileModeEnabled;
+
+      settingsManager.isMobileModeEnabled = true;
+      camera.state.camZoomSnappedOnSat = true;
+      camera.state.camSnapToSat.altitude = 3000 as never;
+      camera.snapToSat(sat, new Date(), false);
+      settingsManager.isMobileModeEnabled = wasMobile;
+      expect(camera.state.camZoomSnappedOnSat).toBe(isFollowed);
     });
 
     it('holds the orientation target across an action, also when it throws', () => {

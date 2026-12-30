@@ -3,6 +3,7 @@ import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import { Satellite, SpaceObjectType, TleLine1, TleLine2 } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
+import { dotsDouble } from '@test/environment/dots-double';
 import { vi } from 'vitest';
 
 /** An inactive analyst slot, built the way CatalogManager.initObjects builds them (id = objectCache index). */
@@ -48,7 +49,7 @@ describe('CatalogManager analyst slot batch API', () => {
 
     notifyObjectsChanged = vi.fn();
     positionData = new Float32Array(SLOTS * 3);
-    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ positionData, velocityData: new Float32Array(SLOTS * 3), updatePosVel: vi.fn() } as never);
+    vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue(dotsDouble({ positionData, velocityData: new Float32Array(SLOTS * 3), updatePosVel: vi.fn() }) as never);
     vi.spyOn(ServiceLocator, 'getColorSchemeManager').mockReturnValue({ notifyObjectsChanged } as never);
     vi.spyOn(SatMath, 'getEci').mockReturnValue({ position: { x: 7000, y: 8000, z: 9000 }, velocity: { x: 1, y: 2, z: 3 } } as never);
   });

@@ -3,24 +3,23 @@ import { OrbitCruncherMsgType, OrbitDrawTypes } from '@app/webworker/orbit-crunc
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrbitCruncherThreadManager } from '../orbit-cruncher-thread-manager';
 
-// Accurate-shape stubs for the orbit manager + renderer the RESPONSE_DATA path touches.
+// Stubs for the orbit manager the RESPONSE_DATA path touches.
 // We spy on the real ServiceLocator (rather than vi.mock the module) so the shared
 // test environment's other ServiceLocator getters keep working.
 const orbitCache = new Map<number, Float32Array>();
-const glBuffers: Record<number, unknown> = { 7: { id: 'buf7' } };
 const inProgress: Record<number, boolean> = { 7: true };
 const setOrbitAnchor = vi.fn();
-const gl = { ARRAY_BUFFER: 0x8892, DYNAMIC_DRAW: 0x88e8, bindBuffer: vi.fn(), bufferData: vi.fn() };
+const setOrbitPoints = vi.fn();
+const setOrbitSampleTimes = vi.fn();
 
 const stubServiceLocator = () => {
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({
     orbitCache,
-    glBuffers_: glBuffers,
-    getGlBuffer: (id: number) => glBuffers[id],
     inProgress_: inProgress,
     setOrbitAnchor,
+    setOrbitPoints,
+    setOrbitSampleTimes,
   } as unknown as ReturnType<typeof ServiceLocator.getOrbitManager>);
-  vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl } as unknown as ReturnType<typeof ServiceLocator.getRenderer>);
 };
 
 afterEach(() => {
@@ -203,7 +202,7 @@ describe('OrbitCruncherThreadManager', () => {
       const handler = mgr as unknown as OnMessageable;
 
       expect(() => handler.onMessage({ data: { typ: OrbitCruncherMsgType.INIT } })).not.toThrow();
-      expect(gl.bufferData).not.toHaveBeenCalled();
+      expect(setOrbitPoints).not.toHaveBeenCalled();
     });
 
     it('discards RESPONSE_DATA from an older sequence number', () => {
@@ -216,15 +215,14 @@ describe('OrbitCruncherThreadManager', () => {
         data: { typ: OrbitCruncherMsgType.RESPONSE_DATA, satId: 7, pointsOut: new Float32Array([1]), seqNum: 0 },
       });
 
-      expect(gl.bufferData).not.toHaveBeenCalled();
+      expect(setOrbitPoints).not.toHaveBeenCalled();
     });
 
     it('uploads points and clears inProgress for a current RESPONSE_DATA (cache miss path)', () => {
       stubServiceLocator();
       const { mgr } = makeMgr();
 
-      gl.bindBuffer.mockClear();
-      gl.bufferData.mockClear();
+      setOrbitPoints.mockClear();
       orbitCache.delete(7);
       inProgress[7] = true;
 
@@ -237,8 +235,8 @@ describe('OrbitCruncherThreadManager', () => {
 
       expect(orbitCache.get(7)).toEqual(pts);
       expect(setOrbitAnchor).toHaveBeenCalledWith(7, [7000, -42, 3]);
-      expect(gl.bindBuffer).toHaveBeenCalledWith(gl.ARRAY_BUFFER, glBuffers[7]);
-      expect(gl.bufferData).toHaveBeenCalledTimes(1);
+      expect(setOrbitPoints).toHaveBeenCalledTimes(1);
+      expect(setOrbitPoints).toHaveBeenCalledWith(7, orbitCache.get(7));
       expect(inProgress[7]).toBe(false);
     });
 
@@ -246,7 +244,7 @@ describe('OrbitCruncherThreadManager', () => {
       stubServiceLocator();
       const { mgr } = makeMgr();
 
-      gl.bufferData.mockClear();
+      setOrbitPoints.mockClear();
       const cached = new Float32Array([0, 0, 0]);
 
       orbitCache.set(7, cached);

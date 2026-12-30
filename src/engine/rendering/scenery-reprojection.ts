@@ -8,6 +8,8 @@
  * a 32-bit world position near a satellite 6800 km from the origin is only good to half a meter.
  */
 
+import type { DrawnGround } from '../camera/camera';
+
 /** Column-major 4x4 matrix, as gl-matrix and WebGL store it. */
 type Mat4Like = ArrayLike<number>;
 
@@ -17,9 +19,13 @@ export interface SceneryFrame {
   viewProjection: Mat4Like;
   /** The selected satellite's model, when this frame draws it into the target. */
   model: { matrix: Mat4Like; radiusKm: number; key: string } | null;
-  /** The Earth (it turns, and the whole scene shifts under a selected satellite). Null when another body is centered. */
-  body: { matrix: Mat4Like; radiusKm: number } | null;
-  /** Scene offset, which carries everything that is neither the model nor the Earth. */
+  /** The centered world (it turns, and the whole scene shifts under a selected satellite). A new key means another world. */
+  body: { matrix: Mat4Like; radiusKm: number; key?: string } | null;
+  /** Ground that a plugin draws below the camera, in place of the body. */
+  ground?: DrawnGround | null;
+  /** Things within this distance (km) of 0, 0, 0 ride with the scene's origin (a plugin's own craft). Used when no model is drawn. */
+  riderRadiusKm?: number;
+  /** Scene offset, which carries everything that is neither the model nor the body. */
   worldShift: ArrayLike<number>;
 }
 
@@ -90,6 +96,20 @@ const group = (now: Rigid, prev: Rigid, clipNowInverse: M3, camera: V3, clipPrev
   return new Float32Array([a[0], a[3], a[6], 0, a[1], a[4], a[7], 0, a[2], a[5], a[8], 0, b[0] + clipPrev.t[0], b[1] + clipPrev.t[1], b[2] + clipPrev.t[2], 0]);
 };
 
+/** Only the way that the camera went over the ground counts, so the large numbers cancel out before they are rounded. */
+const groundGroup = (now: DrawnGround, prev: DrawnGround, clipNow: M3, clipPrev: M3): Float32Array | null => {
+  const inverse = inverse3(mul3(clipNow, now.turn as M3));
+
+  if (!inverse) {
+    return null;
+  }
+  const before = mul3(clipPrev, prev.turn as M3);
+  const a = mul3(before, inverse);
+  const b = apply3(before, [now.eye[0] - prev.eye[0], now.eye[1] - prev.eye[1], now.eye[2] - prev.eye[2]]);
+
+  return new Float32Array([a[0], a[3], a[6], 0, a[1], a[4], a[7], 0, a[2], a[5], a[8], 0, b[0], b[1], b[2], 0]);
+};
+
 /** View depth of the far side of a sphere, so that everything nearer can be told apart from what is behind it. */
 const farSide = (viewProjection: Mat4Like, at: V3, radiusKm: number): number =>
   viewProjection[3] * at[0] + viewProjection[7] * at[1] + viewProjection[11] * at[2] + viewProjection[15] + radiusKm;
@@ -100,6 +120,12 @@ export const viewDepthOf = (frame: SceneryFrame): number | null =>
 
 /** View depth (km) that separates the model from everything behind it, or 0 without a model. */
 export const modelFarKm = (frame: SceneryFrame): number => (frame.model ? Math.max(0, (viewDepthOf(frame) ?? 0) + frame.model.radiusKm) : 0);
+
+const AT_ORIGIN: Mat4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+/** What the camera follows: the satellite model, or the things that ride with a moving origin. */
+const followed = (frame: SceneryFrame): { matrix: Mat4Like; radiusKm: number } | null =>
+  frame.model ?? (frame.riderRadiusKm ? { matrix: AT_ORIGIN, radiusKm: frame.riderRadiusKm } : null);
 
 /** Null when either matrix cannot be undone, e.g. an orthographic view, where w says nothing about depth. */
 export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReprojection | null => {
@@ -117,16 +143,20 @@ export const reproject = (now: SceneryFrame, prev: SceneryFrame): SceneryReproje
   if (!world) {
     return null;
   }
-  const model = now.model && prev.model ? group(rigid(now.model.matrix), rigid(prev.model.matrix), inverse, camera, clipPrev) : null;
-  const body = now.body && prev.body ? group(rigid(now.body.matrix), rigid(prev.body.matrix), inverse, camera, clipPrev) : null;
+  const [lead, leadBefore] = [followed(now), followed(prev)];
+  const model = lead && leadBefore ? group(rigid(lead.matrix), rigid(leadBefore.matrix), inverse, camera, clipPrev) : null;
+  const body = now.body && prev.body && now.body.key === prev.body.key ? group(rigid(now.body.matrix), rigid(prev.body.matrix), inverse, camera, clipPrev) : null;
   const at = now.body?.matrix;
+  const ground = now.ground && prev.ground ? groundGroup(now.ground, prev.ground, clipNow.m, clipPrev.m) : null;
+  // No ground in sight is farther away than the middle of the body.
+  const groundFarKm = ground && now.ground ? Math.hypot(...now.ground.eye) : 0;
 
   return {
     model: model ?? world,
-    body: body ?? world,
+    body: ground ?? body ?? world,
     world,
-    modelFarKm: model ? modelFarKm(now) : 0,
-    bodyFarKm: body && now.body && at ? Math.max(0, farSide(now.viewProjection, [at[12], at[13], at[14]], now.body.radiusKm)) : 0,
+    modelFarKm: model && lead ? Math.max(0, farSide(now.viewProjection, [lead.matrix[12], lead.matrix[13], lead.matrix[14]], lead.radiusKm)) : 0,
+    bodyFarKm: groundFarKm || (body && now.body && at ? Math.max(0, farSide(now.viewProjection, [at[12], at[13], at[14]], now.body.radiusKm)) : 0),
   };
 };
 

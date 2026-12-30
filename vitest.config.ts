@@ -21,6 +21,9 @@ try {
   pluginsProCoverageExcludes = [];
 }
 
+// Linked checkouts are separate projects. Vitest scans hidden directories independently of Git.
+const worktreeGlob = '**/.worktrees/**';
+
 const PLUGINS_PRO_STUB_ID = '\0virtual:plugins-pro-stub';
 
 // A full run loads the machine, so tests and hooks get more time. This is an environment variable
@@ -34,6 +37,7 @@ export const baseConfig = defineConfig({
     __COMMIT_HASH__: JSON.stringify(execSync('git rev-parse --short HEAD').toString().trim()),
     __IS_PRO__: JSON.stringify(false),
     __EDITION__: JSON.stringify('oss'),
+    __PRODUCT_SCOPE__: JSON.stringify('solar-system'),
     __PROPAGATOR_BACKEND__: JSON.stringify('sgp4'),
     __DEV_API_KEY__: JSON.stringify(''),
     __TURNSTILE_SITE_KEY__: JSON.stringify(''),
@@ -90,6 +94,7 @@ export const baseConfig = defineConfig({
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
+        worktreeGlob,
         'node_modules/**',
         // 'node_modules/**' is root-relative and misses the copy inside the
         // plugins-pro submodule, which has its own package.json.
@@ -130,6 +135,7 @@ export const baseConfig = defineConfig({
     exclude: [
       // Retained private QA workspaces junction the source tree; never rediscover tests there.
       'docs-local/**',
+      worktreeGlob,
       '**/.stryker-tmp*/**',
       'node_modules/**',
       '**/node_modules/**',
@@ -173,6 +179,8 @@ export const baseConfig = defineConfig({
       '@keeptrack/plugin-api/internal': path.resolve(__dirname, './src/plugin-api/internal.ts'),
       '@keeptrack/plugin-api/rendering': path.resolve(__dirname, './src/plugin-api/rendering.ts'),
       '@keeptrack/plugin-api/storage': path.resolve(__dirname, './src/plugin-api/storage.ts'),
+      '@keeptrack/plugin-api/three-fx': path.resolve(__dirname, './src/plugin-api/three-fx.ts'),
+      '@keeptrack/plugin-api/three': path.resolve(__dirname, './src/plugin-api/three.ts'),
       '@keeptrack/plugin-api/worker': path.resolve(__dirname, './src/plugin-api/worker.ts'),
       '@keeptrack/plugin-api/testing': path.resolve(__dirname, './src/plugin-api/testing.ts'),
       '@keeptrack/plugin-api': path.resolve(__dirname, './src/plugin-api/index.ts'),

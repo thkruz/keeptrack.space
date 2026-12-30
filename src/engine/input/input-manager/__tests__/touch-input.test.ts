@@ -267,14 +267,14 @@ describe('TouchInput', () => {
       expect(empty).toHaveBeenCalledWith({ x: 42, y: 84 });
     });
 
-    it('routes through the debug picking path when enabled', () => {
+    it('routes through the debug picking path when enabled', async () => {
       settingsManager.debugMobilePicking = true;
       touch.canvasDOM = document.createElement('canvas');
       setContainerRoot(document.createElement('div'));
 
       touch.tap({ x: 42, y: 84 });
 
-      expect(inputManager.getSatIdFromCoordNeighborhood).toHaveBeenCalled();
+      await vi.waitFor(() => expect(inputManager.getSatIdFromCoordNeighborhood).toHaveBeenCalledTimes(2));
       expect(document.getElementById('touch-debug-overlay')).not.toBeNull();
       expect(selectSat).toHaveBeenCalled();
     });

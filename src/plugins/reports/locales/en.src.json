@@ -117,7 +117,14 @@
           "passCaveat": "Site-local times use the {zone} zone. Windows show geometric access only, not proof that a signal can be received. Peak elevation is refined to the nearest second.",
           "passCaveatDisplay": "Local times use the {zone} display zone. Windows show geometric access only, not proof that a signal can be received. Peak elevation is refined to the nearest second.",
           "sensorCoverage": "Covers sensor {sensor} only.",
-          "sensorCoverageOthers": "Covers sensor {sensor} only. Other active sensors or sites not included: {count}."
+          "sensorCoverageOthers": "Covers sensor {sensor} only. Other active sensors or sites not included: {count}.",
+          "dataSource": "Data source",
+          "received": "received {time}",
+          "validFrom": "Valid from (last burn)",
+          "catalog": "Catalog",
+          "catalogLoaded": "loaded {time}",
+          "catalogBundled": "copy shipped with the app, loaded {time}",
+          "catalogSnapshot": "snapshot {id}"
         },
         "titles": {
           "aer": "Azimuth Elevation Range Report",
@@ -353,6 +360,9 @@
           "noEncounter": "No closest approach inside the search window; widen the window or move the sim time closer to the event.",
           "windowMismatchManeuver": "The pre and post screening runs cover different windows; events near the window edges may be classified wrongly.",
           "windowMismatchCompare": "The two screening runs cover different windows; events near the window edges may be classified wrongly.",
+          "comparedFromBurn": "Only approaches after the last burn are compared, from {time} UTC. Approaches before the burn are left out.",
+          "searchFromBurn": "The closest approach is searched from the last burn, {time}, on. Before it, the maneuvered satellite was still on its old orbit.",
+          "comparedUncertain": "Check these objects: {ids}. The other screening kept only an approach outside the compared time, so they may not really be introduced or removed. To be sure, screen the original object again from the burn time.",
           "noScreeningRuns": "No screening runs available.",
           "noSensor": "No sensor selected; select a sensor to list pass windows.",
           "uncertaintyAssumed": "The analyst object's 1-sigma uncertainty and GP age are assumed from its parent ({parent}), and the close-approach Pc uses the parent's covariance. Burn execution error is not modelled."

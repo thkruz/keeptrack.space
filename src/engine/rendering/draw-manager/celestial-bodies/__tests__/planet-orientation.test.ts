@@ -4,7 +4,6 @@ import type { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInte
 import { EpochUTC, PlanetBody, type Seconds } from '@ootk/src/main';
 import { Body, HelioVector, RotationAxis } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
-import type { CelestialBody } from '../celestial-body';
 import { Charon } from '../charon';
 import { Jupiter } from '../jupiter';
 import { Mars } from '../mars';
@@ -145,11 +144,9 @@ it.each([new SaturnRings(new Saturn()), new UranusRings(new Uranus())])('ring me
 });
 
 describe('streamed maps', () => {
-  const fragOf = (body: CelestialBody) => (body as unknown as { shaders: { frag: string } }).shaders.frag;
-
-  it('compiles the tile samplers only for bodies that have tiles', () => {
-    expect(fragOf(new Mars())).toContain('sampler2DArray uMapTiles');
-    expect(fragOf(new Venus())).not.toContain('uMapTiles');
+  it('requests tile samplers only for bodies that have tiles', () => {
+    expect(new Mars()['canStreamMap_']).toBe(true);
+    expect(new Venus()['canStreamMap_']).toBe(false);
   });
 
   it('follows the hook when it changes or goes away', () => {
@@ -159,14 +156,7 @@ describe('streamed maps', () => {
     const mapOf = (name: string) => ({ color: null, slopes: { images: name, table: `${name} table`, gutter: 4, layersUp: 0 }, update: vi.fn() });
     const [first, second] = [mapOf('first'), mapOf('second')];
     const mars = new Mars();
-    const bind = () => {
-      vi.mocked(gl.bindTexture).mockClear();
-      (mars as unknown as { bindStreamedMap_(gl: WebGL2RenderingContext): void }).bindStreamedMap_(gl);
-
-      return vi.mocked(gl.bindTexture).mock.calls.findLast(([target]) => target === gl.TEXTURE_2D_ARRAY)?.[1];
-    };
-
-    mars.mesh = { material: { uniforms: {} } } as never;
+    const bind = () => mars['currentTiles_'](gl).slopes.images;
     mars.relativeSatPos = { x: 0, y: 0, z: 0 } as never;
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ projectionCameraMatrix: mat4.create() } as never);
     const hook = vi.fn(() => first as never);

@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Gültig ab {time} UTC, dem Zeitpunkt der letzten Zündung. Davor war dieser Satellit noch auf seiner alten Umlaufbahn.",
     "orbitPreview": "Bahnvorschau",
     "unknown": "Unbekannt",
     "close": "Schließen",
@@ -89,7 +90,7 @@
       "disablingGodrays": "Ihr Computer hat Schwierigkeiten! Lichtstrahlen werden deaktiviert.",
       "disablingAurora": "Ihr Computer hat Schwierigkeiten! Aurora wird deaktiviert.",
       "disablingAtmosphere": "Ihr Computer hat Schwierigkeiten! Atmosphäre wird deaktiviert.",
-      "disablingMoon": "Ihr Computer hat Schwierigkeiten! Mond wird deaktiviert.",
+      "disablingMoon": "Ihr Computer hat Schwierigkeiten! Planeten werden deaktiviert.",
       "disablingMilkyWay": "Ihr Computer hat Schwierigkeiten! Milchstraße wird deaktiviert.",
       "disablingSun": "Ihr Computer hat Schwierigkeiten! Sonne wird deaktiviert."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "Detaillierte Raumfahrzeugmodelle nicht verfügbar, es werden die generischen Modelle verwendet: {error}",
       "meshVariantsUnavailable": "Prozedurale Modellvarianten nicht verfügbar, es werden die kostenlosen Grundmodelle verwendet: {error}",
       "colorCruncherUpdateDropped": "Dynamische ColorCruncher-Aktualisierung verworfen: {error}",
-      "hoverPickDisabled": "Satellitenauswahl per Mauszeiger deaktiviert: WebGL readPixels wird in diesem Browser nicht unterstützt ({error}). Auswahl per Klick funktioniert weiterhin.",
+      "hoverPickDisabled": "Satellitenauswahl per Mauszeiger und Klick deaktiviert ({error}).",
       "earthInitFailed": "Fehler beim Initialisieren der Erde: {error}",
       "textureLoadFailed": "Textur konnte nicht geladen werden: {url}",
       "solarSystemPackUnavailable": "Sonnensystem-Paket nicht verfügbar, es werden die integrierten Himmelskörper verwendet: {error}",
@@ -578,7 +579,7 @@
     "reasonSelectSatellite": "Zuerst einen Satelliten auswählen",
     "reasonSelectTleSatellite": "Wähle einen Satelliten mit Bahndaten (TLE), um dies zu nutzen",
     "reasonSelectSatelliteOrLaunchSite": "Wähle einen Satelliten oder einen Startplatz, um dies zu nutzen",
-    "reasonEnablePlanets": "Aktiviere die Planeten in den Einstellungen, um dies zu nutzen",
+    "reasonEnablePlanets": "Planeten sind ausgeschaltet",
     "reasonAddToWatchlist": "Füge zuerst Satelliten zu deiner Beobachtungsliste hinzu",
     "reasonFreeAccount": "Mit kostenlosem Konto verfügbar",
     "openPluginMenu": "Plugin-Menü öffnen",
@@ -732,7 +733,8 @@
   "offlineBanner": {
     "message": "Sie sind offline. Weiterhin verfügbar: der geladene Katalog und die Bahnpropagation. Erst nach dem Wiederverbinden verfügbar: Katalogaktualisierung, Kontosynchronisierung und Anmeldung.",
     "catalogAge": "Katalogdaten gespeichert {{age}}.",
-    "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet."
+    "catalogStale": "Katalogdaten gespeichert {{age}}; sie sind möglicherweise veraltet.",
+    "oldCatalog": "Die neuesten Satellitendaten konnten nicht geladen werden. Die Positionen stammen aus einer Kopie ({{age}}) und können falsch sein. Laden Sie die Seite neu, um es erneut zu versuchen."
   },
   "staleVersion": {
     "message": "KeepTrack wurde aktualisiert und ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die neue Version zu erhalten.",

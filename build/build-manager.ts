@@ -7,6 +7,8 @@ import { gzipSync } from 'node:zlib';
 import { BuildError, ConsoleStyles, ErrorCodes, handleBuildError, logWithStyle } from './lib/build-error';
 import { BuildConfig, ConfigManager } from './lib/config-manager';
 import { assertNoApiKeyInDist } from './lib/dev-api-key';
+import { assertNoGameInDist } from './lib/game-files';
+import { assertInScope } from './lib/product-scope';
 import { FileSystemManager } from './lib/filesystem-manager';
 import { buildDirectory } from './lib/build-directory';
 import { reporter } from './lib/reporter';
@@ -58,7 +60,7 @@ class BuildManager {
         fileManager.copyTopLevelFiles('./public', buildDirectory);
 
         // Copy resource directories
-        const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle', 'vendor/basis', 'wasm/naga-31.1.0'];
+        const resourceDirs = ['img/favicons', 'img/pwa', 'img/achievements', 'img/flag-atlas', 'img/help', 'data', 'meshes', 'res', 'settings', 'simulation', 'textures', 'tle', 'vendor/basis'];
 
         resourceDirs.filter((dir) => !config.excludeStaticDirs?.includes(dir)).forEach((dir) => {
           fileManager.copyDirectory(`public/${dir}`, `${buildDirectory}/${dir}`, { recursive: true });
@@ -256,6 +258,9 @@ class BuildManager {
               logWithStyle(`Moved ${moved} source map(s) to ${SOURCEMAP_DIR}/ (outside the deployed directory)`, ConsoleStyles.INFO);
             }
             assertNoSourceMaps(resolve(buildDirectory));
+            // After the maps moved out: they quote the source, with the lines this build leaves out.
+            assertNoGameInDist(resolve(buildDirectory), config.edition);
+            assertInScope(resolve(buildDirectory), config.productScope);
           }
         } catch (guardErr) {
           logWithStyle((guardErr as Error).message, ConsoleStyles.ERROR);

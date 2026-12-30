@@ -123,8 +123,11 @@ export const useMockWorkers = (): void => {
   (window as any).Worker = Worker;
 };
 
+const selectSatManager = { selectSat: vi.fn() };
+
 export const keepTrackApiStubs = {
   programs: {
+    selectSatManager,
     planetarium: {
       isPlanetariumView: false,
     },
@@ -228,9 +231,7 @@ export const keepTrackApiStubs = {
         width: 0,
         height: 0,
       },
-      selectSatManager: {
-        selectSat: vi.fn(),
-      },
+      selectSatManager,
       postProcessingManager: {
         init: vi.fn(),
         curBuffer: null,

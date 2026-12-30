@@ -70,7 +70,7 @@ export function prepareMainViewCapture(): MainViewCapture {
     }
     canvas.width = savedWidth;
     canvas.height = savedHeight;
-    renderer.gl.viewport(0, 0, savedWidth, savedHeight);
+    renderer.threeHost?.setPane(null);
     canvasRestored = true;
   };
 
@@ -87,7 +87,7 @@ export function prepareMainViewCapture(): MainViewCapture {
       EventBus.getInstance().emit(EventBusEvent.captureStart);
       canvas.width = size.width;
       canvas.height = size.height;
-      renderer.gl.viewport(0, 0, size.width, size.height);
+      renderer.threeHost?.setPane(null);
       canvasRestored = false;
       scene.worldShiftOverride = [0, 0, 0];
       // The capture frames show no line overlay. The host keeps the lines, so they are back when the capture ends.

@@ -70,6 +70,8 @@ export interface PolarPass {
 }
 
 export interface PolarPassOptions {
+  /** Time (ms) of the last burn of a maneuvered copy; passes before it are not searched. */
+  notBeforeMs?: number | null;
   /** Days to look ahead from the simulation epoch. */
   windowDays: number;
   /** Maximum number of (current + upcoming) passes to return. */
@@ -170,6 +172,7 @@ export const findPolarPasses = (satId: string, satrec: SatelliteRecord, sensor: 
       intervalSec: coarseStepSec,
       // Over-request: some early rows are dropped for having already ended.
       maxResults: options.maxPasses + 2,
+      notBeforeMs: options.notBeforeMs,
     },
     searchDeps
   );

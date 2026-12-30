@@ -22,7 +22,7 @@ import {
   selectSensor,
   t7e,
 } from '@keeptrack/plugin-api';
-import { RADIUS_OF_EARTH, SatMath, SunStatus } from '@keeptrack/plugin-api/analysis';
+import { RADIUS_OF_EARTH, SatMath, SunStatus, sunTeme } from '@keeptrack/plugin-api/analysis';
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
@@ -43,11 +43,10 @@ import {
   SatelliteRecord,
   Seconds,
   SpaceObjectType,
-  Sun,
 } from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
 import './sensor-timeline.css';
-import { getSensors, updateSensorUiStyling } from '@keeptrack/plugin-api';
+import { getSensors, lastBurnMs, updateSensorUiStyling } from '@keeptrack/plugin-api';
 
 interface Pass {
   start: Date;
@@ -652,13 +651,16 @@ export class SensorTimeline extends KeepTrackPlugin {
     const canSkip = !this.detailedPlot;
     const reach = SensorTimeline.visibilityReach_(satellite, sensor);
 
+    // A maneuvered copy has no passes before its last burn.
+    const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
+
     this.prefillNonOpticalRows_(isOptical, startDate, endDate, night, clear);
 
     for (let i = 0; i < durationInSeconds; i += interval) {
       const now = new Date(startDate.getTime() + i * 1000);
       const isLastSample = i + interval >= durationInSeconds;
       const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
-      const isSatInFov = SensorTimeline.isRaeInFov_(rae, sensor);
+      const isSatInFov = now.getTime() >= validFromMs && SensorTimeline.isRaeInFov_(rae, sensor);
       const weather = this.weatherAt_(isSatInFov, isOptical, weatherReport, now);
 
       const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);
@@ -812,11 +814,11 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     sensor.position = sensorPos;
 
-    return SatMath.isGroundSiteInNight(sensorPos, Sun.eci(now));
+    return SatMath.isGroundSiteInNight(sensorPos, sunTeme(now));
   }
 
   static checkSatinSun(now: Date, satellite: Satellite) {
-    const sunPos = Sun.eci(now);
+    const sunPos = sunTeme(now);
     const satPos = SatMath.getEci(satellite, now);
     const satInSun = SatMath.calculateIsInSun(satPos, sunPos);
 

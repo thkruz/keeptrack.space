@@ -58,8 +58,8 @@ export interface OrbitCruncherInMsgSatelliteUpdate {
   isPolarViewEcf?: boolean;
   seqNum?: number;
   /**
-   * Sun position in ECI (km) at `simulationTime`, computed on the main thread with
-   * `Sun.eci()`. One vector per request: the Sun moves under 0.05 deg per LEO
+   * Sun position in TEME (km) at `simulationTime`, computed on the main thread with
+   * `sunTeme()`. One vector per request: the Sun moves under 0.05 deg per LEO
    * period, and about 1 deg over a GEO/deep-space day, which is acceptable for
    * a visual cue. Omitted (or `isDrawOrbitEclipse` false) disables dimming.
    */

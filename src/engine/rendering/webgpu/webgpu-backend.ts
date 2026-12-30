@@ -1,12 +1,10 @@
 /** Chooses between WebGPU and WebGL2 and starts WebGPU. Anything missing or broken means WebGL2. */
-import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import type { StageCompiler } from './glsl-translator';
-import { WebGpuGlContext } from './webgpu-gl-context';
+import { blameGraphicsTrials } from '../graphics-trial';
+import { isPageLeaving, WebGpuSession } from './webgpu-session';
 
 export type RendererBackend = 'auto' | 'webgpu' | 'webgl2';
 
 const FAILED_KEY = 'kt-webgpu-failed';
-const NAGA_FOLDER = 'wasm/naga-31.1.0/';
 
 /** WebGPU broke in this tab: later loads in it use WebGL2. */
 export const rememberWebGpuFailed = (): void => {
@@ -26,46 +24,26 @@ const hasWebGpuFailed = (): boolean => {
 };
 
 /** `?renderer=webgl2` or `?renderer=webgpu` in the address wins over the setting. */
-export const isWebGpuWanted = (setting: RendererBackend): boolean => {
+const chosenBackend = (setting: RendererBackend): RendererBackend => {
   const param = new URLSearchParams(globalThis.location?.search ?? '').get('renderer');
-  const choice = param === 'webgpu' || param === 'webgl2' ? param : setting;
+
+  return param === 'webgpu' || param === 'webgl2' ? param : setting;
+};
+
+/**
+ * Intel graphics from about 2013 (HD 4000) start WebGPU and then lose the device within seconds, once the cloud simulation
+ * runs (keeptrack-space-pro#783). WebGL2 works on the same computers.
+ */
+const isUnstableAdapter = (info: GPUAdapterInfo | undefined): boolean => info?.vendor === 'intel' && info.architecture === 'gen-7';
+
+export const isWebGpuWanted = (setting: RendererBackend): boolean => {
+  const choice = chosenBackend(setting);
 
   if (choice === 'webgl2' || typeof navigator === 'undefined' || !navigator.gpu) {
     return false;
   }
 
   return choice === 'webgpu' || !hasWebGpuFailed();
-};
-
-interface Naga {
-  default: (options: { module_or_path: string }) => Promise<unknown>;
-  parseGlsl: (source: string, options: { stage: string; defines: Record<string, string> }) => { free: () => void };
-  validate: (module: object) => { free: () => void };
-  writeWgsl: (module: object, info: object) => string;
-}
-
-/** Naga is the shader translator of the wgpu project, compiled to WebAssembly. Only WebGPU pages download it. */
-const loadCompiler = async (installDirectory: string): Promise<StageCompiler> => {
-  const folder = new URL(`${installDirectory}${NAGA_FOLDER}`, document.baseURI).href;
-  const naga = (await import(/* webpackIgnore: true */ `${folder}naga.js`)) as Naga;
-
-  await naga.default({ module_or_path: `${folder}naga_bg.wasm` });
-
-  return (source, stage) => {
-    const module = naga.parseGlsl(source, { stage, defines: {} });
-
-    try {
-      const info = naga.validate(module);
-
-      try {
-        return naga.writeWgsl(module, info);
-      } finally {
-        info.free();
-      }
-    } finally {
-      module.free();
-    }
-  };
 };
 
 const FEATURES = [
@@ -79,24 +57,34 @@ const FEATURES = [
 ];
 
 /**
- * Starts WebGPU on the canvas, or returns null without touching the canvas. A canvas that has given out one kind of
- * context never gives out another, so everything that can fail comes before `getContext`.
+ * Starts WebGPU on the canvas, or returns null. A canvas that has given out one kind of context never gives out another,
+ * so nearly everything that can fail comes before `getContext`.
+ * @param replaceCanvas called when WebGPU fails after that. The canvas is then of no use for WebGL2.
+ * @param setting the renderer setting. With `auto`, graphics known to fail get WebGL2.
  */
-export const createWebGpuContext = async (canvas: HTMLCanvasElement, installDirectory: string): Promise<WebGL2RenderingContext | null> => {
+export const createWebGpuSession = async (canvas: HTMLCanvasElement, replaceCanvas: () => void, setting: RendererBackend = 'auto'): Promise<WebGpuSession | null> => {
+  let device: GPUDevice | null = null;
+  let isClaimed = false;
+
   try {
-    // Chromium on Windows ignores powerPreference and logs a warning about it.
-    const adapterOptions: GPURequestAdapterOptions = navigator.userAgent.includes('Windows') ? {} : { powerPreference: 'high-performance' };
-    const [adapter, compile] = await Promise.all([navigator.gpu.requestAdapter(adapterOptions), loadCompiler(installDirectory)]);
+    // Chromium on Windows ignores powerPreference and logs a warning about it. The platform names the real host; the user
+    // agent may be a phone's (device emulation, "request mobile site").
+    const adapterOptions: GPURequestAdapterOptions = navigator.platform.startsWith('Win') ? {} : { powerPreference: 'high-performance' };
+    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
 
     // A software adapter is slower than the browser's WebGL2.
     if (!adapter || adapter.info?.isFallbackAdapter) {
       return null;
     }
+    if (chosenBackend(setting) !== 'webgpu' && isUnstableAdapter(adapter.info)) {
+      return null;
+    }
     const { limits } = adapter;
-    const device = await adapter.requestDevice({
+    device = await adapter.requestDevice({
       requiredFeatures: FEATURES.filter((f) => adapter.features.has(f)) as GPUFeatureName[],
       requiredLimits: {
         maxTextureDimension2D: limits.maxTextureDimension2D,
+        maxTextureArrayLayers: limits.maxTextureArrayLayers,
         maxBufferSize: limits.maxBufferSize,
         maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize,
       },
@@ -108,23 +96,23 @@ export const createWebGpuContext = async (canvas: HTMLCanvasElement, installDire
 
       return null;
     }
-    void device.lost.then((info) => {
-      if (info.reason !== 'destroyed') {
+    isClaimed = true;
+    const session = new WebGpuSession(canvas, context, device, adapter.info ?? null);
+    void device.lost.then(() => {
+      if (!isPageLeaving() && !blameGraphicsTrials()) {
         rememberWebGpuFailed();
       }
     });
 
-    return new WebGpuGlContext({
-      canvas,
-      device,
-      context,
-      compile,
-      adapterInfo: adapter.info ?? null,
-      canvasFormat: navigator.gpu.getPreferredCanvasFormat(),
-      samples: 4,
-    }) as unknown as WebGL2RenderingContext;
+    return session;
   } catch (error) {
-    errorManagerInstance.debug(`WebGPU is not available, using WebGL2: ${error instanceof Error ? error.message : String(error)}`);
+    device?.destroy();
+    if (isClaimed) {
+      rememberWebGpuFailed();
+      replaceCanvas();
+    }
+    // eslint-disable-next-line no-console
+    console.warn('WebGPU could not start; using WebGL2', error);
 
     return null;
   }

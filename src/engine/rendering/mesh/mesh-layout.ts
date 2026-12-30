@@ -1,3 +1,7 @@
+import type { MeshModel } from '../mesh-manager';
+
+export const hasModelGeometry = (model?: MeshModel | null): boolean => Boolean(model?.layout && model.geometry?.vertices?.length && model.geometry.indices?.length);
+
 /** Renderer-owned description; loaders need not construct an OBJ library object. */
 export interface MeshVertexLayout {
   stride: number;

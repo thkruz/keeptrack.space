@@ -371,16 +371,18 @@ describe('Collisions behavior', () => {
   });
 
   it('fetchCollisionData_ bails out when a fetch is already in flight', () => {
-    p().isFetching_ = true;
+    global.fetch = vi.fn(() => new Promise(() => undefined)) as Mock;
 
-    expect(() => p().fetchCollisionData_()).not.toThrow();
+    p().fetchCollisionData_();
+    p().fetchCollisionData_();
+
+    expect(global.fetch).toHaveBeenCalledOnce();
   });
 
   it('fetchCollisionData_ warns when the API returns no collisions', async () => {
     global.fetch = vi.fn(() => Promise.resolve({ json: () => Promise.resolve([]) })) as Mock;
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
-    p().isFetching_ = false;
     p().fetchCollisionData_();
     await flush();
 
@@ -391,7 +393,6 @@ describe('Collisions behavior', () => {
     global.fetch = vi.fn(() => Promise.reject(new Error('network'))) as Mock;
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
 
-    p().isFetching_ = false;
     p().fetchCollisionData_();
     await flush();
 
@@ -403,7 +404,6 @@ describe('Collisions behavior', () => {
     vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
     const hook = vi.spyOn(p(), 'refreshEmptyState_');
 
-    p().isFetching_ = false;
     p().fetchCollisionData_();
     await flush();
 

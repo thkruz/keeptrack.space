@@ -67,6 +67,7 @@
   opacity: 0.85;
 }
 
+#datetime-status[data-mode='oldData'],
 #datetime-status[data-mode='simulated'],
 #datetime-status[data-mode='paused'] {
   font-weight: bold;

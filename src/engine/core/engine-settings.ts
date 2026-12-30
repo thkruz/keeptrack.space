@@ -126,6 +126,8 @@ export interface EngineSettings {
   simulationTime: Date | null;
   // data
   isDisableLaunchSites: boolean;
+  /** Do not fetch or draw the deep-space probes (Voyager, New Horizons and so on). */
+  isDisableDeepSpaceProbes?: boolean;
   isDisableSensors: boolean;
   isDisablePropagationWorkers: boolean;
   staleGpThresholdHours: number;
@@ -172,6 +174,7 @@ export interface EngineSettings {
   isDrawFlagDecals: boolean;
   isDrawGraticule: boolean;
   isDrawMilkyWay: boolean;
+  milkyWayBoost: number;
   isDrawNightAsDay: boolean;
   isDrawPoliticalLabels: boolean;
   isDrawPoliticalMap: boolean;
@@ -185,8 +188,10 @@ export interface EngineSettings {
   isPreserveDrawingBuffer: boolean;
   rendererBackend: 'auto' | 'webgpu' | 'webgl2';
   isSkipTleInterpolation: boolean;
+  isThreeEnabled: boolean;
   isUseSunTexture: boolean;
   meshEarthshineStrength: number;
+  meshLightFloor: number;
   meshOverride: string | null;
   meshRotation: { x: number; y: number; z: number };
   milkyWayTextureQuality: MilkyWayTextureQuality;
@@ -242,6 +247,7 @@ export interface EngineSettings {
   zFar: number;
   // ui
   activeMenuMode: MenuMode;
+  drawerFooter: { version?: string; links?: { key: string; href: string; label: string }[] } | null;
   disableUI: boolean;
   hiResHeight: number | null;
   hiResWidth: number | null;

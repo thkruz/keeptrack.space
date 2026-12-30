@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Válido desde {time} UTC, la hora del último encendido. Antes, este satélite seguía en su órbita anterior.",
     "orbitPreview": "Vista previa de órbita",
     "unknown": "Desconocido",
     "close": "Cerrar",
@@ -89,7 +90,7 @@
       "disablingGodrays": "¡Tu computadora está teniendo problemas! Desactivando los rayos de luz.",
       "disablingAurora": "¡Tu computadora está teniendo problemas! Desactivando la aurora.",
       "disablingAtmosphere": "¡Tu computadora está teniendo problemas! Desactivando la atmósfera.",
-      "disablingMoon": "¡Tu computadora está teniendo problemas! Desactivando la luna.",
+      "disablingMoon": "¡Tu computadora está teniendo problemas! Desactivando los planetas.",
       "disablingMilkyWay": "¡Tu computadora está teniendo problemas! Desactivando la Vía Láctea.",
       "disablingSun": "¡Tu computadora está teniendo problemas! Desactivando el sol."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "Los modelos detallados de naves no están disponibles; se usan los modelos genéricos: {error}",
       "meshVariantsUnavailable": "Las variantes procedurales de modelos no están disponibles; se usan los arquetipos gratuitos: {error}",
       "colorCruncherUpdateDropped": "Se descartó la actualización dinámica de ColorCruncher: {error}",
-      "hoverPickDisabled": "Selección de satélites al pasar el cursor desactivada: este navegador no admite WebGL readPixels ({error}). La selección con clic sigue funcionando.",
+      "hoverPickDisabled": "La selección de satélites al pasar el cursor o hacer clic está desactivada ({error}).",
       "earthInitFailed": "Error al inicializar la Tierra: {error}",
       "textureLoadFailed": "No se pudo cargar la textura: {url}",
       "solarSystemPackUnavailable": "El paquete del Sistema Solar no está disponible; se usan los cuerpos integrados: {error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "Seleccione primero un satélite",
     "reasonSelectTleSatellite": "Selecciona un satélite con órbita (TLE) para usar esto",
     "reasonSelectSatelliteOrLaunchSite": "Selecciona un satélite o un sitio de lanzamiento para usar esto",
-    "reasonEnablePlanets": "Activa los planetas en Ajustes para usar esto",
+    "reasonEnablePlanets": "Los planetas están desactivados",
     "reasonAddToWatchlist": "Primero añade satélites a tu lista de seguimiento",
     "reasonFreeAccount": "Se desbloquea con una cuenta gratuita",
     "openPluginMenu": "Abrir el menú de complementos",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "Estás sin conexión. Siguen funcionando: el catálogo cargado y la propagación orbital. No disponibles hasta que te vuelvas a conectar: actualización del catálogo, sincronización de la cuenta e inicio de sesión.",
     "catalogAge": "Datos del catálogo guardados {{age}}.",
-    "catalogStale": "Datos del catálogo guardados {{age}}; pueden estar desactualizados."
+    "catalogStale": "Datos del catálogo guardados {{age}}; pueden estar desactualizados.",
+    "oldCatalog": "No se pudieron cargar los datos de satélites más recientes. Las posiciones usan una copia de {{age}} y pueden ser incorrectas. Recargue la página para volver a intentarlo."
   },
   "staleVersion": {
     "message": "KeepTrack se ha actualizado y una parte de la aplicación no se pudo cargar. Recarga la página para obtener la nueva versión.",

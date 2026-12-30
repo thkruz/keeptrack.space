@@ -1,19 +1,38 @@
-/* eslint-disable camelcase */
-
-import { settingsManager } from '@app/engine/core/engine-settings';
-import { ServiceLocator } from '@app/engine/core/service-locator';
 import { vec3, vec4 } from 'gl-matrix';
-import { GlUtils } from '../gl-utils';
 
-/**
- * The draw state a line reads from the line pass (the line manager provides it). Lines draw only inside that pass, so
- * a custom line subclass types its `draw` parameter with this instead of the line manager.
- */
+/** World offsets for line requests in this view. */
 export interface LineDrawContext {
-  readonly uniforms_: Readonly<Record<'u_color' | 'worldOffset' | 'u_ecfMode' | 'u_anchorMode', WebGLUniformLocation>>;
-  readonly attribs: { readonly a_position: { readonly location: number } };
   readonly passWorldOffset: readonly [number, number, number];
   readonly cameraAnchorWorldOffset: readonly [number, number, number];
+}
+
+/** A long line that stays on the graphics card. Keep one object per line: the layer recognizes it by identity. */
+export interface LinePath {
+  /** x, y, z, alpha per point */
+  points: Float32Array;
+  /** Add 1 after a change to the contents of the array. A new array is noticed without it. */
+  version: number;
+}
+
+export interface LineOptions {
+  color: ArrayLike<number>;
+  /** Added to every point. In the globe view with the world shift, so that it is small near the camera. */
+  offset: ArrayLike<number>;
+  /** Points turn with the Earth */
+  isEarthFixed?: boolean;
+  /** Drawn through the Earth */
+  isOnTop?: boolean;
+}
+
+/**
+ * Frame requests shared by plugins and the renderer without importing Three.js types.
+ */
+export interface LineRequests {
+  path(path: LinePath, options: LineOptions): void;
+  /** Two points per segment: x, y, z, alpha each */
+  segments(points: ArrayLike<number>, options: LineOptions): void;
+  /** Three points per triangle */
+  triangles(points: ArrayLike<number>, options: LineOptions): void;
 }
 
 /** What the line overlay exposes of a line outside the renderer: no drawing code, GL context or buffers. */
@@ -63,10 +82,10 @@ export const LineColors = {
 /**
  * A line with a start and end point.
  *
- * It requires a precompiled shader program and its attributes to work.
  */
 export abstract class Line implements LineHandle {
-  protected readonly vertBuf_: WebGLBuffer;
+  /** x, y, z, alpha per point */
+  protected points_: Float32Array;
   protected color_: vec4;
   protected isDraw_ = true;
   referenceFrame: 'J2000' | 'TEME' = 'TEME';
@@ -90,39 +109,16 @@ export abstract class Line implements LineHandle {
   }
 
   constructor(dataPoints = 2) {
-    const gl = ServiceLocator.getRenderer().gl;
-
-    this.vertBuf_ = gl.createBuffer();
-    GlUtils.bindBufferDynamicDraw(gl, this.vertBuf_, new Float32Array(dataPoints * 4));
+    this.setPoints_(new Float32Array(dataPoints * 4));
   }
 
-  /**
-   * This assumes that LineManager.drawFirst has already run and LineManager.drawLast will run after all lines are drawn.
-   */
-  draw(gl: WebGL2RenderingContext, lineManager: LineDrawContext): void {
-    if (!this.isDraw_) {
-      return;
-    }
+  protected setPoints_(points: Float32Array): void {
+    this.points_ = points;
+  }
 
-    gl.uniform4fv(lineManager.uniforms_.u_color, this.getDrawColor_());
-
-    if (this.isCameraAnchored) {
-      gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.cameraAnchorWorldOffset);
-    }
-
-    // The two points are inertial. While orbits are drawn in ECF the pass turns its vertices with the Earth, which would
-    // fix constellation figures to the ground and pull sensor and satellite lines off their objects.
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertBuf_);
-    gl.vertexAttribPointer(lineManager.attribs.a_position.location, 4, gl.FLOAT, false, 0, 0);
-
-    gl.drawArrays(gl.LINE_STRIP, 0, 2);
-
-    gl.uniform1i(lineManager.uniforms_.u_ecfMode, settingsManager.isOrbitCruncherInEcf ? 1 : 0);
-
-    if (this.isCameraAnchored) {
-      gl.uniform3fv(lineManager.uniforms_.worldOffset, lineManager.passWorldOffset);
+  request(layer: LineRequests, lineManager: Pick<LineDrawContext, 'passWorldOffset' | 'cameraAnchorWorldOffset'>): void {
+    if (this.isDraw_) {
+      layer.segments(this.points_, { color: this.getDrawColor_(), offset: this.isCameraAnchored ? lineManager.cameraAnchorWorldOffset : lineManager.passWorldOffset });
     }
   }
 
@@ -137,9 +133,7 @@ export abstract class Line implements LineHandle {
   }
 
   updateVertBuf(points: vec3[]): void {
-    const gl = ServiceLocator.getRenderer().gl;
-
-    GlUtils.bindBufferDynamicDraw(gl, this.vertBuf_, new Float32Array([points[0][0], points[0][1], points[0][2], 1.0, points[1][0], points[1][1], points[1][2], 1.0]));
+    this.setPoints_(new Float32Array([points[0][0], points[0][1], points[0][2], 1.0, points[1][0], points[1][1], points[1][2], 1.0]));
   }
 
   protected validateColor(color: vec4): void {

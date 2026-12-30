@@ -21,7 +21,18 @@ case "${1:-}" in
       status=0
       if ! timeout --kill-after=5s 30s "${update[@]}" "${first[@]}" "${paths[@]}"; then
         echo '::warning::Submodule checkout failed or timed out. Retrying once.'
+        # An interrupted clone can already have the pinned HEAD but no files. Git
+        # then skips it and reports success, so start again from nothing.
+        if [[ $1 != coverage ]]; then
+          git submodule deinit --quiet --force --all || true
+          rm -rf .git/modules
+        fi
         timeout --kill-after=5s 90s "${update[@]}" "${paths[@]}" || status=$?
+      fi
+      # Exit codes are not enough: the files must match the pinned commits.
+      if [[ $1 != coverage && $status == 0 ]]; then
+        git submodule foreach --quiet --recursive \
+          'test -z "$(git status --porcelain --untracked-files=no)" || { echo "::error::Incomplete checkout of $displaypath"; exit 1; }' || status=$?
       fi
       # Publish only after git exits. A missing result must never count as success.
       echo "$status" > "$result.tmp"

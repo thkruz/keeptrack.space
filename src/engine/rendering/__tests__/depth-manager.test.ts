@@ -40,18 +40,3 @@ describe('DepthManager depth encoding', () => {
     }
   });
 });
-
-describe('DepthManager fragment shader snippet', () => {
-  it('guards on logDepthBufFC and writes gl_FragDepth on every path', () => {
-    const code = DepthManager.getLogDepthFragCode();
-
-    expect(code).toContain('logDepthBufFC > 0.0');
-    expect(code).toContain('gl_FragDepth = log2(1.0 + wFrag) * logDepthBufFC * 0.5');
-    // Ortho / 2D-mode path (logDepthBufFC == 0) must still write depth (GLSL ES 3.0 rule).
-    expect(code).toContain('gl_FragDepth = gl_FragCoord.z');
-  });
-
-  it('applies the wScale bias argument', () => {
-    expect(DepthManager.getLogDepthFragCode('0.9995')).toContain('* 0.9995');
-  });
-});

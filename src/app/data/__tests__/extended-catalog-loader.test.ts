@@ -1,6 +1,7 @@
 /* eslint-disable max-lines-per-function */
 
 import { AsciiTleSat, CatalogLoader } from '@app/app/data/catalog-loader';
+import { getElsetReceivedAt } from '@app/app/data/catalog-provenance';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { Satellite } from '@app/engine/ootk/src/main';
@@ -111,6 +112,19 @@ describe('Extended catalog loader (mixed-width NORAD IDs)', () => {
     // TLE cols 3-7 carry the zero-padded 5-char satnum for the TLE format
     // contract (extended IDs are necessarily the trailing 5 digits).
     expect(extended.tle1.substring(2, 7)).toBe('00766');
+  });
+
+  it('keeps the time each element set was received', async () => {
+    const sats = parseCsvFixture('./test/environment/extended-catalog.csv').map((row) => Satellite.fromOmm(row));
+
+    await CatalogLoader.parse({
+      keepTrackTle: sats.map((sat, i) => ({ tle1: sat.tle1, tle2: sat.tle2, name: `Sat ${i}`, sccNum: sat.sccNum, retrievedAt: i === 0 ? 1798635600 : undefined })) as never,
+    });
+    const { objectCache, sccIndex } = ServiceLocator.getCatalogManager();
+    const receivedOf = (sat: Satellite) => getElsetReceivedAt(objectCache[sccIndex[sat.sccNum]] as Satellite);
+
+    expect(receivedOf(sats[0])?.toISOString()).toBe('2026-12-30T13:00:00.000Z');
+    expect(receivedOf(sats[1])).toBeNull();
   });
 
   it('CatalogLoader.parse indexes 5-digit and 9-digit IDs by their canonical sccNum', async () => {

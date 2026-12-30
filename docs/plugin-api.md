@@ -20,10 +20,13 @@ A plugin's files may import only:
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
 | `@keeptrack/plugin-api/catalog` | the object catalog types, orbit confidence helpers (`getConfidence`, `confidenceBand`, `CONFIDENCE_THRESHOLDS`, `CONFIDENCE_BAND_CSS_COLOR` since 2.1.0), the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
-| `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, pass edges, conjunction results |
-| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration, GLSL snippets. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, the position of the Sun in TEME (`sunTeme`), pass edges, conjunction results |
+| `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
+| `@keeptrack/plugin-api/three` | EXPERIMENTAL, since 2.9.0. Connects three.js graphics: `registerThreeEffect`, `registerSceneryLook`, `registerWorldLook` (since 3.0.0, changes how a planet, moon or asteroid is drawn), `registerDotExtension`, the layers that draw them, and their types |
+| `@keeptrack/plugin-api/three-fx` | EXPERIMENTAL, since 2.9.0. The shared base of three.js effects (`ThreeEffect`, `Picture`, `FullPass`, `SceneDepth`, `pickByQuality`) and the effects of the app (`Bloom`, `DepthOfField`, ...). It has no app code, so an effect that uses only this and three.js works in other projects. Rules: `src/engine/rendering/three/fx/README.md` |
+| `three/webgpu`, `three/tsl` | since 2.9.0. The app's copy of three.js. Import them only in the file that your register function loads, never in the main file of the plugin |
 | `@keeptrack/plugin-api/storage` | `PersistenceManager` and `StorageKey` (the app's persisted settings; key values are saved user data) |
-| `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
+| `@keeptrack/plugin-api/worker` | code that runs inside a Web Worker: `jday`, `DetailedSensor`, `findPassesForSat` and its option and result types, `workerGetRae`, `workerCheckIsInViewMasked`, `findTca`, `findApproachMinima`, `sunTeme`. Stable, additive only. Pure functions, classes and types: it loads no DOM, `window`, ServiceLocator or plugin class, so a worker bundle stays small. Never import the other entries from worker code |
 | `@keeptrack/plugin-api/testing` | unit tests only |
 | `ootk` | astrodynamics classes and math (`Satellite`, `CatalogSource`, `Degrees`, ...) |
 | `vitest` | tests |
@@ -38,6 +41,9 @@ the plugin folder, a non-literal `import()`) is rejected. The rule is the Biome 
 
 `ootk` resolves to the copy inside KeepTrack, so your plugin and the app share one instance (`instanceof`
 works across the boundary). Ship your own icon: copy the PNG into your plugin and import it relatively.
+Do not name one of the app's icons as text, such as `'img/icons/flag.png'`: a built app has no `img/icons` folder, so the picture
+is broken. `doctor`, `add`, `update` and the `sync` step before each build stop on it. Give your file a name of its own
+(`my-plugin-icon.png`), because the build puts all pictures in one folder.
 
 ## First-party boundary (enforced)
 
@@ -49,6 +55,14 @@ segment logic in the `vendor/klgs` submodule; OSS plugins may not, because OSS c
 - Biome grit rule `biome-plugins/first-party-plugin-api-imports.grit` (severity `error`, runs in `npm run lint` and `npm run lint:pro`).
 - `node scripts/check-plugin-api-boundary.mjs` also resolves relative escapes (`../other-plugin/x`) and `@app/*` aliases. It exits 1 on any
   violation and is part of `npm run lint` and `release:check` (`gate.pluginApiBoundary`, next to `gate.engineBoundary`).
+
+### First-party renderer information
+
+Use `getMainGraphics()` from `@keeptrack/plugin-api/internal` for live canvas dimensions, loss state, memory checks and the device profile. WebGPU reports its enabled features and limits. The WebGL2 profile includes context attributes and extensions. Use the scenery layer's `measurePass` for optional GPU timings.
+
+### First-party terrain textures
+
+Built-in graphics plugins use `createTileTexture` for color and height bitmaps and `createGroundDetailTexture` for packed RGBA data from `@keeptrack/plugin-api/internal`. Submit each texture through `getSceneryLayer()?.uploadTextures` before closing its bitmap. The cache owns the textures and disposes them on eviction or renderer replacement. Coverage masks use `createCoverageTexture`.
 
 ### Composition rules (decided 2026-12-16)
 
@@ -118,7 +132,7 @@ capability config types `IBottomIconConfig`, `ISideMenuConfig`, `ISecondaryMenuC
 **Events:** `EventBus` (subscribe and emit only, see "Event bus"), `EventBusEvent`, `EngineEventMap` (payload types).
 A click on a star, planet, moon or far spacecraft emits `skyObjectClicked` with a `SkyObject` (`SkyStar`, `SkyBody` or
 `SkySpacecraft`) and leaves the camera where it is; a click on nothing emits `emptySkyClicked` with an `EmptySkyClick`.
-Both since 2.3.0.
+Both since 2.3.0. `drawSceneryModels` (2.4.0) is the place to draw solid models that the haze of the Earth must not cover.
 
 **Boot state:** `isAppInitialized()`, `isAppReady()`.
 
@@ -144,7 +158,7 @@ Both since 2.3.0.
 
 **Also exported (leaf helpers and enums):** `SatSelection`, `FocusTarget`, `SoundNames`, `CameraType`, `GetSatType`,
 `SolarBody`, `lookanglesRow`, `KeyboardShortcutRegistry`, `ModalConfirm`,
-`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `glsl`, `showEl`,
+`ICommandPaletteCapable`, `ISettingsContributor`, `fileExcelPng`, `escapeHtml`, `dateFormat`, `showEl`,
 `hideEl`, `setInnerHtml`, `readPositiveNumberInput` (validate a numeric settings field), `shake` (shake an element to refuse a click), `refreshMaterialSelect`, `setMaterialSelectItems`, `updateSideMenuTabIndicator`, the
 export-branding helpers (`withBrandComment`, `brandJsonMeta`, `brandHtmlDocument`, `brandedCanvasDataUrl`,
 `brandImageDataUrl`, `drawBrandUrl`), and `DetailedSensor` as a value (use it with `instanceof`).
@@ -202,6 +216,23 @@ Search, the plugin drawer, held keys, colour-scheme legends and the UI language 
 `getLanguage`, `setLanguage`, `onLanguageChange`). Their availability rules are in
 [plugin-api-compatibility.md](plugin-api-compatibility.md); the old calls they replace are in
 [plugin-api-migration.md](plugin-api-migration.md).
+
+## Moving the camera and knowing when it is there
+
+`moveCamera({ pitch, yaw, distance }, { duration })` goes to a direction (radians) and a distance (km from the center
+body) and holds them. It returns a promise that always resolves: `'arrived'`, or `'interrupted'` when the user or
+another move took the camera. `whenCameraArrives()` waits in the same way for a flight that something else started, and
+`finishCameraMove()` goes to the end at once.
+
+```ts
+goToTheWorld();
+moveCamera({ pitch, yaw, distance }); // where the flight ends
+if ((await whenCameraArrives()) === 'arrived') {
+  showLabels();
+}
+```
+
+Prefer it over `setCameraOrientation`, which eases for many seconds and leaves auto-rotate on.
 
 ## Settings, camera and time
 
@@ -263,9 +294,9 @@ plugin reads it every frame; the compiler rejects other members and writes, and 
 | `getHoverManager()` | `HoverService` (2) | Wrapped | Stable 2.0.0 | `hoveringSat` reads -1 before hover starts |
 | `getDotsManager()` | `DotsService` (7) | Live (typed arrays read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getOrbitManager()` | `OrbitService` (15, with `setEcfOrbitCount`) | Live | Stable member list 2.0.0 | After the renderer starts |
-| `getLineManager()` | `LineService` (22) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getLineManager()` | `LineService` (22, with `updateOrbitPath`) | Live (`lines` read per frame) | Stable member list 2.0.0 | After the renderer starts |
 | `getColorSchemeManager()` | `ColorSchemeService` (12) | Live (`colorData` read per frame) | Stable member list 2.0.0 | After the colour schemes load (`isReady`) |
-| `getRenderer()` | `RendererService` (7) | Live (`gl` and camera matrices per frame) | Stable member list 2.0.0 | After the renderer starts |
+| `getRenderer()` | `RendererService` (4) | Live sensor position, projection-camera matrix, capture flag and frame time | Stable member list 3.0.0 | After the renderer starts |
 | `getScene()` | `SceneService` (5: `sun`, `averageDrawTime`, `worldShift`, `getBody`, `getDeepSpaceSatelliteIds`) | Wrapped; `sun.eci`, `sun.position`, body `position` and `worldShift` are typed-readonly live references read per frame | Stable 2.0.0 | Before the scene exists `sun.eci` reads zero, `getBody` returns null, `worldShift` reads `[0, 0, 0]` |
 
 ### Scene
@@ -302,10 +333,10 @@ First-party graphics hooks on the earth and skybox (`reinitEarth`, `reinitSkybox
 `setEarthCoverageOverlay`, `registerEarthSurfaceOverlay`, `getEarthMapTextures`, `renderHostFrame`) are in
 `@keeptrack/plugin-api/internal`, listed pair by pair in `biome-plugins/first-party-plugin-api-exceptions.json`.
 
-`registerDotsShaderProvider(provider)` from `@keeptrack/plugin-api/rendering` replaces
-`getDotsManager().registerShaderProvider`; it throws `TypeError` for a provider missing a hook and
-`PluginApiUnavailableError` before the dots manager is built. `getSensors().currentSensors` stays a frozen copy of
-the list; the `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
+First-party satellite symbology uses `registerDotExtension(load)` from `@keeptrack/plugin-api/internal`.
+The loader returns a Three.js dot extension. Dispose the registration when the plugin unloads.
+
+`getSensors().currentSensors` stays a frozen copy of the list. The `DetailedSensor` objects in it are the live ones, because plugins compare them by identity and call
 their methods, and a deep copy per read would break both.
 
 The settings, camera and time views are described above; they follow the same rule (frozen, with copies of `Date`,
@@ -345,6 +376,7 @@ commands, these now check their input:
 | --- | --- |
 | `setCameraZoom(zoom)` | finite, 0 to 1 |
 | `zoomCameraToDistance(km)`, `setCameraOrientation(pitch, yaw)` | finite |
+| `moveCamera(target, { duration }?)` | `pitch` and `yaw` finite, `distance` positive, `duration` 0 to 10000; `PluginApiUnavailableError` in a view that does not orbit the center body |
 | `lookAtLatLon(lat, lon, zoom?, date?)` | `lat` -90 to 90, `lon` finite, `zoom` 0 to 1, `date` a valid `Date` |
 | `setCameraFieldOfView(fov)` | finite, between 0 and pi |
 | `setCameraAutoRotate(isOn?)` | boolean or omitted (`TypeError`) |
@@ -356,9 +388,41 @@ commands, these now check their input:
 | `getSensor()` | `PluginApiUnavailableError` before the sensor manager exists |
 | `searchForIds`, `searchStringForIds`, `showSearchResults` | an array of non-negative integer indices |
 | `runSearch(query)`, `highlightSearchGroup(query)` | `query` is a string (`TypeError`) |
+| `addSearchEntrySource(source)` | `source` is a function (`TypeError`) |
+| `goToWorld(id)` | `id` is a string (`TypeError`); an unknown id is a result, not an error |
 | `getEarthScreenPoint(x, y)` | finite |
 | `selectGroup`, `filterGroupIds`, `setGroupOverlayHidden` | a group (`TypeError`), a function, a boolean |
 | `getLinkConstellationIds(name)` | a known constellation (`RangeError`) |
+
+
+### Worlds and search entries
+
+`listWorlds()` gives the sun, planets, dwarf planets, asteroids and moons of this build with their name, kind, parent
+and mean radius. `goToWorld(id)` centers the view on one and says why when it does not go (`unknown`,
+`not-in-this-build`, `not-loaded` or `unavailable`).
+
+`addSearchEntrySource(source)` puts your own entries in the search box, above the satellites:
+
+```ts
+this.scope_.track(
+  addSearchEntrySource(() =>
+    listWorlds()
+      .filter((world) => world.canVisit)
+      .map(({ id, name }) => ({
+        id,
+        label: name,
+        badge: 'World',
+        onSelect: () => (goToWorld(id).went ? undefined : `${name} is not available`),
+      }))
+  )
+);
+```
+
+The host does the matching (exact, start of the name, start of a word, inside a word; then `aliases`), Enter picks the
+first entry, and a text returned by `onSelect` is shown as a message. Call `refreshSearchResults()` when the entries
+change while the list is open. The search also lists the planets of the catalog; when
+your entries replace them, call
+`updateSearchSettings({ searchableTypes: { ...settingsManager.searchableTypes, planet: false } })`.
 
 ## Catalog, colour scheme, capture and readout commands
 
@@ -379,7 +443,7 @@ owner is a reviewed change.
 | `getNextAnalystSlot(range?)` | `@keeptrack/plugin-api` | Needs the catalog; throws `PluginApiUnavailableError` before it loads | Returns `null` when every slot is in use. Reserves nothing |
 | `addAnalystObject(init)` | `@keeptrack/plugin-api` | Same | Returns `null` when the elements do not propagate. Throws on a TLE line that is not 69 characters or a bad id |
 | `replaceCatalogObject(id, next, options?)` | `@keeptrack/plugin-api` | Same | `RangeError` for a bad slot, `TypeError` for `next.id !== id`. Returns a `Disposable` that puts the old object back |
-| `setDotPosition(id, position)` | `@keeptrack/plugin-api` | Same | Writes one ECI position (km) into the dots buffer. Returns `false` when the buffer is missing or `id` is past its end; `RangeError` for a bad id, `TypeError` for a position that is not three finite numbers |
+| `setDotPosition(id, position)` | `@keeptrack/plugin-api` | Same | Writes one ECI position (km) into the dots buffer. The position keeps its full precision, so a craft at another planet stays in place. Returns `false` when the buffer is missing or `id` is past its end; `RangeError` for a bad id, `TypeError` for a position that is not three finite numbers |
 | `setDotSensorFrame(sensorEcef, ecefToEnu)` | `@keeptrack/plugin-api` | Same | Sets the sensor ECEF position (3 numbers) and the ECEF-to-ENU matrix (9 numbers) the dot shader reads. Call it when the sensor changes. `RangeError` for a wrong length or a non-finite value |
 | `replaceActiveSensors(primary, secondaries)` | `@keeptrack/plugin-api` | Same | Makes `primary` the current sensor with exactly these secondaries, in one step (secondaries are set before the sensor change event). `TypeError` for a non-sensor, `RangeError` for a sensor listed twice, `PluginApiUnavailableError` before the sensor manager exists |
 | `seedCatalogPositions(ids)` | `@keeptrack/plugin-api` | Same | One colour refresh per call |
@@ -512,7 +576,7 @@ Declare the range you build against in `keeptrack-plugin.json` (the scaffold wri
 ```json
 {
   "engine": ">=14.0.0 <15.0.0",
-  "pluginApi": "^2.0.0"
+  "pluginApi": "^3.0.0"
 }
 ```
 
@@ -579,7 +643,7 @@ plugins reached them through `window.keepTrack`, `window.satellite` (`SatMath`) 
 
 ## Removed in v14 (plugin API 2.0.0)
 
-`PLUGIN_API_VERSION` is `2.0.0`. Plugins built against `^1.x` must set `"pluginApi": "^2.0.0"` in `keeptrack-plugin.json`.
+For later hosts, see the [plugin API 3 migration guide](plugin-api-migration.md#plugin-api-300).
 
 | Removed | Use instead |
 | --- | --- |
@@ -657,7 +721,8 @@ state that is not a plain object. `isLoginRequired` on a plugin is read-only: th
 - derived from a loaded plugin (no owner code needed): `menu` (open, close, icon element id), `statusBarItems`,
   `settingsContributions`, `commandPalette`, `keyboardShortcuts`, `scenarioState`;
 - provided by first-party plugins: `account`, `customSensors`, `savedSearches`, `favorites`, `selection`, `watchlist`,
-  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`.
+  `batchReports`, `burnHistory`, `theme`, `statusBar`, `persona`, `missiles`, `setScreening`, `workspace`, `sensorFov`, `stars`,
+  `launchFeed`, `noticeFeed`, `reentryFeed`, `closeApproachFeed`.
 
 `PluginApiMap` and `PluginId` (typed `requirePlugin_` between first-party plugins) are not part of the public entry; they live
 on `@keeptrack/plugin-api/internal`. The app globals (`window.keepTrack`, `window.settingsManager`) are typed only for

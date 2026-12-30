@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "마지막 분사 시각인 {time} UTC부터 유효합니다. 그 전에는 이 위성이 이전 궤도에 있었습니다.",
     "orbitPreview": "궤도 미리보기",
     "unknown": "알 수 없음",
     "close": "닫기",
@@ -89,7 +90,7 @@
       "disablingGodrays": "컴퓨터 성능이 부족합니다! 광선 효과를 비활성화합니다.",
       "disablingAurora": "컴퓨터 성능이 부족합니다! 오로라를 비활성화합니다.",
       "disablingAtmosphere": "컴퓨터 성능이 부족합니다! 대기를 비활성화합니다.",
-      "disablingMoon": "컴퓨터 성능이 부족합니다! 달을 비활성화합니다.",
+      "disablingMoon": "컴퓨터 성능이 부족합니다! 행성을 비활성화합니다.",
       "disablingMilkyWay": "컴퓨터 성능이 부족합니다! 은하수를 비활성화합니다.",
       "disablingSun": "컴퓨터 성능이 부족합니다! 태양을 비활성화합니다."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "상세 우주선 메시를 사용할 수 없어 일반 모델로 대체합니다: {error}",
       "meshVariantsUnavailable": "절차적 메시 변형을 사용할 수 없어 무료 기본 모델로 대체합니다: {error}",
       "colorCruncherUpdateDropped": "ColorCruncher 동적 업데이트가 삭제되었습니다: {error}",
-      "hoverPickDisabled": "위성 호버 선택이 비활성화되었습니다: 이 브라우저는 WebGL readPixels를 지원하지 않습니다 ({error}). 클릭 선택은 계속 작동합니다.",
+      "hoverPickDisabled": "마우스를 올리거나 클릭하여 위성을 선택하는 기능이 비활성화되었습니다({error}).",
       "earthInitFailed": "지구를 초기화하는 중 오류가 발생했습니다: {error}",
       "textureLoadFailed": "텍스처를 불러오지 못했습니다: {url}",
       "solarSystemPackUnavailable": "태양계 팩을 사용할 수 없어 기본 천체로 대체합니다: {error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "먼저 위성을 선택하세요",
     "reasonSelectTleSatellite": "궤도(TLE)가 있는 위성을 선택하세요",
     "reasonSelectSatelliteOrLaunchSite": "위성 또는 발사장을 선택하세요",
-    "reasonEnablePlanets": "설정에서 행성을 켜세요",
+    "reasonEnablePlanets": "행성이 꺼져 있습니다",
     "reasonAddToWatchlist": "먼저 관심 목록에 위성을 추가하세요",
     "reasonFreeAccount": "무료 계정으로 잠금 해제",
     "openPluginMenu": "플러그인 메뉴 열기",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "오프라인 상태입니다. 계속 작동하는 기능: 불러온 카탈로그와 궤도 전파. 다시 연결할 때까지 사용할 수 없는 기능: 카탈로그 새로 고침, 계정 동기화, 로그인.",
     "catalogAge": "카탈로그 데이터 저장 시점: {{age}}.",
-    "catalogStale": "카탈로그 데이터 저장 시점: {{age}}. 최신이 아닐 수 있습니다."
+    "catalogStale": "카탈로그 데이터 저장 시점: {{age}}. 최신이 아닐 수 있습니다.",
+    "oldCatalog": "최신 위성 데이터를 불러오지 못했습니다. 위치는 {{age}} 사본을 사용하므로 정확하지 않을 수 있습니다. 다시 시도하려면 페이지를 새로고침하세요."
   },
   "staleVersion": {
     "message": "KeepTrack가 업데이트되어 앱의 일부를 불러오지 못했습니다. 페이지를 새로고침하여 새 버전을 받으세요.",

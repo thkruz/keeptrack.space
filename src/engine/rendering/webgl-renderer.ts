@@ -21,19 +21,28 @@ import { CpuStage, FrameProfiler } from '../utils/frame-profiler';
 import { getEl } from '../utils/get-el';
 import { isThisNode } from '../utils/isThisNode';
 import { eciToFlatMapPosition, llaDegToEciWgs84 } from '../utils/transforms';
-import { DepthManager } from './depth-manager';
-import { PostProcessingManager } from './draw-manager/post-processing';
 import { ExclusiveViewSlot } from './exclusive-view';
-import { GraphicsStartup, isHighResEarthActive, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
+import { type GraphicsDevice, graphicsFor } from './graphics-device';
+import { GraphicsStartup, isHighResEarthActive, isHighResEarthFailureSaved, recoveryUrl, rememberHighResEarthFailed, rememberLowGraphics } from './graphics-startup';
 import { MeshManager } from './mesh-manager';
 import { showFatalError } from './show-fatal-error';
+import { createThreeHost } from './three/three-backend';
+import type { ThreeHost } from './three/three-host';
 import { ViewportManager } from './viewport-manager';
-import { createWebGpuContext, isWebGpuWanted } from './webgpu/webgpu-backend';
-import { asWebGpu } from './webgpu/webgpu-gl-context';
+import { createWebGpuSession, isWebGpuWanted, rememberWebGpuFailed } from './webgpu/webgpu-backend';
+import type { WebGpuSession } from './webgpu/webgpu-session';
+
+/** Marks in the tab that three.js broke while it drew. */
+
 export class WebGLRenderer {
   private isRotationEvent_: boolean;
   private satLabelModeLastTime_ = 0;
   private settings_: EngineSettings;
+  get graphics() {
+    const source = this.session_ ?? this.gl;
+    return source ? graphicsFor(source) : null;
+  }
+
   isContextLost = false;
   private startup_?: GraphicsStartup;
   private booting_ = false;
@@ -41,6 +50,13 @@ export class WebGLRenderer {
   private isResizePendingAfterContextRestore_ = false;
   private contextLostRecoveryTimeoutId_: number | null = null;
   private static readonly CONTEXT_LOST_RECOVERY_TIMEOUT_MS = 5000;
+
+  /** three.js on the same canvas, null before startup and in headless tests. */
+  threeHost: ThreeHost | null = null;
+  private isListening_ = false;
+  private watchedCanvas_: HTMLCanvasElement | null = null;
+  private readonly contextLostListener_ = (e: Event): void => this.onContextLost_(e as WebGLContextEvent);
+  private readonly contextRestoredListener_ = (): void => this.onContextRestore_();
 
   /** A canvas where the renderer draws its output. */
   domElement: HTMLCanvasElement;
@@ -56,10 +72,9 @@ export class WebGLRenderer {
    *  Use this for all time calculations involving position and velocity
    */
   dtAdjusted: Milliseconds;
-  /**
-   * Main source of glContext for rest of the application
-   */
-  gl: WebGL2RenderingContext;
+  /** Only populated on the native WebGL2 backend. */
+  gl: WebGL2RenderingContext | null = null;
+  private session_: WebGpuSession | null = null;
   isDrawOrbitsAbove: boolean;
   isPostProcessingResizeNeeded: boolean;
   isUpdateTimeThrottle: boolean;
@@ -67,14 +82,6 @@ export class WebGLRenderer {
   projectionCameraMatrix: mat4;
   /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
   steadyProjectionCameraMatrix: mat4 | null = null;
-  postProcessingManager: PostProcessingManager;
-  /**
-   * Whether the GPU picking buffer should be (re)rendered this frame (WP4).
-   * Computed once per render pass from InputManager's pointer/camera-motion gate
-   * and read by the picking-FBO clear, the picking-earth draw, and the
-   * picking-dots draw so they can all be skipped together when idle.
-   */
-  shouldRenderPicking = true;
   readonly exclusiveView = new ExclusiveViewSlot();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
@@ -98,13 +105,14 @@ export class WebGLRenderer {
   }
 
   updatePMatrix(): void {
-    if (!this.gl) {
+    const surface = this.graphics;
+    if (!surface) {
       return;
     }
 
     // Skip projection matrix recalculation while the context is lost — drawingBufferWidth/Height read 0,
     // producing a NaN aspect ratio that propagates into the matrix and floods logs every frame.
-    if (this.isContextLost || this.gl.isContextLost?.()) {
+    if (this.isContextLost || surface.isLost) {
       return;
     }
 
@@ -118,7 +126,7 @@ export class WebGLRenderer {
       return;
     }
 
-    mainCamera.projectionMatrix = Camera.calculatePMatrix(this.gl, mainCamera);
+    mainCamera.projectionMatrix = Camera.calculatePMatrix(surface, mainCamera);
   }
 
   private isAltCanvasSize_ = false;
@@ -150,7 +158,7 @@ export class WebGLRenderer {
       // Re-apply the multi-view pass viewport/scissor for the new buffer size,
       // then re-invoke camera.draw so delegates (flat-map, polar-view)
       // recompute their own orthographic projection.
-      ViewportManager.getInstance().applyPassViewport(this.gl);
+      ViewportManager.getInstance().applyPassViewport(this.graphics!, this.threeHost);
       camera.draw(this.sensorPos);
     }
 
@@ -158,21 +166,9 @@ export class WebGLRenderer {
     // so multi-viewport passes each compose their own matrix)
     this.projectionCameraMatrix = mat4.mul(mat4.create(), camera.projectionMatrix, camera.matrixWorldInverse);
 
-    // Decide once per frame whether the GPU picking buffer needs redrawing
-    // (reads projectionCameraMatrix, just computed, for camera-motion detection).
-    this.shouldRenderPicking = ServiceLocator.getInputManager().isPickingRenderNeeded(camera);
+    ServiceLocator.getInputManager().updatePickMotion(camera);
 
     scene.render(this, camera);
-  }
-
-  private resetGLState_() {
-    const gl = this.gl;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.useProgram(null);
   }
 
   private onContextLost_(e: WebGLContextEvent) {
@@ -222,7 +218,7 @@ export class WebGLRenderer {
     notice.textContent = t7e('errorMsgs.Rendering.contextLostRefresh');
     button.type = 'button';
     // With the high resolution Earth on, a plain reload already comes back with the low resolution maps. Try that first.
-    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics && !isHighResEarthActive()) {
+    if (this.lostDuringBoot_ && !this.startup_?.lowGraphics && !(isHighResEarthActive() && isHighResEarthFailureSaved())) {
       button.textContent = t7e('errorMsgs.Rendering.restartLowGraphics');
       button.addEventListener('click', () => {
         rememberLowGraphics(true);
@@ -248,9 +244,7 @@ export class WebGLRenderer {
 
     // The browser restores the context, but not the scene's programs and buffers.
     // Keep drawing paused when they are stale. Never discard an in-progress session automatically.
-    const program = ServiceLocator.getDotsManager()?.programs?.dots?.program;
-
-    if (this.lostDuringBoot_ || (program && !this.gl.isProgram(program))) {
+    if (this.lostDuringBoot_ || this.threeHost) {
       this.isContextLost = true;
       this.showReloadPrompt_();
 
@@ -259,7 +253,6 @@ export class WebGLRenderer {
 
     errorManagerInstance.info(t7e('errorMsgs.Rendering.contextRestored'));
     document.querySelector('.kt-context-recovery')?.remove();
-    this.resetGLState_();
     this.isContextLost = false;
     if (this.isResizePendingAfterContextRestore_) {
       this.isResizePendingAfterContextRestore_ = false;
@@ -267,7 +260,12 @@ export class WebGLRenderer {
     }
   }
 
-  async glInit(): Promise<WebGL2RenderingContext> {
+  /** True while the GPU still works on earlier frames, so that a new one would only wait. Always false on WebGL2. */
+  get isGpuBehind(): boolean {
+    return this.session_?.isBehind() ?? false;
+  }
+
+  async glInit(): Promise<GraphicsDevice> {
     // Ensure the canvas is available
     this.domElement = <HTMLCanvasElement>getEl('keeptrack-canvas');
 
@@ -280,6 +278,132 @@ export class WebGLRenderer {
       });
     }
 
+    this.listenOnce_();
+
+    // Later calls reuse the context and must not wait for anything.
+    if (this.session_) {
+      await this.setUpContext_(this.gl);
+      return this.graphics!;
+    }
+    if (!this.gl && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
+      const session = await createWebGpuSession(this.domElement, () => this.replaceCanvas_(), settingsManager.rendererBackend);
+      if (session) {
+        try {
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during startup');
+          }
+          this.session_ = session;
+          const host = await createThreeHost(session, () => this.hostFailed_());
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during setup');
+          }
+          this.threeHost = host;
+          await this.setUpContext_(null);
+          if (session.isContextLost()) {
+            throw new Error('WebGPU device lost during setup');
+          }
+          return this.graphics!;
+        } catch (error) {
+          console.warn('WebGPU could not be set up; using WebGL2', error);
+          rememberWebGpuFailed();
+          this.session_ = null;
+          this.gl = null;
+          session.device.destroy();
+          this.forgetContextLoss_();
+          this.replaceCanvas_();
+          this.threeHost = null;
+        }
+      }
+    }
+    const gl = isThisNode() ? (global.mocks.glMock as WebGL2RenderingContext) : this.createWebGl2_();
+
+    if (!gl) {
+      this.failWithoutWebGl2_('canvas.getContext("webgl2") returned null.');
+    }
+    // Low graphics would not help here: the browser gives a lost context when the graphics driver does not work at all.
+    if (gl?.isContextLost?.()) {
+      this.failWithoutWebGl2_('The WebGL 2 context was already lost when the browser returned it.');
+    }
+    try {
+      await this.setUpContext_(gl!);
+    } catch (error) {
+      if (!gl?.isContextLost?.()) {
+        this.isContextLost = true;
+        this.showReloadPrompt_();
+        throw error;
+      }
+    }
+    if (gl?.isContextLost?.()) {
+      this.failWithoutWebGl2_('The WebGL 2 context was lost while KeepTrack set it up.');
+    }
+
+    return this.graphics!;
+  }
+
+  private createWebGl2_(): WebGL2RenderingContext | null {
+    return this.domElement.getContext('webgl2', {
+      alpha: false,
+      premultipliedAlpha: false,
+      desynchronized: false, // Setting to true causes flickering on mobile devices
+      // Avoid a multisampled back buffer and its per-frame resolve on phones.
+      antialias: !settingsManager.isMobileModeEnabled,
+      powerPreference: 'high-performance',
+      // Screenshot/ScreenRecorder need post-frame canvas reads; profiles without
+      // them (e.g. the companion embed) set false to skip the per-frame copy.
+      preserveDrawingBuffer: settingsManager.isPreserveDrawingBuffer ?? true,
+      stencil: false,
+    });
+  }
+
+  /** One clear message instead of a black screen. No reload prompt may follow it. */
+  private failWithoutWebGl2_(technicalDetail: string): void {
+    this.forgetContextLoss_();
+    this.listenToCanvas_(null);
+    showFatalError({
+      title: t7e('errorMsgs.Fatal.webgl2Title'),
+      description: t7e('errorMsgs.Fatal.webgl2Description'),
+      recommendations: [
+        t7e('errorMsgs.Fatal.recUpdateBrowser'),
+        t7e('errorMsgs.Fatal.recHardwareAcceleration'),
+        t7e('errorMsgs.Fatal.recGraphicsDrivers'),
+        t7e('errorMsgs.Fatal.recDifferentBrowser'),
+        t7e('errorMsgs.Fatal.recManagedDevice'),
+      ],
+      technicalDetail,
+    });
+  }
+
+  private async setUpContext_(gl: WebGL2RenderingContext | null): Promise<void> {
+    this.listenToCanvas_(this.domElement);
+    this.gl = gl;
+    this.booting_ = true;
+    if (!isThisNode()) {
+      this.startup_ = new GraphicsStartup(this.graphics!, settingsManager);
+    }
+
+    this.resizeCanvas();
+
+    this.updatePMatrix();
+
+    if (gl && !this.threeHost && !isThisNode()) {
+      this.threeHost = await createThreeHost(gl, () => this.hostFailed_());
+    }
+  }
+
+  private hostFailed_(): void {
+    this.isContextLost = true;
+    if (this.session_) {
+      rememberWebGpuFailed();
+    }
+    this.showReloadPrompt_();
+  }
+
+  /** For events that do not belong to one canvas */
+  private listenOnce_(): void {
+    if (this.isListening_) {
+      return;
+    }
+    this.isListening_ = true;
     EventBus.getInstance().on(EventBusEvent.resize, () => {
       // Clear any existing resize timer
       clearTimeout(this.lastResizeTime);
@@ -293,71 +417,39 @@ export class WebGLRenderer {
         this.resizeCanvas();
       }, 100);
     });
-
-    // Try to prevent crashes
-    if (this.domElement?.addEventListener) {
-      this.domElement.addEventListener('webglcontextlost', this.onContextLost_.bind(this));
-      this.domElement.addEventListener('webglcontextrestored', this.onContextRestore_.bind(this));
-    }
-
-    // Later calls (each field of view step makes one) reuse the context and must not wait for anything.
-    let webGpu = asWebGpu(this.gl) ? this.gl : null;
-
-    if (!this.gl && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
-      webGpu = await createWebGpuContext(this.domElement, settingsManager.installDirectory);
-    }
-    const gl: WebGL2RenderingContext = isThisNode()
-      ? global.mocks.glMock
-      : (webGpu ??
-        this.domElement.getContext('webgl2', {
-          alpha: false,
-          premultipliedAlpha: false,
-          desynchronized: false, // Setting to true causes flickering on mobile devices
-          // Avoid a multisampled back buffer and its per-frame resolve on phones.
-          antialias: !settingsManager.isMobileModeEnabled,
-          powerPreference: 'high-performance',
-          // Screenshot/ScreenRecorder need post-frame canvas reads; profiles without
-          // them (e.g. the companion embed) set false to skip the per-frame copy.
-          preserveDrawingBuffer: settingsManager.isPreserveDrawingBuffer ?? true,
-          stencil: false,
-        }));
-
-    // Check for WebGL Issues
-    if (gl === null) {
-      showFatalError({
-        title: t7e('errorMsgs.Fatal.webgl2Title'),
-        description: t7e('errorMsgs.Fatal.webgl2Description'),
-        recommendations: [
-          t7e('errorMsgs.Fatal.recUpdateBrowser'),
-          t7e('errorMsgs.Fatal.recHardwareAcceleration'),
-          t7e('errorMsgs.Fatal.recGraphicsDrivers'),
-          t7e('errorMsgs.Fatal.recDifferentBrowser'),
-          t7e('errorMsgs.Fatal.recManagedDevice'),
-        ],
-        technicalDetail: 'canvas.getContext("webgl2") returned null.',
-      });
-    }
-
-    this.gl = gl;
-    this.booting_ = true;
     EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
       this.booting_ = false;
     });
-    if (!isThisNode()) {
-      this.startup_ = new GraphicsStartup(gl, settingsManager);
+  }
+
+  /** Follows the canvas in use, once. The loss of a canvas that was replaced must not stop the new one. */
+  private listenToCanvas_(canvas: HTMLCanvasElement | null): void {
+    if (canvas === this.watchedCanvas_) {
+      return;
     }
+    this.watchedCanvas_?.removeEventListener?.('webglcontextlost', this.contextLostListener_);
+    this.watchedCanvas_?.removeEventListener?.('webglcontextrestored', this.contextRestoredListener_);
+    this.watchedCanvas_ = canvas;
+    canvas?.addEventListener?.('webglcontextlost', this.contextLostListener_);
+    canvas?.addEventListener?.('webglcontextrestored', this.contextRestoredListener_);
+  }
 
-    this.resizeCanvas();
+  private forgetContextLoss_(): void {
+    if (this.contextLostRecoveryTimeoutId_ !== null) {
+      window.clearTimeout(this.contextLostRecoveryTimeoutId_);
+      this.contextLostRecoveryTimeoutId_ = null;
+    }
+    document.querySelector('.kt-context-recovery')?.remove();
+    this.isContextLost = false;
+  }
 
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  /** A canvas that has given out a WebGPU context never gives out a WebGL2 one. */
+  private replaceCanvas_(): void {
+    const canvas = this.domElement.cloneNode(false) as HTMLCanvasElement;
 
-    DepthManager.setupDepthBuffer(gl);
-    this.updatePMatrix();
-
-    this.postProcessingManager = new PostProcessingManager();
-    this.postProcessingManager.init(gl);
-
-    return gl;
+    this.listenToCanvas_(null);
+    this.domElement.replaceWith(canvas);
+    this.domElement = canvas;
   }
 
   // biome-ignore lint/suspicious/useAwait: public boot API returns a Promise; async keeps sync setup throws (ServiceLocator, plugin lookups) surfacing as rejections to awaiting callers
@@ -634,13 +726,13 @@ export class WebGLRenderer {
   }
 
   resizeCanvas(isForcedResize = false) {
-    const gl = this.gl;
+    const surface = this.graphics;
 
     if (this.deferResizeIfContextLost_()) {
       return;
     }
 
-    if (!gl.canvas) {
+    if (!surface?.canvas) {
       // We lost the canvas - try to get it again
       this.glInit();
 
@@ -658,8 +750,8 @@ export class WebGLRenderer {
     }
     /*
      * Backing-store scale (settingsManager.canvasPixelRatio): 1 = historical
-     * CSS-pixel rendering; 0 = auto min(devicePixelRatio, 2); >1 used as-is
-     * (clamped to 3). High-DPR phones render at native resolution instead of
+     * CSS-pixel rendering; 0 = auto min(devicePixelRatio, 2); others used as-is
+     * (clamped to 0.5 and 3). High-DPR phones render at native resolution instead of
      * upscaling a 1/2–1/3 size buffer. CSS size is pinned so layout never moves.
      */
     const ratio = Math.min(WebGLRenderer.getBackingScale_(), (this.startup_?.maxBufferSize ?? Infinity) / Math.max(1, vw, vh));
@@ -670,7 +762,7 @@ export class WebGLRenderer {
       return;
     }
 
-    gl.viewport(0, 0, this.domElement.width, this.domElement.height);
+    this.threeHost?.setPane(null);
     this.updatePMatrix();
     this.isPostProcessingResizeNeeded = true;
 
@@ -679,7 +771,7 @@ export class WebGLRenderer {
 
   /** Skip GPU resource (re)creation while the WebGL context is lost; replay once it's restored. */
   private deferResizeIfContextLost_(): boolean {
-    if (this.isContextLost || this.gl?.isContextLost?.()) {
+    if (this.isContextLost || this.graphics?.isLost) {
       this.isResizePendingAfterContextRestore_ = true;
 
       return true;
@@ -691,7 +783,7 @@ export class WebGLRenderer {
   /** Returns false when the resize must be abandoned (mobile keyboard). */
   private applyCanvasSize_(isForcedResize: boolean, vw: number, vh: number, bw: number, bh: number, ratio: number): boolean {
     // If taking a screenshot then resize no matter what to get high resolution
-    if (!isForcedResize && (this.gl.canvas.width !== bw || this.gl.canvas.height !== bh)) {
+    if (!isForcedResize && (this.domElement.width !== bw || this.domElement.height !== bh)) {
       return this.resizeToContainer_(vw, vh, bw, bh, ratio);
     }
     if (isForcedResize) {
@@ -705,7 +797,7 @@ export class WebGLRenderer {
   private static getBackingScale_(): number {
     const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
 
-    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 0.5), 3);
   }
 
   /**
@@ -754,35 +846,9 @@ export class WebGLRenderer {
   }
 
   private resizeDependentResources_(): void {
-    // Resize the GPU picker framebuffer to match the new canvas size. Wrap in try/catch
-    // so a transient GL failure (observed during driver hiccups) only defers the resize
-    // until context restore instead of aborting the rest of the resize path.
-    const dotsManagerInstance = ServiceLocator.getDotsManager();
+    this.threeHost?.dots.forget();
 
-    if (dotsManagerInstance.isReady) {
-      try {
-        dotsManagerInstance.resizePickingFramebuffer();
-      } catch (error) {
-        errorManagerInstance.warn(t7e('errorMsgs.Rendering.pickingResizeFailed').replace('{error}', error instanceof Error ? error.message : String(error)));
-        this.isResizePendingAfterContextRestore_ = true;
-      }
-    }
-
-    /*
-     * Reallocate the godrays FBO attachments at the new drawing-buffer size. This
-     * used to be a FULL godrays re-init (geometry + shader recompile) on every
-     * resize — expensive, and a single transient failure (GL hiccup mid-resize,
-     * common on mobile during boot when the viewport settles repeatedly) nulled
-     * godrays permanently and corrupted the whole background pass. resize() only
-     * touches the texture/renderbuffer storage; there is nothing to recompile.
-     */
     const scene = ServiceLocator.getScene();
-
-    try {
-      scene.godrays?.resize();
-    } catch (error) {
-      errorManagerInstance.warn(t7e('errorMsgs.Rendering.godraysResizeFailed').replace('{error}', error instanceof Error ? error.message : String(error)));
-    }
 
     // The scenery target's attachments follow the drawing-buffer size too (it also re-checks on every frame it starts).
     try {
@@ -801,7 +867,9 @@ export class WebGLRenderer {
 
     if (primaryId !== -1) {
       const timeManagerInstance = ServiceLocator.getTimeManager();
-      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, GetSatType.POSITION_ONLY) as Satellite | MissileObject;
+      // The orbital axes need current velocity as well as position.
+      const mode = sceneInstance.searchBox.isVisible || sceneInstance.primaryCovBubble.isVisible ? GetSatType.DEFAULT : GetSatType.POSITION_ONLY;
+      const primarySat = ServiceLocator.getCatalogManager().getObject(primaryId, mode) as Satellite | MissileObject;
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the shader's
       // (currentGmst - cruncherGmst) rotation; following the raw value centered the
@@ -831,11 +899,11 @@ export class WebGLRenderer {
       /*
        * NOTE: the old alignOrbitSelectedObject whole-buffer shift (a GPU readback
        * plus CPU rewrite per frame) is gone: orbit buffers are anchor-relative and
-       * OrbitManager.writePathToGpu_ patches the head vertex onto the rendered dot
+       * OrbitManager.requestOrbit_ pins the head vertex onto the rendered dot
        * every frame, so the line inherently matches the dot in every camera mode.
        */
 
-      sceneInstance.searchBox.update(primarySat, timeManagerInstance.selectedDate);
+      sceneInstance.searchBox.update(primarySat);
 
       sceneInstance.primaryCovBubble.update(primarySat);
     } else {
@@ -868,8 +936,8 @@ export class WebGLRenderer {
       return;
     }
 
-    // Fetch with POSITION_ONLY so the position is current (same as primary)
-    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, GetSatType.POSITION_ONLY);
+    const mode = settingsManager.isDrawCovarianceEllipsoid ? GetSatType.DEFAULT : GetSatType.POSITION_ONLY;
+    const secondarySat = ServiceLocator.getCatalogManager().getObject(secondaryId, mode);
 
     if (!secondarySat) {
       return;
@@ -932,17 +1000,17 @@ export class WebGLRenderer {
   }
 
   getCurrentViewport(target = vec4.create()): vec4 {
-    const gl = this.gl;
+    const surface = this.graphics!;
 
-    vec4.set(target, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    vec4.set(target, 0, 0, surface.drawingBufferWidth, surface.drawingBufferHeight);
 
     return target;
   }
 
   getDrawingBufferSize(target = vec2.create()): vec2 {
-    const gl = this.gl;
+    const surface = this.graphics!;
 
-    vec2.set(target, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    vec2.set(target, surface.drawingBufferWidth, surface.drawingBufferHeight);
 
     return target;
   }
@@ -952,21 +1020,13 @@ export class WebGLRenderer {
   }
 
   getActiveMipmapLevel(): number {
-    const gl = this.gl;
-    const activeTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    const activeTextureLevel = gl.getTexParameter(activeTexture, gl.TEXTURE_MAX_LEVEL);
-
-    return activeTextureLevel;
-  }
-
-  getContext(): WebGL2RenderingContext {
-    return this.gl;
+    return this.threeHost?.renderer.getActiveMipmapLevel() ?? 0;
   }
 
   private validateProjectionMatrix_() {
     // No valid projection matrix is possible while the context is lost; suppress checks/retries
     // until the restore handler replays resizeCanvas and rebuilds the matrix.
-    if (this.isContextLost || this.gl?.isContextLost?.()) {
+    if (this.isContextLost || this.graphics?.isLost) {
       return;
     }
 
@@ -983,7 +1043,8 @@ export class WebGLRenderer {
     for (let i = 0; i < 16; i++) {
       if (isNaN(projectionMatrix[i])) {
         const fov = mainCamera.fov;
-        const aspect = this.gl ? this.gl.drawingBufferWidth / this.gl.drawingBufferHeight : 'no-gl';
+        const surface = this.graphics;
+        const aspect = surface ? surface.drawingBufferWidth / surface.drawingBufferHeight : 'unavailable';
         const cameraType = mainCamera.cameraType;
 
         errorManagerInstance.log(

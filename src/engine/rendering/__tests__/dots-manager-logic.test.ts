@@ -3,8 +3,8 @@
 import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
+import { DotStatus } from '@app/engine/rendering/dot-style';
 import { DotsManager } from '@app/engine/rendering/dots-manager';
-import { DotStatus } from '@app/engine/rendering/dots-shaders-base';
 import { BaseObject, Kilometers, KilometersPerSecond, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
@@ -13,7 +13,6 @@ import { vi } from 'vitest';
  * Pure accessor / bookkeeping logic in DotsManager: position lookups, the
  * spatial nearest-sat search, in-sun/in-view/velocity getters, the picking
  * color packing, and the pos/vel writer (including missile velocity smoothing).
- * GL is only touched by setupPickingBuffer, which uses the mock renderer.
  */
 describe('DotsManager logic', () => {
   let dots: DotsManager;
@@ -83,18 +82,6 @@ describe('DotsManager logic', () => {
     });
   });
 
-  describe('setupPickingBuffer', () => {
-    it('packs each id into normalized RGB color components', () => {
-      dots['pickingColorData'] = [];
-      dots.setupPickingBuffer(2);
-
-      // id 1 -> R=1/255; id 2 -> R=2/255; both G=B=0 (ids below 256).
-      expect(dots['pickingColorData'][0]).toBeCloseTo(1 / 255, 6);
-      expect(dots['pickingColorData'][1]).toBe(0);
-      expect(dots['pickingColorData'][3]).toBeCloseTo(2 / 255, 6);
-    });
-  });
-
   describe('body dot sizing', () => {
     /*
      * getSize() is the un-hover path and updateSizeBuffer() is the rebuild path (search,
@@ -150,7 +137,7 @@ describe('DotsManager logic', () => {
      */
     it('keys the glyph on the view, not on how far the camera has zoomed in', () => {
       settingsManager.centerBody = SolarBody.Sun;
-      settingsManager.maxZoomDistance = 1.5e10 as Kilometers;
+      settingsManager.maxZoomDistance = 8e10 as Kilometers;
 
       expect(DotsManager['isSolarSystemView_']()).toBe(true);
 
@@ -166,7 +153,7 @@ describe('DotsManager logic', () => {
       settingsManager.lastSearchResults = [];
 
       for (const [centerBody, maxZoom] of [
-        [SolarBody.Sun, 1.5e10],
+        [SolarBody.Sun, 8e10],
         [SolarBody.Earth, 2e5],
         [SolarBody.Mars, 1.3e10],
       ] as const) {

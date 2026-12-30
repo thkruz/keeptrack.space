@@ -15,6 +15,7 @@ export abstract class WebWorkerThreadManager {
   protected worker_: Worker | null = null;
   protected isReady_ = false;
   protected isDisabled_ = false;
+  private hasStarted_ = false;
 
   get worker(): Worker | null {
     return this.worker_;
@@ -34,6 +35,11 @@ export abstract class WebWorkerThreadManager {
    */
   get isEssential(): boolean {
     return true;
+  }
+
+  /** True once the worker has sent any message: its script loaded and runs, even if its first result is not in yet. */
+  get hasStarted(): boolean {
+    return this.hasStarted_;
   }
 
   /** True once the boot watchdog has given up on this (optional) worker and dropped its feature. */
@@ -96,7 +102,11 @@ export abstract class WebWorkerThreadManager {
         return;
       }
 
-      this.worker_.onmessage = this.onMessage.bind(this);
+      this.hasStarted_ = false;
+      this.worker_.onmessage = (event: MessageEvent) => {
+        this.hasStarted_ = true;
+        this.onMessage(event);
+      };
       this.sendSgp4WasmBackendConfig_();
       this.worker_.onerror = (event: ErrorEvent) => {
         // A cross-origin/opaque worker surfaces an onerror with no usable diagnostics: null error,

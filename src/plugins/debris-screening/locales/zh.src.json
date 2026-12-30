@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "不确定度沿用母体 {name} ({norad})",
       "showParentRows": "显示母体行 ({count})",
       "notInCatalog": "（不在已加载目录中）",
-      "resultsCapped": "显示 {total} 次交会中的前 {limit} 次 (按 Pc 从高到低)"
+      "resultsCapped": "显示 {total} 次交会中的前 {limit} 次 (按 Pc 从高到低)",
+      "screenedFromBurn": "从最后一次点火起筛查：{time} UTC"
     }
   }
 }

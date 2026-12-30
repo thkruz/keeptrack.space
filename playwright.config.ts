@@ -50,6 +50,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        ...viewportUse('desktop'),
         launchOptions: {
           args: chromiumArgs,
           executablePath: localBrowser,
@@ -64,7 +65,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         ...viewportUse('laptop'),
-        launchOptions: { args: chromiumArgs },
+        launchOptions: { args: chromiumArgs, executablePath: localBrowser },
       },
     },
     {
@@ -73,7 +74,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         ...viewportUse('phone'),
-        launchOptions: { args: chromiumArgs },
+        launchOptions: { args: chromiumArgs, executablePath: localBrowser },
       },
     },
     // 360 px phone (#614): only specs tagged @narrow, the core chrome checks.
@@ -83,7 +84,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         ...viewportUse('phone-narrow'),
-        launchOptions: { args: chromiumArgs },
+        launchOptions: { args: chromiumArgs, executablePath: localBrowser },
       },
     },
   ],

@@ -776,8 +776,9 @@ body.drawer-mode {
   }
 
   /* .expanded pins the hover state open (mobile tap-to-expand reuses it, and
-     the onboarding tour pins it while a step spotlights a footer icon) */
+     the onboarding tour pins it while a step spotlights a footer icon). An icon with keyboard focus opens it too. */
   .drawer-utility-footer:hover,
+  .drawer-utility-footer:has(:focus-visible),
   .drawer-utility-footer.expanded {
     max-width: 90vw;
     padding: 6px 12px;
@@ -803,6 +804,7 @@ body.drawer-mode {
   }
 
   .drawer-utility-footer:hover::before,
+  .drawer-utility-footer:has(:focus-visible)::before,
   .drawer-utility-footer.expanded::before {
     width: 0;
     opacity: 0;
@@ -825,6 +827,7 @@ body.drawer-mode {
   }
 
   .drawer-utility-footer:hover .drawer-utility-section,
+  .drawer-utility-footer:has(:focus-visible) .drawer-utility-section,
   .drawer-utility-footer.expanded .drawer-utility-section {
     max-width: 600px;
     opacity: 1;
@@ -879,6 +882,7 @@ body.drawer-mode {
    * each flip ran an opacity animation nobody could see ("Compositing failed: animation has no visible change").
    */
   .drawer-utility-footer:hover .drawer-utility-icon img,
+  .drawer-utility-footer:has(:focus-visible) .drawer-utility-icon img,
   .drawer-utility-footer.expanded .drawer-utility-icon img {
     transition: opacity var(--kt-duration-fast, 100ms) var(--kt-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
   }
@@ -1570,6 +1574,7 @@ body.is-mobile-mode {
   }
 
   /* JS-toggled expanded state */
+  .drawer-utility-footer:has(:focus-visible),
   .drawer-utility-footer.expanded {
     max-width: 90vw;
     padding: 6px 12px;
@@ -1578,6 +1583,7 @@ body.is-mobile-mode {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   }
 
+  .drawer-utility-footer:has(:focus-visible)::before,
   .drawer-utility-footer.expanded::before {
     width: 0;
     opacity: 0;
@@ -1585,6 +1591,7 @@ body.is-mobile-mode {
     margin: 0;
   }
 
+  .drawer-utility-footer:has(:focus-visible) .drawer-utility-section,
   .drawer-utility-footer.expanded .drawer-utility-section {
     max-width: 600px;
     opacity: 1;
@@ -1886,6 +1893,13 @@ body.is-mobile-mode {
     display: none;
   }
 
+  /* #1019: beside the open search box there is no room for the time and the LIVE label in one row at 360 px. */
+  body.drawer-mode.kt-search-focused #datetime#datetime {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
   body.drawer-mode #search-holder:focus-within input[type='search'] {
     width: 100% !important;
     padding: 0 10px !important;
@@ -2059,5 +2073,30 @@ body.is-mobile-mode {
   body.search-results-open:not(.is-mobile-mode) #toast-container {
     top: auto;
     bottom: 7%;
+  }
+}
+
+/*
+ * Desktop user agent below 1024px: the icon rail lies over the canvas, so the full-width satellite info box and the search
+ * results start at the rail's right edge. At 0 the rail covered their field names. From 1024px both sit on the right side.
+ */
+@media (max-width: 1023px) {
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #search-results {
+    left: var(--drawer-offset, 0px);
+    width: calc(100% - var(--drawer-offset, 0px));
+  }
+}
+
+@media (max-width: 640px) {
+  /* The rail is 44px wide here, see the narrow rail rules above. */
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #search-results {
+    --drawer-offset: 44px;
+  }
+}
+
+@media (max-width: 639px) {
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #sat-infobox {
+    left: 44px;
+    width: calc(100% - 44px);
   }
 }

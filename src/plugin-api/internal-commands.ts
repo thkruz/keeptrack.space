@@ -3,22 +3,22 @@
  * from the public entry: these settings are not part of the community plugin contract.
  */
 
+import { CameraType } from '@app/engine/camera/camera-type';
 import type { Disposable } from '@app/engine/core/disposable';
-import type { SolarBody } from '@app/engine/core/interfaces';
+import { SolarBody } from '@app/engine/core/interfaces';
 import type { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus as HostEventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { type StreamedMapHook, streamedMapSource } from '@app/engine/rendering/draw-manager/celestial-bodies/streamed-map';
-import type { Earth, EarthAtmosphereRenderHook, EarthAuroraHook, EarthCloudLayerHook } from '@app/engine/rendering/draw-manager/earth';
+import type { Earth, EarthAtmosphereScenery, EarthAuroraHook, EarthCloudLayerHook, EarthSurfaceScenery } from '@app/engine/rendering/draw-manager/earth';
 import { EarthTextureStyle } from '@app/engine/rendering/draw-manager/earth-quality-enums';
 import type { EarthSurfaceOverlay } from '@app/engine/rendering/draw-manager/earth-surface-layers';
 import { type MilkyWayTextureQuality, type SkyBackgroundHook, SkyBoxSphere } from '@app/engine/rendering/draw-manager/skybox-sphere';
-import type { Mesh } from '@app/engine/rendering/mesh';
 import type { SceneryTargetHook } from '@app/engine/rendering/scenery-target';
-import { asWebGpu, type NativeGpu } from '@app/engine/rendering/webgpu/webgpu-gl-context';
+import type { NativeGpu } from '@app/engine/rendering/webgpu/webgpu-session';
 import { settingsManager } from '@app/settings/settings';
-import { vec3 } from 'gl-matrix';
+import { type mat4, vec3 } from 'gl-matrix';
 import type { SwathParams } from './rendering-types';
 
 /** Borrow the centered body's draw transform, including the renderer's orientation and time basis. */
@@ -79,17 +79,10 @@ export function setDebugPickingOverlay(isOn: boolean): void {
  * queries are safe in per-frame code.
  */
 
-/** Vertex and fragment shader for the atmosphere shell plus the draw hook that binds its extra uniforms (null: none). */
-export interface EarthAtmosphereProgram {
-  readonly vertexShader: string;
-  readonly fragmentShader: string;
-  readonly hook: EarthAtmosphereRenderHook | null;
-}
-
-/** The earth surface pieces the high-quality graphics controller swaps: stock shaders (read) and the surface mesh. */
+/** The surface is ready once the ellipsoid has been built. */
 export interface EarthSurfaceHandle {
-  readonly shaders: { readonly surfaceVert: string; readonly surfaceFrag: string };
-  surfaceMesh: Mesh;
+  readonly isReady: boolean;
+  surfaceScenery: EarthSurfaceScenery;
 }
 
 export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
@@ -97,36 +90,48 @@ export type EarthTextureKind = 'day' | 'night' | 'spec' | 'bump';
 const scene_ = (): Scene | null => ServiceLocator.getScene() ?? null;
 const earth_ = (): Earth | null => scene_()?.earth ?? null;
 
+/**
+ * Draw the Moon at its exact place in every frame instead of moving it every ten minutes, and get that place for any time:
+ * TEME km from the Earth's center, for a time in ms since 1970. Null before the Moon exists. A craft close to the Moon
+ * would see the ten-minute steps (about 600 km each), and its physics must use the Moon that is drawn.
+ */
+export function followMoon(): ((ms: number) => [number, number, number]) | null {
+  const moon = scene_()?.moons?.[SolarBody.Moon];
+
+  if (!moon) {
+    return null;
+  }
+  moon.minimumUpdateIntervalSeconds = 0;
+
+  return (ms) => {
+    const { x, y, z } = moon.getTeme(new Date(ms), SolarBody.Earth).position;
+
+    return [x, y, z];
+  };
+}
+
 /** True once the scene and its earth exist (graphics plugins install their hooks from then on). */
 export function isEarthReady(): boolean {
   return earth_() !== null;
 }
 
-/**
- * Install an atmosphere program and build the shell with it. `rebuild: true` replaces an existing shell (a tier
- * change); otherwise the shell is built once, when the GL context and shaders are both ready. False before the
- * earth exists.
- */
-export function setEarthAtmosphere(program: EarthAtmosphereProgram, options: { readonly rebuild: boolean }): boolean {
-  if (typeof program?.vertexShader !== 'string' || program.vertexShader.length === 0 || typeof program.fragmentShader !== 'string' || program.fragmentShader.length === 0) {
-    throw new TypeError('setEarthAtmosphere: vertexShader and fragmentShader must be non-empty strings');
+/** Install a Three.js look, before or after the scene builds the Earth. */
+export function setEarthAtmosphere(scenery: EarthAtmosphereScenery): boolean {
+  if (!scenery?.kind || (scenery.shellHeightKm !== undefined && (!Number.isFinite(scenery.shellHeightKm) || scenery.shellHeightKm <= 0))) {
+    throw new TypeError('setEarthAtmosphere requires a look and a valid shell height');
   }
   const earth = earth_();
 
   if (!earth) {
     return false;
   }
-  earth.atmosphereHook = program.hook;
-  earth.shaders.atmosphereVert = program.vertexShader;
-  earth.shaders.atmosphereFrag = program.fragmentShader;
-  if (options.rebuild && earth.atmosphereMesh) {
-    earth.rebuildAtmosphereMesh();
-  } else {
-    earth.buildAtmosphereMesh();
-  }
+  earth.atmosphereScenery = scenery;
 
   return true;
 }
+
+/** True while a pane other than the main one is being drawn (split view). An effect that keeps a history follows one camera only. */
+export const isSecondaryPane = (): boolean => ServiceLocator.getViewportManager()?.isSecondaryRenderPass() ?? false;
 
 /** Fill the earth's single cloud layer slot (null clears it). False before the earth exists. */
 export function setEarthCloudLayerHook(hook: EarthCloudLayerHook | null): boolean {
@@ -181,9 +186,11 @@ export function isSceneryTargetUsable(): boolean {
   return scene_()?.sceneryTarget?.isUsable ?? true;
 }
 
-/** The main view's WebGL2 context, or null before the renderer exists. */
-export function getMainGlContext(): WebGL2RenderingContext | null {
-  return ServiceLocator.getRenderer()?.gl ?? null;
+/** Native graphics capabilities and live canvas dimensions for first-party hooks. */
+export function getMainGraphics() {
+  const renderer = ServiceLocator.getRenderer();
+
+  return renderer?.graphics ?? null;
 }
 
 /**
@@ -191,18 +198,7 @@ export function getMainGlContext(): WebGL2RenderingContext | null {
  * keep a WebGL2 path (or draw nothing) for that case.
  */
 export function getNativeGpu(): NativeGpu | null {
-  return asWebGpu(getMainGlContext())?.gpu ?? null;
-}
-
-/** The main view's WebGL2 context. Throws when the renderer is not built; first-party code that cannot run without a context. */
-export function requireMainGl(): WebGL2RenderingContext {
-  const gl = getMainGlContext();
-
-  if (!gl) {
-    throw new Error('The WebGL renderer is not built yet');
-  }
-
-  return gl;
+  return ServiceLocator.getRenderer()?.threeHost?.nativeGpu ?? null;
 }
 
 /** The main view's canvas element, or null before the renderer exists. */
@@ -215,7 +211,7 @@ export function requireMainCanvas(): HTMLCanvasElement {
   const canvas = getMainCanvas();
 
   if (!canvas) {
-    throw new Error('The WebGL renderer is not built yet');
+    throw new Error('The main canvas is not ready');
   }
 
   return canvas;
@@ -226,41 +222,82 @@ export function requireMainCanvas(): HTMLCanvasElement {
  * empty again once the browser has shown it. Does nothing on WebGL2, which keeps its picture.
  */
 export function presentMainCanvas(): void {
-  asWebGpu(getMainGlContext())?.present();
+  ServiceLocator.getRenderer()?.threeHost?.present();
 }
 
-/**
- * The main view's pixels (RGBA, bottom row first) as drawn when this is called. WebGL2 waits for the GPU; WebGPU delivers
- * them a moment later.
- */
+/** Main canvas RGBA bytes, bottom row first, captured at the time of the call. */
 export async function readMainViewPixels(width: number, height: number): Promise<Uint8Array> {
-  const gl = requireMainGl();
-  const pixels = new Uint8Array(width * height * 4);
-  const webGpu = asWebGpu(gl);
-
-  if (!webGpu) {
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  } else if (!(await webGpu.readPixelsAsync(0, 0, width, height, gl.UNSIGNED_BYTE, pixels))) {
-    throw new Error('The main view could not be read');
+  const host = ServiceLocator.getRenderer()?.threeHost;
+  if (!host) {
+    throw new Error('The main view is unavailable');
   }
-
-  return pixels;
+  return host.readCanvas({ x: 0, y: 0, width, height });
 }
 
 /** Which graphics API draws the main view. */
-export function getGraphicsApiName(): 'webgpu' | 'webgl2' | 'webgl' {
-  const gl = getMainGlContext();
-
-  if (asWebGpu(gl)) {
-    return 'webgpu';
+export function getGraphicsApiName(): 'webgpu' | 'webgl2' | null {
+  const host = ServiceLocator.getRenderer()?.threeHost;
+  if (!host) {
+    return null;
   }
-
-  return 'WebGL2RenderingContext' in globalThis && gl instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl';
+  return host.isWebGpu ? 'webgpu' : 'webgl2';
 }
 
-/** The framebuffer the post-processing chain draws into this frame, or null. For first-party passes that draw into the main view. */
-export function getMainPostProcessingBuffer(): WebGLFramebuffer | null {
-  return ServiceLocator.getRenderer()?.postProcessingManager?.curBuffer ?? null;
+/** The main camera while a first-party plugin steers it (see {@link borrowMainCamera}). */
+export interface BorrowedCamera {
+  /** Move the scene's floating origin: the inertial point (km) drawn at 0, 0, 0. Call it before the frame is drawn, every frame the point moves. */
+  setOrigin(eciKm: readonly [number, number, number]): void;
+  /** Things within this distance (km) of the origin move with it. Without it, frame averaging takes them for part of the Earth and they shake. */
+  setRiderRadius(km: number): void;
+  /** Projection times view, without the sub-pixel offset of frame averaging: for placing labels over the picture. */
+  steadyViewProjection(): mat4;
+  /** Give the camera back in the default Earth view. */
+  release(): void;
+}
+
+/** Outside {@link CameraType}, so no engine behavior tied to a camera type applies while a plugin holds the camera. */
+const BORROWED_CAMERA_TYPE = 40 as CameraType;
+
+/**
+ * Hand the main camera to one first-party plugin that flies its own craft. `aim` writes the view matrix each frame, relative to
+ * the origin set with {@link BorrowedCamera.setOrigin} (row 0 right, row 1 forward, row 2 up; km). The engine keeps the projection.
+ * Unlike a public camera mode, the origin moves, which is what keeps meter-size objects exact at orbital distances.
+ */
+export function borrowMainCamera(aim: (viewMatrix: mat4) => void, paneId?: string): BorrowedCamera {
+  const camera = paneId === undefined ? ServiceLocator.getMainCamera() : ServiceLocator.getViewportManager()?.viewports.find((pane) => pane.id === paneId)?.camera;
+
+  if (!camera) {
+    throw new Error(`Camera pane missing: ${paneId}`);
+  }
+
+  camera.registerCameraModeDelegate(BORROWED_CAMERA_TYPE, {
+    draw: () => aim(camera.matrixWorldInverse),
+    update: () => undefined,
+    zoomWheel: () => true,
+    handleDrag: () => true,
+    onEnter: () => undefined,
+    onExit: () => undefined,
+  });
+  camera.cameraType = BORROWED_CAMERA_TYPE;
+
+  return {
+    setOrigin: ([x, y, z]) => {
+      camera.worldShiftOverride = [-x, -y, -z];
+    },
+    setRiderRadius: (km) => {
+      camera.riderRadiusKm = km;
+    },
+    steadyViewProjection: () => {
+      const renderer = ServiceLocator.getRenderer();
+
+      return renderer.steadyProjectionCameraMatrix ?? renderer.projectionCameraMatrix;
+    },
+    release: () => {
+      camera.worldShiftOverride = null;
+      camera.riderRadiusKm = 0;
+      camera.cameraType = CameraType.FIXED_TO_EARTH;
+    },
+  };
 }
 
 /** The writable per-object RGBA colour buffer the dots shader reads. First-party offscreen passes that repaint dots (the exposure simulator); everything else uses the colour commands. */
@@ -330,14 +367,14 @@ export function getEarthSurface(): EarthSurfaceHandle | null {
   if (surfaceEarth_ !== earth || !surfaceHandle_) {
     surfaceEarth_ = earth;
     surfaceHandle_ = {
-      get shaders() {
-        return earth.shaders;
+      get isReady() {
+        return Boolean(earth.surfaceMesh);
       },
-      get surfaceMesh() {
-        return earth.surfaceMesh;
+      get surfaceScenery() {
+        return earth.surfaceScenery;
       },
-      set surfaceMesh(mesh: Mesh) {
-        earth.surfaceMesh = mesh;
+      set surfaceScenery(scenery: EarthSurfaceScenery) {
+        earth.surfaceScenery = scenery;
       },
     };
   }
@@ -352,12 +389,7 @@ export function reinitEarth(): void {
 
 /** Rebuild the skybox from the current graphics settings. No-op before the scene or renderer exists. */
 export function reinitSkybox(): void {
-  const skybox = scene_()?.skybox;
-  const gl = getMainGlContext();
-
-  if (skybox && gl) {
-    skybox.init(gl);
-  }
+  scene_()?.skybox?.reload();
 }
 
 /** True when the earth texture of `kind` at `quality` has been downloaded (false before the earth exists). */
@@ -423,7 +455,7 @@ export function clearSwath(): void {
  * Show (or clear with null) the coverage overlay texture on the earth surface shader, with an optional opacity 0..1.
  * First-party coverage analysis only. Returns false before the earth exists. RangeError for an opacity outside 0..1.
  */
-export function setEarthCoverageOverlay(texture: WebGLTexture | null, opacity?: number): boolean {
+export function setEarthCoverageOverlay(texture: import('three/webgpu').DataTexture | null, opacity?: number): boolean {
   if (typeof opacity !== 'undefined' && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1)) {
     throw new RangeError(`setEarthCoverageOverlay: opacity must be in [0, 1], got ${String(opacity)}`);
   }
@@ -478,11 +510,11 @@ export function renderHostFrame(): void {
 /** The earth textures and light direction the earth draws with this frame, for first-party map views. */
 export interface EarthMapTextures {
   /** Day texture for the current style and quality, or null while it loads. */
-  readonly day: WebGLTexture | null;
+  readonly day: import('three/webgpu').Texture | null;
   /** Night texture for the current style and quality, or null while it loads. */
-  readonly night: WebGLTexture | null;
+  readonly night: import('three/webgpu').Texture | null;
   /** Political boundaries texture, or null when off. */
-  readonly political: WebGLTexture | null;
+  readonly political: import('three/webgpu').Texture | null;
   /** Direction to the sun. Live typed-readonly reference, updated each frame. */
   readonly lightDirection: ArrayLike<number>;
 }

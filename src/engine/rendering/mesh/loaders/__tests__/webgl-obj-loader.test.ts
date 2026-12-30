@@ -60,23 +60,23 @@ describe('OBJLoader', () => {
       const model = (loader as unknown as Parseable).parseOBJ('ship', buildMesh('ship', 100), gl) as {
         name: string;
         material: Material;
-        buffers: { useUint32Indices: boolean; indexCount: number };
+        geometry: { indices: Uint16Array | Uint32Array };
       };
 
       expect(model.name).toBe('ship');
       expect(model.material).toBeInstanceOf(Material);
-      expect(model.buffers.useUint32Indices).toBe(false);
-      expect(gl.bufferData).toHaveBeenCalled();
+      expect(model.geometry.indices).toBeInstanceOf(Uint16Array);
+      expect(gl.createBuffer).not.toHaveBeenCalled();
     });
 
     it('uses the uint32 index path for large meshes (> 65535 items)', () => {
       const gl = glMock();
       const model = (loader as unknown as Parseable).parseOBJ('big', buildMesh('big', 70000), gl) as {
-        buffers: { useUint32Indices: boolean; indexCount: number };
+        geometry: { indices: Uint16Array | Uint32Array };
       };
 
-      expect(model.buffers.useUint32Indices).toBe(true);
-      expect(model.buffers.indexCount).toBe(3);
+      expect(model.geometry.indices).toBeInstanceOf(Uint32Array);
+      expect(model.geometry.indices).toHaveLength(3);
     });
 
     it('returns null and logs when parsing throws', () => {
@@ -94,7 +94,7 @@ describe('OBJLoader', () => {
 
       vi.spyOn(OBJ, 'downloadModels').mockResolvedValue(mesh as never);
 
-      const model = await loader.load('ship', 'ship.obj', glMock());
+      const model = await loader.load('ship', 'ship.obj');
 
       expect(OBJ.downloadModels).toHaveBeenCalled();
       expect((model as { name: string }).name).toBe('ship');

@@ -28,6 +28,7 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '.debug-readouts', reason: 'Debug menu camera and satellite positions, refreshed every second' },
   { selector: '#share-url-input', reason: 'Share menu link prints the dev server host and port' },
   {
     selector: '#op-lat, #op-lon, #op-alt, #tf-lat, #tf-lon, #tf-alt',
@@ -45,6 +46,8 @@ export const CHROME_MASKS: { selector: string; reason: string }[] = [
   { selector: '#datetime-text', reason: 'sim clock text' },
   { selector: '#sat-infobox', reason: 'live satellite values (the box itself has its own shot)' },
 ];
+
+const STATUS_BAR_FPS = '#status-bar [data-item-id="StatusBar.fps"]';
 
 interface FlakyEntry {
   name: string;
@@ -97,6 +100,8 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
   // A name the Pro manifest already lists stays a Pro shot even when an OSS stub declares the same plugin id (NaturalEventsPlugin).
   const listedPro = new Set(readManifest(PRO_MANIFEST)[project]?.shots ?? []);
   const isProShot = (name: string): boolean => listedPro.has(name) || (name.startsWith('menu-') && proIds.has(name.slice('menu-'.length)));
+  // A Pro build never takes the shots its own menus replace, so recording one must not drop them from the OSS list.
+  const replaced = new Set(proBuild() ? (readManifest(PRO_MANIFEST)[project]?.replaced ?? []) : []);
   const files: [string, boolean][] = [[OSS_MANIFEST, false]];
 
   if (proBuild()) {
@@ -105,7 +110,7 @@ function updateManifest(project: string, prefix: string, taken: string[]): void 
   for (const [path, isPro] of files) {
     const all = readManifest(path);
     const entry = all[project] ?? { shots: [], flaky: [] };
-    const kept = entry.shots.filter((s) => !s.startsWith(prefix));
+    const kept = entry.shots.filter((s) => !s.startsWith(prefix) || (!isPro && replaced.has(s)));
     const mine = taken.filter((s) => (proBuild() ? isProShot(s) === isPro : !isPro));
 
     all[project] = { shots: [...new Set([...kept, ...mine])].sort(), flaky: entry.flaky, ...(entry.replaced ? { replaced: entry.replaced } : {}) };
@@ -346,6 +351,52 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     expect(failures, 'baseline failures').toEqual([]);
   });
 
+  // One form shows the shared hover, focus and error styles; its menu is not loaded on phones.
+  test('button and field states', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the Create Satellite menu is not loaded on phones');
+    test.setTimeout(180_000);
+    const project = testInfo.project.name;
+
+    await bootMenuScene(page, testInfo);
+    await bindBuildProfile(page);
+    const flaky = flakyFor(project);
+    const taken: string[] = [];
+    const failures: string[] = [];
+    const menu = (await listMenus(page)).find((m) => m.plugin === 'CreateSat');
+
+    if (!menu) {
+      throw new Error('CreateSat is not loaded');
+    }
+    await openMenu(page, menu);
+    const form = page.locator('#createSat-basic-form .kt-section', { has: page.locator('#createSat-basic-submit') });
+    const button = page.locator('#createSat-basic-submit');
+    const inclination = form.locator('#createSat-basic-inc');
+    const take = (name: string) => shoot(testInfo, name, () => clipShot(page, form, []), flaky, taken, failures);
+
+    await button.hover();
+    await take('state-button-hover');
+    await page.mouse.move(0, 0);
+
+    // Reached with the Tab key: a click or a script does not show the keyboard focus ring.
+    await form.locator('#createSat-basic-perigee').focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await take('state-button-focus');
+
+    await inclination.focus();
+    await take('state-field-focus');
+
+    await inclination.fill('999');
+    await button.click();
+    await expect(inclination).toHaveAttribute('aria-invalid', 'true');
+    await page.mouse.move(0, 0);
+    await button.blur();
+    await take('state-field-error');
+
+    checkShotSet(project, 'state-', taken, failures);
+    expect(failures, 'baseline failures').toEqual([]);
+  });
+
   test('core chrome', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     const project = testInfo.project.name;
@@ -381,23 +432,53 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     }
     await waitForTransitionsSettled(page);
     // The info box with the ISS selected: its own shot, so the live values are only masked in the other shots.
-    await shoot(
-      testInfo,
-      'chrome-infobox',
-      // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
-      () =>
-        page.locator('#sat-infobox').screenshot({
-          ...shotOptions,
-          style: menuShotStyle,
-          mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')],
-        }),
-      flaky,
-      taken,
-      failures,
-      { actualMask: statusBarMask }
-    ).catch((e: Error) => {
-      failures.push(`chrome-infobox: error ${e.message.split('\n')[0]}`);
-    });
+    const takeInfobox = (name: string, rowMasks: Locator[]) =>
+      shoot(
+        testInfo,
+        name,
+        () =>
+          page.locator('#sat-infobox').screenshot({
+            ...shotOptions,
+            style: menuShotStyle,
+            mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), ...rowMasks],
+          }),
+        flaky,
+        taken,
+        failures,
+        { actualMask: statusBarMask }
+      ).catch((e: Error) => {
+        failures.push(`${name}: error ${e.message.split('\n')[0]}`);
+      });
+
+    // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
+    await takeInfobox('chrome-infobox', [page.locator('#sat-infobox .sat-info-row:has(#sat-source)')]);
+    // Close the open sections (some start closed) through the app's own listener on the section header, then open the same ones again.
+    const openSections = page.locator('#sat-infobox .section-collapse:not(.collapse-closed)');
+    const opened = await openSections.evaluateAll((els) => els.map((el) => el.id));
+
+    expect(opened.length, 'open info box sections').toBeGreaterThan(0);
+    const toggleSections = () =>
+      page.evaluate((ids) => {
+        for (const id of ids) {
+          document.getElementById(id)?.parentElement?.click();
+        }
+      }, opened);
+
+    await toggleSections();
+    await expect(openSections).toHaveCount(0);
+    await waitForTransitionsSettled(page);
+    await takeInfobox('chrome-infobox-collapsed', []);
+    await toggleSections();
+
+    // Phones have no status bar.
+    if (!isPhone) {
+      // The frame rate changes all the time and its width moves the items next to it.
+      const fpsHidden = await page.addStyleTag({ content: `${STATUS_BAR_FPS} { display: none !important; }` });
+
+      expect(await page.locator(STATUS_BAR_FPS).count(), 'frame rate item').toBe(1);
+      await take('chrome-status-bar', page.locator('#status-bar'));
+      await fpsHidden.evaluate((el) => (el as HTMLElement).remove());
+    }
 
     const menus = await listMenus(page);
     const settings = menus.find((m) => m.plugin === 'SettingsMenuPlugin');
@@ -411,6 +492,16 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     } else {
       failures.push('chrome-settings-open: SettingsMenuPlugin is not loaded');
     }
+    // A long critical message stays up longest, so it is still there for the second capture. Last, because it would show in the other shots.
+    await page.evaluate(() => {
+      const { api } = (window as unknown as { keepTrack: { api: { getUiManager(): { toast(text: string, type: string, isLong: boolean): void } } } }).keepTrack;
+
+      api.getUiManager().toast('Test message', 'critical', true);
+    });
+    await expect(page.locator('.toast')).toHaveCount(1);
+    // No settle wait: the countdown bar moves until the message closes. The screenshot freezes it.
+    // No masks: on phones the message sits over the info box, and its mask would cover the whole message.
+    await shoot(testInfo, 'chrome-toast', () => clipShot(page, page.locator('.toast'), []), flaky, taken, failures);
     console.log(`[baseline ${project}] core chrome: ${taken.length} shot(s), ${failures.length} failure(s)`);
     checkShotSet(project, 'chrome-', taken, failures);
     expect(failures, 'baseline failures').toEqual([]);

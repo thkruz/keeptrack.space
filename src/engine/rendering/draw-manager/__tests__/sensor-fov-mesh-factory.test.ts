@@ -10,8 +10,8 @@ import { SpaceObjectType } from '@ootk/src/main';
 import { defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
+import type { SurfaceLayer } from '../../three/surface-layer';
 
 describe('SensorFovMeshFactory.drawAll with nothing drawable', () => {
   let factory: SensorFovMeshFactory;
@@ -19,7 +19,7 @@ describe('SensorFovMeshFactory.drawAll with nothing drawable', () => {
   let fence: SensorSurvFence;
   let toastSpy: ReturnType<typeof vi.spyOn>;
 
-  const draw = () => factory.drawAll(mat4.create(), mat4.create());
+  const draw = () => factory.drawAll({ surface: vi.fn() } as unknown as SurfaceLayer);
 
   beforeEach(() => {
     setupStandardEnvironment([TopMenu, DateTimeManager, SensorListPlugin]);

@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { CelestialBody, PlanetColors } from './celestial-body';
@@ -51,9 +52,9 @@ export class Mars extends CelestialBody {
     twilightColor: [0.42, 0.5, 0.64],
   });
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init();
   }
 
   protected get canStreamMap_(): boolean {
@@ -71,20 +72,8 @@ export class Mars extends CelestialBody {
     return `${settingsManager.installDirectory}textures/mars-mola-slopes.webp`;
   }
 
-  /**
-   * Mars is dusty, so its disk is more evenly bright than a smooth ball (Minnaert's law with k = 0.7), and the brightest
-   * plains are rolled off so automatic exposure does not turn them white.
-   */
-  protected get surfaceGlsl_(): string {
-    return `
-      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
-        float mu0 = max(dot(normal, toSun), 0.0);
-        float mu = max(dot(normal, toCamera), 0.05);
-        vec3 color = 0.8 * lit * pow(max(mu0 * mu, 0.02), -0.3);
-        float peak = max(color.r, max(color.g, color.b));
-        return color / (1.0 + 0.5 * peak * peak);
-      }
-    `;
+  protected get surfaceFinish_() {
+    return 'mars' as const;
   }
 
   getTexturePath(): string {
@@ -100,17 +89,17 @@ export class Mars extends CelestialBody {
     return SolarBody.Mars;
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition);
   }
 }

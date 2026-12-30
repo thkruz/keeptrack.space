@@ -15,11 +15,11 @@ import { attitudeAt, type BodyAttitude } from './planet-orientation';
 export abstract class ChebyshevBody extends CelestialBody {
   protected abstract interpolator_: ChebyshevInterpolator;
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 
   /** Pole and spin of the body, or null to leave its attitude alone (it is never more than a dot, or its map is invented). */

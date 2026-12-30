@@ -3,8 +3,10 @@ import { FocusTarget } from '@app/engine/core/focus-target';
 /* eslint-disable dot-notation */
 import { SolarBody } from '@app/engine/core/interfaces';
 import { Scene } from '@app/engine/core/scene';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import type { IrregularBodyShape } from '@app/engine/rendering/irregular-body-shape';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
+import { registerWorldLook } from '@app/engine/rendering/three/world-looks';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
@@ -48,7 +50,7 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
   it('reports the generated geometry bound once the mesh exists', () => {
     const rock = new TestAsteroid();
 
-    rock.mesh = { geometry: { maxRadiusKm: 163 } } as never;
+    rock['geometry_'] = { maxRadiusKm: 163 } as never;
 
     expect(rock.zoomFloorRadiusKm).toBe(163);
   });
@@ -56,7 +58,7 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
   it('falls back to the shape bound when the geometry states no maximum', () => {
     const rock = new TestAsteroid();
 
-    rock.mesh = { geometry: {} } as never;
+    rock['geometry_'] = {} as never;
 
     expect(rock.zoomFloorRadiusKm).toBe(150);
   });
@@ -65,14 +67,10 @@ describe('Asteroid.zoomFloorRadiusKm', () => {
 describe('Moon relief', () => {
   it('is lit from real slopes, in the picture and in the tiles', () => {
     const moon = new Moon();
-    const { frag, vert } = moon['shaders'];
-
     expect(moon['getBumpTexturePath_']()).toMatch(/slopes/u);
-    expect(frag).toContain('surfaceSlope(v_texcoord) * uReliefScale');
-    expect(frag).toContain('uniform float uSlopeLayer;');
-    // Unused uniforms stop the mesh from loading on plain WebGL.
-    expect(frag).not.toContain('uBodyRadius');
-    expect(vert).toContain('out vec3 v_pole;');
+    expect(moon['hasSlopeMap_']).toBe(true);
+    expect(moon['canStreamMap_']).toBe(true);
+    expect(moon['surfaceFinish_']).toBe('moon');
   });
 });
 
@@ -86,7 +84,7 @@ describe('Moon.update', () => {
     const moon = new Moon();
 
     moon['isLoaded_'] = true;
-    moon.mesh = { geometry: { localMvMatrix: mat4.create() } } as never;
+    moon['geometry_'] = { localMvMatrix: mat4.create() } as never;
     moon.position = [384400, 0, 0];
     vi.spyOn(moon, 'updatePosition').mockImplementation(() => undefined);
     vi.spyOn(Scene, 'getInstance').mockReturnValue({ worldShift: [-1000, 0, 0], isCenteredOn: (body: string) => settingsManager.centerBody === body } as never);
@@ -134,10 +132,9 @@ describe('Moon.update', () => {
 
   it('draw is a no-op before load', () => {
     const moon = make('-1');
-    const use = vi.fn();
+    const use = vi.spyOn(moon as never, 'drawWithThree_');
 
     moon['isLoaded_'] = false;
-    moon.mesh = { program: { use } } as never;
     moon.draw(vec3.create(), null);
 
     expect(use).not.toHaveBeenCalled();
@@ -145,26 +142,7 @@ describe('Moon.update', () => {
 });
 
 describe('VenusAtmosphere draw and texture loading', () => {
-  const makeGl = () =>
-    ({
-      FRAMEBUFFER: 1,
-      DEPTH_TEST: 2,
-      BLEND: 3,
-      SRC_ALPHA: 4,
-      ONE_MINUS_SRC_ALPHA: 5,
-      TEXTURE0: 6,
-      TEXTURE_2D: 7,
-      TRIANGLES: 8,
-      bindFramebuffer: vi.fn(),
-      enable: vi.fn(),
-      disable: vi.fn(),
-      blendFunc: vi.fn(),
-      depthMask: vi.fn(),
-      activeTexture: vi.fn(),
-      bindTexture: vi.fn(),
-      bindVertexArray: vi.fn(),
-      drawElements: vi.fn(),
-    }) as unknown as WebGL2RenderingContext & Record<string, ReturnType<typeof vi.fn>>;
+  const makeGl = () => ({ drawElements: vi.fn() }) as unknown as WebGL2RenderingContext;
 
   let atmosphere: VenusAtmosphere;
   let gl: ReturnType<typeof makeGl>;
@@ -173,17 +151,14 @@ describe('VenusAtmosphere draw and texture loading', () => {
   beforeEach(() => {
     gl = makeGl();
     atmosphere = new VenusAtmosphere({ position: [0, 0, 0], rotation: [0, 0, 0] } as unknown as Venus);
-    atmosphere['gl_'] = gl;
+    atmosphere['graphics_'] = gl;
     atmosphere['isLoaded_'] = true;
     atmosphere['modelViewMatrix_'] = mat4.create();
-    atmosphere.mesh = {
-      program: { use },
-      material: { map: null, uniforms: {} },
-      geometry: { vao: 'VAO', indexLength: 12, indexType: 9 },
-    } as never;
+    atmosphere['geometry_'] = { sceneryShape: { vertices: new Float32Array(8), indices: new Uint16Array([0]) } } as never;
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery: { add: use } } } as never);
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ getForwardVector: () => [1, 2, 3] } as never);
     settingsManager.isDisablePlanets = false;
     settingsManager.isDrawAtmosphere = true;
-    vi.spyOn(atmosphere as never, 'setUniforms_').mockImplementation(() => undefined);
     use.mockClear();
   });
 
@@ -193,8 +168,23 @@ describe('VenusAtmosphere draw and texture loading', () => {
     settingsManager.isDrawAtmosphere = true;
   });
 
+  it('draws the clouds with the look of a plugin', () => {
+    const scenery = { add: use, prepare: () => true, remove: vi.fn() };
+
+    vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { scenery } } as never);
+    atmosphere['map_'] = 'TEX' as never;
+    const look = registerWorldLook(({ layer }) => (layer === 'clouds' ? { kind: 'storm', values: { seconds: 3 } } : null));
+
+    use.mockReturnValueOnce(true);
+    atmosphere.draw(vec3.create());
+    look.dispose();
+    atmosphere.draw(vec3.create());
+    expect(use.mock.calls.map(([part]) => part.kind)).toEqual(['storm', 'clouds']);
+    expect(use.mock.calls[0][0].values).toMatchObject({ seconds: 3, opacity: atmosphere.opacity });
+  });
+
   it('does not draw or fetch the texture while planets or the atmosphere are disabled', () => {
-    const init = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+    const init = vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     settingsManager.isDrawAtmosphere = false;
     atmosphere.draw(vec3.create(), null);
@@ -210,7 +200,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
   });
 
   it('requests the cloud texture once and skips drawing until it arrives', () => {
-    const init = vi.spyOn(GlUtils, 'initTexture').mockReturnValue(new Promise(() => undefined));
+    const init = vi.spyOn(StaticImages, 'load').mockReturnValue(new Promise(() => undefined));
 
     atmosphere.draw(vec3.create(), null);
     atmosphere.draw(vec3.create(), null);
@@ -220,27 +210,25 @@ describe('VenusAtmosphere draw and texture loading', () => {
     expect(gl.drawElements).not.toHaveBeenCalled();
   });
 
-  it('stores the texture when the fetch resolves, then blends the shell without depth writes', async () => {
-    vi.spyOn(GlUtils, 'initTexture').mockResolvedValue('TEX' as never);
+  it('stores the texture when the fetch resolves, then submits the cloud shell to Three.js', async () => {
+    vi.spyOn(StaticImages, 'load').mockResolvedValue('TEX' as never);
 
     atmosphere.draw(vec3.create(), null);
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(atmosphere.mesh.material.map).toBe('TEX');
+    expect(atmosphere['map_']).toBe('TEX');
 
     atmosphere.draw(vec3.create(), null);
 
     expect(use).toHaveBeenCalledTimes(1);
-    expect(gl.depthMask).toHaveBeenNthCalledWith(1, false);
-    expect(gl.drawElements).toHaveBeenCalledWith(8, 12, 9, 0);
-    expect(gl.disable).toHaveBeenCalledWith(3);
-    expect(gl.depthMask).toHaveBeenLastCalledWith(true);
+    expect(use.mock.calls[0][0]).toMatchObject({ kind: 'clouds', pictures: { map: { source: 'TEX' } } });
+    expect(gl.drawElements).not.toHaveBeenCalled();
   });
 
   it('does not draw when the model view matrix has not been built yet', () => {
-    vi.spyOn(GlUtils, 'initTexture').mockReturnValue(new Promise(() => undefined));
-    atmosphere.mesh.material.map = 'TEX' as never;
+    vi.spyOn(StaticImages, 'load').mockReturnValue(new Promise(() => undefined));
+    atmosphere['map_'] = 'TEX' as never;
     atmosphere['modelViewMatrix_'] = null as never;
     atmosphere.draw(vec3.create(), null);
 
@@ -249,7 +237,7 @@ describe('VenusAtmosphere draw and texture loading', () => {
 
   it('retries a failed fetch up to three attempts and warns each time', async () => {
     const warn = vi.spyOn(errorManagerInstance, 'warn').mockImplementation(() => undefined);
-    const init = vi.spyOn(GlUtils, 'initTexture').mockRejectedValue(new Error('net'));
+    const init = vi.spyOn(StaticImages, 'load').mockRejectedValue(new Error('net'));
 
     for (let i = 0; i < 5; i++) {
       atmosphere.draw(vec3.create(), null);

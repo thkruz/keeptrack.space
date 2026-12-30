@@ -2,12 +2,11 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { glsl } from '@app/engine/utils/development/formatter';
-import { BaseObject, Degrees, ellipsoidRadiusAlong, Kilometers, RADIUS_OF_EARTH } from '@ootk/src/main';
-import { mat4, vec3 } from 'gl-matrix';
-import { DepthManager } from '../depth-manager';
-import { WGS84_GLSL } from '../shaders/wgs84-glsl';
-import { CustomMesh } from './custom-mesh';
+import { BaseObject, Degrees, ellipsoidRadiusAlong, Kilometers } from '@ootk/src/main';
+import { vec3 } from 'gl-matrix';
+import type { SurfaceLayer } from '../three/surface-layer';
+import { flatMapReferenceX, writeFlatMapVertices } from './flat-map-vertices';
+import { SurfaceMesh } from './surface-mesh';
 
 export interface FrustumSettings {
   /** Horizontal half-angle in degrees */
@@ -30,21 +29,7 @@ export interface FrustumSettings {
   elevationOffset?: Degrees;
 }
 
-export class FrustumMesh extends CustomMesh {
-  uniforms_ = {
-    u_pMatrix: null as unknown as WebGLUniformLocation,
-    u_camMatrix: null as unknown as WebGLUniformLocation,
-    u_mvMatrix: null as unknown as WebGLUniformLocation,
-    u_color: null as unknown as WebGLUniformLocation,
-    logDepthBufFC: null as unknown as WebGLUniformLocation,
-    u_flatMapMode: null as unknown as WebGLUniformLocation,
-    u_gmst: null as unknown as WebGLUniformLocation,
-    u_earthRadius: null as unknown as WebGLUniformLocation,
-    u_meshRefFlatX: null as unknown as WebGLUniformLocation,
-  };
-
-  private static readonly IDENTITY_MATRIX_ = mat4.create();
-
+export class FrustumMesh extends SurfaceMesh {
   horizontalFov: number;
   verticalFov: number;
   nearDistance: Kilometers;
@@ -56,6 +41,7 @@ export class FrustumMesh extends CustomMesh {
   pos: vec3 = vec3.create();
   obj: BaseObject;
   targetObj: BaseObject | null = null;
+  private flatVertices_: Float32Array | null = null;
 
   constructor(obj: BaseObject, settings: FrustumSettings) {
     super();
@@ -86,7 +72,8 @@ export class FrustumMesh extends CustomMesh {
   }
 
   private updatePosition_(): boolean {
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const idx = Number(this.obj.id) * 3;
 
     // positionData is nulled during catalog swap; resume on next cruncher message
@@ -94,7 +81,8 @@ export class FrustumMesh extends CustomMesh {
       return false;
     }
 
-    this.pos = vec3.fromValues(positionData[idx], positionData[idx + 1], positionData[idx + 2]);
+    // Not a 32-bit vec3: the world shift is in full precision, and the difference shows far from Earth.
+    this.pos = dotsManager.getPositionArray(Number(this.obj.id));
 
     return true;
   }
@@ -117,12 +105,6 @@ export class FrustumMesh extends CustomMesh {
     } else {
       this.updateEarthCenter_();
     }
-
-    // Upload updated positions to GPU
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices_);
   }
 
   private updateEarthCenter_() {
@@ -156,16 +138,15 @@ export class FrustumMesh extends CustomMesh {
 
   private updateSatToSat_(): boolean {
     const worldShift = Scene.getInstance().worldShift;
-    const positionData = ServiceLocator.getDotsManager()?.positionData;
+    const dotsManager = ServiceLocator.getDotsManager();
+    const positionData = dotsManager?.positionData;
     const tIdx = Number(this.targetObj!.id) * 3;
 
     if (!positionData || tIdx + 2 >= positionData.length) {
       return false;
     }
 
-    const tx = positionData[tIdx];
-    const ty = positionData[tIdx + 1];
-    const tz = positionData[tIdx + 2];
+    const [tx, ty, tz] = dotsManager.getPositionArray(Number(this.targetObj!.id));
 
     const px = this.pos[0];
     const py = this.pos[1];
@@ -378,61 +359,22 @@ export class FrustumMesh extends CustomMesh {
     this.vertices_[i + 2] = z;
   }
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer) {
+  draw(surfaces: SurfaceLayer) {
     if (!this.isLoaded_) {
       return;
     }
 
-    const { gl } = ServiceLocator.getRenderer();
-
-    gl.useProgram(this.program_);
-    if (tgtBuffer) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    }
-
     const isFlatMap = ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP;
 
-    gl.uniformMatrix4fv(this.uniforms_.u_mvMatrix, false, FrustumMesh.IDENTITY_MATRIX_);
-    gl.uniformMatrix4fv(this.uniforms_.u_pMatrix, false, pMatrix);
-    gl.uniformMatrix4fv(this.uniforms_.u_camMatrix, false, camMatrix);
-    gl.uniform4fv(this.uniforms_.u_color, this.color);
+    surfaces.fill(isFlatMap ? this.toFlatMap_() : this.vertices_, this.indices_, this.color, { isPulled: true });
+  }
 
-    gl.uniform1i(this.uniforms_.u_flatMapMode, isFlatMap ? 1 : 0);
-    if (isFlatMap) {
-      const gmst = ServiceLocator.getTimeManager().gmst;
-      const meshLon = Math.atan2(this.pos[1], this.pos[0]) - gmst;
-      const mapW = 2 * Math.PI * RADIUS_OF_EARTH;
-      const camCenterX = ServiceLocator.getMainCamera().flatMapPanX;
-      const d = meshLon * RADIUS_OF_EARTH - camCenterX + mapW / 2;
-      const meshRefFlatX = camCenterX + (((d % mapW) + mapW) % mapW) - mapW / 2;
+  private toFlatMap_(): Float32Array {
+    const gmst = ServiceLocator.getTimeManager().gmst;
 
-      gl.uniform1f(this.uniforms_.u_meshRefFlatX, meshRefFlatX);
-      gl.uniform1f(this.uniforms_.u_gmst, gmst);
-      gl.uniform1f(this.uniforms_.u_earthRadius, RADIUS_OF_EARTH);
-      gl.uniform1f(this.uniforms_.logDepthBufFC, 0.0);
-    } else {
-      gl.uniform1f(this.uniforms_.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-    }
+    this.flatVertices_ ??= new Float32Array(this.vertices_.length);
 
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(false);
-
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(-1.0, -1.0);
-
-    gl.bindVertexArray(this.vao_);
-
-    gl.drawElements(gl.TRIANGLES, this.buffers_.vertCount, gl.UNSIGNED_SHORT, 0);
-
-    gl.bindVertexArray(null);
-
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
+    return writeFlatMapVertices(this.vertices_, gmst, flatMapReferenceX(this.pos[0], this.pos[1], gmst), this.flatVertices_);
   }
 
   initGeometry_() {
@@ -455,72 +397,4 @@ export class FrustumMesh extends CustomMesh {
       1, 2, 6, 1, 6, 5,
     ]);
   }
-
-  protected initBuffers_() {
-    const gl = this.gl_;
-
-    this.buffers_.vertCount = this.indices_.length;
-
-    // DYNAMIC_DRAW because vertex positions are updated every frame
-    this.buffers_.vertPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.vertices_, gl.DYNAMIC_DRAW);
-
-    this.buffers_.vertIndexBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers_.vertIndexBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.indices_, gl.STATIC_DRAW);
-  }
-
-  shaders_ = {
-    frag: glsl`#version 300 es
-      precision highp float;
-
-      uniform vec4 u_color;
-
-      out vec4 fragColor;
-
-      void main(void) {
-        fragColor = vec4(u_color.rgba);
-      }
-    `,
-    vert: glsl`#version 300 es
-      uniform mat4 u_pMatrix;
-      uniform mat4 u_camMatrix;
-      uniform mat4 u_mvMatrix;
-      uniform float logDepthBufFC;
-      uniform bool u_flatMapMode;
-      uniform float u_gmst;
-      uniform float u_earthRadius;
-      uniform float u_meshRefFlatX;
-
-      ${WGS84_GLSL}
-
-      in vec3 a_position;
-
-      void main(void) {
-        vec4 worldPosition = u_mvMatrix * vec4(a_position, 1.0);
-
-        if (u_flatMapMode) {
-          float PI = 3.14159265359;
-          vec3 eciPos = worldPosition.xyz;
-          float eciDist = length(eciPos);
-          float lon = atan(eciPos.y, eciPos.x) - u_gmst;
-          float lat = geodeticLatitude(eciPos);
-          float alt = eciDist - u_earthRadius;
-
-          // Wrap X relative to mesh center to keep all mesh vertices contiguous
-          float mapW = 2.0 * PI * u_earthRadius;
-          float flatX = lon * u_earthRadius;
-          flatX = u_meshRefFlatX + mod(flatX - u_meshRefFlatX + mapW * 0.5, mapW) - mapW * 0.5;
-
-          vec3 flatPos = vec3(flatX, lat * u_earthRadius, alt * 0.001);
-          gl_Position = u_pMatrix * u_camMatrix * vec4(flatPos, 1.0);
-        } else {
-          gl_Position = u_pMatrix * u_camMatrix * worldPosition;
-        }
-
-        ${DepthManager.getLogDepthVertCode()}
-      }
-    `,
-  };
 }

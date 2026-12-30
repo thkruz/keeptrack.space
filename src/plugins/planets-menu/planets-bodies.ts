@@ -9,6 +9,12 @@ import { allPlanetMoons, isBodyRegistered, PLANET_SYSTEM_MOONS } from '@keeptrac
  * command palette can never drift out of sync.
  */
 
+/** The build is about Earth and the Moon only: every other body stays in the sky, but nothing goes there. */
+export const isEarthMoonOnly = (): boolean => __PRODUCT_SCOPE__ === 'earth-moon';
+
+/** False for a body that this build does not go to. */
+export const isInScope = (body: SolarBody): boolean => !isEarthMoonOnly() || body === SolarBody.Earth || body === SolarBody.Moon;
+
 export type BodyCategory = 'planets' | 'dwarfPlanets' | 'asteroids' | 'moons' | 'otherCelestialBodies';
 
 export const PLANETS: readonly SolarBody[] = [
@@ -110,6 +116,9 @@ const DISPLAY_GROUPS_: readonly BodyDisplayGroup[] = [
  * into a Ceres-only row in the free build instead of four dead entries.
  */
 export function displayGroups(): readonly BodyDisplayGroup[] {
+  if (isEarthMoonOnly()) {
+    return [{ key: 'earthMoon', bodies: [SolarBody.Earth] }];
+  }
   const groups: BodyDisplayGroup[] = [];
 
   for (const group of DISPLAY_GROUPS_) {
@@ -160,7 +169,7 @@ export const PLANNED_BODIES: ReadonlySet<SolarBody> = new Set([]);
 
 /** Every body the menu knows about, in display order. Lazy for the same reason as {@link moons}. */
 export function allBodies(): readonly SolarBody[] {
-  return [...PLANETS, ...DWARF_PLANETS, ...asteroids(), ...moons(), ...OTHER_CELESTIAL_BODIES];
+  return [...PLANETS, ...DWARF_PLANETS, ...asteroids(), ...moons(), ...OTHER_CELESTIAL_BODIES].filter(isInScope);
 }
 
 /** True if the body is listed in the menu but planned for a future update (not yet in the scene). */
@@ -173,9 +182,9 @@ export function isKnownBody(body: SolarBody): boolean {
   return PLANETS.includes(body) || DWARF_PLANETS.includes(body) || asteroids().includes(body) || moons().includes(body) || OTHER_CELESTIAL_BODIES.includes(body);
 }
 
-/** True if the body is known and currently selectable (loaded, not planned). */
+/** True if the body is known and currently selectable (loaded, not planned, and part of what this build is about). */
 export function isSelectableBody(body: SolarBody): boolean {
-  return isKnownBody(body) && !isPlanned(body);
+  return isKnownBody(body) && isInScope(body) && !isPlanned(body);
 }
 
 /** The category a body belongs to, or null if unknown. */

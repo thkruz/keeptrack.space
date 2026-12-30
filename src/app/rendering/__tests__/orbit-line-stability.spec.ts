@@ -16,10 +16,15 @@ import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 // Mirror of rotateEcefToEciZ / the vertex shader's ecefToEciCS.
 const rotateEcefToEciZ = (x: number, y: number, z: number, c: number, s: number): [number, number, number] => [x * c - y * s, x * s + y * c, z];
 
+type Point = [number, number, number];
+type Path = { points: Float32Array };
+type Options = { offset: Point; headOffset: Point; head: Point | null; isEarthFixed: boolean };
+
 interface EvalApi {
   getCatalogManager(): { objectCache: ({ id?: number; isSatellite?: () => boolean } | null)[] };
   getDotsManager(): { positionData: Float32Array | null; getRenderedPositionArray(i: number): number[] };
-  getOrbitManager(): { getBufferData(id: number): Float32Array | null; orbitAnchors_: Map<number, number[]> };
+  getOrbitManager(): { paths_: Map<number, Path>; orbitAnchors_: Map<number, number[]> };
+  getRenderer(): { threeHost: { lines: { path(line: Path, options: Options): void } } };
   getTimeManager(): { changePropRate(n: number): void; gmst: number };
   getPluginByName(name: string): { selectSat(id: number): void };
 }
@@ -28,7 +33,9 @@ type EvalWindow = { keepTrack: { api: EvalApi } };
 interface FrameSample {
   gmst: number;
   anchor: [number, number, number];
-  head: [number, number, number, number];
+  head: Point;
+  rotated: Point;
+  earthFixed: boolean;
   mid: [number, number, number];
   dot: [number, number, number];
 }
@@ -36,6 +43,7 @@ interface FrameSample {
 test.describe('Orbit-line ECF stability', () => {
   test('a selected geostationary satellite draws an anchor-relative line glued to its dot', async ({ page }) => {
     await waitForAppReady(page, {
+      query: 'renderer=webgl2',
       settings: { noCatalogOnLoad: false, isOrbitCruncherInEcf: true, isDisableLoginGate: true },
     });
 
@@ -86,44 +94,45 @@ test.describe('Orbit-line ECF stability', () => {
     }, geoId);
     await page.waitForTimeout(2_500);
 
-    // Sample a handful of frames, reading buffer + anchor + gmst + dot atomically
-    // per frame so they are mutually consistent.
-    const samples = await page.evaluate(
-      (id): Promise<FrameSample[]> =>
-        new Promise((resolve) => {
-          const api = (window as unknown as EvalWindow).keepTrack.api;
-          const om = api.getOrbitManager();
-          const dm = api.getDotsManager();
-          const tm = api.getTimeManager();
-          const out: FrameSample[] = [];
-          const wanted = 10;
-          const tick = (): void => {
-            const buf = om.getBufferData(id);
-            const anchor = om.orbitAnchors_.get(id) ?? [0, 0, 0];
-            const dot = dm.getRenderedPositionArray(id);
+    // Observe the path at submission time, before the dot or the world shift changes.
+    const samples = await page.evaluate(async (id) => {
+      const api = (window as unknown as EvalWindow).keepTrack.api;
+      const om = api.getOrbitManager();
+      const layer = api.getRenderer().threeHost.lines;
+      const original = layer.path;
+      const out: FrameSample[] = [];
 
-            if (buf && buf.length >= 8) {
-              const m = 4 * Math.floor(buf.length / 8);
+      layer.path = function (path, options) {
+        original.call(this, path, options);
+        const anchor = om.orbitAnchors_.get(id);
 
-              out.push({
-                gmst: tm.gmst,
-                anchor: [anchor[0], anchor[1], anchor[2]],
-                head: [buf[0], buf[1], buf[2], buf[3]],
-                mid: [buf[m], buf[m + 1], buf[m + 2]],
-                dot: [dot[0], dot[1], dot[2]],
-              });
-            }
-            if (out.length < wanted) {
-              requestAnimationFrame(tick);
-            } else {
-              resolve(out);
-            }
-          };
+        if (path !== om.paths_.get(id) || !anchor || !options.head || path.points.length < 8) {
+          return;
+        }
+        const { head, offset, headOffset } = options;
+        const dot = api.getDotsManager().getRenderedPositionArray(id);
+        const m = 4 * Math.floor(path.points.length / 8);
 
-          requestAnimationFrame(tick);
-        }),
-      geoId
-    );
+        out.push({
+          gmst: api.getTimeManager().gmst,
+          anchor: [anchor[0], anchor[1], anchor[2]],
+          head: [...head],
+          rotated: [offset[0] - headOffset[0], offset[1] - headOffset[1], offset[2] - headOffset[2]],
+          earthFixed: options.isEarthFixed,
+          mid: [path.points[m], path.points[m + 1], path.points[m + 2]],
+          dot: [dot[0], dot[1], dot[2]],
+        });
+      };
+      try {
+        for (let frame = 0; frame < 120 && out.length < 10; frame++) {
+          await new Promise(requestAnimationFrame);
+        }
+      } finally {
+        layer.path = original;
+      }
+
+      return out;
+    }, geoId);
 
     expect(samples.length, 'orbit buffer should have populated for the selected sat').toBeGreaterThan(2);
 
@@ -131,7 +140,7 @@ test.describe('Orbit-line ECF stability', () => {
 
     for (const s of samples) {
       const anchorMag = Math.hypot(s.anchor[0], s.anchor[1], s.anchor[2]);
-      const headRelMag = Math.hypot(s.head[0], s.head[1], s.head[2]);
+      const headRelMag = Math.hypot(s.head[0] - s.rotated[0], s.head[1] - s.rotated[1], s.head[2] - s.rotated[2]);
       const midRelMag = Math.hypot(s.mid[0], s.mid[1], s.mid[2]);
 
       // (1) The buffer is anchor-relative, not absolute: the anchor sits at GEO
@@ -141,15 +150,11 @@ test.describe('Orbit-line ECF stability', () => {
       expect(headRelMag).toBeLessThan(2_000);
       expect(midRelMag).toBeLessThan(15_000);
 
-      // (2) The head vertex is flagged current-ECI-relative (negative alpha) so
-      // the shader draws it without the ECEF->ECI rotation.
-      expect(s.head[3]).toBeLessThan(0);
+      expect(s.earthFixed).toBe(true);
+      const now = rotateEcefToEciZ(s.anchor[0], s.anchor[1], s.anchor[2], Math.cos(s.gmst), Math.sin(s.gmst));
 
-      // (3) The line head is glued to the dot: head(relative) + anchor(rotated to
-      // now) reconstructs the dot position. This is what the old per-frame
-      // whole-buffer align hack approximated; the anchored head makes it exact.
-      const anchorEciNow = rotateEcefToEciZ(s.anchor[0], s.anchor[1], s.anchor[2], Math.cos(s.gmst), Math.sin(s.gmst));
-      const gap = Math.hypot(s.head[0] + anchorEciNow[0] - s.dot[0], s.head[1] + anchorEciNow[1] - s.dot[1], s.head[2] + anchorEciNow[2] - s.dot[2]);
+      expect(Math.hypot(...now.map((value, i) => value - s.rotated[i]))).toBeLessThan(0.001);
+      const gap = Math.hypot(...s.head.map((value, i) => value - s.dot[i]));
 
       maxGapKm = Math.max(maxGapKm, gap);
     }

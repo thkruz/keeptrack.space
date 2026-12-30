@@ -157,4 +157,25 @@ describe('service worker asset caching', () => {
     expect((await run(handlers, `${base}/js/main.0123abcd4567.js`)).status).toBe(200);
     expect(network).not.toHaveBeenCalled();
   });
+
+  it('leaves the Craftworks page alone, so it never replaces KeepTrack offline', async () => {
+    const { handlers, store } = loadWorker(async () => html());
+    const open = async (url: string) => {
+      const respondWith = vi.fn();
+
+      // A Request made here cannot have the navigate mode.
+      handlers.fetch({ request: { url, method: 'GET', mode: 'navigate', headers: new Headers() }, respondWith, waitUntil: () => undefined });
+      await respondWith.mock.calls[0]?.[0];
+      for (let i = 0; i < 30; i++) {
+        await Promise.resolve();
+      }
+
+      return respondWith.mock.calls.length;
+    };
+
+    expect(await open(`${base}/craftworks/?game`)).toBe(0);
+    expect(store.size).toBe(0);
+    expect(await open(`${base}/`)).toBe(1);
+    expect(store.has('/')).toBe(true);
+  });
 });

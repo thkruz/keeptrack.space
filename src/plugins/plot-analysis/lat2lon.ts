@@ -1,10 +1,9 @@
-import { escapeHtml, GetSatType, getEl, html, type IHelpConfig, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
+import { escapeHtml, GetSatType, getEl, getLanguage, html, type IHelpConfig, KeepTrackPlugin, keepTrackApi, MenuMode, SatSelection, t7e } from '@keeptrack/plugin-api';
 import { SatMath } from '@keeptrack/plugin-api/analysis';
 import scatterPlot4Png from '@public/img/icons/scatter-plot4.png';
-import * as echarts from 'echarts';
+import type * as echarts from 'echarts';
 import { eci2lla, RAD2DEG, Satellite, SpaceObjectType, TemeVec3 } from 'ootk';
-import 'echarts-gl';
-import { getLanguage } from '@keeptrack/plugin-api';
+import { deferChart, getCharts } from '../shared/chart-loader';
 import './lat2lon.css';
 import { getCatalog } from '@keeptrack/plugin-api';
 
@@ -33,6 +32,9 @@ export class Lat2LonPlots extends KeepTrackPlugin {
 
   bottomIconImg = scatterPlot4Png;
   bottomIconCallback = () => {
+    if (!this.isMenuButtonActive) {
+      return;
+    }
     const chartDom = getEl(this.plotCanvasId)!;
     // The plot is a snapshot: take one sim time and use it for both the positions and the subtitle.
     const snapshotTime = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
@@ -81,14 +83,14 @@ export class Lat2LonPlots extends KeepTrackPlugin {
 
   createPlot(data: Record<string, SatPoint[]>, chartDom: HTMLElement, snapshotTime: Date = keepTrackApi.getTimeManager().getOffsetTimeObj(0)) {
     // Dont Load Anything if the Chart is Closed
-    if (!this.isMenuButtonActive) {
+    if (!this.isMenuButtonActive || deferChart(chartDom, this.scope_, () => this.createPlot(data, chartDom, snapshotTime))) {
       return;
     }
 
     // Delete any old charts and start fresh
     if (!this.chart) {
       // Setup Configuration
-      this.chart = echarts.init(chartDom);
+      this.chart = getCharts().init(chartDom);
       this.chart.on('click', (event) => {
         const point = event.data as SatPoint | undefined;
 

@@ -30,12 +30,18 @@ const needsHost = /stubGlobal\(\s*['"](?:document|window|location)['"]|getEntrie
 // The hosted LCOV comparison also found differences for the simulated clock
 // and tour lifecycle. Keep those tests and the all-plugin teardown in fresh
 // processes so the same callbacks are measured as on the local runner.
+// Kruczek Space reads compressed rocket files and hashes them, and the VM has neither DecompressionStream nor crypto.subtle.
 const hostFiles = globSync('src/**/*.test.ts')
   .map((file) => file.replaceAll('\\', '/'))
   .filter((file) => {
     const source = readFileSync(file, 'utf8');
 
-    return needsHost.test(source) || source.includes('vi.setSystemTime(') || file.startsWith('src/plugins/onboarding/');
+    return (
+      needsHost.test(source) ||
+      source.includes('vi.setSystemTime(') ||
+      file.startsWith('src/plugins/onboarding/') ||
+      file.startsWith('src/plugins-pro/kruczek-space/')
+    );
   });
 
 hostFiles.push('test/plugin-destroy-all.test.ts');

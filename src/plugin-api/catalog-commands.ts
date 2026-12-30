@@ -83,16 +83,8 @@ export function setDotPosition(id: number, position: { readonly x: number; reado
   if (!position || ![position.x, position.y, position.z].every(Number.isFinite)) {
     throw new TypeError('setDotPosition: position must have finite x, y and z (km)');
   }
-  const positionData = ServiceLocator.getDotsManager()?.positionData;
 
-  if (!positionData || id * 3 + 2 >= positionData.length) {
-    return false;
-  }
-  positionData[id * 3] = position.x;
-  positionData[id * 3 + 1] = position.y;
-  positionData[id * 3 + 2] = position.z;
-
-  return true;
+  return ServiceLocator.getDotsManager()?.setPosition(id, position.x, position.y, position.z) ?? false;
 }
 
 /**

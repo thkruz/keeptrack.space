@@ -10,13 +10,6 @@ describe('custom-sensor.css R20 (#533, #537)', () => {
     expect(rule).not.toMatch(/font-size/u);
   });
 
-  it('lets field labels wrap instead of clipping them (#537)', () => {
-    const rule = /#custom-sensor-menu \.input-field > label \{[^}]*\}/u.exec(css)![0];
-
-    expect(rule).not.toMatch(/white-space:\s*nowrap/u);
-    expect(rule).not.toMatch(/text-overflow/u);
-  });
-
   describe('unit binding in locale sources (#537)', () => {
     const dir = join(__dirname, '..', 'locales');
     const keys = ['latitude', 'longitude', 'elevation', 'minAzimuth', 'maxAzimuth', 'minElevation', 'maxElevation', 'minRange', 'maxRange'];

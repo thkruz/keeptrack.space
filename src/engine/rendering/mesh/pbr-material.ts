@@ -50,5 +50,5 @@ export interface PbrGpu {
   textureBytes: number;
   textureFormats: string[];
   groups: PbrGroup[];
-  textures: WebGLTexture[];
+  textures: import('three/webgpu').Texture[];
 }

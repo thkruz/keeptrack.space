@@ -9,12 +9,7 @@ import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { vi } from 'vitest';
 
 const fakeLineManager = () => ({
-  program: {},
-  setWorldUniforms: vi.fn(),
-  setColorUniforms: vi.fn(),
-  beginOrbitBatch: vi.fn(),
-  endOrbitBatch: vi.fn(),
-  setAttribsAndDrawLineStrip: vi.fn(),
+  setThreeView: vi.fn(),
 });
 
 describe('OrbitManager', () => {
@@ -52,7 +47,7 @@ describe('OrbitManager', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const initialized = () => {
-    om.init(lineMgr as never, gl);
+    om.init(lineMgr as never);
 
     return om;
   };
@@ -93,29 +88,27 @@ describe('OrbitManager', () => {
       initialized();
 
       expect(o().isInitialized_).toBe(true);
-      expect(o().glBuffers_.length).toBe(6);
+      expect(o().slotCount_).toBe(6);
       expect(om.orbitThreadMgr.sendInit).toHaveBeenCalled();
     });
 
-    it('allocates the GL buffer for an id only on first use', () => {
+    it('creates paths lazily and never allocates orbit GL buffers', () => {
+      const create = vi.spyOn(gl, 'createBuffer').mockClear();
+
       initialized();
-      const create = vi.spyOn(gl, 'createBuffer');
-
-      expect(o().glBuffers_[2]).toBeUndefined();
-      const first = om.getGlBuffer(2);
-
-      expect(first).toBeDefined();
-      expect(om.getGlBuffer(2)).toBe(first);
-      expect(create).toHaveBeenCalledTimes(1);
-      expect(om.getGlBuffer(6)).toBeUndefined();
-      expect(om.getGlBuffer(-1)).toBeUndefined();
+      expect(o().paths_.size).toBe(0);
+      om.setOrbitPoints(2, new Float32Array(8));
+      expect(o().paths_.size).toBe(1);
+      expect(om.getBufferData(6)).toBeNull();
+      expect(om.getBufferData(-1)).toBeNull();
+      expect(create).not.toHaveBeenCalled();
     });
 
     it('does not re-initialize on a second call', () => {
       initialized();
       const before = (om.orbitThreadMgr.sendInit as ReturnType<typeof vi.fn>).mock.calls.length;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
 
       expect((om.orbitThreadMgr.sendInit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
     });
@@ -125,8 +118,8 @@ describe('OrbitManager', () => {
       settingsManager.isDrawOrbits = false;
       settingsManager.isDrawTrailingOrbits = false;
 
-      om.init(lineMgr as never, gl);
-      om.init(lineMgr as never, gl); // repeat boot call must not double-register
+      om.init(lineMgr as never);
+      om.init(lineMgr as never); // repeat boot call must not double-register
 
       expect(o().isInitialized_).toBe(false);
       expect(o().isShortcutsRegistered_).toBe(true);
@@ -144,7 +137,7 @@ describe('OrbitManager', () => {
       settingsManager.isDrawOrbits = true;
       settingsManager.colors = undefined as never;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
       settingsManager.colors = colors;
 
       expect(o().isInitialized_).toBe(false);
@@ -156,13 +149,13 @@ describe('OrbitManager', () => {
 
       initialized();
 
-      expect(o().glBuffers_.length).toBe(0);
+      expect(o().slotCount_).toBe(0);
     });
 
     it('skips initialization when orbits are disabled', () => {
       settingsManager.isDrawOrbits = false;
 
-      om.init(lineMgr as never, gl);
+      om.init(lineMgr as never);
 
       expect(o().isInitialized_).toBe(false);
     });
@@ -205,7 +198,7 @@ describe('OrbitManager', () => {
     beforeEach(() => {
       initialized();
       vi.spyOn(om, 'updateOrbitBuffer').mockImplementation(() => undefined);
-      vi.spyOn(om as never, 'writePathToGpu_' as never).mockImplementation(() => undefined);
+      vi.spyOn(o(), 'drawOrbit_').mockImplementation(() => undefined);
     });
 
     it('draws overridden ids in their color and the rest in orbitInViewColor', () => {
@@ -215,8 +208,8 @@ describe('OrbitManager', () => {
 
       o().drawInViewObjectOrbit_({ cameraType: 0 });
 
-      expect(lineMgr.setColorUniforms).toHaveBeenNthCalledWith(1, [0.2, 0.4, 0.6, 0.7]);
-      expect(lineMgr.setColorUniforms).toHaveBeenNthCalledWith(2, settingsManager.orbitInViewColor);
+      expect(o().drawOrbit_).toHaveBeenNthCalledWith(1, 3, [0.2, 0.4, 0.6, 0.7]);
+      expect(o().drawOrbit_).toHaveBeenNthCalledWith(2, 4, settingsManager.orbitInViewColor);
     });
 
     it('setInViewOrbitColor(null) clears a single override', () => {
@@ -226,7 +219,7 @@ describe('OrbitManager', () => {
 
       o().drawInViewObjectOrbit_({ cameraType: 0 });
 
-      expect(lineMgr.setColorUniforms).toHaveBeenCalledWith(settingsManager.orbitInViewColor);
+      expect(o().drawOrbit_).toHaveBeenCalledWith(3, settingsManager.orbitInViewColor);
     });
 
     it('clearInViewOrbitColors removes every override', () => {
@@ -238,8 +231,8 @@ describe('OrbitManager', () => {
       om.clearInViewOrbitColors();
       o().drawInViewObjectOrbit_({ cameraType: 0 });
 
-      expect(lineMgr.setColorUniforms).toHaveBeenNthCalledWith(1, settingsManager.orbitInViewColor);
-      expect(lineMgr.setColorUniforms).toHaveBeenNthCalledWith(2, settingsManager.orbitInViewColor);
+      expect(o().drawOrbit_).toHaveBeenNthCalledWith(1, 3, settingsManager.orbitInViewColor);
+      expect(o().drawOrbit_).toHaveBeenNthCalledWith(2, 4, settingsManager.orbitInViewColor);
     });
   });
 
@@ -256,14 +249,14 @@ describe('OrbitManager', () => {
       expect(o().secondarySelectId_).toBe(8);
     });
 
-    it('clearSelectOrbit resets the id and clears the GL buffer', () => {
-      const bufferData = vi.spyOn(gl, 'bufferData');
+    it('clearSelectOrbit resets the id without touching GL', () => {
+      const bufferData = vi.spyOn(gl, 'bufferData').mockClear();
 
       o().currentSelectId_ = 7;
       om.clearSelectOrbit(false);
 
       expect(o().currentSelectId_).toBe(-1);
-      expect(bufferData).toHaveBeenCalled();
+      expect(bufferData).not.toHaveBeenCalled();
     });
 
     it('setHoverOrbit stores the hover id', () => {
@@ -430,6 +423,98 @@ describe('OrbitManager', () => {
     });
   });
 
+  describe('refresh of the orbits in the search results', () => {
+    const START = Date.UTC(2026, 11, 29, 12);
+    /** 95 minutes in 255 steps */
+    const STEP_MIN = 95 / 255;
+    const ids = Array.from({ length: 6 }, (_, i) => i);
+    let now = START;
+    const sent = () => (om.orbitThreadMgr.sendSatelliteUpdate as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as number);
+    const clearSent = () => (om.orbitThreadMgr.sendSatelliteUpdate as unknown as ReturnType<typeof vi.fn>).mockClear();
+    /** What the thread manager does with an answer of the worker */
+    const answer = (id: number, timeMs = now, isEcf = false) => {
+      const stepMs = STEP_MIN * 60_000;
+
+      om.setOrbitSampleTimes(id, 2440587.5 + (Math.floor(timeMs / stepMs) * stepMs) / 86_400_000, STEP_MIN, isEcf);
+      om.inProgress_[id] = false;
+    };
+    const refreshAll = () => {
+      for (let k = 0; k < 4; k++) {
+        om.updateAllVisibleOrbits();
+      }
+    };
+
+    beforeEach(() => {
+      initialized();
+      now = Math.ceil(START / (STEP_MIN * 60_000)) * STEP_MIN * 60_000 + 1000;
+      vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({
+        get simulationTimeObj() {
+          return new Date(now);
+        },
+      } as never);
+      vi.spyOn(ServiceLocator.getUiManager(), 'searchManager', 'get').mockReturnValue({ isResultsOpen: true, getLastResultGroup: () => ({ ids }) } as never);
+      settingsManager.disableUI = false;
+      settingsManager.lowPerf = false;
+      settingsManager.isOrbitCruncherInEcf = false;
+      refreshAll();
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+      ids.forEach((id) => answer(id));
+      clearSent();
+    });
+
+    afterEach(() => {
+      settingsManager.isOrbitCruncherInEcf = false;
+    });
+
+    it('asks for no orbit again while its points would be the same', () => {
+      now += 15_000;
+      refreshAll();
+
+      expect(sent()).toStrictEqual([]);
+    });
+
+    it.each([
+      ['the time enters the next step', () => (now += 25_000)],
+      ['the time jumps back', () => (now -= 3_600_000)],
+      ['the frame changes', () => (settingsManager.isOrbitCruncherInEcf = true)],
+      [
+        'the frame changes and changes back, which clears the lines',
+        () => {
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+          (om as unknown as { toggleEciToEcf_(): void }).toggleEciToEcf_();
+        },
+      ],
+      ['the lines change to trails', () => om.updateOrbitType()],
+      ['the eclipse shading changes', () => om.orbitEclipseSettingChanged()],
+      ['the fade changes', () => om.orbitFadeSettingChanged()],
+      ['new elements arrive', () => om.changeOrbitBufferDataBatch([1], ['a'], ['b'])],
+    ])('asks for all orbits again when %s', (_name, change) => {
+      vi.spyOn(om.orbitThreadMgr, 'sendSettingsUpdate').mockImplementation(() => undefined);
+      change();
+      refreshAll();
+
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+    });
+
+    it('does not keep an answer to a request from before a change', () => {
+      now += 25_000;
+      om.updateAllVisibleOrbits(); // requests some orbits
+      om.updateOrbitType();
+      sent().forEach((id) => answer(id));
+      clearSent();
+      refreshAll();
+
+      expect([...new Set(sent())].sort()).toStrictEqual(ids);
+    });
+
+    it('sends at most five requests in one call', () => {
+      now += 25_000;
+      om.updateAllVisibleOrbits();
+
+      expect(sent()).toHaveLength(5);
+    });
+  });
+
   describe('buffer data access', () => {
     beforeEach(() => initialized());
 
@@ -450,113 +535,37 @@ describe('OrbitManager', () => {
     it('returns early before initialization', () => {
       const bindFb = vi.spyOn(gl, 'bindFramebuffer');
 
-      om.draw([] as never, null, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
+      om.draw([] as never, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
 
       expect(bindFb).not.toHaveBeenCalled();
     });
 
-    it('binds the framebuffer and program and sets world uniforms when initialized', () => {
+    it('sets the Three view before submitting orbits', () => {
       initialized();
       vi.spyOn(ServiceLocator, 'getGroupsManager').mockReturnValue({ selectedGroup: null } as never);
       settingsManager.enableConstantSelectedSatRedraw = false;
-      const useProgram = vi.spyOn(gl, 'useProgram');
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ threeHost: { lines: {} } } as never);
 
-      om.draw([] as never, null, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
+      om.draw([] as never, { getHoverId: () => -1 } as never, { colorData: new Float32Array(40) } as never, { cameraType: 0 } as never);
 
-      expect(useProgram).toHaveBeenCalledWith(lineMgr.program);
-      expect(lineMgr.setWorldUniforms).toHaveBeenCalled();
+      expect(lineMgr.setThreeView).toHaveBeenCalledOnce();
+      expect(o().layer_).toBeNull();
     });
   });
 
   describe('orbit batching', () => {
-    it('runs the group overlay strips between the begin and end batch calls', () => {
+    it('submits group paths in group order', () => {
       initialized();
       const order: string[] = [];
 
-      lineMgr.beginOrbitBatch.mockImplementation(() => order.push('begin'));
-      lineMgr.endOrbitBatch.mockImplementation(() => order.push('end'));
-      vi.spyOn(om as never, 'writePathToGpu_' as never).mockImplementation(((id: number) => order.push(`path${id}`)) as never);
+      vi.spyOn(o(), 'drawOrbit_').mockImplementation((id) => order.push('path' + id));
       catalog.getObject = vi.fn(() => ({ active: true }));
       vi.spyOn(ServiceLocator, 'getGroupsManager').mockReturnValue({ selectedGroup: { ids: [1, 2], isOverlayHidden: false } } as never);
       settingsManager.isGroupOverlayDisabled = false;
 
       o().drawGroupObjectOrbit({ getHoverId: () => -1 }, { colorData: new Float32Array([0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]) });
 
-      expect(order).toEqual(['begin', 'path1', 'path2', 'end']);
-    });
-
-    describe('writePathToGpu_ guards and branches', () => {
-      const stubScene = () => {
-        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => [0, 0, 0] } as never);
-        vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 0.5 } as never);
-        vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: [1, 2, 3] } as never);
-        lineMgr.setEcfMode = vi.fn();
-        lineMgr.setAnchorUniforms = vi.fn();
-      };
-
-      it('draws nothing for the no-hover id, an id without a slot, or a missing object', () => {
-        initialized();
-        stubScene();
-        catalog.getObject = vi.fn(() => null);
-
-        o().writePathToGpu_(-1);
-        o().writePathToGpu_(99);
-        o().writePathToGpu_(1);
-
-        expect(lineMgr.setAttribsAndDrawLineStrip).not.toHaveBeenCalled();
-      });
-
-      it('allocates the id buffer on first draw and reuses it afterwards', () => {
-        initialized();
-        stubScene();
-        catalog.getObject = vi.fn(() => ({ isStatic: () => true, isMissile: () => false }));
-        const create = vi.spyOn(gl, 'createBuffer');
-
-        o().writePathToGpu_(2);
-        o().writePathToGpu_(2);
-
-        expect(create).toHaveBeenCalledTimes(1);
-        expect(lineMgr.setAttribsAndDrawLineStrip).toHaveBeenCalledTimes(2);
-      });
-
-      it('rotates the anchor and uses ECF mode for a missile, skipping the head patch at the pre-seed position', () => {
-        initialized();
-        stubScene();
-        catalog.getObject = vi.fn(() => ({ isStatic: () => false, isMissile: () => true }));
-
-        o().writePathToGpu_(1);
-
-        expect(lineMgr.setEcfMode).toHaveBeenCalledWith(true);
-        expect(lineMgr.setAnchorUniforms).toHaveBeenCalledTimes(1);
-        expect(lineMgr.setAttribsAndDrawLineStrip.mock.calls[0][2]).toBe(false);
-      });
-    });
-
-    describe('buffer-already-bound flag', () => {
-      const drawPath = (isStatic: boolean) => {
-        initialized();
-        catalog.getObject = vi.fn(() => ({ isStatic: () => isStatic, isMissile: () => false }));
-        vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => [7000, 0, 0] } as never);
-        vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: 0 } as never);
-        vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: [0, 0, 0] } as never);
-        lineMgr.setEcfMode = vi.fn();
-        lineMgr.setAnchorUniforms = vi.fn();
-        o().writePathToGpu_(1);
-      };
-
-      it('is true for a strip that had the head vertex uploaded', () => {
-        drawPath(false);
-
-        expect(lineMgr.setAttribsAndDrawLineStrip).toHaveBeenCalledTimes(1);
-        expect(lineMgr.setAttribsAndDrawLineStrip.mock.calls[0][2]).toBe(true);
-      });
-
-      it('is false for a static strip with no head upload', () => {
-        drawPath(true);
-
-        expect(lineMgr.setAttribsAndDrawLineStrip).toHaveBeenCalledTimes(1);
-        expect(lineMgr.setAttribsAndDrawLineStrip.mock.calls[0][2]).toBe(false);
-      });
+      expect(order).toEqual(['path1', 'path2']);
     });
   });
 
@@ -567,9 +576,106 @@ describe('OrbitManager', () => {
 
       om.resetForCatalogSwap();
 
-      expect(o().glBuffers_.length).toBe(3);
+      expect(o().slotCount_).toBe(3);
       expect(o().currentSelectId_).toBe(-1);
       expect(om.orbitThreadMgr.sendInit).toHaveBeenCalled();
+    });
+  });
+
+  describe('with three.js', () => {
+    const DOT = [100, 200, 300];
+    const SHIFT = [1, 2, 3];
+    let layer: { mode: string; path: ReturnType<typeof vi.fn> };
+
+    beforeEach(() => {
+      initialized();
+      layer = { mode: 'globe', path: vi.fn() };
+      vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ gl, threeHost: { lines: layer } } as never);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => DOT } as never);
+      vi.spyOn(ServiceLocator, 'getScene').mockReturnValue({ worldShift: SHIFT } as never);
+      o().layer_ = layer;
+      gl.bufferData = vi.fn();
+    });
+
+    it('skips invalid slots and missing objects', () => {
+      catalog.getObject.mockReturnValue(null);
+      for (const id of [-1, 99, 1]) {
+        om.setOrbitPoints(id, new Float32Array(8));
+        o().drawOrbit_(id, [1, 1, 1, 1]);
+      }
+      expect(catalog.getObject).toHaveBeenCalledOnce();
+      expect(layer.path).not.toHaveBeenCalled();
+    });
+
+    it('rotates missile anchors without pinning the head to an unseeded dot', () => {
+      catalog.getObject.mockReturnValue({ isMissile: () => true, isStatic: () => false });
+      vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: Math.PI / 2 } as never);
+      vi.spyOn(ServiceLocator, 'getDotsManager').mockReturnValue({ getRenderedPositionArray: () => [0, 0, 0] } as never);
+      om.setOrbitAnchor(2, [1, 0, 0]);
+      om.setOrbitPoints(2, new Float32Array(8));
+      o().drawOrbit_(2, [1, 1, 1, 1]);
+      expect(layer.path.mock.calls[0][1]).toMatchObject({ head: null, isEarthFixed: true, offset: [1, 3, 3] });
+    });
+
+    it('reuses cached missile paths and invalidates alignment on a new path', () => {
+      const path = new Float32Array(8);
+
+      o().setVariableLengthOrbitBuffer_(2, path, [1, 2, 3]);
+      om.orbitCache.set(2, path);
+      o().setVariableLengthOrbitBuffer_(2, path, [4, 5, 6]);
+      expect(o().paths_.get(2).version).toBe(0);
+      expect(om.orbitCache.has(2)).toBe(true);
+      o().setVariableLengthOrbitBuffer_(2, new Float32Array(12), [4, 5, 6]);
+      expect(o().paths_.get(2).version).toBe(1);
+      expect(om.orbitCache.has(2)).toBe(false);
+    });
+
+    it('keeps one path per object and counts its versions, without a GL upload', () => {
+      const first = new Float32Array(16);
+      const second = new Float32Array(16);
+
+      om.setOrbitPoints(2, first);
+      const path = o().paths_.get(2);
+
+      om.setOrbitPoints(2, second);
+
+      expect(o().paths_.get(2)).toBe(path);
+      expect(path).toEqual({ points: second, version: 1 });
+      expect(gl.bufferData).not.toHaveBeenCalled();
+    });
+
+    it('starts the line at the drawn dot and moves the anchor with the world', () => {
+      om.setOrbitPoints(2, new Float32Array(16));
+      om.setOrbitAnchor(2, [10, 20, 30]);
+      o().drawOrbit_(2, [1, 0, 0, 1]);
+
+      expect(layer.path).toHaveBeenCalledTimes(1);
+      expect(layer.path.mock.calls[0][1]).toMatchObject({ offset: [11, 22, 33], head: DOT, headOffset: SHIFT, isEarthFixed: false });
+    });
+
+    it('does not shift the world in the 2D views', () => {
+      layer.mode = 'flat';
+      om.setOrbitPoints(2, new Float32Array(16));
+      om.setOrbitAnchor(2, [10, 20, 30]);
+      o().drawOrbit_(2, [1, 0, 0, 1]);
+
+      expect(layer.path.mock.calls[0][1]).toMatchObject({ offset: [10, 20, 30], headOffset: [0, 0, 0] });
+    });
+
+    it('draws nothing for an object without points', () => {
+      o().drawOrbit_(3, [1, 0, 0, 1]);
+
+      expect(layer.path).not.toHaveBeenCalled();
+    });
+
+    it('gives back a copy of the points it has', () => {
+      const points = new Float32Array([1, 2, 3, 4]);
+
+      om.setOrbitPoints(2, points);
+      const data = om.getBufferData(2);
+
+      expect(data).toEqual(points);
+      expect(data).not.toBe(points);
     });
   });
 });

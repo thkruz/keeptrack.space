@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Unsicherheit vom Ursprungsobjekt {name} ({norad}) übernommen",
       "showParentRows": "Ursprungszeile anzeigen ({count})",
       "notInCatalog": "(nicht im geladenen Katalog)",
-      "resultsCapped": "Die {limit} höchsten von {total} Konjunktionen (nach Pc absteigend)"
+      "resultsCapped": "Die {limit} höchsten von {total} Konjunktionen (nach Pc absteigend)",
+      "screenedFromBurn": "Geprüft ab der letzten Zündung: {time} UTC"
     }
   }
 }

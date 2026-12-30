@@ -55,6 +55,7 @@
       },
       "clock": {
         "live": "ŽIVĚ",
+        "oldData": "STARÁ DATA",
         "paused": "POZASTAVENO",
         "simulated": "SIMULOVÁNO"
       }

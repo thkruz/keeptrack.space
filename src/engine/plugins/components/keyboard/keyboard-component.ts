@@ -137,9 +137,9 @@ export class KeyboardComponent {
    * camera is registered (e.g. during isolated unit tests).
    */
   private static isCameraKeyboardModeActive_(): boolean {
-    const cameraType = ServiceLocator.getMainCamera()?.cameraType;
+    const camera = ServiceLocator.getMainCamera();
 
-    return cameraType !== undefined && KEYBOARD_DRIVEN_CAMERA_TYPES.has(cameraType);
+    return camera?.cameraType !== undefined && (KEYBOARD_DRIVEN_CAMERA_TYPES.has(camera.cameraType) || camera.walk?.isOn === true);
   }
 
   /**

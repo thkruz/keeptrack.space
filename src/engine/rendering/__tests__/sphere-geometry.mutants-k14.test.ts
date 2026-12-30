@@ -1,25 +1,13 @@
 import { SphereGeometry } from '@app/engine/rendering/sphere-geometry';
 import { vi } from 'vitest';
 
-const makeGl = () =>
-  ({
-    createBuffer: vi.fn(() => ({}) as WebGLBuffer),
-    bindBuffer: vi.fn(),
-    bufferData: vi.fn(),
-    ARRAY_BUFFER: 0x8892,
-    ELEMENT_ARRAY_BUFFER: 0x8893,
-    STATIC_DRAW: 0x88e4,
-    UNSIGNED_SHORT: 0x1403,
-    UNSIGNED_INT: 0x1405,
-  }) as unknown as WebGL2RenderingContext;
-
 type Params = ConstructorParameters<typeof SphereGeometry>[1];
 
 const build = (params: Params) => {
-  const spy = vi.spyOn(SphereGeometry.prototype, 'setCombinedBuffer');
+  const spy = vi.spyOn(SphereGeometry.prototype, 'setVertices');
 
-  const geometry = new SphereGeometry(makeGl(), params);
-  const combined = [...(spy.mock.calls.at(-1)![1] as number[])];
+  const geometry = new SphereGeometry(params);
+  const combined = [...(spy.mock.calls.at(-1)![0] as number[])];
 
   spy.mockRestore();
 

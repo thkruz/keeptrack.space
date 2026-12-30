@@ -55,6 +55,63 @@ describe('scenery reprojection', () => {
     expect(errorOf(r!.world, clip(now.viewProjection as mat4, place(0, 0, 0), [...at]), clip(before.viewProjection as mat4, place(1, 2, 3), [...at]))).toBeLessThan(PIXEL * 0.1);
   });
 
+  it('does not carry the ground over from one world to the next', () => {
+    const [mercury, moon] = [
+      { ...now, body: { ...now.body!, key: 'Mercury' } },
+      { ...before, body: { ...before.body!, key: 'Moon' } },
+    ];
+
+    expect(reproject(mercury, moon)!.body).toEqual(reproject(mercury, moon)!.world);
+    expect(reproject(mercury, moon)!.bodyFarKm).toBe(0);
+    expect(reproject(mercury, { ...before, body: { ...before.body!, key: 'Mercury' } })!.body).toEqual(r!.body);
+  });
+
+  it('finds ground a few meters from the camera, on a body that turns below it', () => {
+    const RADIUS = 1737.4;
+    const frame = (turn: number, eye: [number, number, number]) => {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const rows = [c, -s, 0, s, c, 0, 0, 0, 1];
+      const inScene: [number, number, number] = [c * eye[0] - s * eye[1], s * eye[0] + c * eye[1], eye[2]];
+      const vp = viewProjection(inScene, [inScene[0] - 0.001, inScene[1] + 0.003, inScene[2] + 0.002]);
+
+      return {
+        exact: vp,
+        place: place(0, 0, 0, turn),
+        scene: { viewProjection: Float32Array.from(vp), model: null, body: null, worldShift: [0, 0, 0] as const, ground: { eye, turn: rows } },
+      };
+    };
+    const a = frame(1.00000005, [RADIUS + 0.003, 0.00002, 0.00001]);
+    const b = frame(1, [RADIUS + 0.0031, 0, 0]);
+    const point: [number, number, number] = [RADIUS, 0.009, 0.004];
+    const [at, was] = [clip(a.exact as mat4, a.place, point), clip(b.exact as mat4, b.place, point)];
+    const told = reproject(a.scene, b.scene)!;
+    const untold = reproject({ ...a.scene, ground: null }, { ...b.scene, ground: null })!;
+
+    expect(errorOf(told.body, at, was)).toBeLessThan(PIXEL);
+    expect(at[3]).toBeLessThan(told.bodyFarKm);
+    expect(errorOf(untold.body, at, was)).toBeGreaterThan(PIXEL * 5);
+  });
+
+  it('holds things that ride with a moving origin still, and not without being told', () => {
+    const vp = viewProjection([0.05, 0.02, 0.01], [0, 0, 0]);
+    const frame = (x: number, riderRadiusKm: number): SceneryFrame => ({
+      viewProjection: vp,
+      model: null,
+      body: { matrix: place(x, 0, 0), radiusKm: 6378 },
+      riderRadiusKm,
+      worldShift: [x, 0, 0],
+    });
+    const at = clip(vp as mat4, place(0, 0, 0), [0.01, 0, 0.005]);
+    const told = reproject(frame(-6500, 1), frame(-6500.13, 1))!;
+
+    expect(errorOf(told.model, at, at)).toBeLessThan(PIXEL * 0.1);
+    expect(told.modelFarKm).toBeCloseTo(Math.hypot(0.05, 0.02, 0.01) + 1, 6);
+    const untold = reproject(frame(-6500, 0), frame(-6500.13, 0))!;
+
+    expect(untold.modelFarKm).toBe(0);
+    expect(errorOf(untold.body, at, at)).toBeGreaterThan(PIXEL * 100);
+  });
+
   it('separates the model from what is behind it by view depth', () => {
     expect(viewDepthOf(now)).toBeCloseTo(Math.hypot(0.4, 0.2, 0.1), 6);
     expect(modelFarKm(now)).toBeCloseTo(Math.hypot(0.4, 0.2, 0.1) + 0.1, 6);

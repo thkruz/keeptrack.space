@@ -1,10 +1,8 @@
-import { createWebGpuContext, isWebGpuWanted, RendererBackend, rememberWebGpuFailed } from '@app/engine/rendering/webgpu/webgpu-backend';
-import { createFakeGpu, settle, stubGpuConstants } from './fixtures/fake-gpu';
+import { hasGraphicsTrialFailed, resetGraphicsTrialsForTest, startGraphicsTrial } from '@app/engine/rendering/graphics-trial';
+import { createWebGpuSession, isWebGpuWanted, RendererBackend, rememberWebGpuFailed } from '@app/engine/rendering/webgpu/webgpu-backend';
+import { createFakeGpu, settle } from './fixtures/fake-gpu';
 
 const FAILED_KEY = 'kt-webgpu-failed';
-
-/** A data URL stands in for the install directory: the trailing comment swallows the wasm folder appended to it. */
-const COMPILER_DIRECTORY = 'data:text/javascript,export default async () => {};//';
 
 const setAddress = (query: string) => window.history.replaceState(null, '', `/${query}`);
 
@@ -81,9 +79,15 @@ describe('isWebGpuWanted', () => {
   });
 });
 
-describe('createWebGpuContext', () => {
-  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)') => {
-    stubGpuConstants();
+describe('createWebGpuSession', () => {
+  const replaceCanvas = vi.fn();
+
+  beforeEach(() => {
+    replaceCanvas.mockClear();
+    resetGraphicsTrialsForTest();
+  });
+
+  const setup = (adapterChange: 'none' | 'missing' | 'fallback' = 'none', userAgent = 'Mozilla/5.0 (X11; Linux x86_64)', platform = 'Linux x86_64') => {
     const fake = createFakeGpu();
     const adapter = {
       info: { isFallbackAdapter: adapterChange === 'fallback' },
@@ -96,45 +100,80 @@ describe('createWebGpuContext', () => {
 
     const requestAdapter = vi.fn(() => Promise.resolve(adapterChange === 'missing' ? null : adapter));
 
-    vi.stubGlobal('navigator', { userAgent, gpu: { requestAdapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
+    vi.stubGlobal('navigator', { userAgent, platform, gpu: { requestAdapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
 
     return { canvas, getContext, adapter, requestAdapter, ...fake, fakeCanvas: fake.canvas };
   };
 
   it.each([
-    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', {}],
-    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', { powerPreference: 'high-performance' }],
-  ])('asks for the fast GPU except on Windows, where Chromium warns about it: %s', async (userAgent, options) => {
-    const { canvas, requestAdapter } = setup(undefined, userAgent);
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', {}],
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 7)', 'Win32', {}],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', { powerPreference: 'high-performance' }],
+  ])('asks for the fast GPU except on a Windows host, where Chromium warns about it: %s on %s', async (userAgent, platform, options) => {
+    const { canvas, requestAdapter } = setup(undefined, userAgent, platform);
 
-    await createWebGpuContext(canvas, COMPILER_DIRECTORY);
+    await createWebGpuSession(canvas, replaceCanvas);
 
     expect(requestAdapter).toHaveBeenCalledWith(options);
   });
 
-  // Without this the null results below could come from the compiler failing to load.
   it('starts WebGPU on a hardware adapter', async () => {
-    const { canvas, getContext } = setup();
-
-    const gl = await createWebGpuContext(canvas, COMPILER_DIRECTORY);
-
-    expect(gl).toHaveProperty('isWebGpu', true);
+    const { canvas, getContext, device, context } = setup();
+    const buffer = vi.spyOn(device, 'createBuffer');
+    const module = vi.spyOn(device, 'createShaderModule');
+    const session = await createWebGpuSession(canvas, replaceCanvas);
+    expect(session?.nativeGpu.device).toBe(device);
+    expect(session?.nativeGpu.queue).toBe(device.queue);
+    expect(session?.context).toBe(context);
+    expect(buffer).not.toHaveBeenCalled();
+    expect(module).not.toHaveBeenCalled();
     expect(getContext).toHaveBeenCalledWith('webgpu');
   });
 
   it.each(['missing', 'fallback'] as const)('returns null and leaves the canvas alone when the adapter is %s', async (change) => {
     const { canvas, getContext, adapter } = setup(change);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    await expect(createWebGpuContext(canvas, COMPILER_DIRECTORY)).resolves.toBeNull();
+    await expect(createWebGpuSession(canvas, replaceCanvas)).resolves.toBeNull();
     expect(adapter.requestDevice).not.toHaveBeenCalled();
+    expect(replaceCanvas).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
     expect(getContext).not.toHaveBeenCalled();
+    // Nothing went wrong in a browser without WebGPU.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
-  it('returns null and leaves the canvas alone when the compiler does not load', async () => {
-    const { canvas, getContext } = setup();
+  describe('graphics that lose the device soon after the start (Pro #783)', () => {
+    const start = async (info: { vendor: string; architecture: string }, setting?: RendererBackend) => {
+      const made = setup();
 
-    await expect(createWebGpuContext(canvas, 'data:text/javascript,throw new Error("no wasm");//')).resolves.toBeNull();
-    expect(getContext).not.toHaveBeenCalled();
+      Object.assign(made.adapter.info, info);
+
+      return { ...made, session: await createWebGpuSession(made.canvas, replaceCanvas, setting) };
+    };
+    const hd4000 = { vendor: 'intel', architecture: 'gen-7' };
+
+    it('leaves the canvas to WebGL2 on Intel gen-7', async () => {
+      const { session, adapter, getContext } = await start(hd4000);
+
+      expect(session).toBeNull();
+      expect(adapter.requestDevice).not.toHaveBeenCalled();
+      expect(getContext).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { vendor: 'intel', architecture: 'gen-9' },
+      { vendor: 'nvidia', architecture: 'gen-7' },
+    ])('starts WebGPU on $vendor $architecture', async (info) => {
+      expect((await start(info)).session).not.toBeNull();
+    });
+
+    it('still starts WebGPU there when the setting or the address asks for it', async () => {
+      expect((await start(hd4000, 'webgpu')).session).not.toBeNull();
+      setAddress('?renderer=webgpu');
+      expect((await start(hd4000)).session).not.toBeNull();
+    });
   });
 
   it('destroys the device when the canvas gives no WebGPU context', async () => {
@@ -142,20 +181,54 @@ describe('createWebGpuContext', () => {
 
     getContext.mockReturnValue(null as unknown as GPUCanvasContext);
 
-    await expect(createWebGpuContext(canvas, COMPILER_DIRECTORY)).resolves.toBeNull();
+    await expect(createWebGpuSession(canvas, replaceCanvas)).resolves.toBeNull();
     expect(device.destroy).toHaveBeenCalled();
   });
 
-  it.each([
-    ['unknown', '1'],
-    ['destroyed', null],
-  ] as const)('after a device loss for reason %s the failed flag is %s', async (reason, flag) => {
+  it.each(['unknown', 'destroyed'] as const)('remembers a device loss for reason %s', async (reason) => {
     const { canvas, lose } = setup();
 
-    await createWebGpuContext(canvas, COMPILER_DIRECTORY);
-    lose(reason as GPUDeviceLostReason);
+    await createWebGpuSession(canvas, replaceCanvas);
+    lose(reason);
     await settle();
 
-    expect(sessionStorage.getItem(FAILED_KEY)).toBe(flag);
+    expect(sessionStorage.getItem(FAILED_KEY)).toBe('1');
+  });
+
+  it('keeps WebGPU when the loss is the work of an effect on trial', async () => {
+    const { canvas, lose } = setup();
+
+    await createWebGpuSession(canvas, replaceCanvas);
+    startGraphicsTrial('heavy');
+    lose('unknown');
+    await settle();
+
+    expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
+    expect(hasGraphicsTrialFailed('heavy')).toBe(true);
+  });
+
+  it('does not take the end of the page for a failure', async () => {
+    const { canvas, lose } = setup();
+
+    await createWebGpuSession(canvas, replaceCanvas);
+    window.dispatchEvent(new Event('pagehide'));
+    lose('destroyed');
+    await settle();
+    window.dispatchEvent(new Event('pageshow'));
+
+    expect(sessionStorage.getItem(FAILED_KEY)).toBeNull();
+  });
+
+  it('remembers a failure on the claimed canvas, frees the device and asks for another canvas', async () => {
+    const { canvas, device } = setup();
+
+    vi.spyOn(device, 'addEventListener').mockImplementation(() => {
+      throw new Error('OperationError');
+    });
+
+    await expect(createWebGpuSession(canvas, replaceCanvas)).resolves.toBeNull();
+    expect(device.destroy).toHaveBeenCalledOnce();
+    expect(replaceCanvas).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem(FAILED_KEY)).toBe('1');
   });
 });

@@ -181,14 +181,20 @@ export interface DeclarationClasses {
   facade: string[];
   /** The `ootk` library, an allowed dependency of plugins. */
   ootk: string[];
+  /** The shared base of three.js effects: a library that knows nothing of the app (fx-imports.test.ts checks that). */
+  threeFx: string[];
   /** Anything else: an app-internal declaration the facade types reach. Each is a leak. */
   appInternal: string[];
 }
 
+const OOTK_FOLDER = 'src/engine/ootk/';
+const THREE_FX_FOLDER = 'src/engine/rendering/three/fx/';
+
 export const classifyDeclarations = (files: string[]): DeclarationClasses => ({
   facade: files.filter((f) => f.startsWith('src/plugin-api/')),
-  ootk: files.filter((f) => f.startsWith('src/engine/ootk/')),
-  appInternal: files.filter((f) => !f.startsWith('src/plugin-api/') && !f.startsWith('src/engine/ootk/')),
+  ootk: files.filter((f) => f.startsWith(OOTK_FOLDER)),
+  threeFx: files.filter((f) => f.startsWith(THREE_FX_FOLDER)),
+  appInternal: files.filter((f) => !['src/plugin-api/', OOTK_FOLDER, THREE_FX_FOLDER].some((folder) => f.startsWith(folder))),
 });
 
 export interface CompileResult {

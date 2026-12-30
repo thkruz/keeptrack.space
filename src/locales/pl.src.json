@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Ważne od {time} UTC, czyli od ostatniego odpalenia silnika. Wcześniej ten satelita był jeszcze na starej orbicie.",
     "orbitPreview": "Podgląd orbity",
     "unknown": "Nieznany",
     "close": "Zamknij",
@@ -89,7 +90,7 @@
       "disablingGodrays": "Twój komputer ma trudności! Wyłączanie promieni boskich.",
       "disablingAurora": "Twój komputer ma trudności! Wyłączanie zorzy polarnej.",
       "disablingAtmosphere": "Twój komputer ma trudności! Wyłączanie atmosfery.",
-      "disablingMoon": "Twój komputer ma trudności! Wyłączanie Księżyca.",
+      "disablingMoon": "Twój komputer ma trudności! Wyłączanie planet.",
       "disablingMilkyWay": "Twój komputer ma trudności! Wyłączanie Drogi Mlecznej.",
       "disablingSun": "Twój komputer ma trudności! Wyłączanie Słońca."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "Szczegółowe modele statków kosmicznych są niedostępne, używane są modele ogólne: {error}",
       "meshVariantsUnavailable": "Proceduralne warianty modeli są niedostępne, używane są darmowe modele bazowe: {error}",
       "colorCruncherUpdateDropped": "Odrzucono dynamiczną aktualizację ColorCruncher: {error}",
-      "hoverPickDisabled": "Wybieranie satelitów po najechaniu wyłączone: ta przeglądarka nie obsługuje WebGL readPixels ({error}). Wybór kliknięciem nadal działa.",
+      "hoverPickDisabled": "Wybór satelitów przez najechanie kursorem i kliknięcie jest wyłączony ({error}).",
       "earthInitFailed": "Błąd podczas inicjalizacji Ziemi: {error}",
       "textureLoadFailed": "Nie udało się wczytać tekstury: {url}",
       "solarSystemPackUnavailable": "Pakiet Układu Słonecznego jest niedostępny, używane są wbudowane ciała niebieskie: {error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "Najpierw wybierz satelitę",
     "reasonSelectTleSatellite": "Aby tego użyć, wybierz satelitę z orbitą (TLE)",
     "reasonSelectSatelliteOrLaunchSite": "Aby tego użyć, wybierz satelitę lub miejsce startu",
-    "reasonEnablePlanets": "Aby tego użyć, włącz planety w Ustawieniach",
+    "reasonEnablePlanets": "Planety są wyłączone",
     "reasonAddToWatchlist": "Najpierw dodaj satelity do listy obserwowanych",
     "reasonFreeAccount": "Odblokowuje bezpłatne konto",
     "openPluginMenu": "Otwórz menu wtyczek",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "Jesteś offline. Nadal działają: wczytany katalog i propagacja orbit. Niedostępne do czasu ponownego połączenia: odświeżanie katalogu, synchronizacja konta i logowanie.",
     "catalogAge": "Dane katalogu zapisano {{age}}.",
-    "catalogStale": "Dane katalogu zapisano {{age}}; mogą być nieaktualne."
+    "catalogStale": "Dane katalogu zapisano {{age}}; mogą być nieaktualne.",
+    "oldCatalog": "Nie udało się wczytać najnowszych danych satelitów. Pozycje pochodzą z kopii ({{age}}) i mogą być błędne. Odśwież stronę, aby spróbować ponownie."
   },
   "staleVersion": {
     "message": "KeepTrack został zaktualizowany i część aplikacji nie mogła się załadować. Odśwież stronę, aby pobrać nową wersję.",

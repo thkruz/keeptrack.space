@@ -76,6 +76,7 @@ export type KeepTrackPluginsConfiguration = {
   NeighborhoodWatch?: PluginConfiguration;
   KtocNoticesPlugin?: PluginConfiguration;
   Reentries?: PluginConfiguration;
+  OperationsOverviewPlugin?: PluginConfiguration;
   MostTracked?: PluginConfiguration;
   VisibleTonight?: PluginConfiguration;
   Breakup?: PluginConfiguration;
@@ -129,7 +130,10 @@ export type KeepTrackPluginsConfiguration = {
   ColorMenu?: PluginConfiguration;
   PlanetsMenuPlugin?: PluginConfiguration;
   CuriosityScene?: PluginConfiguration;
+  MoonGround?: PluginConfiguration;
   DeepSpaceMissionsPlugin?: PluginConfiguration;
+  KruczekSpacePlugin?: PluginConfiguration;
+  CraftworksPlugin?: PluginConfiguration;
   Screenshot?: PluginConfiguration;
   PhotoMode?: PluginConfiguration;
   TimeMachine?: PluginConfiguration;

@@ -159,6 +159,16 @@ describe('renderUtilityFooter icon html (j2)', () => {
     expect(html).not.toContain('aria-disabled');
   });
 
+  it('puts every icon in the Tab order as a button, also a disabled one', () => {
+    for (const isDisabled of [false, true]) {
+      render({ pluginId: 'PX', isDisabled });
+      const icon = document.getElementById('PX-utility-icon')!;
+
+      expect(icon.getAttribute('role')).toBe('button');
+      expect(icon.tabIndex).toBe(0);
+    }
+  });
+
   it('renders top menu, disabled and login gated flags', () => {
     moduleSettings.isDisableLoginGate = false;
     const html = render({ isTopMenu: true, isDisabled: true, isLoginRequired: true });

@@ -10,6 +10,7 @@ import { rgbaArray, SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { ChebyshevCoefficients } from '@ootk/src/interpolator/ChebyshevCoefficients';
 import { ChebyshevInterpolator } from '@ootk/src/interpolator/ChebyshevInterpolator';
 import { Kilometers, Seconds, SpaceObjectType } from '@ootk/src/main';
@@ -112,7 +113,7 @@ export class DeepSpaceSatellite extends ChebyshevBody {
   /** Set the Chebyshev coefficients after async loading. Marks the satellite as ready. */
   setCoefficients(coefficients: ChebyshevCoefficients[]): void {
     this.interpolator_ = new ChebyshevInterpolator(coefficients);
-    if (this.gl_) {
+    if (this.graphics_) {
       this.isLoaded_ = true;
     }
   }
@@ -129,8 +130,8 @@ export class DeepSpaceSatellite extends ChebyshevBody {
     // No texture for deep-space satellites
   }
 
-  init(gl: WebGL2RenderingContext): Promise<void> {
-    this.gl_ = gl;
+  init(graphics: GraphicsDevice): Promise<void> {
+    this.graphics_ = graphics;
     // Only mark loaded if we already have coefficient data
     if (this.interpolator_) {
       this.isLoaded_ = true;
@@ -160,12 +161,8 @@ export class DeepSpaceSatellite extends ChebyshevBody {
     }
 
     // Update dot position data (no mesh/matrix operations)
-    const positionData = ServiceLocator.getDotsManager().positionData;
-
-    if (positionData && this.planetObject?.id) {
-      positionData[Number(this.planetObject.id) * 3] = this.position[0];
-      positionData[Number(this.planetObject.id) * 3 + 1] = this.position[1];
-      positionData[Number(this.planetObject.id) * 3 + 2] = this.position[2];
+    if (this.planetObject?.id) {
+      ServiceLocator.getDotsManager().setPosition(Number(this.planetObject.id), this.position[0], this.position[1], this.position[2]);
     }
   }
 
@@ -189,13 +186,12 @@ export class DeepSpaceSatellite extends ChebyshevBody {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  draw(_sunPosition?: unknown, _tgtBuffer?: unknown): void {
+  draw(_sunPosition?: unknown): void {
     // No-op: deep-space satellites are too small for sphere rendering.
     // 3D mesh rendering is handled by MeshManager when centered.
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  drawOcclusion(_pMatrix?: unknown, _camMatrix?: unknown, _occlusionPrgm?: unknown, _tgtBuffer?: unknown): void {
-    // No-op: spacecraft is too small to occlude the sun for godrays.
+  addOccluder(): boolean {
+    return true;
   }
 }

@@ -13,13 +13,14 @@ import { isCommunityPlugin, isFirstPartyPluginId } from '@app/engine/plugins/plu
 import type { PluginDescriptor } from '@app/plugins/plugin-descriptor';
 import { externalPluginManifest, externalPluginMeta } from '@app/plugins/plugin-manifest.external.generated';
 import { PluginManager } from '@app/plugins/plugins';
+import { PLUGIN_API_VERSION } from '@keeptrack/plugin-api';
 import { setUnregisteredPluginsFirstPartyForTests } from '@keeptrack/plugin-api/internal';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 
 const PM = PluginManager as unknown as { initPlugin_(d: PluginDescriptor, r: { mod: Record<string, unknown>; usedPro: boolean }): void };
 
 const declareApi = (key: string): void => {
-  externalPluginMeta[key] = { packageName: key, version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: '^2.0.0' };
+  externalPluginMeta[key] = { packageName: key, version: '1.0.0', repoUrl: '', description: '', engine: '*', commit: '', compatible: true, pluginApi: `^${PLUGIN_API_VERSION}` };
 };
 
 /** Runs `fn` while `descriptor` is in the external (community) manifest. */
@@ -121,6 +122,14 @@ describe('hostile plugin: origin, ids and duplicates', () => {
   });
 
   describe('the first-party id table', () => {
+    // Only their own build has these plugins, and there the manifest reserves their ids. No other build has anything to impersonate.
+    const ownBuildOnly = ['CraftworksPlugin', 'KruczekSpacePlugin'];
+
+    it.each(ownBuildOnly)('%s is in the manifest of its own build and in no other', (id) => {
+      expect(fs.readFileSync(path.resolve(__dirname, '../../plugins/plugin-manifest.ts'), 'utf8')).toContain(`configKey: '${id}'`);
+      expect(isFirstPartyPluginId(id)).toBe(false);
+    });
+
     it('contains the id of every first-party plugin class under src/plugins and src/plugins-pro', () => {
       const missing: string[] = [];
       const walk = (dir: string): void => {
@@ -135,7 +144,7 @@ describe('hostile plugin: origin, ids and duplicates', () => {
             const source = fs.readFileSync(full, 'utf8');
 
             for (const m of source.matchAll(/export (?:abstract )?class (?!\w*ColorScheme)\w+[^{]*\{[\s\S]{0,600}?\bid\s*=\s*'([^']+)'/gu)) {
-              if (!isFirstPartyPluginId(m[1])) {
+              if (!isFirstPartyPluginId(m[1]) && !ownBuildOnly.includes(m[1])) {
                 missing.push(`${m[1]} (${path.basename(full)})`);
               }
             }

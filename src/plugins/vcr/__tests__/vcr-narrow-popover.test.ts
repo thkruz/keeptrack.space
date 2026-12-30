@@ -23,7 +23,8 @@ describe('VcrPlugin narrow-width popover (#367)', () => {
     expect(vcr.classList.contains('vcr-popover-open')).toBe(true);
     // Stacking: while open it sits under <body>, outside #nav-wrapper's stacking context (the Pro timeline is z 10001 inside it).
     expect(vcr.parentElement).toBe(document.body);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // The press counts as used, so a side menu stays open.
+    expect(document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))).toBe(false);
     expect(vcr.classList.contains('vcr-popover-open')).toBe(false);
     expect(vcr.parentElement?.id).toBe('nav-wrapper');
     status.click();

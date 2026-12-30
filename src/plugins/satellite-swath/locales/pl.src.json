@@ -55,7 +55,7 @@
         "howToUse": "Wybierz satelitę i włącz warstwę Pas naziemny. Wybierz ustawienie wstępne lub podaj szerokość pasa albo pole widzenia, maksymalne odchylenie od nadiru i minimalną wysokość Słońca. Ustawienia są zapamiętywane dla każdego satelity.",
         "tip1": "Ustawienia wstępne są poglądowe, nie są opublikowanymi specyfikacjami żadnego rzeczywistego sensora.",
         "tip2": "Wypełnienie pola dostępności podąża też za poziomem jakości w menu Grafika (od Średniej).",
-        "flatMap": "W trybie płaskiej mapy pas jest ukryty."
+        "flatMap": "Na płaskiej mapie jasna linia wskazuje bieżącą szerokość obrazowania w pasie."
       }
     }
   }

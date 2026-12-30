@@ -68,7 +68,6 @@ export {
   /** Camera modes (`getMainCamera().cameraType`). */
   CameraType,
 } from '@app/engine/camera/camera-type';
-/** Feature provider registry. */
 export { type Disposable, DisposableStore, NOOP_DISPOSABLE, toDisposable } from '@app/engine/core/disposable';
 /** Settings shapes. */
 export type {
@@ -111,6 +110,9 @@ export { applyOverride, overrideFromEvent } from '@app/engine/core/shortcut-over
 export { userActionGate } from '@app/engine/core/user-action-gate';
 export type { LineOverlayState } from '@app/engine/events/event-bus';
 export type { EmptySkyClick, SkyBody, SkyObject, SkySpacecraft, SkyStar } from '@app/engine/events/sky-object';
+/** Feature provider registry. */
+/** The state of a list that a plugin downloads, for its own menu and for other plugins. */
+export { DataFeed, type FeedCapability, type FeedState } from './data-feed';
 /** Payload tuple for each event: `PluginEventMap[EventBusEvent.x]`. */
 export type { PluginEventMap } from './event-map';
 /** App selection logic (read view and validated commands). */
@@ -311,8 +313,6 @@ export {
 } from '@app/engine/utils/dateFormat';
 /** HTML templating. */
 export {
-  /** Template tag for GLSL strings (no transformation; marks the string for editor highlighting). */
-  glsl,
   /** Template tag for HTML strings (whitespace-normalizing; interpolated values are NOT escaped). */
   html,
 } from '@app/engine/utils/development/formatter';
@@ -435,11 +435,14 @@ export type {
   Satellite,
 } from '@ootk/src/main';
 export { FeatureProviders, FocusTarget, type FocusTargetView, KeyboardShortcutRegistry } from './admin-views';
+/** When the orbit of a maneuvered copy starts to be true (documented in ./burn-start). */
+export { burnStartNote, lastBurnMs } from './burn-start';
 export {
   type AccountCapability,
   type BatchReportsCapability,
   type BurnHistoryCapability,
   type CapabilityEntry,
+  type CloseApproach,
   type CommandPaletteCapability,
   type CommunityCapabilityKey,
   type CustomSensorsCapability,
@@ -448,11 +451,14 @@ export {
   getCapabilityEntries,
   getCommunityCapability,
   type KeyboardShortcutsCapability,
+  type LaunchFeedItem,
   type MenuCapability,
   type MissilesCapability,
+  type NoticeFeedItem,
   type PersonaCapability,
   type PluginCapabilityKey,
   type PluginCapabilityMap,
+  type ReentryFeedItem,
   type SavedSearchesCapability,
   type ScenarioStateCapability,
   type SelectionCapability,
@@ -698,3 +704,5 @@ export * from './time-commands';
 export * from './ui';
 /** Plugin API 2.0 worker host: start a plugin-owned Web Worker tied to the plugin scope, post and receive typed messages. */
 export * from './worker-host';
+/** Plugin API 3.0 list of worlds and going to one. */
+export * from './worlds';

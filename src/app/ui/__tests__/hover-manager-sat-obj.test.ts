@@ -2,6 +2,7 @@
 import { SensorMath } from '@app/app/sensors/sensor-math';
 import { HoverManager } from '@app/app/ui/hover-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 import { getEl } from '@app/engine/utils/get-el';
 import { Satellite } from '@ootk/src/main';
 import { defaultSat } from '@test/environment/apiMocks';
@@ -68,16 +69,16 @@ describe('HoverManager.satObj_ branches', () => {
   });
 
   it.each([
-    ['9', 'green', '(9)'],
-    ['7', 'green', '(7)'],
-    ['6', 'orange', '(6)'],
-    ['4', 'orange', '(4)'],
-    ['3', 'red', '(3)'],
-    ['0', 'red', '(0)'],
-    [' ', 'red', '(0)'],
-  ])('colours a confidence digit of "%s" as %s', (digit, color, text) => {
+    [0.4, '9', 'green', '(~0.4 km)'],
+    [0.4, '5', 'orange', '(~0.4 km)'],
+    [4, '9', 'orange', '(~4 km)'],
+    [44, '9', 'red', '(~44 km)'],
+  ])('shows a position error of %s km from a source with score %s in %s', (rss, digit, color, text) => {
     settingsManager.isShowConfidenceLevels = true;
+    setMeasuredPositionErrors(() => ({ rss, intervalDays: 1 }));
+    ServiceLocator.getTimeManager().simulationTimeObj = new Date(Date.UTC(2021, 0, 2));
     hoverManager['satObj_'](Object.assign(makeSat(), { tle1: withConfidence(digit) }));
+    setMeasuredPositionErrors(null);
 
     const span = node(1).querySelector('span[style]') as HTMLElement;
 
@@ -94,7 +95,7 @@ describe('HoverManager.satObj_ branches', () => {
 
     expect(span.style.color).toBe('gray');
     expect(span.textContent!.trim()).toMatch(/^\(.+\)$/u);
-    expect(span.textContent!.trim()).not.toBe('(9)');
+    expect(span.textContent!.trim()).not.toContain('km');
   });
 
   it('puts the country flag class on the flag span', () => {

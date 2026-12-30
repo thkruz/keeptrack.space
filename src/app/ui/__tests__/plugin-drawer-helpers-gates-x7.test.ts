@@ -65,6 +65,25 @@ describe('plugin-drawer-helpers gates x7', () => {
       expect(footer.querySelector('.drawer-status-version')?.textContent).toMatch(/^KeepTrack v/u);
     });
 
+    it('shows the version and links of an app built on the engine', () => {
+      document.body.innerHTML = '<div id="drawer-status-footer"></div>';
+      vi.spyOn(PluginRegistry, 'getPluginByName').mockReturnValue(null);
+      const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('.drawer-footer-link')).map((a) => [a.textContent, a.href]);
+
+      settingsManager.drawerFooter = { version: 'Discovery v1.0', links: [{ key: 'help', href: 'https://example.com/help', label: 'Help <b>' }] };
+      renderStatusFooter();
+      expect(document.querySelector('.drawer-status-version')?.textContent).toBe('Discovery v1.0');
+      expect(links()).toEqual([['Help <b>', 'https://example.com/help']]);
+
+      settingsManager.drawerFooter = { links: [] };
+      renderStatusFooter();
+      expect(document.querySelector('.drawer-footer-links')).toBeNull();
+
+      settingsManager.drawerFooter = null;
+      renderStatusFooter();
+      expect(links()).toHaveLength(4);
+    });
+
     it('renders offline state', () => {
       document.body.innerHTML = '<div id="drawer-status-footer"></div>';
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

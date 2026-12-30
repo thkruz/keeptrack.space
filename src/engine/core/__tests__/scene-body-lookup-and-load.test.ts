@@ -60,7 +60,7 @@ describe('Scene.loadScene', () => {
     setupStandardEnvironment();
     order = [];
     scene = ServiceLocator.getScene() as unknown as Scene;
-    scene.gl_ = { tag: 'gl' };
+    scene.graphics_ = { tag: 'gl' };
     scene.earth = stub('earth');
     scene.worldMarkers = stub('worldMarkers');
     scene.countryLabels = stub('countryLabels');
@@ -72,11 +72,9 @@ describe('Scene.loadScene', () => {
     scene.asteroidBelt = stub('belt');
     scene.deepSpaceSatellites = { probe: stub('probe') };
     scene.moons = { moon: stub('moon') };
-    scene.searchBox = stub('search');
     scene.skybox = stub('skybox');
     settingsManager.isDisableGodrays = false;
     settingsManager.isDisablePlanets = false;
-    settingsManager.isDisableSearchBox = false;
     settingsManager.isDisableSkybox = false;
   });
 
@@ -86,17 +84,17 @@ describe('Scene.loadScene', () => {
 
   it('initialises every body in order when nothing is disabled', async () => {
     await scene.loadScene();
-    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'godrays', 'planet', 'dwarf', 'asteroid', 'belt', 'probe', 'moon', 'search', 'skybox']);
-    expect(scene.planets.mars.init).toHaveBeenCalledWith(scene.gl_);
+    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'godrays', 'planet', 'dwarf', 'asteroid', 'probe', 'moon', 'skybox']);
+    expect(scene.asteroidBelt.init).not.toHaveBeenCalled();
+    expect(scene.planets.mars.init).toHaveBeenCalledWith(scene.graphics_);
   });
 
-  it('skips godrays, planets, search box and skybox when disabled but still loads moons', async () => {
+  it('links rays without GPU allocation when disabled and skips disabled planets and skybox', async () => {
     settingsManager.isDisableGodrays = true;
     settingsManager.isDisablePlanets = true;
-    settingsManager.isDisableSearchBox = true;
     settingsManager.isDisableSkybox = true;
     await scene.loadScene();
-    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'moon']);
+    expect(order).toEqual(['earth', 'worldMarkers', 'countryLabels', 'sun', 'godrays', 'moon']);
     expect(scene.deepSpaceSatellites.probe.init).not.toHaveBeenCalled();
   });
 

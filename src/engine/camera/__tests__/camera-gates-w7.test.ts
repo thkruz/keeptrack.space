@@ -22,6 +22,14 @@ describe('Camera gates W7', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps its distance from a satellite at Mars to the meter', () => {
+    const position = { x: 213456789.123, y: -98765432.1, z: 45678901.7 };
+
+    vi.spyOn(camera, 'calcDistanceBasedOnZoom').mockReturnValue((Math.hypot(position.x, position.y, position.z) + 60) as never);
+    cam.drawFixedToSatelliteEci_({ position });
+    expect(Math.hypot(camera.matrixWorldInverse[12], camera.matrixWorldInverse[13], camera.matrixWorldInverse[14])).toBeCloseTo(60, 3);
+  });
+
   describe('a frame still placed around the body a flight has left', () => {
     const held = { transition: { heldWorldShift: [100, 200, 300], heldBody: 'Earth' } } as never;
     const drawn = () => {
@@ -103,43 +111,12 @@ describe('Camera gates W7', () => {
     });
   });
 
-  describe('earthHitTest', () => {
-    const run = (pixel: number[]) => {
-      const gl = {
-        FRAMEBUFFER: 1,
-        RGBA: 2,
-        UNSIGNED_BYTE: 3,
-        drawingBufferHeight: 100,
-        bindFramebuffer: vi.fn(),
-        readPixels: vi.fn(),
-      };
-      const buf = new Float32Array(pixel);
-      const hit = Camera.earthHitTest(gl as never, 'fb' as never, buf, 10, 30);
-
-      return { gl, hit, buf };
-    };
-
-    it('reads the flipped pixel from the picking framebuffer', () => {
-      const { gl } = run([0, 0, 0, 0]);
-
-      expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, 'fb');
-      expect(gl.readPixels).toHaveBeenCalledWith(10, 70, 1, 1, 2, 3, expect.any(Float32Array));
-    });
-
-    it('hits Earth when all three color channels are zero', () => {
-      expect(run([0, 0, 0, 255]).hit).toBe(true);
-    });
-
-    it.each([[[1, 0, 0]], [[0, 1, 0]], [[0, 0, 1]]])('misses when a satellite id is encoded (%o)', (pixel) => {
-      expect(run(pixel).hit).toBe(false);
-    });
-  });
-
   describe('zoomWheelFov_', () => {
     beforeEach(() => {
       settingsManager.fieldOfViewMax = 1;
       settingsManager.fieldOfViewMin = 0.1;
-      vi.spyOn(ServiceLocator.getRenderer(), 'glInit').mockImplementation(() => undefined);
+      vi.spyOn(ServiceLocator.getRenderer(), 'glInit').mockImplementation(() => undefined as never);
+      vi.spyOn(ServiceLocator.getRenderer(), 'updatePMatrix').mockImplementation(() => undefined);
     });
 
     it.each([CameraType.PLANETARIUM, CameraType.FPS, CameraType.ASTRONOMY])('adjusts FOV and rebuilds the projection in %s', (type) => {
@@ -150,7 +127,8 @@ describe('Camera gates W7', () => {
 
       expect(camera.fov).toBeCloseTo(0.7);
       expect(cam.fovTarget_).toBeCloseTo(0.7);
-      expect(ServiceLocator.getRenderer().glInit).toHaveBeenCalledTimes(1);
+      expect(ServiceLocator.getRenderer().updatePMatrix).toHaveBeenCalledTimes(1);
+      expect(ServiceLocator.getRenderer().glInit).not.toHaveBeenCalled();
     });
 
     it('clamps to the maximum FOV', () => {
@@ -178,7 +156,7 @@ describe('Camera gates W7', () => {
       cam.zoomWheelFov_(1000);
 
       expect(camera.fov).toBe(before);
-      expect(ServiceLocator.getRenderer().glInit).not.toHaveBeenCalled();
+      expect(ServiceLocator.getRenderer().updatePMatrix).not.toHaveBeenCalled();
     });
   });
 

@@ -1,8 +1,7 @@
 import { createMeshModelProvider } from '@app/app/rendering/rendering-hooks';
 import { FeatureProviders } from '@app/engine/core/feature-providers';
-import { OcclusionProgram } from '@app/engine/rendering/draw-manager/post-processing';
-import { GlUtils } from '@app/engine/rendering/gl-utils';
 import { MeshManager } from '@app/engine/rendering/mesh-manager';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { mat4, vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 import flagAtlas from '../../../../public/img/flag-atlas/atlas.json';
@@ -16,23 +15,17 @@ describe('MeshManager', () => {
   });
 
   it('should not throw when draw is called before init', () => {
-    const pMatrix = mat4.create();
-    const camMatrix = mat4.create();
-
-    expect(() => meshManager.draw(pMatrix, camMatrix)).not.toThrow();
+    expect(meshManager.drawWithThree({} as never)).toBe(false);
   });
 
-  it('should not throw when drawOcclusion is called before init', () => {
-    const pMatrix = mat4.create();
-    const camMatrix = mat4.create();
-
-    expect(() => meshManager.drawOcclusion(pMatrix, camMatrix, null as unknown as OcclusionProgram, null as unknown as WebGLBuffer)).not.toThrow();
+  it('needs no occluder before init', () => {
+    expect(meshManager.addOccluder([])).toBe(true);
   });
 
   describe('flag decal', () => {
     type Internals = {
       setFlag_(obj: unknown, id: number): void;
-      gl_: unknown;
+      graphics_: unknown;
       flagAtlasState_: string;
       flagAtlasTexture_: unknown;
     };
@@ -74,7 +67,7 @@ describe('MeshManager', () => {
     });
 
     it('returns null when the setting is off, without loading the atlas', () => {
-      const loadSpy = vi.spyOn(GlUtils, 'initTexture');
+      const loadSpy = vi.spyOn(StaticImages, 'load');
 
       internals().setFlag_({ country: 'US' }, 7);
       settingsManager.isDrawFlagDecals = false;
@@ -85,9 +78,9 @@ describe('MeshManager', () => {
 
     it('loads the atlas once, then returns it and writes the basis', async () => {
       const texture = { tex: 1 };
-      const loadSpy = vi.spyOn(GlUtils, 'initTexture').mockResolvedValue(texture as never);
+      const loadSpy = vi.spyOn(StaticImages, 'load').mockResolvedValue(texture as never);
 
-      internals().gl_ = {};
+      internals().graphics_ = {};
       internals().setFlag_({ country: 'US' }, 7);
 
       expect(meshManager.prepareFlagDecal(mat4.create())).toBeNull();

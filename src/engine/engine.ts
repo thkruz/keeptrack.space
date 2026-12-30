@@ -144,6 +144,10 @@ export class Engine {
       return;
     }
     this.rafId_ = requestAnimationFrame(this.gameLoop_.bind(this));
+    // Skip this refresh; the next frame covers its time as well.
+    if (this.renderer.isGpuBehind) {
+      return;
+    }
     const dt = <Milliseconds>(timestamp - this.lastFrameTime_);
 
     this.lastFrameTime_ = timestamp;
@@ -197,7 +201,7 @@ export class Engine {
     const exclusive = this.renderer.exclusiveView;
 
     if (exclusive?.active) {
-      exclusive.render(this.renderer.gl, this.renderer.postProcessingManager.curBuffer, this.timeManager.simulationTimeObj);
+      exclusive.render(this.renderer.graphics!, this.timeManager.simulationTimeObj);
       profiler.monitorFrameGpuEnd();
       profiler.endCpu(CpuStage.drawSubmit);
       profiler.frameEnd();

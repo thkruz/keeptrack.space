@@ -844,9 +844,7 @@ export class CatalogManager {
     position: { x: number; y: number; z: number },
     velocity: { x: number; y: number; z: number }
   ): void {
-    dotsManagerInstance.positionData[id * 3] = position.x;
-    dotsManagerInstance.positionData[id * 3 + 1] = position.y;
-    dotsManagerInstance.positionData[id * 3 + 2] = position.z;
+    dotsManagerInstance.setPosition(id, position.x, position.y, position.z);
 
     if (dotsManagerInstance.velocityData) {
       dotsManagerInstance.velocityData[id * 3] = velocity.x;

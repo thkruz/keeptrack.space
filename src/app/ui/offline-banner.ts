@@ -1,4 +1,6 @@
+import { getCatalogFreshness, isCatalogOld, onCatalogFreshnessChange } from '@app/app/data/catalog-freshness';
 import { t7e } from '@app/engine/locales/keys';
+import i18next from 'i18next';
 import './offline-banner.css';
 
 /** Cached catalog older than this is called out as possibly out of date. */
@@ -18,7 +20,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /** Localized "3 days ago" style age for a cache timestamp. */
-export const formatCatalogAge = (cachedAt: number, now = Date.now(), locale?: string): string => {
+export const formatCatalogAge = (cachedAt: number, now = Date.now(), locale: string | undefined = i18next.resolvedLanguage): string => {
   const diff = Math.max(0, now - cachedAt);
   const [unit, ms] = UNITS.find(([, size]) => diff >= size) ?? UNITS[2];
 
@@ -50,7 +52,8 @@ const isMenuOpen_ = (): boolean =>
 /**
  * Persistent, non-blocking notice while the browser is offline. Not tied to an account: it is
  * shown to anonymous and signed-in users alike. When the service worker serves the catalog from
- * its cache, the banner also states how old that copy is.
+ * its cache, the banner also states how old that copy is. While online it appears when the loaded
+ * catalog is a fallback copy or too old to be live.
  */
 export class OfflineBanner {
   private el_: HTMLDivElement | null = null;
@@ -59,6 +62,7 @@ export class OfflineBanner {
   private readonly onOnline_ = (): void => this.render_();
   private readonly onOffline_ = (): void => this.render_();
   private menuObserver_: MutationObserver | null = null;
+  private stopFreshness_: (() => void) | null = null;
   private rafId_ = 0;
   private readonly syncMenu_ = (): void => {
     this.rafId_ = 0;
@@ -93,6 +97,7 @@ export class OfflineBanner {
       }
     });
     this.menuObserver_.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'], subtree: true });
+    this.stopFreshness_ = onCatalogFreshnessChange(() => this.render_());
     this.render_();
   }
 
@@ -103,6 +108,8 @@ export class OfflineBanner {
     window.removeEventListener('resize', this.scheduleSyncMenu_);
     this.menuObserver_?.disconnect();
     this.menuObserver_ = null;
+    this.stopFreshness_?.();
+    this.stopFreshness_ = null;
     this.el_?.remove();
     this.el_ = null;
     this.catalogEl_ = null;
@@ -125,11 +132,30 @@ export class OfflineBanner {
     return this.el_;
   }
 
-  private render_(): void {
-    if (!this.isOffline) {
+  /** Online, but the satellites come from a saved copy: say so, and how old it is. */
+  private renderOldCatalog_(): void {
+    const freshness = getCatalogFreshness();
+
+    if (!freshness || freshness.isChosenOffline || !(freshness.isFallback || isCatalogOld())) {
       if (this.el_) {
         this.el_.hidden = true;
       }
+
+      return;
+    }
+    const el = this.ensureElement_();
+
+    el.hidden = false;
+    this.syncMenu_();
+    (el.querySelector('.kt-offline-banner-message') as HTMLElement).textContent = t7e('offlineBanner.oldCatalog', { age: formatCatalogAge(freshness.epochMs) });
+    if (this.catalogEl_) {
+      this.catalogEl_.hidden = true;
+    }
+  }
+
+  private render_(): void {
+    if (!this.isOffline) {
+      this.renderOldCatalog_();
 
       return;
     }

@@ -62,14 +62,10 @@ describe('OrbitManager gates y2', () => {
 
   describe('drawHoverObjectOrbit_', () => {
     const setup = (hoverId: number, isStatic: boolean, colorData: Float32Array) => {
-      const setColorUniforms = vi.fn();
-      const write = vi.spyOn(om as never, 'writePathToGpu_' as never).mockImplementation(() => undefined as never);
-
-      o().lineManagerInstance_ = { setColorUniforms };
+      const write = vi.spyOn(om as never, 'drawOrbit_' as never).mockImplementation(() => undefined as never);
       vi.spyOn(ServiceLocator, 'getCatalogManager').mockReturnValue({ getObject: vi.fn(() => ({ isStatic: () => isStatic })) } as never);
 
       return {
-        setColorUniforms,
         write,
         run: () => o().drawHoverObjectOrbit_({ getHoverId: () => hoverId }, { colorData }),
       };
@@ -81,12 +77,11 @@ describe('OrbitManager gates y2', () => {
     });
 
     it('draws the hover orbit in the hover color', () => {
-      const { setColorUniforms, write, run } = setup(2, false, new Float32Array(16));
+      const { write, run } = setup(2, false, new Float32Array(16));
 
       run();
 
-      expect(setColorUniforms).toHaveBeenCalledWith(settingsManager.orbitHoverColor);
-      expect(write).toHaveBeenCalledWith(2);
+      expect(write).toHaveBeenCalledWith(2, settingsManager.orbitHoverColor);
     });
 
     it('draws nothing on mobile', () => {
@@ -115,11 +110,10 @@ describe('OrbitManager gates y2', () => {
     });
 
     it('skips an object whose color data is missing', () => {
-      const { setColorUniforms, write, run } = setup(3, false, new Float32Array(8));
+      const { write, run } = setup(3, false, new Float32Array(8));
 
       run();
 
-      expect(setColorUniforms).not.toHaveBeenCalled();
       expect(write).not.toHaveBeenCalled();
     });
   });

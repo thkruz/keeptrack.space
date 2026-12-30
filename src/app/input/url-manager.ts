@@ -148,8 +148,8 @@ export abstract class UrlManager {
     const hashIndex = loc.hash?.indexOf('#') ?? -1;
 
     if (hashIndex !== -1) {
-      queryStr = loc.hash.split('#')[1]; // Get the part after the hash
-      queryStr = queryStr.split('?')[1]; // Remove any query string after the hash
+      // The query string after the hash, if there is one. A bare hash (`#error=...`) keeps the address's own.
+      queryStr = loc.hash.split('#')[1].split('?')[1] ?? queryStr;
     }
 
     // The settingsManagerOverride value is JSON, so its double quotes are part of the value, not quote
@@ -358,7 +358,7 @@ export abstract class UrlManager {
       settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
 
       EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+        ServiceLocator.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
       });
     }
   }
@@ -390,6 +390,11 @@ export abstract class UrlManager {
     'debugFailTexture',
     'debugFailStatus',
     'debugFailCount',
+    'renderer',
+    // Read by the Kruczek Space plugin itself
+    'ks-site',
+    'ks-day',
+    'ks-stars',
   ]);
 
   /** Applies a parameter once KeepTrack is ready. */
@@ -859,7 +864,22 @@ export abstract class UrlManager {
       return;
     }
 
-    ServiceLocator.getUiManager().toast(t7e('urlManager.satNotFound').replace('{val}', val.toUpperCase()), ToastMsgType.caution, true);
+    const message = t7e('urlManager.satNotFound').replace('{val}', val.toUpperCase());
+
+    // A bookmark can outlive the orbit. Keep the user in the tracker unless
+    // they explicitly choose to open the record for this exact catalog ID.
+    if (/^\d{1,9}$/u.test(val) && Number(val) > 0) {
+      ServiceLocator.getUiManager().toast(message, ToastMsgType.caution, true, {
+        label: t7e('pluginDrawer.modeCatalog'),
+        callback: () => {
+          window.open(`https://keeptrack.space/satellite/${Number(val)}`, '_blank', 'noopener,noreferrer');
+        },
+      });
+
+      return;
+    }
+
+    ServiceLocator.getUiManager().toast(message, ToastMsgType.caution, true);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { Kilometers, llaRad2ecef, Radians } from '@ootk/src/main';
 import { describe, expect, it } from 'vitest';
 import { buildObjectLabelSpecs, composeExtraLabels, extraLabelGlyphs, GLYPH_CHARS, glyphIndexOf, groundPointEci, MAX_EXTRA_LABELS } from '../sat-label-manager';
-import { geodeticLatitudeGlslMirror } from '../shaders/wgs84-glsl';
+import { geodeticLatitudeRad } from '../shaders/wgs84-ellipsoid';
 
 describe('label glyph atlas', () => {
   it('keeps the catalog-number glyph indices (digits 0-9, J=10, S=11, C=12)', () => {
@@ -78,7 +78,7 @@ describe('ground label position math (flat map)', () => {
     let lon = Math.atan2(eci[1], eci[0]) - gmst;
 
     lon = ((((lon + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
-    const lat = geodeticLatitudeGlslMirror(eci[0], eci[1], eci[2]);
+    const lat = geodeticLatitudeRad(eci[0], eci[1], eci[2]);
     const mapW = 2 * PI * radius;
     let x = lon * radius;
 

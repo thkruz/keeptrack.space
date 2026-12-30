@@ -54,8 +54,9 @@ for (const block of manifestSource.split(/\n {2}\{\n/u).slice(1)) {
 }
 
 const loaders: Record<string, () => Promise<Record<string, unknown>>> = {
-  ...import.meta.glob('/src/plugins/*/*.ts'),
-  ...import.meta.glob('/src/plugins-pro/*/*.ts'),
+  // Declaration files are not code: loading one stops Vitest's search for the tests that a change affects.
+  ...import.meta.glob(['/src/plugins/*/*.ts', '!**/*.d.ts']),
+  ...import.meta.glob(['/src/plugins-pro/*/*.ts', '!**/*.d.ts']),
 } as never;
 
 // ---------------------------------------------------------------- instrumentation

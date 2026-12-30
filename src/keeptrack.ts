@@ -422,39 +422,42 @@ theodore.kruczek at gmail dot com.
        * MobileManager.checkMobileMode();
        * We need to know if we are on a small screen before starting webgl
        */
-      await renderer.glInit();
-
-      sceneInstance.init({ gl: renderer.gl });
-      sceneInstance.loadScene();
-
-      dotsManagerInstance.init(settingsManager);
-
-      catalogManagerInstance.initObjects();
-
+      // Start the position worker before the catalog build can occupy the main
+      // thread. It can download and initialize alongside the graphics context.
       catalogManagerInstance.init();
-      colorSchemeManagerInstance.init(renderer, this.threads);
+      // Catalog downloads can overlap graphics startup. Parsing still needs
+      // the scene, static objects and color worker.
+      const sceneReady = renderer.glInit().then(() => {
+        sceneInstance.init({ graphics: renderer.graphics! });
+        sceneInstance.loadScene();
+
+        dotsManagerInstance.init(settingsManager);
+        catalogManagerInstance.initObjects();
+        colorSchemeManagerInstance.init(renderer, this.threads);
+      });
 
       if (settingsManager.noCatalogOnLoad) {
         // Empty catalog — still adds stars, sensors, planets, etc.
+        await sceneReady;
         await CatalogLoader.parse({});
       } else {
-        await CatalogLoader.load(); // Needs Object Manager and gl first
+        await Promise.all([sceneReady, CatalogLoader.load(sceneReady)]);
       }
 
       lineManagerInstance.init();
 
-      orbitManagerInstance.init(lineManagerInstance, renderer.gl);
+      orbitManagerInstance.init(lineManagerInstance);
 
       uiManagerInstance.init();
 
-      dotsManagerInstance.initBuffers(colorSchemeManagerInstance.colorBuffer!);
+      dotsManagerInstance.initBuffers();
 
-      ServiceLocator.getSatLabelManager()?.init(renderer.gl, settingsManager.maxLabels || settingsManager.desktopMaxLabels);
+      ServiceLocator.getSatLabelManager()?.init(renderer.graphics!, settingsManager.maxLabels || settingsManager.desktopMaxLabels);
 
       inputManagerInstance.init();
 
       await renderer.init(settingsManager);
-      renderer.meshManager.init(renderer.gl);
+      renderer.meshManager.init(renderer.graphics!);
 
       // Now that everything is loaded, start rendering to the canvas
       this.engine.run();
@@ -470,7 +473,10 @@ theodore.kruczek at gmail dot com.
     }
   }
 
+  /** An essential worker that has sent nothing by now did not load its script. */
   private static readonly POST_START_TIMEOUT_MS_ = 30_000;
+  /** Hard limit for essential workers that run but have not finished their first pass (an old, busy computer needs over 50 s). */
+  private static readonly SLOW_WORKER_TIMEOUT_MS_ = 90_000;
   /**
    * Grace period, measured from the moment the ESSENTIAL workers become ready,
    * that OPTIONAL workers (e.g. the orbit-line cruncher) get to signal ready
@@ -484,8 +490,11 @@ theodore.kruczek at gmail dot com.
   private essentialsReadyAtMs_ = -1;
 
   private postStart_() {
-    // UI Changes after everything starts -- DO NOT RUN THIS EARLY IT HIDES THE CANVAS
-    UiManager.postStart();
+    // Install validation, resize GPU targets and resolve delayed icons once.
+    // Later ticks only poll the workers, which may take several seconds.
+    if (this.postStartElapsed_ === 0) {
+      UiManager.postStart();
+    }
 
     const essentialThreads = this.threads.filter((t) => t.isEssential);
     const optionalThreads = this.threads.filter((t) => !t.isEssential);
@@ -532,7 +541,11 @@ theodore.kruczek at gmail dot com.
       // no degraded mode for these (no dots without the position cruncher), so the
       // usual stale/broken cached-worker cause gets one cache-bust reload, then a
       // one-click boot-failure screen.
-      if (!essentialsReady && this.postStartElapsed_ >= KeepTrack.POST_START_TIMEOUT_MS_) {
+      // A reload does not help a worker that runs but is slow, so that one gets more time.
+      const isOnlySlow = essentialThreads.every((t) => t.isReady || t.hasStarted);
+      const essentialTimeoutMs = isOnlySlow ? KeepTrack.SLOW_WORKER_TIMEOUT_MS_ : KeepTrack.POST_START_TIMEOUT_MS_;
+
+      if (!essentialsReady && this.postStartElapsed_ >= essentialTimeoutMs) {
         this.failStalledEssentialWorkers_(essentialThreads);
 
         return;
@@ -632,7 +645,7 @@ theodore.kruczek at gmail dot com.
 
     errorManagerInstance.warn(
       t7e('errorMsgs.Boot.essentialWorkersStalled')
-        .replace('{seconds}', String(KeepTrack.POST_START_TIMEOUT_MS_ / 1000))
+        .replace('{seconds}', String(Math.round(this.postStartElapsed_ / 1000)))
         .replace('{workers}', notReady.join(', '))
     );
 

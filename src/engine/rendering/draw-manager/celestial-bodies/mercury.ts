@@ -72,10 +72,10 @@ export class Mercury extends CelestialBody {
     this.loadTexture();
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 }

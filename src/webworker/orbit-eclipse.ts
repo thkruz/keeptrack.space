@@ -11,9 +11,7 @@
  * so the ellipsoid's shadow cylinder maps onto the sphere's. It ignores penumbra
  * and the shadow cone's taper, which is fine for a visual cue on the selected orbit.
  *
- * Frames: the cruncher's positions are TEME and the Sun vector comes from
- * ootk's `Sun.eci()` (J2000). The ~0.3 deg frame offset in 2026 is far below
- * what the dimmed arc can show. The polar axis is taken as z in both.
+ * Frames: the cruncher's positions and the Sun vector (`sunTeme`) are both TEME.
  */
 
 /** WGS84 equatorial semi-axis (km), the radius of the shadow cylinder in scaled space. */

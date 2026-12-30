@@ -158,17 +158,17 @@ describe('SwathMeshFactory ribbon', () => {
     expect(factory.meshes[1].vertexCount).toBe(8002);
   });
 
-  it('reuses the mesh and its GPU buffer on a same-size rebuild', () => {
+  it('reuses the mesh and vertex array without allocating GL buffers', () => {
     const factory = build(params());
     const mesh = factory.meshes[0];
 
-    // The first setParams also creates the fan triangle's buffers; only the rebuild after it counts.
-    factory.setParams(params());
+    const vertices = mesh.vertices;
     const createSpy = vi.spyOn(global.mocks.glMock, 'createBuffer');
 
     factory.setParams(params({ minSunElevDeg: 1 }));
 
     expect(factory.meshes[0]).toBe(mesh);
+    expect(mesh.vertices).toBe(vertices);
     expect(createSpy).not.toHaveBeenCalled();
   });
 });

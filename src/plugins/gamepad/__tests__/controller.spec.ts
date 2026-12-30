@@ -207,8 +207,9 @@ test('Controller satellites, search, groups and planets', async ({ page }) => {
   await press(1);
   expect((await state()).group).toEqual([]);
 
-  await wheel(2, 2);
-  await expect.poll(async () => (await state()).body).toBe('Mars');
+  // The build under test has the Earth and the Moon only.
+  await wheel(2, 1);
+  await expect.poll(async () => (await state()).body).toBe('Moon');
   await press(1);
   await expect.poll(async () => (await state()).body).toBe('Earth');
   expect(errors).toEqual([]);

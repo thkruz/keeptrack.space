@@ -1,9 +1,10 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
-import { CameraType } from '../camera/camera-type';
+import { CameraType, isCameraTypeInEdition } from '../camera/camera-type';
 import { Scene } from '../core/scene';
 import { ServiceLocator } from '../core/service-locator';
 import { EventBus } from '../events/event-bus';
@@ -17,7 +18,7 @@ export { Viewport, ViewportLayout } from './viewport';
 
 /**
  * Owns the list of simultaneously rendered cameras and runs the per-viewport
- * render passes (gl.viewport + gl.scissor on the shared canvas).
+ * render passes (Three.js viewport and scissor on the shared canvas).
  *
  * Viewport 0 always wraps the engine's main camera. In SINGLE layout the render
  * path is byte-for-byte the legacy one (no scissor, null camera.viewport).
@@ -38,6 +39,7 @@ export class ViewportManager {
   private splitFraction_ = 0.5;
   private viewports_: Viewport[] = [];
   private activePass_: Viewport | null = null;
+  private frame_ = 0;
   private hoveredViewport_: Viewport | null = null;
   private capturedViewport_: Viewport | null = null;
   private focusedViewportId_ = 'main';
@@ -52,7 +54,7 @@ export class ViewportManager {
 
   /** Returns to single layout and drops all state (used by tests and teardown). */
   reset(): void {
-    this.destroySecondary_();
+    this.trimPanes_(1);
     this.layout_ = ViewportLayout.SINGLE;
     this.splitFraction_ = 0.5;
     this.insets = { left: 0, right: 0, bottom: 0, top: 0 };
@@ -79,13 +81,13 @@ export class ViewportManager {
       return this.capturedViewport_.camera;
     }
 
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl || !this.isMultiViewActive()) {
+    if (!surface || !this.isMultiViewActive()) {
       return this.getMainViewport()?.camera ?? ServiceLocator.getMainCamera();
     }
 
-    this.hoveredViewport_ = this.viewportAt(canvasX, canvasY, gl);
+    this.hoveredViewport_ = this.viewportAt(canvasX, canvasY, surface);
 
     return this.hoveredViewport_?.camera ?? ServiceLocator.getMainCamera();
   }
@@ -97,15 +99,15 @@ export class ViewportManager {
 
   /** Starts a pointer capture on the pane under the cursor (mousedown) and focuses it. */
   beginInputCapture(canvasX: number, canvasY: number): void {
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl || !this.isMultiViewActive()) {
+    if (!surface || !this.isMultiViewActive()) {
       this.capturedViewport_ = this.getMainViewport();
 
       return;
     }
 
-    this.capturedViewport_ = this.viewportAt(canvasX, canvasY, gl);
+    this.capturedViewport_ = this.viewportAt(canvasX, canvasY, surface);
     this.focusedViewportId_ = this.capturedViewport_?.id ?? 'main';
   }
 
@@ -167,12 +169,17 @@ export class ViewportManager {
 
     this.ensureMainViewport(mainCamera);
 
-    if (layout === ViewportLayout.SINGLE) {
-      this.destroySecondary_();
-    } else {
+    const count = layout === ViewportLayout.QUAD ? 4 : layout === ViewportLayout.SINGLE ? 1 : 2;
+
+    this.trimPanes_(count);
+    if (count > 1) {
       const secondary = this.getSecondaryViewport() ?? this.createSecondary_();
 
-      if (layout === ViewportLayout.PIP) {
+      if (layout === ViewportLayout.QUAD) {
+        while (this.viewports_.length < count) {
+          this.createSecondary_();
+        }
+      } else if (layout === ViewportLayout.PIP) {
         this.configurePipCamera_(secondary.camera);
       } else if (opts?.secondaryCameraType !== undefined) {
         this.applySecondaryCameraType_(secondary.camera, opts.secondaryCameraType);
@@ -204,13 +211,13 @@ export class ViewportManager {
       return;
     }
 
-    const gl = ServiceLocator.getRenderer()?.gl;
+    const surface = ServiceLocator.getRenderer()?.graphics;
 
-    if (!gl) {
+    if (!surface) {
       return;
     }
 
-    this.updateRects_(gl);
+    this.updateRects_(surface);
 
     const mainViewport = this.viewports_[0];
 
@@ -248,11 +255,17 @@ export class ViewportManager {
     }
   }
 
+  /** Goes up with every {@link renderAll}. All panes of a frame have the same number. */
+  get frame(): number {
+    return this.frame_;
+  }
+
   /**
    * Renders all visible viewports. SINGLE layout takes the legacy path with no
    * GL scissor/viewport changes at all.
    */
   renderAll(renderer: WebGLRenderer, scene: Scene, mainCamera: Camera): void {
+    this.frame_++;
     const mainViewport = this.ensureMainViewport(mainCamera);
     const profiler = FrameProfiler.getInstance();
 
@@ -265,99 +278,74 @@ export class ViewportManager {
       return;
     }
 
-    const gl = renderer.gl;
+    const surface = renderer.graphics!;
 
     // Clear the whole canvas first so regions outside the panes (insets,
     // layout changes, moved chrome like an undocked sat-info-box) never show
     // stale pixels from previous frames
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clearColor(0.0, 0.0, 0.0, 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    renderer.threeHost?.clearCanvas(null);
 
-    for (const viewport of this.viewports_) {
-      if (!viewport.isVisible) {
-        continue;
-      }
-
-      const camera = viewport.camera;
-
-      profiler.addCounter(CounterStage.viewportPasses, 1);
-      this.activePass_ = viewport;
-      ServiceLocator.setActiveRenderCamera(camera);
-      try {
-        this.applyPassViewport(gl);
-        // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
-        // Update-time transforms (Earth model matrix, mesh positions) baked the
-        // frame's resolved shift once; every pass must use that same value or
-        // draw-time consumers (dot shader offsets, camera eyes) desync from
-        // them. 2D projection shaders ignore the offset via their uniforms.
-
-        // Secondary perspective cameras rebuild their projection each pass
-        // (the renderer's updatePMatrix only maintains the main camera's).
-        // Delegate 2D modes overwrite this in camera.draw().
-        if (viewport !== mainViewport) {
-          camera.projectionMatrix = Camera.calculatePMatrix(gl, camera);
+    try {
+      for (const viewport of this.viewports_) {
+        if (!viewport.isVisible) {
+          continue;
         }
 
-        camera.draw(renderer.sensorPos);
-        renderer.render(scene, camera);
-      } finally {
-        ServiceLocator.setActiveRenderCamera(null);
-        this.activePass_ = null;
-      }
-    }
+        const camera = viewport.camera;
 
-    // Restore whole-canvas GL state and main-camera-derived globals for
-    // post-draw consumers (picking readback, worker culling, overlays)
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    renderer.projectionCameraMatrix = mat4.mul(mat4.create(), mainViewport.camera.projectionMatrix, mainViewport.camera.matrixWorldInverse);
+        profiler.addCounter(CounterStage.viewportPasses, 1);
+        this.activePass_ = viewport;
+        ServiceLocator.setActiveRenderCamera(camera);
+        try {
+          this.applyPassViewport(surface, renderer.threeHost);
+          // NOTE: Scene.worldShift is intentionally NOT re-resolved per pass.
+          // Update-time transforms (Earth model matrix, mesh positions) baked the
+          // frame's resolved shift once; every pass must use that same value or
+          // draw-time consumers (dot shader offsets, camera eyes) desync from
+          // them. 2D projection shaders ignore the offset via their uniforms.
+
+          // Secondary perspective cameras rebuild their projection each pass
+          // (the renderer's updatePMatrix only maintains the main camera's).
+          // Delegate 2D modes overwrite this in camera.draw().
+          if (viewport !== mainViewport) {
+            camera.projectionMatrix = Camera.calculatePMatrix(surface, camera);
+          }
+
+          camera.draw(renderer.sensorPos);
+          renderer.render(scene, camera);
+        } finally {
+          ServiceLocator.setActiveRenderCamera(null);
+          this.activePass_ = null;
+        }
+      }
+    } finally {
+      // Restore whole-canvas GL state and main-camera-derived globals for
+      // post-draw consumers (picking readback, worker culling, overlays)
+      renderer.threeHost?.setPane(null);
+      renderer.projectionCameraMatrix = mat4.mul(mat4.create(), mainViewport.camera.projectionMatrix, mainViewport.camera.matrixWorldInverse);
+    }
   }
 
-  /**
-   * (Re)applies the active pass's gl.viewport/scissor. Also called by the
-   * renderer after an alt-canvas (screenshot) resize, and by draw code that
-   * temporarily changed the scissor (GPU picking) via applyPassScissor().
-   */
-  applyPassViewport(gl: WebGL2RenderingContext): void {
+  /** Refresh pane geometry after a capture or a canvas resize. */
+  applyPassViewport(surface: DrawingSize, host = ServiceLocator.getRenderer()?.threeHost): void {
     const viewport = this.activePass_;
 
     if (!viewport) {
       return;
     }
 
-    this.updateRects_(gl);
+    this.updateRects_(surface);
 
     const isPipMainPane = this.layout_ === ViewportLayout.PIP && viewport === this.viewports_[0];
 
     viewport.camera.viewport = isPipMainPane ? null : { ...viewport.rect };
 
-    const rect = viewport.rect;
-
-    gl.viewport(rect.x, rect.y, rect.width, rect.height);
-    gl.scissor(rect.x, rect.y, rect.width, rect.height);
-    gl.enable(gl.SCISSOR_TEST);
+    host?.setPane(viewport.rect);
   }
 
-  /**
-   * Restores the scissor state expected by the current render pass. Draw code
-   * that narrows the scissor (e.g. 1x1 GPU picking) must call this instead of
-   * gl.disable(SCISSOR_TEST) so multi-view passes stay clipped to their pane.
-   */
-  applyPassScissor(gl: WebGL2RenderingContext): void {
-    const viewport = this.activePass_;
-
-    if (!viewport || !this.isMultiViewActive()) {
-      gl.disable(gl.SCISSOR_TEST);
-
-      return;
-    }
-
-    const rect = viewport.rect;
-
-    gl.scissor(rect.x, rect.y, rect.width, rect.height);
-    gl.enable(gl.SCISSOR_TEST);
+  /** The pane being drawn, or null when the pass covers the whole canvas. */
+  get activePane(): Viewport['rect'] | null {
+    return this.activePass_ && this.isMultiViewActive() ? { ...this.activePass_.rect } : null;
   }
 
   /**
@@ -383,12 +371,12 @@ export class ViewportManager {
   }
 
   /** Viewport under the given canvas coordinates (y from TOP), topmost first. */
-  viewportAt(canvasX: number, canvasY: number, gl: WebGL2RenderingContext): Viewport | null {
+  viewportAt(canvasX: number, canvasY: number, surface: DrawingSize): Viewport | null {
     if (!this.isMultiViewActive()) {
       return this.getMainViewport();
     }
 
-    const glY = gl.drawingBufferHeight - canvasY;
+    const glY = surface.drawingBufferHeight - 1 - Math.floor(canvasY);
 
     // Iterate in reverse so overlays (PIP) win over the base pane
     for (let i = this.viewports_.length - 1; i >= 0; i--) {
@@ -419,9 +407,10 @@ export class ViewportManager {
     camera.state.zoomLevel = settingsManager.initZoomLevel ?? 0.6825;
     camera.state.zoomTarget = camera.state.zoomLevel;
 
-    const viewport = new Viewport('secondary', camera);
+    const id = ['main', 'secondary', 'third', 'fourth'][this.viewports_.length];
+    const viewport = new Viewport(id, camera);
 
-    this.viewports_ = [this.viewports_[0], viewport];
+    this.viewports_.push(viewport);
 
     return viewport;
   }
@@ -433,12 +422,13 @@ export class ViewportManager {
   /**
    * Switches the secondary pane's camera mode (Shift+1..9 and the layout menu).
    * Satellite-focused modes get the close-up snap configuration so the pane
-   * follows the shared selection. Returns false when there is no secondary pane.
+   * follows the shared selection. Returns false when there is no secondary pane, or when this edition does
+   * not have the mode.
    */
   setSecondaryCameraType(type: CameraType): boolean {
     const secondary = this.getSecondaryViewport();
 
-    if (!secondary) {
+    if (!secondary || !isCameraTypeInEdition(type)) {
       return false;
     }
 
@@ -448,6 +438,10 @@ export class ViewportManager {
   }
 
   private applySecondaryCameraType_(camera: Camera, type: CameraType): void {
+    if (!isCameraTypeInEdition(type)) {
+      return;
+    }
+
     camera.cameraType = type;
     if (this.isSatelliteFocusedType_(type)) {
       camera.state.camZoomSnappedOnSat = true;
@@ -457,22 +451,18 @@ export class ViewportManager {
     }
   }
 
-  private destroySecondary_(): void {
-    const secondary = this.getSecondaryViewport();
-
-    if (!secondary) {
-      return;
+  private trimPanes_(count: number): void {
+    for (const pane of this.viewports_.splice(count)) {
+      pane.camera.deactivateModeDelegate();
     }
-
-    // Run the active mode delegate's onExit so static overrides
-    // (e.g. ColorSchemeManager.selectedColorOverride) don't leak
-    secondary.camera.deactivateModeDelegate();
-    this.viewports_ = this.viewports_.slice(0, 1);
+    this.capturedViewport_ = null;
+    this.hoveredViewport_ = null;
+    this.focusedViewportId_ = 'main';
   }
 
-  private updateRects_(gl: WebGL2RenderingContext): void {
-    const bufferWidth = gl.drawingBufferWidth;
-    const bufferHeight = gl.drawingBufferHeight;
+  private updateRects_(surface: DrawingSize): void {
+    const bufferWidth = surface.drawingBufferWidth;
+    const bufferHeight = surface.drawingBufferHeight;
     const usable = {
       x: Math.round(this.insets.left),
       y: Math.round(this.insets.bottom),
@@ -483,6 +473,19 @@ export class ViewportManager {
     const secondary = this.viewports_[1];
 
     switch (this.layout_) {
+      case ViewportLayout.QUAD: {
+        const left = Math.floor(usable.width / 2);
+        const top = Math.floor(usable.height / 2);
+        const bottom = usable.height - top;
+        const right = usable.width - left;
+        const { x, y } = usable;
+
+        mainViewport.rect = { x: x + left, y: y + bottom, width: right, height: top };
+        secondary.rect = { x, y, width: left, height: bottom };
+        this.viewports_[2].rect = { x, y: y + bottom, width: left, height: top };
+        this.viewports_[3].rect = { x: x + left, y, width: right, height: bottom };
+        break;
+      }
       case ViewportLayout.SPLIT_HORIZONTAL: {
         const gap = ViewportManager.DIVIDER_GAP_PX_;
         const splitX = Math.round(usable.width * this.splitFraction_);

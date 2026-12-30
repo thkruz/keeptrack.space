@@ -3,6 +3,7 @@
 import dotenv from 'dotenv';
 import { existsSync } from 'node:fs';
 import { BuildError, ConsoleStyles, ErrorCodes, logWithStyle } from './build-error';
+import { type ProductScope, parseProductScope } from './product-scope';
 import { ProfileLoader } from './profile-loader';
 
 /** SGP4 propagator backend a build can default to. */
@@ -33,6 +34,8 @@ export interface BuildConfig {
   isPro: boolean;
   /** Build edition shown on the splash screen (e.g. 'oss', 'pro', 'embed'). */
   edition: string;
+  /** What the build is about (profile.env PRODUCT_SCOPE), see product-scope.ts. */
+  productScope: ProductScope;
   /** Path to the env file for dotenv-webpack (relative to project root). Defaults to '.env'. */
   envFilePath: string;
   /**
@@ -75,6 +78,7 @@ export class ConfigManager {
       secondaryLogoPath: 'public/img/logo-secondary.png',
       isPro: false,
       edition: 'oss',
+      productScope: 'solar-system',
       envFilePath: '.env',
       propagatorBackend: 'sgp4',
     };
@@ -243,6 +247,7 @@ export class ConfigManager {
 
     this.config.isPro = isPro === 'true';
     this.config.edition = process.env.EDITION ?? envVars.EDITION ?? (this.config.isPro ? 'pro' : 'oss');
+    this.config.productScope = parseProductScope(process.env.PRODUCT_SCOPE ?? envVars.PRODUCT_SCOPE);
     this.config.propagatorBackend = normalizePropagatorBackend(process.env.PROPAGATOR_BACKEND ?? envVars.PROPAGATOR_BACKEND);
   }
 
@@ -282,6 +287,9 @@ export class ConfigManager {
     }
     if (env.EDITION) {
       this.config.edition = env.EDITION;
+    }
+    if (env.PRODUCT_SCOPE) {
+      this.config.productScope = parseProductScope(env.PRODUCT_SCOPE);
     }
     if (env.PROPAGATOR_BACKEND) {
       this.config.propagatorBackend = normalizePropagatorBackend(env.PROPAGATOR_BACKEND);

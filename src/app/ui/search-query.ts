@@ -69,6 +69,46 @@ export function registerSearchAliasSource(source: SearchAliasSource | null): Dis
   });
 }
 
+/** What an entry's `onSelect` may return: nothing, or a text to show the user (why it could not go there, for example). */
+export type SearchEntryMessage = string | null | undefined | void;
+
+/** One entry a plugin adds to the search box. */
+export interface SearchEntry {
+  /** Unique within its source. */
+  readonly id: string;
+  /** The name people type and see. */
+  readonly label: string;
+  /** Short kind shown in the badge, already translated ("Moon", "Story"). */
+  readonly badge: string;
+  /** Text at the right-hand side of the row. */
+  readonly detail?: string;
+  /** Other names that find the entry. They are matched after the label. */
+  readonly aliases?: readonly string[];
+  /** Runs when the user picks the entry. A returned text is shown as a message. */
+  onSelect(): SearchEntryMessage | Promise<SearchEntryMessage>;
+}
+
+/** Called on each search, so it can return live data. */
+export type SearchEntrySource = () => readonly SearchEntry[];
+
+/** How well a name fits the typed text; lower is better. */
+export enum SearchEntryMatch {
+  EXACT,
+  START,
+  WORD_START,
+  INSIDE,
+}
+
+/** An entry that fits the typed text. */
+export interface MatchedSearchEntry {
+  /** Unique across sources and stable while the source is registered. */
+  readonly key: string;
+  readonly entry: SearchEntry;
+  readonly match: SearchEntryMatch;
+  /** Where the match starts in the label, or -1 when an alias matched. */
+  readonly labelIndex: number;
+}
+
 /** Sources added through the plugin API (`addSearchAliasSource`); each stays until its handle is disposed. */
 const addedSources_: SearchAliasSource[] = [];
 

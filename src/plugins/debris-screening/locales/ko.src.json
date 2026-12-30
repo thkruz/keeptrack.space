@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "불확실성은 원본 {name} ({norad})의 값을 사용",
       "showParentRows": "원본 행 표시 ({count})",
       "notInCatalog": "(불러온 카탈로그에 없음)",
-      "resultsCapped": "{total}건의 접근 중 상위 {limit}건 표시 (Pc 높은 순)"
+      "resultsCapped": "{total}건의 접근 중 상위 {limit}건 표시 (Pc 높은 순)",
+      "screenedFromBurn": "마지막 분사 시점부터 검사: {time} UTC"
     }
   }
 }

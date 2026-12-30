@@ -1,5 +1,5 @@
 import { DEG2RAD, Degrees, getDayOfYear, Kilometers, llaRad2eci, Radians, TAU } from '@ootk/src/main';
-import { geodeticLatitudeGlslMirror } from '../rendering/shaders/wgs84-glsl';
+import { geodeticLatitudeRad } from '../rendering/shaders/wgs84-ellipsoid';
 import { RADIUS_OF_EARTH, ZOOM_EXP } from './constants';
 
 /**
@@ -289,7 +289,7 @@ export const llaDegToEciWgs84 = (latDeg: number, lonDeg: number, altKm: number, 
 /**
  * Convert an ECI (or ECEF) position to flat-map Y coordinate.
  * CPU twin of the flat-map branch in the shaders: Y is the geodetic latitude
- * (WGS84, same Bowring formula as the shared GLSL chunk) times the map radius.
+ * (WGS84, Bowring formula) times the map radius.
  *
  * @param eciX - ECI X component (km)
  * @param eciY - ECI Y component (km)
@@ -297,7 +297,7 @@ export const llaDegToEciWgs84 = (latDeg: number, lonDeg: number, altKm: number, 
  * @param earthRadius - Earth radius (km), the plate carree scale
  * @returns The flat-map Y coordinate (km)
  */
-export const eciToFlatMapY = (eciX: number, eciY: number, eciZ: number, earthRadius: number): number => geodeticLatitudeGlslMirror(eciX, eciY, eciZ) * earthRadius;
+export const eciToFlatMapY = (eciX: number, eciY: number, eciZ: number, earthRadius: number): number => geodeticLatitudeRad(eciX, eciY, eciZ) * earthRadius;
 
 /**
  * Convert an ECI (or ECEF) position to the flat-map render position. CPU twin of the

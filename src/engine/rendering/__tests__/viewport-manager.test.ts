@@ -43,6 +43,51 @@ describe('ViewportManager', () => {
     vi.restoreAllMocks();
   });
 
+  it('names the active pane only while one of several panes is drawn', () => {
+    manager.ensureMainViewport(mainCamera);
+    expect(manager.activePane).toBeNull();
+
+    manager.setLayout(ViewportLayout.SPLIT_H);
+    expect(manager.activePane).toBeNull();
+    const internal = manager as unknown as { activePass_: unknown; viewports_: { rect: object }[] };
+
+    internal.activePass_ = internal.viewports_[1];
+    expect(manager.activePane).toEqual(internal.viewports_[1].rect);
+  });
+
+  it('tiles four cameras, routes capture, then drops unused panes and focus', () => {
+    manager.setLayout(ViewportLayout.QUAD);
+    manager.update(16 as never);
+    expect(manager.viewports.map((pane) => pane.rect)).toEqual([
+      { x: 960, y: 540, width: 960, height: 540 },
+      { x: 0, y: 0, width: 960, height: 540 },
+      { x: 0, y: 540, width: 960, height: 540 },
+      { x: 960, y: 0, width: 960, height: 540 },
+    ]);
+    expect(new Set(manager.viewports.map((pane) => pane.camera)).size).toBe(4);
+    manager.beginInputCapture(1200, 800);
+    expect(manager.focusedViewportId).toBe('fourth');
+    const removed = vi.spyOn(manager.viewports[3].camera, 'deactivateModeDelegate');
+
+    manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL);
+    expect(removed).toHaveBeenCalledOnce();
+    expect(manager.getInputCamera()).toBe(mainCamera);
+    expect(manager.viewports).toHaveLength(2);
+    manager.setLayout(ViewportLayout.PIP);
+    manager.setLayout(ViewportLayout.QUAD);
+    manager.setLayout(ViewportLayout.SINGLE);
+    expect(manager.viewports).toHaveLength(1);
+  });
+
+  it('assigns odd pixels to the bottom and right panes', () => {
+    Object.assign(gl, { drawingBufferWidth: 3841, drawingBufferHeight: 2161 });
+    manager.setLayout(ViewportLayout.QUAD);
+    manager.update(16 as never);
+    expect(manager.viewports[3].rect).toEqual({ x: 1920, y: 0, width: 1921, height: 1081 });
+    expect(manager.viewportAt(0, 0, gl)?.id).toBe('third');
+    expect(manager.viewportAt(1920, 1080, gl)?.id).toBe('fourth');
+  });
+
   describe('layout transitions', () => {
     it('starts in single layout with no secondary viewport', () => {
       manager.ensureMainViewport(mainCamera);
@@ -266,6 +311,20 @@ describe('ViewportManager', () => {
       expect(camera.state.camZoomSnappedOnSat).toBe(true);
     });
 
+    it('keeps the pane as it is when the edition has no Astronomy view', () => {
+      vi.stubGlobal('__PRODUCT_SCOPE__', 'earth-moon');
+      manager.ensureMainViewport(mainCamera);
+      manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL, { secondaryCameraType: CameraType.FIXED_TO_EARTH });
+
+      expect(manager.setSecondaryCameraType(CameraType.ASTRONOMY)).toBe(false);
+      manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL, { secondaryCameraType: CameraType.ASTRONOMY });
+      expect(manager.getSecondaryViewport()!.camera.cameraType).toBe(CameraType.FIXED_TO_EARTH);
+
+      vi.stubGlobal('__PRODUCT_SCOPE__', 'solar-system');
+      expect(manager.setSecondaryCameraType(CameraType.ASTRONOMY)).toBe(true);
+      expect(manager.getSecondaryViewport()!.camera.cameraType).toBe(CameraType.ASTRONOMY);
+    });
+
     it('switches to a plain mode without snap flags', () => {
       manager.ensureMainViewport(mainCamera);
       manager.setLayout(ViewportLayout.PIP);
@@ -292,15 +351,6 @@ describe('ViewportManager', () => {
       manager.update(16 as never);
 
       expect(manager.getSecondaryViewport()!.isVisible).toBe(true);
-    });
-  });
-
-  describe('pass scissor helpers', () => {
-    it('applyPassScissor disables the scissor when no pass is active', () => {
-      manager.ensureMainViewport(mainCamera);
-      manager.applyPassScissor(gl);
-
-      expect(gl.disable).toHaveBeenCalledWith((gl as unknown as { SCISSOR_TEST: number }).SCISSOR_TEST);
     });
   });
 

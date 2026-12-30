@@ -55,7 +55,7 @@
         "howToUse": "Sélectionnez un satellite et activez la couche Fauchée au sol. Choisissez un préréglage ou saisissez une largeur de fauchée ou un champ de vision, le dépointage maximal et l'élévation solaire minimale. Les réglages sont mémorisés par satellite.",
         "tip1": "Les préréglages sont illustratifs et ne sont les spécifications publiées d'aucun capteur réel.",
         "tip2": "Le remplissage du champ accessible suit aussi le niveau de qualité du menu Graphismes (Moyen et plus).",
-        "flatMap": "La fauchée est masquée en mode carte plane."
+        "flatMap": "Sur la carte plane, une ligne claire indique la largeur de prise de vue actuelle dans la fauchée."
       }
     }
   }

@@ -1,3 +1,4 @@
+import type { DrawingSize } from '@app/engine/rendering/graphics-device';
 import { BufferGeometry, GeometryParams } from './buffer-geometry';
 
 export class FlatGeometry extends BufferGeometry {
@@ -5,33 +6,14 @@ export class FlatGeometry extends BufferGeometry {
    * Some objects don't need texture mapping
    */
   isSkipTexture: boolean;
-  constructor(gl: WebGL2RenderingContext, { attributes }: GeometryParams) {
+  constructor(surface: DrawingSize, { attributes }: GeometryParams) {
     super({
       type: 'FlatGeometry',
       attributes,
     });
-    this.gl = gl;
-
-    this.calculateBuffers_();
-  }
-
-  /**
-   * Generate a buffer for the geometry
-   */
-  private calculateBuffers_() {
-    const gl = this.gl;
-
-    const x1 = 0;
-    const x2 = 0 + gl.drawingBufferWidth;
-    const y1 = 0;
-    const y2 = 0 + gl.drawingBufferHeight;
-    const vertBuf = [x1, y1, x2, y1, x1, y2, x1, y2, x2, y1, x2, y2];
-    const texCoordBuf = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1, 0.0, 1.0, 1.0];
-    const combinedBuf: number[][] = [];
-
-    [0, 1, 2, 3, 4, 5].forEach((i) => {
-      combinedBuf.push([vertBuf[i * 2], vertBuf[i * 2 + 1], texCoordBuf[i * 2], texCoordBuf[i * 2 + 1]]);
-    });
-    this.setCombinedBuffer(gl, combinedBuf.flat());
+    const { drawingBufferWidth: w, drawingBufferHeight: h } = surface;
+    // Interleaved pixel coordinates and UVs, indexed in the original triangle order.
+    this.setVertices([0, 0, 0, 0, w, 0, 1, 0, 0, h, 0, 1, w, h, 1, 1]);
+    this.setIndices([0, 1, 2, 2, 1, 3]);
   }
 }

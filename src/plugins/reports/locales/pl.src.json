@@ -117,7 +117,14 @@
           "passCaveat": "Czasy lokalne stanowiska używają strefy {zone}. Okna pokazują tylko dostęp geometryczny, a nie dowód, że sygnał można odebrać. Maksymalna elewacja jest doprecyzowana do najbliższej sekundy.",
           "passCaveatDisplay": "Czasy lokalne używają strefy wyświetlania {zone}. Okna pokazują tylko dostęp geometryczny, a nie dowód, że sygnał można odebrać. Maksymalna elewacja jest doprecyzowana do najbliższej sekundy.",
           "sensorCoverage": "Dotyczy wyłącznie czujnika {sensor}.",
-          "sensorCoverageOthers": "Dotyczy wyłącznie czujnika {sensor}. Pozostałe aktywne czujniki lub stanowiska ({count}) nie są uwzględnione."
+          "sensorCoverageOthers": "Dotyczy wyłącznie czujnika {sensor}. Pozostałe aktywne czujniki lub stanowiska ({count}) nie są uwzględnione.",
+          "dataSource": "Źródło danych",
+          "received": "odebrano {time}",
+          "validFrom": "Ważne od (ostatnie odpalenie)",
+          "catalog": "Katalog",
+          "catalogLoaded": "wczytano {time}",
+          "catalogBundled": "kopia dostarczona z aplikacją, wczytana {time}",
+          "catalogSnapshot": "wersja {id}"
         },
         "titles": {
           "aer": "Raport azymut, elewacja, odległość",
@@ -353,6 +360,9 @@
           "noEncounter": "Brak największego zbliżenia w oknie wyszukiwania; poszerz okno lub przesuń czas symulacji bliżej zdarzenia.",
           "windowMismatchManeuver": "Screeningi przed i po obejmują różne okna; zdarzenia blisko krawędzi okna mogą być błędnie sklasyfikowane.",
           "windowMismatchCompare": "Oba screeningi obejmują różne okna; zdarzenia blisko krawędzi okna mogą być błędnie sklasyfikowane.",
+          "comparedFromBurn": "Porównano tylko zbliżenia po ostatnim odpaleniu, od {time} UTC. Zbliżenia przed odpaleniem pominięto.",
+          "searchFromBurn": "Największe zbliżenie jest szukane od ostatniego odpalenia silnika, {time}. Wcześniej satelita po manewrze był jeszcze na starej orbicie.",
+          "comparedUncertain": "Sprawdź te obiekty: {ids}. Druga analiza zachowała tylko zbliżenie spoza porównywanego czasu, więc mogą nie być naprawdę nowe ani usunięte. Aby się upewnić, przeanalizuj pierwotny obiekt ponownie od chwili odpalenia.",
           "noScreeningRuns": "Brak dostępnych przebiegów screeningu.",
           "noSensor": "Nie wybrano sensora; wybierz sensor, aby wyświetlić okna przelotów.",
           "uncertaintyAssumed": "Niepewność 1-sigma i wiek GP obiektu analitycznego przyjęto od jego rodzica ({parent}), a Pc zbliżenia używa kowariancji rodzica. Błąd wykonania manewru nie jest modelowany."

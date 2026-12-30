@@ -149,9 +149,6 @@ export class TouchInput {
         (e) => {
           e.preventDefault();
           this.canvasTouchStart(e);
-          // Render the picking buffer during the touch so a tap-select read is
-          // fresh (mobile has no continuous hover to keep picking alive).
-          ServiceLocator.getInputManager().markPickActivity();
         },
         { passive: false }
       );
@@ -370,8 +367,8 @@ export class TouchInput {
     }
   }
 
-  private tapDebug_(evt: TapTouchEvent, inputManager: ReturnType<typeof ServiceLocator.getInputManager>): void {
-    const gl = ServiceLocator.getRenderer().gl;
+  private async tapDebug_(evt: TapTouchEvent, inputManager: ReturnType<typeof ServiceLocator.getInputManager>): Promise<void> {
+    const surface = ServiceLocator.getRenderer().graphics!;
     const canvas = this.canvasDOM;
     const rect = canvas.getBoundingClientRect();
     const container = getContainerRoot();
@@ -385,17 +382,20 @@ export class TouchInput {
     const containerCorrY = evt.y - containerOffY;
 
     // Read with raw coordinates (current behavior)
-    const rawId = inputManager.getSatIdFromCoord(evt.x, evt.y);
+    const rawId = await inputManager.getSatIdFromCoord(evt.x, evt.y);
     // Read with rect-corrected coordinates
-    const rectId = inputManager.getSatIdFromCoord(rectCorrX, rectCorrY);
+    const rectId = await inputManager.getSatIdFromCoord(rectCorrX, rectCorrY);
     // Read with container-corrected coordinates (desktop mouse-input style)
-    const containerId = inputManager.getSatIdFromCoord(containerCorrX, containerCorrY);
+    const containerId = await inputManager.getSatIdFromCoord(containerCorrX, containerCorrY);
 
     // Neighborhood scan around raw coordinates
-    const scan = inputManager.getSatIdFromCoordNeighborhood(evt.x, evt.y, 21);
+    const scan = await inputManager.getSatIdFromCoordNeighborhood(evt.x, evt.y, 21);
     // Neighborhood scan around rect-corrected coordinates
-    const scanCorr = inputManager.getSatIdFromCoordNeighborhood(rectCorrX, rectCorrY, 21);
+    const scanCorr = await inputManager.getSatIdFromCoordNeighborhood(rectCorrX, rectCorrY, 21);
 
+    if (this.lastEvent !== evt) {
+      return;
+    }
     const overlay = this.ensureDebugOverlay_();
 
     overlay.textContent =
@@ -406,7 +406,7 @@ export class TouchInput {
       '---\n' +
       `canvas rect: L=${rect.left.toFixed(1)} T=${rect.top.toFixed(1)} W=${rect.width.toFixed(1)} H=${rect.height.toFixed(1)}\n` +
       `container offset: (${container.offsetLeft}, ${container.offsetTop})\n` +
-      `drawingBuffer: ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}\n` +
+      `drawingBuffer: ${surface.drawingBufferWidth}x${surface.drawingBufferHeight}\n` +
       `canvas elem: ${canvas.width}x${canvas.height}\n` +
       `canvas CSS: ${canvas.clientWidth}x${canvas.clientHeight}\n` +
       `devicePixelRatio: ${window.devicePixelRatio}\n` +

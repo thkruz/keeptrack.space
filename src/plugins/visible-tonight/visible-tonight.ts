@@ -48,14 +48,15 @@ import {
   isGpStale,
   jumpToTime,
   KeepTrackPlugin,
+  lastBurnMs,
   MenuMode,
   selectSat,
   t7e,
 } from '@keeptrack/plugin-api';
-import { estimateStdMag, findPassesForSat, SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
+import { estimateStdMag, findPassesForSat, SatMath, SensorMath, sunTeme } from '@keeptrack/plugin-api/analysis';
 import telescopePng from '@public/img/icons/telescope.png';
 import { saveAs } from 'file-saver';
-import { calcGmst, Degrees, Kilometers, lla2eci, Satellite, Sun, solarPhaseAngle, TemeVec3 } from 'ootk';
+import { calcGmst, Degrees, Kilometers, lla2eci, Satellite, solarPhaseAngle, TemeVec3 } from 'ootk';
 import { compassPoint, findVisiblePasses, VISIBLE_TONIGHT_DEFAULTS, VisiblePass, VisibleTonightTarget } from './visible-tonight-calc';
 import { buildIcs, icsFileName } from './visible-tonight-ics';
 import './visible-tonight.css';
@@ -537,12 +538,12 @@ export class VisibleTonight extends KeepTrackPlugin {
           sat.sccNum,
           satrec,
           sensor,
-          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC, includeClippedPasses: true },
+          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC, includeClippedPasses: true, notBeforeMs: lastBurnMs(sat.sccNum) },
           {
             baseTimeMs: fromMs,
             getRae: (date, rec, obs) => SatMath.getRae(date, rec, obs, true),
             checkIsInView: (obs, rae) => SatMath.checkIsInView(obs, rae as Parameters<typeof SatMath.checkIsInView>[1]),
-            sunEciKm: (date) => Sun.eci(date) as unknown as TemeVec3<Kilometers>,
+            sunEciKm: (date) => sunTeme(date) as unknown as TemeVec3<Kilometers>,
           }
         )
           .passes.map((row) => ({ riseMs: Number(row.START_DTG), setMs: Number(row.START_DTG) + (row.TIME_IN_COVERAGE_SECONDS ?? 0) * 1000 }))
@@ -580,7 +581,7 @@ export class VisibleTonight extends KeepTrackPlugin {
         }
         const date = new Date(ms);
         const observerEci = lla2eci(sensor.llaRad(), calcGmst(date).gmst);
-        const phase = solarPhaseAngle(position, Sun.eci(date), observerEci);
+        const phase = solarPhaseAngle(position, sunTeme(date), observerEci);
 
         return Number.isFinite(phase) ? phase : null;
       },

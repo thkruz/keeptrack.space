@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Platí od {time} UTC, tedy od posledního zážehu. Předtím byla tato družice ještě na své původní dráze.",
     "orbitPreview": "Náhled dráhy",
     "unknown": "Neznámý",
     "close": "Zavřít",
@@ -89,7 +90,7 @@
       "disablingGodrays": "Váš počítač má potíže! Deaktivace paprsků.",
       "disablingAurora": "Váš počítač má potíže! Deaktivace polární záře.",
       "disablingAtmosphere": "Váš počítač má potíže! Deaktivace atmosféry.",
-      "disablingMoon": "Váš počítač má potíže! Deaktivace Měsíce.",
+      "disablingMoon": "Váš počítač má potíže! Deaktivace planet.",
       "disablingMilkyWay": "Váš počítač má potíže! Deaktivace Mléčné dráhy.",
       "disablingSun": "Váš počítač má potíže! Deaktivace Slunce."
     },
@@ -136,7 +137,7 @@
       "heroMeshesUnavailable": "Detailní modely kosmických lodí nejsou k dispozici, používají se obecné modely: {error}",
       "meshVariantsUnavailable": "Procedurální varianty modelů nejsou k dispozici, používají se bezplatné základní modely: {error}",
       "colorCruncherUpdateDropped": "Dynamická aktualizace ColorCruncher byla zahozena: {error}",
-      "hoverPickDisabled": "Výběr družic najetím myši je vypnut: tento prohlížeč nepodporuje WebGL readPixels ({error}). Výběr kliknutím stále funguje.",
+      "hoverPickDisabled": "Výběr družic najetím myši a kliknutím je vypnutý ({error}).",
       "earthInitFailed": "Chyba při inicializaci Země: {error}",
       "textureLoadFailed": "Nepodařilo se načíst texturu: {url}",
       "solarSystemPackUnavailable": "Balíček Sluneční soustavy není k dispozici, používají se vestavěná tělesa: {error}",
@@ -295,7 +296,7 @@
     "reasonSelectSatellite": "Nejprve vyberte družici",
     "reasonSelectTleSatellite": "Pro použití vyberte družici s oběžnou dráhou (TLE)",
     "reasonSelectSatelliteOrLaunchSite": "Pro použití vyberte družici nebo startovací místo",
-    "reasonEnablePlanets": "Pro použití zapněte planety v Nastavení",
+    "reasonEnablePlanets": "Planety jsou vypnuté",
     "reasonAddToWatchlist": "Nejprve přidejte družice do seznamu sledovaných",
     "reasonFreeAccount": "Odemkne bezplatný účet",
     "openPluginMenu": "Otevřít nabídku pluginů",
@@ -449,7 +450,8 @@
   "offlineBanner": {
     "message": "Jste offline. Stále fungují: načtený katalog a propagace drah. Nedostupné do opětovného připojení: obnovení katalogu, synchronizace účtu a přihlášení.",
     "catalogAge": "Data katalogu uložena {{age}}.",
-    "catalogStale": "Data katalogu uložena {{age}}; mohou být zastaralá."
+    "catalogStale": "Data katalogu uložena {{age}}; mohou být zastaralá.",
+    "oldCatalog": "Nejnovější data družic se nepodařilo načíst. Polohy vycházejí z kopie, jejíž stáří je: {{age}}, a mohou být nesprávné. Zkuste to znovu načtením stránky."
   },
   "staleVersion": {
     "message": "KeepTrack byl aktualizován a část aplikace se nepodařilo načíst. Obnovte stránku a získáte novou verzi.",

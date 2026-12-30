@@ -85,6 +85,8 @@ export class GraphicsSettings {
   auroraVolumeQuality: 'off' | 'low' | 'high' = 'low';
   /** Sunlight on a sea roughened by wind (Pro). 'high' adds fine streaks and swell. */
   oceanQuality: 'off' | 'low' | 'high' = 'low';
+  /** Fine texture on the ground where the Earth map is stretched (Pro). 'high' hides repeats better. 'off' shows only the map. */
+  groundDetail: 'off' | 'low' | 'high' = 'low';
   /** Average frames for smooth edges (Pro, HDR). 'performance' also draws the scenery smaller and scales it up. */
   temporalAntialiasing: 'off' | 'performance' | 'quality' = 'quality';
   /** Follow the brightness of the picture, with film-style color (Pro, HDR). */
@@ -178,7 +180,7 @@ export class GraphicsSettings {
    * Determines whether or not to draw the day/night terminator line and subsolar
    * point marker on the flat (equirectangular) map view.
    */
-  isDrawFlatMapTerminator = true;
+  isDrawFlatMapTerminator = false;
 
   // Sun Settings
   sunTextureQuality: SunTextureQuality;
@@ -281,8 +283,8 @@ export class GraphicsSettings {
    * Backing-store scale for the WebGL canvas. 1 (default) renders at CSS pixels —
    * the historical behavior, which on high-DPR phones means rendering at 1/2–1/3
    * of native resolution and upscaling (visible aliasing). 0 = automatic:
-   * min(window.devicePixelRatio, 2), the mobile sweet spot. Values > 1 are used
-   * as-is (clamped to 3). Fill-rate cost scales with the square of this value.
+   * min(window.devicePixelRatio, 2), the mobile sweet spot. Other values are used
+   * as-is, from 0.5 (fewer pixels, for slow computers) to 3. Fill-rate cost scales with the square of this value.
    */
   canvasPixelRatio = 1;
   /**
@@ -290,6 +292,8 @@ export class GraphicsSettings {
    * values ask for one of them. WebGL2 is still used when WebGPU was asked for and cannot start.
    */
   rendererBackend: 'auto' | 'webgpu' | 'webgl2' = 'auto';
+  /** @deprecated Ignored: three.js always draws the scene. Kept so plugins and saved settings that name it keep working. */
+  isThreeEnabled = true;
   /**
    * WebGL context `preserveDrawingBuffer` attribute (read once at context
    * creation). True (default) lets the Screenshot/ScreenRecorder plugins read the
@@ -303,6 +307,10 @@ export class GraphicsSettings {
    * Determines whether the Milky Way should be drawn on the screen.
    */
   isDrawMilkyWay = true;
+  /**
+   * How much the Milky Way in space views is brightened, from 0 (as in the picture) to 1.
+   */
+  milkyWayBoost = 0.45;
   /**
    * Default resolution for Milky Way texture
    */
@@ -488,6 +496,11 @@ export class GraphicsSettings {
    * 0 turns it off and restores the previous look exactly; 1 is the default.
    */
   meshEarthshineStrength = 1;
+  /**
+   * Light, from 0 to 1, that the sides facing away from the Sun get on 3D models without PBR materials. A higher value
+   * keeps a craft readable where no planet is near to light its dark side. In eclipse the models have a higher floor already.
+   */
+  meshLightFloor = 0.1;
   /** Shadows a 3D satellite model casts on itself: sharp ones from the Sun, soft ones where parts are close together. */
   satelliteShadowQuality: 'off' | 'low' | 'high' = 'high';
   /**

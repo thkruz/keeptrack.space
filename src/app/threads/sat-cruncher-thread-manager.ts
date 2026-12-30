@@ -4,7 +4,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { Degrees, Kilometers, SpaceObjectType } from '@app/engine/ootk/src/main';
 import { Satellite } from '@app/engine/ootk/src/objects';
-import { MarkerMode, PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
+import { CRUNCHER_STARTED_MSG, MarkerMode, PosCruncherMsgType } from '@app/engine/threads/position-cruncher-messages';
 import { WebWorkerThreadManager } from '@app/engine/threads/web-worker-thread';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { FrameProfiler } from '@app/engine/utils/frame-profiler';
@@ -132,8 +132,8 @@ export class SatCruncherThreadManager extends WebWorkerThreadManager {
 
   // ─── Incoming Message Handler ───────────────────────────────────────
 
-  protected onMessage({ data: mData }: { data: SatCruncherMessageData }) {
-    if (!mData) {
+  protected onMessage({ data: mData }: { data: SatCruncherMessageData | typeof CRUNCHER_STARTED_MSG }) {
+    if (!mData || mData === CRUNCHER_STARTED_MSG) {
       return;
     }
 

@@ -22,15 +22,11 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { EciArr3, SolarBody } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
-import { glsl } from '@app/engine/utils/development/formatter';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
+import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { DEG2RAD } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-import { DepthManager } from '../../depth-manager';
-import { GlUtils } from '../../gl-utils';
-import { GLSL3 } from '../../material';
-import { Mesh } from '../../mesh';
-import { ShaderMaterial } from '../../shader-material';
 import { CelestialBody } from './celestial-body';
 // Type-only: venus.ts imports this module for a value, so a value import back would be a cycle.
 import type { Venus } from './venus';
@@ -96,7 +92,7 @@ export class VenusAtmosphere extends CelestialBody {
   tintColor: [number, number, number] = [1.0, 0.94, 0.82];
 
   /**
-   * Outer attempts at the cloud texture, on top of the retries `GlUtils.initTexture` already
+   * Outer attempts at the cloud texture, on top of the retries `StaticImages.load` already
    * does internally. Bounded so a genuinely missing asset doesn't re-fetch every frame.
    */
   private static readonly MAX_TEXTURE_ATTEMPTS_ = 3;
@@ -128,40 +124,15 @@ export class VenusAtmosphere extends CelestialBody {
    * the cloud texture is 1.5 MB and only ever visible with Venus as the center body, so
    * {@link draw} fetches it on first use instead of racing the catalog at boot.
    */
-  init(gl: WebGL2RenderingContext): Promise<void> {
+  async init(graphics: GraphicsDevice): Promise<void> {
     try {
-      this.gl_ = gl;
-      const geometry = this.createGeometry_(gl);
-      const material = new ShaderMaterial(gl, {
-        uniforms: {
-          sampler: null as unknown as WebGLUniformLocation,
-          sunPos: null as unknown as WebGLUniformLocation,
-          tintColor: null as unknown as WebGLUniformLocation,
-          opacity: null as unknown as WebGLUniformLocation,
-        },
-        map: null,
-        vertexShader: this.shaders.vert,
-        fragmentShader: this.shaders.frag,
-        glslVersion: GLSL3,
-      });
-
-      this.mesh = new Mesh(gl, geometry, material, {
-        name: `${this.getName()}-atmosphere`,
-        precision: 'highp',
-        disabledUniforms: {
-          modelMatrix: true,
-          viewMatrix: true,
-        },
-      });
-      this.mesh.geometry.initVao(this.mesh.program);
-
+      this.graphics_ = graphics;
+      const geometry = await this.createGeometry_();
+      this.geometry_ = geometry;
       this.isLoaded_ = true;
     } catch (e) {
       errorManagerInstance.warn(t7e('errorMsgs.Rendering.atmosphereInitError').replace('{name}', this.getName()), e);
     }
-
-    // Nothing here awaits - the only async work, the cloud texture, is deferred to draw.
-    return Promise.resolve();
   }
 
   /**
@@ -178,9 +149,9 @@ export class VenusAtmosphere extends CelestialBody {
     this.isTextureRequested_ = true;
     this.textureAttempts_ += 1;
 
-    GlUtils.initTexture(this.gl_, this.getTexturePath())
+    StaticImages.load(this.graphics_, this.getTexturePath())
       .then((texture) => {
-        this.mesh.material.map = texture;
+        this.map_ = texture;
       })
       .catch((e) => {
         this.isTextureRequested_ = false;
@@ -205,97 +176,17 @@ export class VenusAtmosphere extends CelestialBody {
     this.rotation = [venusRotation[0], venusRotation[1], venusRotation[2] + superRotationDeg * DEG2RAD];
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets || !settingsManager.isDrawAtmosphere) {
       return;
     }
 
     this.loadTextureOnce_();
 
-    // Nothing to blend until the fetch above lands (and modelViewMatrix_ is only non-null
-    // once update has run, which can lag the load by a frame).
-    if (!this.mesh.material.map || !this.modelViewMatrix_) {
-      return;
-    }
-
-    const gl = this.gl_;
-
-    this.mesh.program.use();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
-    this.setUniforms_(gl, sunPosition);
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    /*
-     * No depth writes: the shell is transparent, and letting it own depth would hide every
-     * satellite and orbit line drawn later inside the 65 km it sticks up.
-     */
-    gl.depthMask(false);
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.mesh.material.map);
-    gl.bindVertexArray(this.mesh.geometry.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.geometry.indexLength, this.mesh.geometry.indexType, 0);
-    gl.bindVertexArray(null);
-
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
+    if (this.map_) this.drawWithThree_(sunPosition);
   }
 
-  protected setUniforms_(gl: WebGL2RenderingContext, sunPosition: vec3) {
-    super.setUniforms_(gl, sunPosition);
-    gl.uniform1f(this.mesh.material.uniforms.opacity, this.opacity);
-  }
-
-  protected get shaders() {
-    return {
-      frag: glsl`
-      uniform sampler2D sampler;
-      uniform vec3 sunPos;
-      uniform vec3 tintColor;
-      uniform float opacity;
-      in vec2 v_texcoord;
-      in vec3 v_normal;
-      in vec3 vVertToCamera;
-      out vec4 fragColor;
-      void main(void) {
-        vec3 fragToCamera = normalize(vVertToCamera);
-        float facing = dot(fragToCamera, v_normal);
-        // Near hemisphere only. The far half of the shell sits behind the surface for most
-        // of the disk but pokes out around the limb, where it would blend a second time.
-        if (facing <= 0.0) {
-          discard;
-        }
-
-        vec3 lightDirection = normalize(sunPos - vec3(0.0, 0.0, 0.0));
-        float lightFromBody = max(dot(v_normal, lightDirection), 0.0);
-        vec3 cloudColor = texture(sampler, v_texcoord).rgb * tintColor * (vec3(0.0025, 0.0025, 0.0025) + lightFromBody);
-
-        // A sight line near the limb crosses far more of the deck than one straight down,
-        // so the clouds close up toward the edge of the disk and thin out face-on. That
-        // gradient is what reads as a layer standing off the surface rather than a decal.
-        float limb = pow(1.0 - facing, 3.0);
-        float alpha = clamp(opacity + (1.0 - opacity) * limb, 0.0, 1.0);
-
-        fragColor = vec4(cloudColor, alpha);
-        ${DepthManager.getLogDepthFragCode()}
-      }
-    `,
-      vert: glsl`
-      out vec2 v_texcoord;
-      out vec3 v_normal;
-      out vec3 vVertToCamera;
-      void main(void) {
-        vec4 worldPosition = modelViewMatrix * vec4(position, 1.0);
-        worldPosition.xyz += worldOffset;
-        vVertToCamera = normalize(vec3(cameraPosition) - worldPosition.xyz);
-        v_texcoord = uv;
-        v_normal = normalMatrix * normal;
-        gl_Position = projectionMatrix * worldPosition;
-        ${DepthManager.getLogDepthVertCode()}
-      }
-    `,
-    };
+  protected sceneryExtras_() {
+    return { kind: 'clouds', values: { opacity: this.opacity } };
   }
 }

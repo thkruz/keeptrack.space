@@ -2,11 +2,10 @@
 import { CameraType } from '@app/engine/camera/camera-type';
 import { Scene } from '@app/engine/core/scene';
 import { ServiceLocator } from '@app/engine/core/service-locator';
-import { glsl } from '@app/engine/utils/development/formatter';
 import { crossTrackEdgesInto, lookHalfAngleForSwathWidth } from '@ootk/src/main';
-import { mat4 } from 'gl-matrix';
-import { DepthManager } from '../depth-manager';
-import { CustomMesh } from './custom-mesh';
+import type { SurfaceLayer } from '../three/surface-layer';
+import { flatMapReferenceX, MAP_WIDTH, writeFlatMapVertices } from './flat-map-vertices';
+import { SurfaceMesh } from './surface-mesh';
 import { liftSurfacePoint } from './swath-mesh';
 
 /** Earth's sidereal rotation rate (rad/s). */
@@ -15,17 +14,9 @@ const EARTH_ROTATION_RAD_PER_SEC_ = 7.2921159e-5;
 /**
  * Instantaneous imaging fan: one triangle from the satellite to the two nadir-swath edges,
  * recomputed every frame from the dot position and velocity with no allocation (same
- * world-shifted float64 path as ConeMesh). Hidden in flat-map mode.
+ * world-shifted float64 path as ConeMesh). On the map its footprint is a cross-track line.
  */
-export class SwathFanMesh extends CustomMesh {
-  uniforms_ = {
-    u_pMatrix: null as unknown as WebGLUniformLocation,
-    u_camMatrix: null as unknown as WebGLUniformLocation,
-    u_mvMatrix: null as unknown as WebGLUniformLocation,
-    u_color: null as unknown as WebGLUniformLocation,
-    logDepthBufFC: null as unknown as WebGLUniformLocation,
-  };
-
+export class SwathFanMesh extends SurfaceMesh {
   /** Catalog id of the satellite the fan follows. */
   objId: number;
   /** Nadir half-angle (rad) of a fixed-FOV sensor. */
@@ -37,8 +28,10 @@ export class SwathFanMesh extends CustomMesh {
   /** False until update() has produced a valid triangle. */
   isValid = false;
 
+  private readonly flatEdges_ = new Float32Array(6);
+  private readonly span_ = new Float32Array(12);
+  private static readonly SPAN_INDICES = [0, 1, 2, 2, 1, 3];
   private readonly edges_ = new Float64Array(6);
-  private static readonly IDENTITY_MATRIX_ = mat4.create();
 
   constructor(objId: number, halfAngleRad: number, liftKm: number, color: [number, number, number, number]) {
     super();
@@ -56,18 +49,6 @@ export class SwathFanMesh extends CustomMesh {
   initGeometry_(): void {
     this.vertices_ = new Float32Array(9);
     this.indices_ = new Uint16Array([0, 1, 2]);
-  }
-
-  protected initBuffers_(): void {
-    const gl = this.gl_;
-
-    this.buffers_.vertCount = 3;
-    this.buffers_.vertPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.vertices_, gl.DYNAMIC_DRAW);
-    this.buffers_.vertIndexBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers_.vertIndexBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.indices_, gl.STATIC_DRAW);
   }
 
   update(): void {
@@ -120,68 +101,38 @@ export class SwathFanMesh extends CustomMesh {
     v[7] = edges[4] + shift[1];
     v[8] = edges[5] + shift[2];
 
-    const gl = this.gl_;
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers_.vertPosBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
     this.isValid = true;
   }
 
-  draw(pMatrix: mat4, camMatrix: mat4, tgtBuffer?: WebGLFramebuffer): void {
-    if (!this.isLoaded_ || !this.isValid || ServiceLocator.getMainCamera().cameraType === CameraType.FLAT_MAP) {
+  draw(surfaces: SurfaceLayer): void {
+    if (!this.isLoaded_ || !this.isValid) {
       return;
     }
-    const gl = this.gl_;
-
-    gl.useProgram(this.program_);
-    if (tgtBuffer) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tgtBuffer);
+    const camera = ServiceLocator.getMainCamera();
+    if (camera.cameraType === CameraType.FLAT_MAP) {
+      this.drawSpan_(surfaces, camera.flatMapZoom);
+      return;
     }
-    gl.uniformMatrix4fv(this.uniforms_.u_mvMatrix, false, SwathFanMesh.IDENTITY_MATRIX_);
-    gl.uniformMatrix4fv(this.uniforms_.u_pMatrix, false, pMatrix);
-    gl.uniformMatrix4fv(this.uniforms_.u_camMatrix, false, camMatrix);
-    gl.uniform4fv(this.uniforms_.u_color, this.color);
-    gl.uniform1f(this.uniforms_.logDepthBufFC, DepthManager.getConfig().logDepthBufFC);
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(false);
-
-    gl.bindVertexArray(this.vao_);
-    gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(null);
-
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
+    surfaces.fill(this.vertices_, this.indices_, this.color);
   }
+  private drawSpan_(surfaces: SurfaceLayer, zoom: number): void {
+    const gmst = ServiceLocator.getTimeManager().gmst;
+    const reference = flatMapReferenceX(this.edges_[0], this.edges_[1], gmst);
+    const [x, y, , u, v] = writeFlatMapVertices(this.edges_, gmst, reference, this.flatEdges_);
+    const length = Math.hypot(u - x, v - y);
+    if (!length) {
+      return;
+    }
 
-  shaders_ = {
-    frag: glsl`#version 300 es
-      precision highp float;
-
-      uniform vec4 u_color;
-
-      out vec4 fragColor;
-
-      void main(void) {
-        fragColor = u_color;
-      }
-    `,
-    vert: glsl`#version 300 es
-      uniform mat4 u_pMatrix;
-      uniform mat4 u_camMatrix;
-      uniform mat4 u_mvMatrix;
-      uniform float logDepthBufFC;
-
-      in vec3 a_position;
-
-      void main(void) {
-        gl_Position = u_pMatrix * u_camMatrix * u_mvMatrix * vec4(a_position, 1.0);
-
-        ${DepthManager.getLogDepthVertCode()}
-      }
-    `,
-  };
+    // Give the projected fan a visible thickness even when the satellite is directly overhead.
+    const scale = MAP_WIDTH / (1000 * zoom * length);
+    const dx = (y - v) * scale;
+    const dy = (u - x) * scale;
+    const [r, g, b, a] = this.color;
+    const color = [r, g, b, Math.min(1, 4 * a)];
+    for (const offset of [-MAP_WIDTH, MAP_WIDTH, 0]) {
+      this.span_.set([x + offset + dx, y + dy, 2, u + offset + dx, v + dy, 2, x + offset - dx, y - dy, 2, u + offset - dx, v - dy, 2]);
+      surfaces.fill(this.span_, SwathFanMesh.SPAN_INDICES, color);
+    }
+  }
 }

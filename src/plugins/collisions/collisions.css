@@ -48,7 +48,7 @@
 }
 
 /* Each provider owns its controls, exports and attribution. */
-#Collisions-content.kt-near-active > :not(.kt-screen),
+#Collisions-content.kt-near-active > :not(.kt-screen, .side-menu-title-bar),
 #kt-near [hidden] {
   display: none !important;
 }
@@ -145,6 +145,13 @@
   display: grid;
   gap: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Menu buttons take the full width, so the action goes on its own line under the row */
+#kt-near .kt-near-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 #kt-near .kt-near-pass small {

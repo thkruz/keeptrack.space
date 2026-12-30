@@ -384,6 +384,14 @@
   border-radius: 4px;
 }
 
+.kt-onboarding-account-hint {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--kt-text-secondary, color-mix(in srgb, var(--kt-text-strong) 70%, transparent));
+}
+
 .kt-get-started-row:hover {
   background: color-mix(in srgb, var(--kt-text-strong) 7%, transparent);
 }

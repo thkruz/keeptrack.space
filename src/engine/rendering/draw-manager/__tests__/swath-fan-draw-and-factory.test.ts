@@ -3,9 +3,8 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { Sgp4, Sun } from '@ootk/src/main';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { mat4 } from 'gl-matrix';
 import { vi } from 'vitest';
-import { DepthManager } from '../../depth-manager';
+import type { SurfaceLayer } from '../../three/surface-layer';
 import { SwathFanMesh } from '../swath-fan-mesh';
 import { SwathMeshFactory, SwathParams } from '../swath-mesh-factory';
 
@@ -18,42 +17,13 @@ const params = (over: Partial<SwathParams> = {}): SwathParams => ({
 });
 
 describe('SwathFanMesh.draw', () => {
-  const makeGl = () =>
-    ({
-      FRAMEBUFFER: 1,
-      BLEND: 2,
-      SRC_ALPHA: 3,
-      ONE_MINUS_SRC_ALPHA: 4,
-      DEPTH_TEST: 5,
-      TRIANGLES: 6,
-      UNSIGNED_SHORT: 7,
-      useProgram: vi.fn(),
-      bindFramebuffer: vi.fn(),
-      uniformMatrix4fv: vi.fn(),
-      uniform4fv: vi.fn(),
-      uniform1f: vi.fn(),
-      enable: vi.fn(),
-      disable: vi.fn(),
-      blendFunc: vi.fn(),
-      depthMask: vi.fn(),
-      bindVertexArray: vi.fn(),
-      drawElements: vi.fn(),
-    }) as unknown as WebGL2RenderingContext & Record<string, ReturnType<typeof vi.fn>>;
-
   const make = (cameraType = CameraType.DEFAULT) => {
     const fan = new SwathFanMesh(1, 0.1, 0, [0.1, 0.2, 0.3, 0.4]);
-    const gl = makeGl();
-
-    fan['gl_'] = gl;
-    fan['isLoaded_'] = true;
-    fan['program_'] = 'PROG' as never;
-    fan['vao_'] = 'VAO' as never;
-    fan['uniforms_'] = { u_mvMatrix: 'MV', u_pMatrix: 'P', u_camMatrix: 'C', u_color: 'COL', logDepthBufFC: 'LOG' } as never;
+    fan.init();
     fan.isValid = true;
-    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType } as never);
-    vi.spyOn(DepthManager, 'getConfig').mockReturnValue({ logDepthBufFC: 0.25 } as never);
-
-    return { fan, gl };
+    vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ cameraType, flatMapPanX: 0, flatMapZoom: 1 } as never);
+    const fill = vi.fn();
+    return { fan, fill, layer: { fill } as unknown as SurfaceLayer };
   };
 
   afterEach(() => {
@@ -61,53 +31,41 @@ describe('SwathFanMesh.draw', () => {
   });
 
   it.each([
-    ['not loaded', (f: SwathFanMesh) => (f['isLoaded_'] = false)],
-    ['no valid triangle yet', (f: SwathFanMesh) => (f.isValid = false)],
+    [
+      'not loaded',
+      (f: SwathFanMesh) => {
+        f['isLoaded_'] = false;
+      },
+    ],
+    [
+      'no valid triangle yet',
+      (f: SwathFanMesh) => {
+        f.isValid = false;
+      },
+    ],
   ])('draws nothing when %s', (_name, arrange) => {
-    const { fan, gl } = make();
-
+    const { fan, fill, layer } = make();
     arrange(fan);
-    fan.draw(mat4.create(), mat4.create());
-
-    expect(gl.useProgram).not.toHaveBeenCalled();
-    expect(gl.drawElements).not.toHaveBeenCalled();
+    fan.draw(layer);
+    expect(fill).not.toHaveBeenCalled();
   });
 
-  it('draws nothing on the flat map', () => {
-    const { fan, gl } = make(CameraType.FLAT_MAP);
-
-    fan.draw(mat4.create(), mat4.create());
-
-    expect(gl.drawElements).not.toHaveBeenCalled();
+  it('projects the instantaneous cross-track span on the flat map', () => {
+    const { fan, fill, layer } = make(CameraType.FLAT_MAP);
+    vi.spyOn(ServiceLocator, 'getTimeManager').mockReturnValue({ gmst: Math.PI / 2 } as never);
+    fan['edges_'].set([100, 6378, 0, -100, 6378, 0]);
+    fan.draw(layer);
+    expect(fill).toHaveBeenCalled();
+    const vertices = fill.mock.calls[0][0];
+    expect(vertices[0]).toBeCloseTo(-100, 0);
+    expect(vertices[3]).toBeCloseTo(100, 0);
+    expect(vertices[1]).not.toBe(vertices[7]);
   });
 
-  it('draws one blended triangle without depth writes and restores state', () => {
-    const { fan, gl } = make();
-    const p = mat4.create();
-    const c = mat4.create();
-
-    fan.draw(p, c);
-
-    expect(gl.useProgram).toHaveBeenCalledWith('PROG');
-    expect(gl.bindFramebuffer).not.toHaveBeenCalled();
-    expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('P', false, p);
-    expect(gl.uniformMatrix4fv).toHaveBeenCalledWith('C', false, c);
-    expect(gl.uniform4fv).toHaveBeenCalledWith('COL', [0.1, 0.2, 0.3, 0.4]);
-    expect(gl.uniform1f).toHaveBeenCalledWith('LOG', 0.25);
-    expect(gl.depthMask).toHaveBeenNthCalledWith(1, false);
-    expect(gl.drawElements).toHaveBeenCalledWith(6, 3, 7, 0);
-    expect(gl.depthMask).toHaveBeenLastCalledWith(true);
-    expect(gl.disable).toHaveBeenCalledWith(2);
-    expect(gl.disable).toHaveBeenCalledWith(5);
-    expect(gl.bindVertexArray).toHaveBeenLastCalledWith(null);
-  });
-
-  it('binds the target framebuffer when one is given', () => {
-    const { fan, gl } = make();
-
-    fan.draw(mat4.create(), mat4.create(), 'FB' as never);
-
-    expect(gl.bindFramebuffer).toHaveBeenCalledWith(1, 'FB');
+  it('queues one triangle from the current positions', () => {
+    const { fan, fill, layer } = make();
+    fan.draw(layer);
+    expect(fill).toHaveBeenCalledWith(fan.vertices, new Uint16Array([0, 1, 2]), fan.color);
   });
 });
 
@@ -141,9 +99,24 @@ describe('SwathMeshFactory.updateAll', () => {
   });
 
   it.each([
-    ['there is no target', (f: SwathMeshFactory) => (f.targetId = -1)],
-    ['swath drawing is off', () => (settingsManager.isDrawSwath = false)],
-    ['there is no fan', (f: SwathMeshFactory) => (f.fan = null)],
+    [
+      'there is no target',
+      (f: SwathMeshFactory) => {
+        f.targetId = -1;
+      },
+    ],
+    [
+      'swath drawing is off',
+      () => {
+        settingsManager.isDrawSwath = false;
+      },
+    ],
+    [
+      'there is no fan',
+      (f: SwathMeshFactory) => {
+        f.fan = null;
+      },
+    ],
   ])('does nothing when %s', (_name, arrange) => {
     const { factory, update } = make(3);
 

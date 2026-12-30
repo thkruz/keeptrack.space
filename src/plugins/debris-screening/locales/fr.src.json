@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Incertitude reprise du parent {name} ({norad})",
       "showParentRows": "Afficher la ligne parente ({count})",
       "notInCatalog": "(absent du catalogue chargé)",
-      "resultsCapped": "Affichage des {limit} premières conjonctions sur {total} (Pc la plus élevée d'abord)"
+      "resultsCapped": "Affichage des {limit} premières conjonctions sur {total} (Pc la plus élevée d'abord)",
+      "screenedFromBurn": "Analyse à partir de la dernière poussée : {time} UTC"
     }
   }
 }

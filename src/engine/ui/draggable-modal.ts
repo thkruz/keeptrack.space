@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
@@ -10,6 +11,8 @@ import { DraggableBox } from './draggable-box';
 export abstract class DraggableModal extends DraggableBox {
   private returnFocus_: HTMLElement | null = null;
   private readonly pressedKeys_ = new Set<string>();
+  /** The overlay also gets smaller without a window resize, when it keeps clear of something at the bottom edge. */
+  private overlayObserver_: ResizeObserver | null = null;
   private readonly onKeyDown_ = (event: KeyboardEvent): void => {
     if (!this.ownsInteraction_()) {
       return;
@@ -81,6 +84,11 @@ export abstract class DraggableModal extends DraggableBox {
     this.clampToViewport_();
   }
 
+  /** Height the modal can use: the overlay without its border, which a plugin can widen to keep the bottom edge free. */
+  private usableHeight_(): number {
+    return this.boxEl?.clientHeight || window.innerHeight;
+  }
+
   protected clampToViewport_(): void {
     const el = this.boxId ? getEl(this.boxId, true) : null;
 
@@ -91,7 +99,7 @@ export abstract class DraggableModal extends DraggableBox {
     const top = Number.parseFloat(el.style.top) || 0;
 
     el.style.left = `${Math.max(0, Math.min(left, window.innerWidth - el.offsetWidth))}px`;
-    el.style.top = `${Math.max(0, Math.min(top, window.innerHeight - el.offsetHeight))}px`;
+    el.style.top = `${Math.max(0, Math.min(top, this.usableHeight_() - el.offsetHeight))}px`;
   }
 
   protected recenter_(): void {
@@ -101,7 +109,7 @@ export abstract class DraggableModal extends DraggableBox {
       return;
     }
     el.style.left = `${Math.max(0, (window.innerWidth - el.offsetWidth) / 2)}px`;
-    el.style.top = `${Math.max(0, (window.innerHeight - el.offsetHeight) / 2)}px`;
+    el.style.top = `${Math.max(0, (this.usableHeight_() - el.offsetHeight) / 2)}px`;
   }
 
   protected abstract getModalContentHtml(): string;
@@ -209,8 +217,9 @@ export abstract class DraggableModal extends DraggableBox {
     if (this.width) {
       modalContent.style.width = this.width;
     }
-    modalContent.style.top = `${(window.innerHeight - modalContent.offsetHeight) / 2}px`;
-    modalContent.style.left = `${(window.innerWidth - modalContent.offsetWidth) / 2}px`;
+    // Never above the screen: the overlay scrolls down to the rest of a tall modal, but not up to a hidden close button.
+    modalContent.style.top = `${Math.max(0, (this.usableHeight_() - modalContent.offsetHeight) / 2)}px`;
+    modalContent.style.left = `${Math.max(0, (window.innerWidth - modalContent.offsetWidth) / 2)}px`;
   }
 
   private attachModalListeners_(): void {
@@ -220,6 +229,11 @@ export abstract class DraggableModal extends DraggableBox {
     window.addEventListener('focusin', this.onFocusIn_, true);
     window.addEventListener('resize', this.onResize_);
     window.addEventListener('blur', this.onBlur_);
+    this.overlayObserver_?.disconnect();
+    if (this.boxEl && typeof ResizeObserver !== 'undefined') {
+      this.overlayObserver_ = new ResizeObserver(() => this.clampToViewport_());
+      this.overlayObserver_.observe(this.boxEl);
+    }
   }
 
   override open(cb?: () => void) {
@@ -251,6 +265,8 @@ export abstract class DraggableModal extends DraggableBox {
     window.removeEventListener('keydown', this.onKeyDown_, true);
     window.removeEventListener('focusin', this.onFocusIn_, true);
     window.removeEventListener('resize', this.onResize_);
+    this.overlayObserver_?.disconnect();
+    this.overlayObserver_ = null;
     if (this.pressedKeys_.size === 0) {
       window.removeEventListener('keyup', this.onKeyUp_, true);
       window.removeEventListener('blur', this.onBlur_);
@@ -294,6 +310,11 @@ export abstract class DraggableModal extends DraggableBox {
   protected initDraggabilly_() {
     const boxContent = getEl(`${this.boxId}`);
 
+    // A modal fills most of a phone screen, so there is nowhere to drag it.
+    if (settingsManager.isMobileModeEnabled) {
+      return;
+    }
+
     if (boxContent && !this.draggie) {
       withDraggabilly((Ctor) => {
         // Bind the element that is current now: the modal may have been rebuilt while the loader ran.
@@ -301,6 +322,9 @@ export abstract class DraggableModal extends DraggableBox {
 
         if (!this.draggie && current?.isConnected) {
           this.draggie = new Ctor(current, {
+            // Draggabilly cancels every touch on its handle except on form fields and buttons. With the whole modal as
+            // the handle, links could not be tapped and long content could not be scrolled on a touch screen.
+            handle: '.draggable-box__title-bar',
             containment: getEl(`${this.boxId}-container`)!,
           });
         }

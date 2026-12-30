@@ -139,10 +139,25 @@ describe('UrlManager deep-space designator fallback', () => {
     });
   });
 
-  it('still toasts the generic not-found for unknown designators', () => {
-    Url.handleSatParam_('99999');
+  it('offers the same numeric catalog record only on request for missing satellites', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
 
-    expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('99999'), expect.anything(), true);
+    try {
+      Url.handleSatParam_('053466');
+      expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('053466'), expect.anything(), true, expect.objectContaining({ callback: expect.any(Function) }));
+      expect(open).not.toHaveBeenCalled();
+      toastSpy.mock.calls[0][3].callback();
+      expect(open).toHaveBeenCalledWith('https://keeptrack.space/satellite/53466', '_blank', 'noopener,noreferrer');
+    } finally {
+      open.mockRestore();
+    }
+    expect(settingsManager.centerBody).toBe(SolarBody.Earth);
+  });
+
+  it('keeps the generic message without a record action for non-numeric input', () => {
+    Url.handleSatParam_('not-a-number');
+
+    expect(toastSpy).toHaveBeenCalledWith(expect.any(String), expect.anything(), true);
     expect(settingsManager.centerBody).toBe(SolarBody.Earth);
   });
 

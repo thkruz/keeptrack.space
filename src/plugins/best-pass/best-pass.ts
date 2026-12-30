@@ -43,7 +43,7 @@ import { BestPassDeps, BestPassOptions, DEFAULT_MAX_RESULTS, findPassesForSat, n
 import eventNotePng from '@public/img/icons/event-note.png';
 import { Kilometers, Satellite, SatelliteRecord } from 'ootk';
 import './best-pass.css';
-import { getCatalog, getSensors } from '@keeptrack/plugin-api';
+import { burnStartNote, getCatalog, getSensors, lastBurnMs } from '@keeptrack/plugin-api';
 
 /** Inputs and running result shared by the per-satellite search steps. */
 interface BestPassSearchContext {
@@ -227,6 +227,7 @@ export class BestPassPlugin extends KeepTrackPlugin {
       // Export is the primary action; run it first, then surface the advisory cap warning.
       this.exportPasses_(passes);
       this.toastIfTruncated_();
+      this.toastBurnNotes_(sats);
       this.emitActionUsed_(sats, sensorManagerInstance.getSensor());
     });
   }
@@ -254,6 +255,28 @@ export class BestPassPlugin extends KeepTrackPlugin {
   /** Exports the passes. Base saves an XLSX; the Pro plugin renders a table instead. */
   protected exportPasses_(passes: lookanglesRow[]): void {
     saveXlsx(passes, 'bestSatTimes').catch((e) => errorManagerInstance.debug(`Best pass export failed: ${e}`));
+  }
+
+  /** One sentence per searched maneuvered copy whose last burn is after `fromMs`: its passes start at the burn. */
+  protected static burnNotes_(sats: string, fromMs: number): string[] {
+    const found = new Map(
+      sats
+        .split(/[\s,]+/u)
+        .flatMap((id) => (id ? [getCatalog().sccNum2Sat(id)] : []))
+        .flatMap((sat) => (sat ? [[sat.sccNum, sat.name]] : [])) as [string, string][]
+    );
+
+    return [...found].flatMap(([scc, name]) => {
+      const note = burnStartNote(scc, fromMs);
+
+      return note ? [`${name}: ${note}`] : [];
+    });
+  }
+
+  private toastBurnNotes_(sats: string): void {
+    for (const note of BestPassPlugin.burnNotes_(sats, this.buildBestPassDeps_().baseTimeMs)) {
+      keepTrackApi.getUiManager().toast(note, ToastMsgType.normal);
+    }
   }
 
   /** Warns the user when a search hit the per-satellite result cap. */
@@ -375,11 +398,12 @@ export class BestPassPlugin extends KeepTrackPlugin {
     let satTruncated = false;
     const tracker = trackRaeFailure(ctx.deps.getRae);
     const satDeps: BestPassDeps = { ...ctx.deps, getRae: tracker.getRae };
+    const options: BestPassOptions = { ...ctx.options, notBeforeMs: lastBurnMs(sat.sccNum) };
 
     for (const searchSensor of ctx.sensors) {
       // Use the canonical sccNum on the Satellite, not satrec.satnum: for alpha-5
       // sats satnum is the 6-digit numeric equivalent, not the "T0001" the user typed.
-      const result = findPassesForSat(sat.sccNum, satrec, searchSensor, ctx.options, satDeps, BestPassPlugin.sensorDisplayName_(searchSensor));
+      const result = findPassesForSat(sat.sccNum, satrec, searchSensor, options, satDeps, BestPassPlugin.sensorDisplayName_(searchSensor));
 
       ctx.passes.push(...result.passes);
       ctx.truncated = ctx.truncated || result.truncated;

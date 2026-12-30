@@ -21,6 +21,7 @@
 
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { SolarBody } from '@app/engine/core/interfaces';
+import type { GraphicsDevice } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Seconds, SpaceObjectType, TemeVec3 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
 import { BufferGeometry } from '../../buffer-geometry';
@@ -58,27 +59,21 @@ export class Jupiter extends CelestialBody {
     twilightColor: [0.55, 0.45, 0.38],
   });
 
-  async init(gl: WebGL2RenderingContext): Promise<void> {
-    await super.init(gl);
-    await this.atmosphere_.init(gl);
+  async init(graphics: GraphicsDevice): Promise<void> {
+    await super.init(graphics);
+    await this.atmosphere_.init();
   }
 
   get zoomFloorRadiusKm(): number {
     return Jupiter.EQUATORIAL_RADIUS_KM;
   }
 
-  /** Rolls off the white zones so automatic exposure does not burn out their cloud detail. */
-  protected get surfaceGlsl_(): string {
-    return `
-      vec3 finishSurface(vec3 lit, vec3 normal, vec3 toCamera, vec3 toSun) {
-        float peak = max(lit.r, max(lit.g, lit.b));
-        return lit / (1.0 + 0.4 * peak * peak);
-      }
-    `;
+  protected get surfaceFinish_() {
+    return 'jupiter' as const;
   }
 
-  protected createGeometry_(gl: WebGL2RenderingContext): BufferGeometry {
-    return new SphereGeometry(gl, {
+  protected createGeometry_(): BufferGeometry {
+    return new SphereGeometry({
       radius: this.RADIUS,
       ellipsoid: { a: Jupiter.EQUATORIAL_RADIUS_KM, b: Jupiter.POLAR_RADIUS_KM },
       widthSegments: 128,
@@ -99,17 +94,17 @@ export class Jupiter extends CelestialBody {
     this.loadTexture();
   }
 
-  drawTranslucent(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null): void {
+  drawTranslucent(sunPosition: vec3): void {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.atmosphere_.draw(sunPosition, tgtBuffer);
+    this.atmosphere_.draw(sunPosition);
   }
 
-  draw(sunPosition: vec3, tgtBuffer: WebGLFramebuffer | null = null) {
+  draw(sunPosition: vec3) {
     if (!this.isLoaded_ || settingsManager.isDisablePlanets) {
       return;
     }
-    super.draw(sunPosition, tgtBuffer);
+    super.draw(sunPosition);
   }
 }

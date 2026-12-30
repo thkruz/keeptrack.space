@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.6.0](https://github.com/thkruz/keeptrack.space/compare/v14.5.0...v14.6.0)
 
+- Release 14.6.0 [`#1780`](https://github.com/thkruz/keeptrack.space/pull/1780)
 - fix(ui): let phone users tap links in dialogs [`#1778`](https://github.com/thkruz/keeptrack.space/pull/1778)
 - chore(deps): hold @types/node at the Node 24 major [`#1767`](https://github.com/thkruz/keeptrack.space/pull/1767)
 - chore(plugins-pro): use the updated test pictures [`#1777`](https://github.com/thkruz/keeptrack.space/pull/1777)
@@ -24,15 +25,16 @@ All notable changes to this project will be documented in this file. Dates are d
 - fix(security): run without eval and complete the report-only policy [`#1760`](https://github.com/thkruz/keeptrack.space/pull/1760)
 - Reduce setup work in recorder and watchlist tests [`#1759`](https://github.com/thkruz/keeptrack.space/pull/1759)
 - fix(planets): keep Earth and the Moon reachable when a slow computer turns planets off [`#1758`](https://github.com/thkruz/keeptrack.space/pull/1758)
+- Check rendered menu and chrome styles, share desktop sizing and load the web locale bundle [`3d6188d`](https://github.com/thkruz/keeptrack.space/commit/3d6188d224bc40db1d6de3da56017887fed0c2eb)
+- fix(reports): say from when two screenings are compared after a burn [`8f3de3e`](https://github.com/thkruz/keeptrack.space/commit/8f3de3e8db1b48b5584c3b19b6194c80c6f1ca54)
+- chore(release): prepare 14.6.0 [`6eafa2c`](https://github.com/thkruz/keeptrack.space/commit/6eafa2c9a2c9a6cb66d5bf5c065c277b80857eaf)
 - chore(plugins-pro): use the stricter sign-in test [`0ff9b4b`](https://github.com/thkruz/keeptrack.space/commit/0ff9b4b16750507046e54d07d605a1a832a29f67)
 - Merge develop into test/615-finish [`5541e3e`](https://github.com/thkruz/keeptrack.space/commit/5541e3e8571f3af69324ff890d0d2f4cc040a0c2)
 - fix(i18n): translate two input hints, shorten titles and check closed dropdowns [`50d86d3`](https://github.com/thkruz/keeptrack.space/commit/50d86d39f77ded0a5b98bd08685074a181794984)
 - Merge develop into test/615-finish [`52350ab`](https://github.com/thkruz/keeptrack.space/commit/52350ab888b5b48cdb6e998a80b06baa2c522be0)
 - fix(debris-screening): screen a maneuvered copy only from its last burn (pro#1011) [`6009b1e`](https://github.com/thkruz/keeptrack.space/commit/6009b1e87e8aff61e3fd211ef6637eedcaf09a12)
-- Check rendered menu and chrome styles, share desktop sizing and load the web locale bundle [`3d6188d`](https://github.com/thkruz/keeptrack.space/commit/3d6188d224bc40db1d6de3da56017887fed0c2eb)
 - test: isolate plugin UI checks and measure color updates on the test thread [`3b54c58`](https://github.com/thkruz/keeptrack.space/commit/3b54c584de44ba750935538a977d239dd249e5b1)
 - fix(ui): :bug: keep panels and the loading screen readable on narrow windows [`9baca0e`](https://github.com/thkruz/keeptrack.space/commit/9baca0eab02b7c621ad3d501572b7c28a1a375f6)
-- fix(reports): say from when two screenings are compared after a burn [`8f3de3e`](https://github.com/thkruz/keeptrack.space/commit/8f3de3e8db1b48b5584c3b19b6194c80c6f1ca54)
 - Check visible side-menu labels against German and Japanese web locales [`700ef0e`](https://github.com/thkruz/keeptrack.space/commit/700ef0e2299b18811cdc2014cc207d235a99ab46)
 - test(mesh): :white_check_mark: compare the flag decal's frame time in short alternating blocks [`7c322e6`](https://github.com/thkruz/keeptrack.space/commit/7c322e6553e294c1da01baa1363ad3d08cdf0bdb)
 - fix(reports): name objects a comparison after a burn cannot settle [`7115e6c`](https://github.com/thkruz/keeptrack.space/commit/7115e6c30f0d556bbbea9393e08d8fe58bf0678e)
@@ -4419,9 +4421,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
-
-#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
 
 >  
 
@@ -4750,7 +4750,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
 
 >  
 
@@ -4758,8 +4758,6 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
-
-#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

@@ -144,6 +144,10 @@ export class Engine {
       return;
     }
     this.rafId_ = requestAnimationFrame(this.gameLoop_.bind(this));
+    // Skip this refresh; the next frame covers its time as well.
+    if (this.renderer.isGpuBehind) {
+      return;
+    }
     const dt = <Milliseconds>(timestamp - this.lastFrameTime_);
 
     this.lastFrameTime_ = timestamp;

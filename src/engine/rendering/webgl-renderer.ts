@@ -260,6 +260,11 @@ export class WebGLRenderer {
     }
   }
 
+  /** True while the GPU still works on earlier frames, so that a new one would only wait. Always false on WebGL2. */
+  get isGpuBehind(): boolean {
+    return this.session_?.isBehind() ?? false;
+  }
+
   async glInit(): Promise<GraphicsDevice> {
     // Ensure the canvas is available
     this.domElement = <HTMLCanvasElement>getEl('keeptrack-canvas');

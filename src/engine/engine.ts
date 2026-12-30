@@ -208,7 +208,10 @@ export class Engine {
 
       return;
     }
-    ViewportManager.getInstance().renderAll(this.renderer, this.scene, this.camera);
+    // Nobody sees the scene behind a full-screen page. Time, positions and events go on, so it is right when it comes back.
+    if (this.renderer.sceneCovers.size === 0) {
+      ViewportManager.getInstance().renderAll(this.renderer, this.scene, this.camera);
+    }
     profiler.monitorFrameGpuEnd();
     profiler.endCpu(CpuStage.drawSubmit);
 

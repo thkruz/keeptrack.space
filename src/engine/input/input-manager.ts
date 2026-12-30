@@ -7,7 +7,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { t7e } from '@app/engine/locales/keys';
 import type { Viewport } from '@app/engine/rendering/viewport';
 import { Degrees, Kilometers, llaRad2eci, Milliseconds, Radians, rayEllipsoidIntersection } from '@ootk/src/main';
-import { mat4, vec4 } from 'gl-matrix';
+import { mat3, mat4, vec3, vec4 } from 'gl-matrix';
 import type { Camera } from '../camera/camera';
 import { isBehindBody } from '../camera/camera-ground';
 import { CameraType } from '../camera/camera-type';
@@ -378,6 +378,35 @@ export class InputManager {
     vec4.transformMat4(worldVec, screenVec, invMat);
 
     return [worldVec[0] / worldVec[3], worldVec[1] / worldVec[3], worldVec[2] / worldVec[3]];
+  }
+
+  /**
+   * The selected object if its model is at a point of the canvas, or -1. Only the dot in its middle is in the picking picture, so a
+   * click on a solar panel of a model that fills the picture would count as a click on empty sky.
+   */
+  static getModelIdAt(x: number, y: number): number {
+    const camera = ServiceLocator.getMainCamera();
+    const selected = FocusTarget.getInstance().primaryId;
+
+    if (selected < 0 || !ServiceLocator.getRenderer().meshManager?.isDrawable || ServiceLocator.getViewportManager()?.isMultiViewActive()) {
+      return -1;
+    }
+    const toWorld = mat4.invert(mat4.create(), camera.matrixWorldInverse);
+
+    // The direction in which the lens puts this point, without the depth: with the depth range of the picture, the whole matrix has no inverse.
+    const lens = camera.projectionMatrix;
+    const toDirection = mat3.fromValues(lens[0], lens[1], lens[3], lens[4], lens[5], lens[7], lens[8], lens[9], lens[11]);
+
+    if (!toWorld || !mat3.invert(toDirection, toDirection)) {
+      return -1;
+    }
+    const { x: ndcX, y: ndcY } = camera.getViewportNdc(ServiceLocator.getRenderer().graphics!, x, y);
+    const point = vec3.transformMat3(vec3.create(), [ndcX, ndcY, 1], toDirection);
+
+    const id = ServiceLocator.getRenderer().meshManager.getIdAt(mat4.getTranslation(vec3.create(), toWorld), vec3.transformMat4(point, point, toWorld));
+
+    // The model of the last selection stays loaded, and a deep-space craft has a number that belongs to a satellite.
+    return id === selected ? id : -1;
   }
 
   /** Read this click's ID bytes independently of concurrent hover and menu reads. */

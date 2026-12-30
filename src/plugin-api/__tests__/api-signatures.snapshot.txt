@@ -2774,6 +2774,7 @@
 @keeptrack/plugin-api compressToGzip :: value (jsonString: string) => Promise<Uint8Array>
 @keeptrack/plugin-api computeSideTooltipPlacement :: value ({ menu, target, tip, viewport, scrollY }: SideTooltipRects) => { left: number; top: number; }
 @keeptrack/plugin-api copyTsvToClipboard :: value <T extends Record<string, unknown>>(items: Array<T>) => Promise<void>
+@keeptrack/plugin-api coverScene :: value () => () => void
 @keeptrack/plugin-api createBrandedCsvBlob :: value (text: string) => Blob
 @keeptrack/plugin-api createGroup :: value <T extends GroupType>(type: GroupType, data?: GroupData[T] | null, name?: string | null) => ObjectGroupView
 @keeptrack/plugin-api createOwnedLines :: value () => OwnedLines

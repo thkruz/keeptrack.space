@@ -69,6 +69,16 @@ export class MeshRenderer {
     );
   }
 
+  prepareAhead(view: ThreeView, pass: MeshPass): void {
+    const { detail, hasDetail } = this.surface_;
+
+    if (detail && !(settingsManager.disableUI || settingsManager.isDrawLess || settingsManager.noMeshManager)) {
+      const { earthshine } = this.meshManager_;
+
+      getModelLayer()?.prepareAhead({ earthshine, shadowQuality: shadowQuality(), detail, hasDetail }, view, pass);
+    }
+  }
+
   private flag_(camMatrix: mat4): ModelFlag | null {
     const atlas = this.meshManager_.prepareFlagDecal(camMatrix);
 

@@ -299,6 +299,7 @@ closeDrawer value
 compressToGzip value
 computeSideTooltipPlacement value
 copyTsvToClipboard value
+coverScene value
 createBrandedCsvBlob value
 createGroup value
 createOwnedLines value

@@ -237,6 +237,55 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     expect(mesh.material[0].userData.surface.w).toBe(0);
   });
 
+  it('prepares the shaders before there is a model, and keeps them for the models that come', async () => {
+    const { earthshine } = frame(model([]));
+    const ahead = { earthshine, shadowQuality: 'high' as const, detail, hasDetail: false };
+    const prepareAll = async () => {
+      for (let i = 0; i < 12; i++) {
+        layer.prepareAhead(ahead, view, 'scenery');
+        layer.prepareAhead(ahead, view, 'depth');
+        compiles.at(-1)?.done();
+        await settle();
+      }
+    };
+
+    await prepareAll();
+    const standIn = compiles[0].object as THREE.Mesh;
+    const count = compiles.length;
+    const freed = vi.fn();
+
+    expect(count).toBeGreaterThan(1);
+    expect(render).not.toHaveBeenCalled();
+    for (const { object } of compiles) {
+      for (const used of [(object as THREE.Mesh).material].flat()) {
+        used.addEventListener('dispose', freed);
+      }
+    }
+    standIn.geometry.addEventListener('dispose', freed);
+    await prepareAll();
+    expect(compiles).toHaveLength(count);
+
+    const f = frame(model([material(false), material(true)]));
+
+    await warmUp(f, 'scenery');
+    expect(layer.draw(f, view, 'scenery')).toBe(true);
+    expect(freed).not.toHaveBeenCalled();
+    // Of the model in the picture nothing changes.
+    render.mockClear();
+    layer.prepareAhead(ahead, view, 'canvas');
+    expect(layer.draw(f, view, 'scenery')).toBe(true);
+  });
+
+  it('reads the missing maps of a part as real maps are read, so that all parts share a shader', () => {
+    layer.draw(frame(model([material(false)])), view);
+    const part = (layer.scene.children[0] as THREE.Mesh<THREE.BufferGeometry, ModelMaterials[] & Record<string, THREE.Texture>[]>).material[0] as unknown as Record<
+      string,
+      THREE.Texture
+    >;
+
+    expect(part.modelNormal).toMatchObject({ minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+  });
+
   it('frees the parts of the model before it', async () => {
     await warmUp(frame(model([material(false)])));
     const old = (render.mock.lastCall![0] as THREE.Scene).children[0] as THREE.Mesh;

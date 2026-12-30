@@ -267,6 +267,20 @@ describe('TouchInput', () => {
       expect(empty).toHaveBeenCalledWith({ x: 42, y: 84 });
     });
 
+    it('takes a tap or a long press on a part of a model as one on its object', () => {
+      vi.spyOn(InputManager, 'getModelIdAt').mockReturnValue(25544);
+      vi.spyOn(InputManager, 'getEarthScreenPoint').mockReturnValue([1000, 2000, 3000] as never);
+      inputManager.requestSatIdFromCoord.mockImplementation((_x: number, _y: number, cb: (id: number) => void) => cb(-1));
+
+      touch.tap({ x: 42, y: 84 });
+      expect(selectSat).toHaveBeenCalledWith(25544);
+
+      touch.touchStartX = 15;
+      touch.touchStartY = 25;
+      touch.press(touchEvt([]));
+      expect(inputManager.openRmbMenu).toHaveBeenCalledWith(25544);
+    });
+
     it('routes through the debug picking path when enabled', async () => {
       settingsManager.debugMobilePicking = true;
       touch.canvasDOM = document.createElement('canvas');

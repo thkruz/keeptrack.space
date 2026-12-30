@@ -353,7 +353,9 @@ export class TouchInput {
     }
 
     // Try to select satellite
-    const select = (id: number) => {
+    const select = (picked: number) => {
+      const id = picked === -1 ? InputManager.getModelIdAt(evt.x, evt.y) : picked;
+
       if (userActionGate.allowSelection(id)) {
         FocusTarget.getInstance().requestSelect(id);
         if (id === -1) {
@@ -467,7 +469,9 @@ export class TouchInput {
       return;
     }
 
-    const openMenu = (satId: number) => {
+    const openMenu = (picked: number) => {
+      const satId = picked === -1 ? InputManager.getModelIdAt(x, y) : picked;
+
       inputManager.mouse.dragPosition = InputManager.getEarthScreenPoint(x, y);
       inputManager.mouse.latLon = eci2lla(
         {

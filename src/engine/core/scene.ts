@@ -1016,6 +1016,7 @@ export class Scene {
     const isModelInScenery = this.isModelInScenery_;
     const drewModel = isModelInScenery && renderer.meshManager.drawWithThree(this.sceneryView_(camera, GpuStage.mesh), 'scenery');
 
+    this.prepareModelsAhead_(renderer, camera);
     // Everything above is scenery. Resolve it (bloom, roll-off, depth copy) before the dots, orbits and lines draw to the canvas.
     this.endSceneryTarget_(renderer);
     // Its depth again without the sub-pixel offset, or lines behind thin parts would flicker.
@@ -1109,6 +1110,19 @@ export class Scene {
       profiler.beginGpu(GpuStage.countryLabels);
       this.countryLabels.draw(renderer.projectionCameraMatrix, this.worldShift, ServiceLocator.getTimeManager().gmst);
       profiler.endGpu(GpuStage.countryLabels);
+    }
+  }
+
+  /** One pass at a time: while three.js works on one, the layer does not start another. */
+  private prepareModelsAhead_(renderer: WebGLRenderer, camera: Camera): void {
+    if (this.isSatelliteModelWanted_(camera)) {
+      return;
+    }
+    if (this.isSceneryTargetActive_ && this.sceneryTarget?.jitter) {
+      renderer.meshManager.prepareAhead(this.sceneryView_(camera, GpuStage.mesh), 'scenery');
+      renderer.meshManager.prepareAhead(Scene.threeView_(camera, GpuStage.mesh), 'depth');
+    } else {
+      renderer.meshManager.prepareAhead(Scene.threeView_(camera, GpuStage.mesh), 'canvas');
     }
   }
 

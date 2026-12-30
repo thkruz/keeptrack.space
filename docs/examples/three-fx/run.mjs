@@ -3,7 +3,8 @@
  * Draws an example page of a three.js effect without a window, on WebGPU and on WebGL2, and checks it.
  *   node docs/examples/three-fx/run.mjs <page.ts> --out <folder> [--query "view=low&t=3"] [--quality low] [--size 1280x720]
  *   node docs/examples/three-fx/run.mjs <page.ts> --serve <port>
- * --static <folder> serves files of a folder at /files/. Exit code 1: page error, blank picture, wrong graphics API, or a leak.
+ * --static <folder> serves files of a folder at /files/. If it has an index.html, --serve opens that first.
+ * Exit code 1: page error, blank picture, wrong graphics API, or a leak.
  */
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
@@ -70,7 +71,10 @@ const serve = (code, port, files) =>
       const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       const file = root && path.startsWith('/files/') ? resolve(root, path.slice(7)) : null;
 
-      if (path === '/') {
+      if (path === '/' && !request.url.includes('?') && root && existsSync(join(root, 'index.html'))) {
+        // The files bring their own list of what there is to see.
+        response.writeHead(302, { location: '/files/index.html' }).end();
+      } else if (path === '/') {
         response.setHeader('content-type', 'text/html');
         response.end('<!doctype html><title>three.js effect</title><style>body{background:#000;overflow:hidden}</style><script type="module" src="/page.js"></script>');
       } else if (path === '/page.js') {
@@ -103,7 +107,14 @@ const flatShare = (page, png) =>
       counts.set(pixel, (counts.get(pixel) ?? 0) + 1);
     }
 
-    return Math.max(...counts.values()) / pixels.length;
+    let most = 0;
+
+    // Not Math.max(...): a detailed picture has more colors than a call can have arguments.
+    for (const count of counts.values()) {
+      most = Math.max(most, count);
+    }
+
+    return most / pixels.length;
   }, png.toString('base64'));
 
 const check = async (browser, address, backend, { out, query = 't=2', quality = 'high', size = '1280x720' }, name) => {
@@ -150,7 +161,9 @@ const server = await serve(code, Number(options.serve ?? 0), options.static);
 const address = `http://127.0.0.1:${server.address().port}`;
 
 if (options.serve) {
-  console.log(`${address}/?quality=high`);
+  const hasStart = options.static && existsSync(join(resolve(options.static), 'index.html'));
+
+  console.log(hasStart ? `${address}/` : `${address}/?quality=high`);
 } else {
   mkdirSync(options.out, { recursive: true });
   const browser = await chromium.launch({

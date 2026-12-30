@@ -11,9 +11,7 @@ import {
   dFdx,
   dFdy,
   dot,
-  Fn,
   float,
-  floor,
   fract,
   If,
   int,
@@ -33,31 +31,14 @@ import type { Float, PictureNode, SceneryParams, Vec2, Vec3 } from './scenery-pa
 
 /** Shader functions of the Earth that its surface, its map tiles and its cloud layers share. */
 
-/** Same as `ceHash` in painted-cloud-opacity.ts, where the cloud functions are explained. */
-const cloudHash = Fn(([p]: [Vec3]) => {
-  const q = fract(p.mul(0.1031)).toVar();
-
-  q.addAssign(dot(q, q.zyx.add(31.32)));
-
-  return fract(q.x.add(q.y).mul(q.z));
-}).setLayout({ name: 'cloudHash', type: 'float', inputs: [{ name: 'p', type: 'vec3' }] }) as unknown as (p: Vec3) => Float;
-
-const cloudNoise = Fn(([p]: [Vec3]) => {
-  const i = floor(p).toVar();
-  const f = p.sub(i).toVar();
-  const u = f.mul(f).mul(f.mul(-2).add(3)).toVar();
-  const corner = (x: number, y: number, z: number) => cloudHash(i.add(vec3(x, y, z)) as unknown as Vec3);
-  const row = (y: number, z: number) => mix(corner(0, y, z), corner(1, y, z), u.x);
-
-  return mix(mix(row(0, 0), row(1, 0), u.y), mix(row(0, 1), row(1, 1), u.y), u.z);
-}).setLayout({ name: 'cloudNoise', type: 'float', inputs: [{ name: 'p', type: 'vec3' }] }) as unknown as (p: Vec3) => Float;
-
-const holeField = (dir: Vec3, offset: Vec3): Float =>
-  cloudNoise(dir.mul(CLOUD_EVOLUTION.freq1).add(offset))
-    .mul(1 - CLOUD_EVOLUTION.w2)
-    .add(cloudNoise(dir.mul(CLOUD_EVOLUTION.freq2).add(offset.yzx) as unknown as Vec3).mul(CLOUD_EVOLUTION.w2));
-
-const stormField = (dir: Vec3, offset: Vec3): Float => cloudNoise(dir.mul(CLOUD_EVOLUTION.stormFreq).add(offset));
+/** Place on a whole-Earth map of a unit direction that turns with the Earth */
+const uvOfDirection = (dir: Vec3): Vec2 =>
+  vec2(
+    atan(dir.y, dir.x)
+      .div(2 * Math.PI)
+      .add(0.5),
+    float(0.5).sub(asin(clamp(dir.z, -1, 1)).div(Math.PI))
+  ) as unknown as Vec2;
 
 /** A plain mix of two noises is flatter half way through; this keeps their spread. */
 const crossFade = (a: Float, b: Float, s: Float): Float => {
@@ -70,31 +51,20 @@ const crossFade = (a: Float, b: Float, s: Float): Float => {
 };
 
 /** Cloud from elsewhere on the map, so that the edges of the holes look like real cloud. */
-const borrowedDetail = (map: PictureNode, dir: Vec3): Float => {
+const borrowedDetail = (map: PictureNode, dir: Vec3, synthetic: Float): Float => {
   const width = float(map.size(int(0) as never).x as never);
   const level = max(log2(width.div(CLOUD_EVOLUTION.detailLodMapWidth)).add(CLOUD_EVOLUTION.detailLod), 0).toVar();
   const reads = CLOUD_DETAIL_ROTATIONS.map((m) => {
     const q = vec3(dot(vec3(m[0], m[1], m[2]), dir), dot(vec3(m[3], m[4], m[5]), dir), dot(vec3(m[6], m[7], m[8]), dir)).toVar();
     const weight = max(q.z.mul(q.z).oneMinus(), 1e-4).toVar();
-    const uv = vec2(
-      fract(
-        atan(q.y, q.x)
-          .div(2 * Math.PI)
-          .add(0.5)
-      ),
-      float(0.5).sub(asin(clamp(q.z, -1, 1)).div(Math.PI))
-    );
-    const cloud = map.sample(uv as unknown as Vec2).level(level).r;
+    const place = uvOfDirection(q as unknown as Vec3);
+    const cloud = map.sample(vec2(fract(place.x), place.y) as unknown as Vec2).level(level).r;
 
     return { weight: weight.mul(weight).toVar(), cloud: smoothstep(CLOUD_EVOLUTION.detailLo, CLOUD_EVOLUTION.detailHi, cloud).toVar() };
   });
   const [a, b] = reads;
   const real = a.weight.mul(a.cloud).add(b.weight.mul(b.cloud)).div(a.weight.add(b.weight));
-  const { synthFreq, synthWeight } = CLOUD_EVOLUTION;
-  const synthetic = cloudNoise(dir.mul(synthFreq).add(vec3(11.3, 7.1, 3.7)))
-    .mul(0.5)
-    .add(cloudNoise(dir.mul(2 * synthFreq).add(vec3(5.9, 13.4, 1.3))).mul(0.3))
-    .add(cloudNoise(dir.mul(4 * synthFreq).add(vec3(2.2, 4.8, 9.6))).mul(0.2));
+  const { synthWeight } = CLOUD_EVOLUTION;
 
   return real.mul(1 - synthWeight).add(synthetic.mul(synthWeight));
 };
@@ -108,16 +78,18 @@ export const evolvedCover = (p: SceneryParams, map: PictureNode, dir: Vec3, cove
   const result = float(cover).toVar();
 
   If(cut.x.greaterThan(0), () => {
-    const [holes0, holes1, storms0, storms1] = ['cloudHoles0', 'cloudHoles1', 'cloudStorms0', 'cloudStorms1'].map((name) => p.vec4(name));
-    const holes = crossFade(holeField(dir, holes0.xyz), holeField(dir, holes1.xyz), holes1.w).toVar();
-    const storms = crossFade(stormField(dir, storms0.xyz), stormField(dir, storms1.xyz), storms1.w).toVar();
+    const { periods, detail } = p.cloudPattern;
+    const place = uvOfDirection(dir).toVar() as unknown as Vec2;
+    const noise = periods.sample(place).level(0).toVar();
+    const holes = crossFade(noise.x, noise.y, p.vec4('cloudHoles1').w).toVar();
+    const storms = crossFade(noise.z, noise.w, p.vec4('cloudStorms1').w).toVar();
     const { lo, hi, stormLo, stormHi, detailAmp, feather } = CLOUD_EVOLUTION;
     const isHole = smoothstep(cut.y.add(lo), cut.y.add(hi), holes).oneMinus();
     const isStormGap = smoothstep(cut.y.add(stormLo), cut.y.add(stormHi), storms).oneMinus();
     const erosion = cut.x.mul(max(isHole, isStormGap)).toVar();
 
     If(erosion.greaterThan(0), () => {
-      const score = result.add(borrowedDetail(map, dir).sub(0.5).mul(detailAmp)).toVar();
+      const score = result.add(borrowedDetail(map, dir, detail.sample(place).level(0).r).sub(0.5).mul(detailAmp)).toVar();
       const limit = erosion
         .mul(1 + detailAmp + 2 * feather)
         .add(-0.5 * detailAmp - feather)

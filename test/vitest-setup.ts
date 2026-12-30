@@ -25,6 +25,9 @@ vi.useFakeTimers().setSystemTime(fakeTime.getTime());
 // Vitest creates the window from the app HTML before this fixture runs.
 global.docBody = document.body.innerHTML;
 
+// jsdom has no layout engine, but keyboard navigation scrolls the selected row into view.
+Element.prototype.scrollIntoView ??= vi.fn();
+
 // Mock OffscreenCanvas for ground-view cardinal labels and other WebGL texture generation
 global.OffscreenCanvas = class OffscreenCanvas {
   width: number;

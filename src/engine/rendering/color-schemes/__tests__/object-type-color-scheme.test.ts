@@ -267,14 +267,15 @@ describe('ObjectTypeColorScheme', () => {
         })
       );
 
-      const startTime = performance.now();
+      // Measure this thread's work, excluding time spent waiting for a CPU on busy hosts.
+      const startTime = process.threadCpuUsage();
 
       largeSatelliteSet.forEach((sat) => {
         colorScheme.update(sat);
       });
 
-      const endTime = performance.now();
-      const processingTime = endTime - startTime;
+      const { user, system } = process.threadCpuUsage(startTime);
+      const processingTime = (user + system) / 1000;
 
       // Should process 1000 satellites in less than 100ms
       expect(processingTime).toBeLessThan(100);

@@ -5,6 +5,7 @@ import { type Page } from '@playwright/test';
 import { bindBuildProfile, type Comparison, compareOrRecord, comparePngs, PIXEL_THRESHOLD } from './baseline-store';
 import { expect, test } from './coverage';
 import { fixedSceneMasks, loadFixedIssScene, selectFixedIss } from './fixed-scene';
+import { type AppReadyOptions } from './keeptrack-fixtures';
 import { selectSensor } from './menu-catalog';
 import { VIEWPORTS } from './viewports';
 
@@ -50,6 +51,10 @@ export interface SceneDef {
   settings?: Record<string, unknown>;
   /** Keep the Pro scattering atmosphere (E2E pins the cheap 'shell' tier by default). */
   scatteringAtmosphere?: boolean;
+  /** Pro Tiled Earth: turn it on and read tiles from this server. */
+  tileUrl?: string;
+  /** Plugin config at boot, for plugins the build leaves off. */
+  plugins?: AppReadyOptions['plugins'];
   /** Runs after the pinned scene booted (ISS not selected, no sensor). */
   setup: (page: Page) => Promise<void>;
   /** Share of differing pixels, in percent, above which the scene fails. */
@@ -91,6 +96,22 @@ export async function pickSensor(page: Page, key: string): Promise<void> {
 }
 
 export { selectFixedIss };
+
+/** Turn on the sensor FOV layer (the same button the layer list has). A selected sensor alone draws no coverage. */
+export async function showSensorFov(page: Page): Promise<void> {
+  const isOn = await page.evaluate(() => {
+    const plugin = (window as unknown as { keepTrack: { api: KtApi } }).keepTrack.api.getPluginByName('SensorFov');
+
+    plugin.enableFovView();
+
+    return plugin.isMenuButtonActive as boolean;
+  });
+
+  if (!isOn) {
+    throw new Error('the sensor FOV layer did not turn on');
+  }
+  await page.waitForTimeout(1_500);
+}
 
 /** Cycle the camera with the app's own `v` cycle until it reaches the mode (needs a satellite and a sensor selected). Satellite modes settle a frame after the call, so each step waits. */
 export async function cycleCameraTo(page: Page, mode: number): Promise<void> {
@@ -153,6 +174,31 @@ export async function setGraphicsControl(page: Page, id: string, value: boolean 
     throw new Error(`Graphics menu has no control ${id}`);
   }
   await page.waitForTimeout(1_500);
+}
+
+/**
+ * Waits until the Pro Tiled Earth has drawn every map tile the view asks for. Fails when the tiles do not arrive,
+ * because the base map under them would otherwise pass for a loaded view.
+ */
+export async function waitForMapTiles(page: Page): Promise<void> {
+  // The numbers are those of the last frame, so let the app draw the new view first.
+  await waitForFrames(page, SETTLE_FRAMES);
+  const read = (): Promise<unknown> => page.evaluate(() => (window as unknown as { __ktTiledEarth?: { stats(): unknown } }).__ktTiledEarth?.stats() ?? null);
+
+  try {
+    await page.waitForFunction(
+      () => {
+        const s = (window as unknown as { __ktTiledEarth?: { stats(): { status: string; settled: boolean; drawn: number; failed: number } } }).__ktTiledEarth?.stats();
+
+        return s?.status === 'available' && s.settled && s.drawn > 0 && s.failed === 0;
+      },
+      undefined,
+      { timeout: 60_000 }
+    );
+  } catch {
+    throw new Error(`map tiles did not arrive: ${JSON.stringify(await read())}`);
+  }
+  console.log(`[scene] map tiles ${JSON.stringify(await read())}`);
 }
 
 /** Whether the app has this plugin (a Pro plugin is missing in an OSS build). */
@@ -281,7 +327,9 @@ export function registerSceneSuite(options: SuiteOptions): void {
             shaderErrors.push(message.text());
           }
         });
-        await loadFixedIssScene(page, { date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
+        const plugins = { ...scene.plugins, ...(scene.tileUrl ? { TiledEarth: { enabled: true, baseUrl: scene.tileUrl } } : {}) };
+
+        await loadFixedIssScene(page, { plugins, tiledEarth: scene.tileUrl !== undefined, date: scene.date ?? SCENE_DATE, scatteringAtmosphere: scene.scatteringAtmosphere, settings: { isSmoothCameraTransitions: false, ...(scene.settings ?? {}) } });
         for (const id of options.requirePlugins ?? []) {
           test.skip(!(await hasPlugin(page, id)), `plugin ${id} is not in this build`);
         }

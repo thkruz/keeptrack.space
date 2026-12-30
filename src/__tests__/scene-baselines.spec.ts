@@ -12,6 +12,7 @@ import {
   type SceneDef,
   selectFixedIss,
   setGraphicsControl,
+  showSensorFov,
 } from '@test/e2e/scene-runner';
 
 /*
@@ -33,10 +34,10 @@ import {
 /** Scene limit: started at 0.5 percent of pixels, tightened to the 0.05 floor because every scene but camera-fps measured under 0.025 between runs (two twin runs). */
 const START = 0.05;
 
-/** A scene with the ISS selected and a sensor chosen, camera left where the app puts it. */
-const withIssAndSensor = (key: string) => async (page: Parameters<SceneDef['setup']>[0]) => {
+/** A sensor with its FOV layer on. No satellite: with one selected the globe is drawn far off center. */
+const withSensorFov = (key: string) => async (page: Parameters<SceneDef['setup']>[0]) => {
   await pickSensor(page, key);
-  await selectFixedIss(page);
+  await showSensorFov(page);
 };
 
 const toggle = (name: string, id: string, value: boolean): SceneDef => ({
@@ -100,7 +101,7 @@ const SCENES: SceneDef[] = [
     name: 'sensor-mid-lat-3d',
     maxDiffPercent: START,
     setup: async (page) => {
-      await withIssAndSensor(MID_LAT_SENSOR)(page);
+      await withSensorFov(MID_LAT_SENSOR)(page);
       await lookAt(page, 30.6, -86.8, 0.3);
     },
   },
@@ -108,7 +109,7 @@ const SCENES: SceneDef[] = [
     name: 'sensor-high-lat-3d',
     maxDiffPercent: START,
     setup: async (page) => {
-      await withIssAndSensor(HIGH_LAT_SENSOR)(page);
+      await withSensorFov(HIGH_LAT_SENSOR)(page);
       await lookAt(page, 64.3, -149.2, 0.3);
     },
   },

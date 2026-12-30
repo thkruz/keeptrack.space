@@ -348,6 +348,26 @@ describe('MouseInput handlers', () => {
       expect(empty).toHaveBeenCalledWith({ x: 30, y: 40 });
     });
 
+    it('takes a click on a part of a model as a click on its object, not on empty sky', () => {
+      const empty = vi.fn();
+      const at = vi.spyOn(InputManager, 'getModelIdAt').mockReturnValue(25544);
+
+      vi.spyOn(MouseInput, 'getCanvasCoords').mockReturnValue({ x: 30, y: 40 } as never);
+      EventBus.getInstance().on(EventBusEvent.emptySkyClicked, empty);
+      for (const button of [0, 2]) {
+        mouse.isStartedOnCanvas = true;
+        m().dragHasMoved = false;
+        mouse.mouseSat = -1;
+        m().canvasMouseUp_({ button, clientX: 30, clientY: 40, preventDefault: vi.fn() } as never);
+      }
+
+      expect(at).toHaveBeenCalledWith(30, 40);
+      expect(selectSat).toHaveBeenCalledWith(25544);
+      expect(selectSat).not.toHaveBeenCalledWith(-1);
+      expect(empty).not.toHaveBeenCalled();
+      expect(inputManager.openRmbMenu.mock.calls[0][0]).toBe(25544);
+    });
+
     it('sets the clicked satellite as secondary on a ctrl + left click', () => {
       keyboard.getKey.mockImplementation((key: string) => key === 'Control');
       mouse.isStartedOnCanvas = true;

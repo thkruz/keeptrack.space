@@ -625,7 +625,9 @@ export class MouseInput {
   }
 
   private finishClickRelease_(evt: MouseEvent, id: number): void {
-    this.clickedSat = id;
+    const coords = id === -1 ? MouseInput.getEventCanvasCoords_(evt) : null;
+
+    this.clickedSat = coords ? InputManager.getModelIdAt(coords.x, coords.y) : id;
     if (evt.button === 0) {
       this.handleLeftClickRelease_(evt);
     }

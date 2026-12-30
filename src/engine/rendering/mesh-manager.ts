@@ -30,6 +30,7 @@ import type { MeshBounds } from './mesh/mesh-bounds';
 import { hasModelGeometry, type MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
+import { isModelHit } from './mesh/model-hit';
 import type { PbrGpu } from './mesh/pbr-material';
 import type { ThreeView } from './three/three-host';
 
@@ -136,6 +137,20 @@ export class MeshManager {
   /** True when the selected model's geometry is ready and the camera is close enough to draw it. */
   get isDrawable(): boolean {
     return this.isReady && !!this.meshRenderer_?.isDrawable;
+  }
+
+  /** Prepares the shaders of the models before one is needed, so that the picture does not stop when the first one appears. */
+  prepareAhead(view: ThreeView, pass: MeshPass): void {
+    if (this.isReady) {
+      this.meshRenderer_?.prepareAhead(view, pass);
+    }
+  }
+
+  /** The object whose model is on the line of sight from `eye` through `point` (positions in the drawn world), or -1. */
+  getIdAt(eye: vec3, point: vec3): number {
+    const { id, model } = this.currentMeshObject;
+
+    return this.isDrawable && isModelHit(model, this.mvMatrix_, eye, point) ? id : -1;
   }
 
   drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {

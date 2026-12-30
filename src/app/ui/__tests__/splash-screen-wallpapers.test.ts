@@ -34,6 +34,11 @@ describe('SplashScreen pictures', () => {
     expect(shown(390, 844, ['starship-launch'])).toContain('starship-launch-phone.jpg');
   });
 
+  it('has the Soyuz picture in both forms', () => {
+    expect(shown(1920, 1080, ['soyuz-dawn'])).toContain('soyuz-dawn.jpg');
+    expect(shown(390, 844, ['soyuz-dawn'])).toContain('soyuz-dawn-phone.jpg');
+  });
+
   it('shows a picture without a phone form on both', () => {
     expect(shown(390, 844, ['moon'])).toContain('moon.jpg');
     expect(shown(1920, 1080, ['moon'])).toContain('moon.jpg');

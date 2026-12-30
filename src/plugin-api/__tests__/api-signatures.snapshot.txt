@@ -4345,6 +4345,7 @@
 @keeptrack/plugin-api/rendering ColorScheme.checkSettingsVisibility_ :: (obj: BaseObject) => ColorInformation | null
 @keeptrack/plugin-api/rendering ColorScheme.colorTheme :: Record<string, rgbaArray>
 @keeptrack/plugin-api/rendering ColorScheme.earlyExitColor_ :: (obj: BaseObject) => ColorInformation | null
+@keeptrack/plugin-api/rendering ColorScheme.followsSimulationTime :: readonly boolean
 @keeptrack/plugin-api/rendering ColorScheme.getMarkerColor_ :: () => ColorInformation
 @keeptrack/plugin-api/rendering ColorScheme.id :: readonly string
 @keeptrack/plugin-api/rendering ColorScheme.invalidateCache :: () => void

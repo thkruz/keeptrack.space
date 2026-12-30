@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "不確かさは元の物体 {name} ({norad}) のものを使用",
       "showParentRows": "元の物体の行を表示 ({count})",
       "notInCatalog": "（読み込んだカタログにありません）",
-      "resultsCapped": "{total} 件の接近のうち上位 {limit} 件を表示 (Pc の高い順)"
+      "resultsCapped": "{total} 件の接近のうち上位 {limit} 件を表示 (Pc の高い順)",
+      "screenedFromBurn": "最後の噴射から解析: {time} UTC"
     }
   }
 }

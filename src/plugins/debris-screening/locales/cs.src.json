@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Nejistota převzata od rodiče {name} ({norad})",
       "showParentRows": "Zobrazit řádek rodiče ({count})",
       "notInCatalog": "(není v načteném katalogu)",
-      "resultsCapped": "Zobrazeno prvních {limit} z {total} konjunkcí (podle nejvyšší Pc)"
+      "resultsCapped": "Zobrazeno prvních {limit} z {total} konjunkcí (podle nejvyšší Pc)",
+      "screenedFromBurn": "Prověřeno od posledního zážehu: {time} UTC"
     }
   }
 }

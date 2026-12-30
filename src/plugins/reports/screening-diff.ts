@@ -37,6 +37,9 @@ import type {
 
 export type { ScreeningBoxKm, ScreeningEventInput, ScreeningRunInput } from '@keeptrack/plugin-api/analysis';
 
+/** A retained run that may say its start was moved from the clock to the primary's last burn. */
+export type WindowedRun = ScreeningRunInput & { requestedStartTimeMs?: number };
+
 export interface ScreeningDiffOptions {
   /** Lowest risk band that counts as "of concern". Default `medium`. */
   concernThreshold?: ScreeningRiskLevel;
@@ -176,12 +179,39 @@ const boxesMatch = (a: ScreeningBoxKm | null | undefined, b: ScreeningBoxKm | nu
   return Math.abs(a.radial - b.radial) < 1e-3 && Math.abs(a.intrack - b.intrack) < 1e-3 && Math.abs(a.crosstrack - b.crosstrack) < 1e-3;
 };
 
+/** True when a run of a burned copy started at the burn instead of at the clock. */
+const isStartMoved = (run: WindowedRun): boolean => run.requestedStartTimeMs !== undefined;
+
+const isSameTime = (a: number | null, b: number | null): boolean => a === null || b === null || Math.abs(a - b) <= WINDOW_MATCH_TOLERANCE_MS;
+
+/**
+ * Starts match when the screened starts agree, or, for a run moved to a burn, when both runs were asked
+ * from the same clock and their windows still overlap.
+ */
+const startsMatch = (a: WindowedRun, b: WindowedRun): boolean => {
+  if (!isStartMoved(a) && !isStartMoved(b)) {
+    return isSameTime(a.startTimeMs, b.startTimeMs);
+  }
+
+  const { from, to } = commonSpanOf(a, b);
+  const isSameStart = isSameTime(a.startTimeMs, b.startTimeMs) || isSameTime(a.requestedStartTimeMs ?? a.startTimeMs, b.requestedStartTimeMs ?? b.startTimeMs);
+
+  return isSameStart && from < to;
+};
+
+/** The times both runs screened (an unknown edge is open). */
+const commonSpanOf = (a: ScreeningRunInput, b: ScreeningRunInput): { from: number; to: number } => ({
+  from: Math.max(a.startTimeMs ?? -Infinity, b.startTimeMs ?? -Infinity),
+  to: Math.min(a.endTimeMs ?? Infinity, b.endTimeMs ?? Infinity),
+});
+
 /**
  * True when two runs screened the same window: same start, same length and
- * same RIC box (unknown values match anything).
+ * same RIC box (unknown values match anything). A run moved to a burn counts
+ * as the same window as a run asked from the same clock.
  */
 export const isSameScreeningWindow = (a: ScreeningRunInput, b: ScreeningRunInput): boolean => {
-  if (a.startTimeMs !== null && b.startTimeMs !== null && Math.abs(a.startTimeMs - b.startTimeMs) > WINDOW_MATCH_TOLERANCE_MS) {
+  if (!startsMatch(a, b)) {
     return false;
   }
   if (a.startTimeMs !== null && b.startTimeMs !== null && a.endTimeMs !== null && b.endTimeMs !== null) {
@@ -264,7 +294,10 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
   const excluded = new Set(options.excludeSecondaryIds ?? []);
   const nameOf = options.nameOf ?? (() => '');
   const isConcern = (row: ScreeningEventInput): boolean => RISK_RANK[riskLevelFromPc(row.probabilityOfCollision)] >= RISK_RANK[concernThreshold];
-  const keep = (row: ScreeningEventInput): boolean => !excluded.has(row.secondaryId);
+  const isSameWindow = isSameScreeningWindow(preRun, postRun);
+  // A burn moved one start: compare only what both screened, so an approach before the burn is not "removed".
+  const span = isSameWindow && (isStartMoved(preRun) || isStartMoved(postRun)) ? commonSpanOf(preRun, postRun) : null;
+  const keep = (row: ScreeningEventInput): boolean => !excluded.has(row.secondaryId) && (!span || (row.tcaMs >= span.from && row.tcaMs <= span.to));
 
   const pre = preRun.rows.filter(keep);
   const post = postRun.rows.filter(keep);
@@ -281,7 +314,7 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
     tcaMatchToleranceMs,
     movedToleranceMs,
     excludedSecondaryIds: [...excluded],
-    isWindowMismatch: !isSameScreeningWindow(preRun, postRun),
+    isWindowMismatch: !isSameWindow,
     counts,
     entries,
   };

@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Niepewność przyjęta od rodzica {name} ({norad})",
       "showParentRows": "Pokaż wiersz rodzica ({count})",
       "notInCatalog": "(brak we wczytanym katalogu)",
-      "resultsCapped": "Pokazano {limit} pierwszych z {total} koniunkcji (od najwyższego Pc)"
+      "resultsCapped": "Pokazano {limit} pierwszych z {total} koniunkcji (od najwyższego Pc)",
+      "screenedFromBurn": "Sprawdzono od ostatniego odpalenia: {time} UTC"
     }
   }
 }

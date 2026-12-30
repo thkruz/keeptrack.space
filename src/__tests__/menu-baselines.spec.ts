@@ -47,6 +47,8 @@ export const CHROME_MASKS: { selector: string; reason: string }[] = [
   { selector: '#sat-infobox', reason: 'live satellite values (the box itself has its own shot)' },
 ];
 
+const STATUS_BAR_FPS = '#status-bar [data-item-id="StatusBar.fps"]';
+
 interface FlakyEntry {
   name: string;
   reason: string;
@@ -430,23 +432,53 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     }
     await waitForTransitionsSettled(page);
     // The info box with the ISS selected: its own shot, so the live values are only masked in the other shots.
-    await shoot(
-      testInfo,
-      'chrome-infobox',
-      // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
-      () =>
-        page.locator('#sat-infobox').screenshot({
-          ...shotOptions,
-          style: menuShotStyle,
-          mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), page.locator('#sat-infobox .sat-info-row:has(#sat-source)')],
-        }),
-      flaky,
-      taken,
-      failures,
-      { actualMask: statusBarMask }
-    ).catch((e: Error) => {
-      failures.push(`chrome-infobox: error ${e.message.split('\n')[0]}`);
-    });
+    const takeInfobox = (name: string, rowMasks: Locator[]) =>
+      shoot(
+        testInfo,
+        name,
+        () =>
+          page.locator('#sat-infobox').screenshot({
+            ...shotOptions,
+            style: menuShotStyle,
+            mask: [...maskLocators(page, MENU_MASKS, '#sat-infobox'), ...rowMasks],
+          }),
+        flaky,
+        taken,
+        failures,
+        { actualMask: statusBarMask }
+      ).catch((e: Error) => {
+        failures.push(`${name}: error ${e.message.split('\n')[0]}`);
+      });
+
+    // The Source row prints the dev server's host and port, so it is masked to keep the shot the same on any port.
+    await takeInfobox('chrome-infobox', [page.locator('#sat-infobox .sat-info-row:has(#sat-source)')]);
+    // Close the open sections (some start closed) through the app's own listener on the section header, then open the same ones again.
+    const openSections = page.locator('#sat-infobox .section-collapse:not(.collapse-closed)');
+    const opened = await openSections.evaluateAll((els) => els.map((el) => el.id));
+
+    expect(opened.length, 'open info box sections').toBeGreaterThan(0);
+    const toggleSections = () =>
+      page.evaluate((ids) => {
+        for (const id of ids) {
+          document.getElementById(id)?.parentElement?.click();
+        }
+      }, opened);
+
+    await toggleSections();
+    await expect(openSections).toHaveCount(0);
+    await waitForTransitionsSettled(page);
+    await takeInfobox('chrome-infobox-collapsed', []);
+    await toggleSections();
+
+    // Phones have no status bar.
+    if (!isPhone) {
+      // The frame rate changes all the time and its width moves the items next to it.
+      const fpsHidden = await page.addStyleTag({ content: `${STATUS_BAR_FPS} { display: none !important; }` });
+
+      expect(await page.locator(STATUS_BAR_FPS).count(), 'frame rate item').toBe(1);
+      await take('chrome-status-bar', page.locator('#status-bar'));
+      await fpsHidden.evaluate((el) => (el as HTMLElement).remove());
+    }
 
     const menus = await listMenus(page);
     const settings = menus.find((m) => m.plugin === 'SettingsMenuPlugin');
@@ -460,6 +492,16 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
     } else {
       failures.push('chrome-settings-open: SettingsMenuPlugin is not loaded');
     }
+    // A long critical message stays up longest, so it is still there for the second capture. Last, because it would show in the other shots.
+    await page.evaluate(() => {
+      const { api } = (window as unknown as { keepTrack: { api: { getUiManager(): { toast(text: string, type: string, isLong: boolean): void } } } }).keepTrack;
+
+      api.getUiManager().toast('Test message', 'critical', true);
+    });
+    await expect(page.locator('.toast')).toHaveCount(1);
+    // No settle wait: the countdown bar moves until the message closes. The screenshot freezes it.
+    // No masks: on phones the message sits over the info box, and its mask would cover the whole message.
+    await shoot(testInfo, 'chrome-toast', () => clipShot(page, page.locator('.toast'), []), flaky, taken, failures);
     console.log(`[baseline ${project}] core chrome: ${taken.length} shot(s), ${failures.length} failure(s)`);
     checkShotSet(project, 'chrome-', taken, failures);
     expect(failures, 'baseline failures').toEqual([]);

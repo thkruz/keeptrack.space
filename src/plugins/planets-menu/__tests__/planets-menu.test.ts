@@ -447,16 +447,50 @@ describe('PlanetsMenuPlugin', () => {
       expect(ids).not.toContain('PlanetsMenuPlugin.center.Nibiru');
     });
 
-    it('does not center when the planets toggle is off', () => {
+    it('centers on Earth and the Moon, but on no other planet, after a slow computer turned planets off', () => {
       const plugin = new PlanetsMenuPlugin();
+
+      plugin.addHtml();
       const commands = plugin.getCommandPaletteCommands();
-      const earthCmd = commands.find((c) => c.id === `PlanetsMenuPlugin.center.${SolarBody.Earth}`);
+      const center = (body: SolarBody) => commands.find((c) => c.id === `PlanetsMenuPlugin.center.${body}`)?.callback();
 
       plugin.changePlanet = vi.fn();
       settingsManager.isDisablePlanets = true;
-      earthCmd?.callback();
-      expect(plugin.changePlanet).not.toHaveBeenCalled();
+      center(SolarBody.Moon);
+      center(SolarBody.Earth);
+      center(SolarBody.Mars);
       settingsManager.isDisablePlanets = false;
+
+      expect(vi.mocked(plugin.changePlanet).mock.calls).toEqual([[SolarBody.Moon], [SolarBody.Earth]]);
+    });
+
+    it('goes nowhere when planets were off from the start', () => {
+      settingsManager.isDisablePlanets = true;
+      const plugin = new PlanetsMenuPlugin();
+
+      plugin.addHtml();
+      const commands = plugin.getCommandPaletteCommands();
+
+      plugin.changePlanet = vi.fn();
+      commands.find((c) => c.id === `PlanetsMenuPlugin.center.${SolarBody.Moon}`)?.callback();
+      settingsManager.isDisablePlanets = false;
+
+      expect(plugin.changePlanet).not.toHaveBeenCalled();
+    });
+
+    it('says why a command did nothing', () => {
+      const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
+      const plugin = new PlanetsMenuPlugin();
+
+      plugin.addHtml();
+      settingsManager.isDisablePlanets = true;
+      plugin
+        .getCommandPaletteCommands()
+        .find((c) => c.id === `PlanetsMenuPlugin.center.${SolarBody.Mars}`)
+        ?.callback();
+      settingsManager.isDisablePlanets = false;
+
+      expect(toastSpy.mock.calls[0]?.[0]).toBe('Planets are turned off');
     });
   });
 
@@ -537,19 +571,21 @@ describe('PlanetsMenuPlugin', () => {
     });
 
     describe('Runtime disable', () => {
-      it('should disable bottom icon when planets are disabled at runtime', () => {
+      it('keeps the menu usable when planets are turned off at runtime, for Earth and the Moon', () => {
         settingsManager.isDisablePlanets = false;
         const plugin = new PlanetsMenuPlugin();
 
         plugin.addHtml();
-
         const disableSpy = vi.spyOn(plugin, 'setBottomIconToDisabled').mockImplementation(() => undefined);
 
+        plugin.changePlanet = vi.fn();
         settingsManager.isDisablePlanets = true;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (plugin as any).checkPlanetsDisabledState_();
+        EventBus.getInstance().emit(EventBusEvent.endOfDraw, 16 as never);
+        plugin.planetsMenuClick(SolarBody.Moon);
 
-        expect(disableSpy).toHaveBeenCalled();
+        expect(disableSpy).not.toHaveBeenCalled();
+        expect(plugin.getDisabledReason()).toBeNull();
+        expect(plugin.changePlanet).toHaveBeenCalledWith(SolarBody.Moon);
       });
 
       it('should re-enable bottom icon when planets are re-enabled at runtime', () => {
@@ -607,6 +643,8 @@ describe('PlanetsMenuPlugin', () => {
       it('should block showBottomIcon when planets disabled', () => {
         settingsManager.isDisablePlanets = true;
         const plugin = new PlanetsMenuPlugin();
+
+        plugin.addHtml();
         const superSpy = vi.spyOn(Object.getPrototypeOf(PlanetsMenuPlugin.prototype), 'showBottomIcon');
 
         plugin.showBottomIcon();

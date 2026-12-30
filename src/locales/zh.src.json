@@ -89,7 +89,7 @@
       "disablingGodrays": "您的计算机运行困难！正在禁用上帝光线。",
       "disablingAurora": "您的计算机运行困难！正在禁用极光。",
       "disablingAtmosphere": "您的计算机运行困难！正在禁用大气层。",
-      "disablingMoon": "您的计算机运行困难！正在禁用月球。",
+      "disablingMoon": "您的计算机运行困难！正在禁用行星。",
       "disablingMilkyWay": "您的计算机运行困难！正在禁用银河系。",
       "disablingSun": "您的计算机运行困难！正在禁用太阳。"
     },
@@ -284,7 +284,7 @@
     "reasonSelectSatellite": "请先选择卫星",
     "reasonSelectTleSatellite": "请选择带有轨道数据（TLE）的卫星",
     "reasonSelectSatelliteOrLaunchSite": "请选择卫星或发射场",
-    "reasonEnablePlanets": "请在设置中开启行星",
+    "reasonEnablePlanets": "行星已关闭",
     "reasonAddToWatchlist": "请先将卫星添加到监视列表",
     "reasonFreeAccount": "免费账户即可解锁",
     "openPluginMenu": "打开插件菜单",

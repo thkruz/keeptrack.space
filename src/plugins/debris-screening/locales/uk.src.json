@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Невизначеність узято від батьківського об’єкта {name} ({norad})",
       "showParentRows": "Показати рядок батьківського ({count})",
       "notInCatalog": "(немає в завантаженому каталозі)",
-      "resultsCapped": "Показано перші {limit} з {total} зближень (за спаданням Pc)"
+      "resultsCapped": "Показано перші {limit} з {total} зближень (за спаданням Pc)",
+      "screenedFromBurn": "Перевірено від останнього імпульсу: {time} UTC"
     }
   }
 }

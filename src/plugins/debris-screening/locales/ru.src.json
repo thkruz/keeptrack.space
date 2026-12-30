@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Неопределённость взята у родителя {name} ({norad})",
       "showParentRows": "Показать строку родителя ({count})",
       "notInCatalog": "(нет в загруженном каталоге)",
-      "resultsCapped": "Показаны первые {limit} из {total} сближений (по убыванию Pc)"
+      "resultsCapped": "Показаны первые {limit} из {total} сближений (по убыванию Pc)",
+      "screenedFromBurn": "Проверено с последнего импульса: {time} UTC"
     }
   }
 }

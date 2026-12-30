@@ -14,7 +14,7 @@
   },
   "files": ["dist", "LICENSE", "README.md"],
   "dependencies": { "ws": "^8.23.4" },
-  "devDependencies": { "@types/ws": "^8.5.0", "@types/node": "^24.0.0" },
+  "devDependencies": { "@types/ws": "^8.5.0", "@types/node": "^24.19.5" },
   "scripts": {
     "sync-contract": "node scripts/sync-contract.mjs",
     "check-contract": "node scripts/sync-contract.mjs --check",

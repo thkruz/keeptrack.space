@@ -89,7 +89,7 @@
       "disablingGodrays": "Ihr Computer hat Schwierigkeiten! Lichtstrahlen werden deaktiviert.",
       "disablingAurora": "Ihr Computer hat Schwierigkeiten! Aurora wird deaktiviert.",
       "disablingAtmosphere": "Ihr Computer hat Schwierigkeiten! Atmosphäre wird deaktiviert.",
-      "disablingMoon": "Ihr Computer hat Schwierigkeiten! Mond wird deaktiviert.",
+      "disablingMoon": "Ihr Computer hat Schwierigkeiten! Planeten werden deaktiviert.",
       "disablingMilkyWay": "Ihr Computer hat Schwierigkeiten! Milchstraße wird deaktiviert.",
       "disablingSun": "Ihr Computer hat Schwierigkeiten! Sonne wird deaktiviert."
     },
@@ -567,7 +567,7 @@
     "reasonSelectSatellite": "Zuerst einen Satelliten auswählen",
     "reasonSelectTleSatellite": "Wähle einen Satelliten mit Bahndaten (TLE), um dies zu nutzen",
     "reasonSelectSatelliteOrLaunchSite": "Wähle einen Satelliten oder einen Startplatz, um dies zu nutzen",
-    "reasonEnablePlanets": "Aktiviere die Planeten in den Einstellungen, um dies zu nutzen",
+    "reasonEnablePlanets": "Planeten sind ausgeschaltet",
     "reasonAddToWatchlist": "Füge zuerst Satelliten zu deiner Beobachtungsliste hinzu",
     "reasonFreeAccount": "Mit kostenlosem Konto verfügbar",
     "openPluginMenu": "Plugin-Menü öffnen",

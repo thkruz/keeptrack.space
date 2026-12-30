@@ -89,7 +89,7 @@
       "disablingGodrays": "コンピューターの処理が遅くなっています！ゴッドレイを無効にします。",
       "disablingAurora": "コンピューターの処理が遅くなっています！オーロラを無効にします。",
       "disablingAtmosphere": "コンピューターの処理が遅くなっています！大気を無効にします。",
-      "disablingMoon": "コンピューターの処理が遅くなっています！月を無効にします。",
+      "disablingMoon": "コンピューターの処理が遅くなっています！惑星を無効にします。",
       "disablingMilkyWay": "コンピューターの処理が遅くなっています！天の川を無効にします。",
       "disablingSun": "コンピューターの処理が遅くなっています！太陽を無効にします。"
     },
@@ -284,7 +284,7 @@
     "reasonSelectSatellite": "先に衛星を選択してください",
     "reasonSelectTleSatellite": "軌道情報（TLE）を持つ衛星を選択してください",
     "reasonSelectSatelliteOrLaunchSite": "衛星または打ち上げ場を選択してください",
-    "reasonEnablePlanets": "設定で惑星を有効にしてください",
+    "reasonEnablePlanets": "惑星はオフになっています",
     "reasonAddToWatchlist": "先にウォッチリストに衛星を追加してください",
     "reasonFreeAccount": "無料アカウントで利用可能",
     "openPluginMenu": "プラグインメニューを開く",

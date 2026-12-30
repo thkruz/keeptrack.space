@@ -87,6 +87,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     return this.t_(isEarthMoonOnly() ? `earthMoon.${earthMoonKey}` : key);
   }
 
+  /** The page started with planets off, on purpose. A slow computer turning them off later does not set this. */
   private isPlanetsDisabled_ = false;
 
   /** The centre body the highlighted row was last drawn for; see {@link syncActiveBody_}. */
@@ -180,7 +181,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         label: this.t_('commands.centerOn').replace('{body}', this.bodyName_(body)),
         category,
         callback: () => {
-          if (settingsManager.isDisablePlanets) {
+          if (this.isBlocked_(body)) {
             return;
           }
           this.changePlanet(body);
@@ -215,7 +216,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         ctrl: false,
         description: this.t_('help.shortcutCenterEarth'),
         callback: () => {
-          if (settingsManager.isDisablePlanets) {
+          if (this.isBlocked_(SolarBody.Earth)) {
             return;
           }
           this.changePlanet(SolarBody.Earth);
@@ -228,7 +229,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
         ctrl: false,
         description: this.t_('help.shortcutHome'),
         callback: () => {
-          if (settingsManager.isDisablePlanets) {
+          if (this.isBlocked_(SolarBody.Earth)) {
             return;
           }
           updateCameraSettings({ centerBody: SolarBody.Earth });
@@ -362,7 +363,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
       kind: WORLD_KINDS[categoryOf(id) ?? 'planets'],
       parentId: id === SolarBody.Sun ? null : (parents.get(id) ?? SolarBody.Sun),
       radiusKm: PlanetsMenuPlugin.radiusKm_(id),
-      canVisit: isSelectableBody(id) && !settingsManager.isDisablePlanets,
+      canVisit: isSelectableBody(id) && this.isReachable_(id),
     }));
   }
 
@@ -374,9 +375,31 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     return id === SolarBody.Sun ? SUN_RADIUS_KM : (keepTrackApi.getScene().getBody(id)?.radiusKm ?? null);
   }
 
+  /**
+   * Whether the planets switch lets the camera go to this body. Earth and its Moon are drawn even with planets off, so
+   * they stay reachable when a slow computer turned planets off. A page that starts without planets offers no travel.
+   */
+  private isReachable_(id: SolarBody): boolean {
+    if (!settingsManager.isDisablePlanets) {
+      return true;
+    }
+
+    return !this.isPlanetsDisabled_ && (id === SolarBody.Earth || id === SolarBody.Moon);
+  }
+
+  /** True, with a message for the user, when the planets switch keeps the camera from going to this body. */
+  private isBlocked_(id: SolarBody): boolean {
+    if (this.isReachable_(id)) {
+      return false;
+    }
+    toast(t7e('pluginDrawer.reasonEnablePlanets'), ToastMsgType.normal);
+
+    return true;
+  }
+
   /** Why {@link changePlanet} would not go to this body, or null when it would. */
-  private static refusal_(id: SolarBody): WorldRefusal | null {
-    if (settingsManager.isDisablePlanets) {
+  private refusal_(id: SolarBody): WorldRefusal | null {
+    if (!this.isReachable_(id)) {
       return 'unavailable';
     }
     if (!isKnownBody(id)) {
@@ -390,7 +413,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   }
 
   private goToWorld_(id: string): WorldVisitResult {
-    const reason = PlanetsMenuPlugin.refusal_(id as SolarBody);
+    const reason = this.refusal_(id as SolarBody);
 
     if (reason) {
       return { went: false, reason };
@@ -496,15 +519,20 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     keepTrackApi.getColorSchemeManager().calculateColorBuffers(true);
   }
 
+  /** Off from the start, and still off: not even the Moon can be visited. */
+  private isMenuOff_(): boolean {
+    return !this.isReachable_(SolarBody.Moon);
+  }
+
   showBottomIcon(): void {
-    if (settingsManager.isDisablePlanets) {
+    if (this.isMenuOff_()) {
       return;
     }
     super.showBottomIcon();
   }
 
   getDisabledReason(): string | null {
-    return settingsManager.isDisablePlanets ? t7e('pluginDrawer.reasonEnablePlanets') : null;
+    return this.isMenuOff_() ? t7e('pluginDrawer.reasonEnablePlanets') : null;
   }
 
   addHtml(): void {
@@ -640,24 +668,11 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   }
 
   private checkPlanetsDisabledState_(): void {
-    const current = settingsManager.isDisablePlanets;
-
-    if (current === this.isPlanetsDisabled_) {
+    if (!this.isPlanetsDisabled_ || settingsManager.isDisablePlanets) {
       return;
     }
-    this.isPlanetsDisabled_ = current;
-    if (current) {
-      this.runtimeDisableForPlanetsOff_();
-    } else {
-      this.runtimeEnableForPlanetsOn_();
-    }
-  }
-
-  private runtimeDisableForPlanetsOff_(): void {
-    if (this.isMenuButtonActive) {
-      keepTrackApi.getUiManager().hideSideMenus();
-    }
-    this.setBottomIconToDisabled();
+    this.isPlanetsDisabled_ = false;
+    this.runtimeEnableForPlanetsOn_();
   }
 
   private runtimeEnableForPlanetsOn_(): void {
@@ -742,7 +757,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
   }
 
   planetsMenuClick = (planetName: string) => {
-    if (settingsManager.isDisablePlanets) {
+    if (this.isBlocked_(planetName as SolarBody)) {
       return;
     }
     this.changePlanet(planetName as SolarBody);

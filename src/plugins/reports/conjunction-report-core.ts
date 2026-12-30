@@ -54,7 +54,7 @@ import {
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from 'ootk';
 import { doc, docEn, fillDoc } from './report-i18n';
 import { formatReportTime, ReportData, ReportTable, ReportText, tleEpochFromLine1 } from './reports-core';
-import { formatPc, riskLevelFromPc } from './screening-diff';
+import { formatPc, riskLevelFromPc, type WindowedDiff } from './screening-diff';
 
 /** Conjunction search half-widths offered in the menu (seconds). */
 export const CONJUNCTION_HALF_WIDTH_OPTIONS_SEC = [12 * 3600, 36 * 3600, 72 * 3600] as const;
@@ -529,6 +529,10 @@ const missionImpactTable = (mi: MissionImpact): ReportTable | null => {
 
 const DIFF_COLUMNS = ['status', 'secondary', 'name', 'preTca', 'preMiss', 'prePc', 'postTca', 'postMiss', 'postPc', 'missChange'];
 
+/** Says that approaches before the burn were left out of the comparison (nothing when none could be). */
+const comparedFromNotes = (diff: WindowedDiff | null): string[] =>
+  diff?.comparedFromIso ? [fillDoc(doc('notes.comparedFromBurn'), { time: diff.comparedFromIso.slice(0, 19).replace('T', ' ') })] : [];
+
 const diffRows = (diff: ScreeningDiff, tr: ReportText): string[][] =>
   diff.entries.map((e) => [
     tr(`status.${e.status}`),
@@ -667,7 +671,7 @@ export interface ManeuverReportInput {
   /** Optional secondary for a pre/post close-approach comparison. */
   secondary?: Satellite | null;
   halfWidthSec?: number;
-  screeningDiff: ScreeningDiff | null;
+  screeningDiff: WindowedDiff | null;
   /** Why the screening diff is missing (shown in place of the table). */
   screeningDiffUnavailableReason?: string | null;
   missionImpact?: MissionImpact;
@@ -750,6 +754,7 @@ export const buildManeuverState = (input: ManeuverReportInput): ConjunctionAnaly
   if (input.screeningDiff?.isWindowMismatch) {
     state.notes.push(doc('notes.windowMismatchManeuver'));
   }
+  state.notes.push(...comparedFromNotes(input.screeningDiff));
 
   return state;
 };
@@ -899,7 +904,7 @@ export const generateManeuverReport = (input: ManeuverReportInput): ReportData =
 // =============================================================================
 
 export interface ScreeningCompareInput {
-  diff: ScreeningDiff;
+  diff: WindowedDiff;
   env: AnalysisEnv;
   /** Objects screened in the two runs, when they are still in the catalog. */
   objects?: { pre: Satellite | null; post: Satellite | null };
@@ -941,6 +946,7 @@ export const buildScreeningCompareState = (input: ScreeningCompareInput): Conjun
   if (input.diff.isWindowMismatch) {
     state.notes.push(doc('notes.windowMismatchCompare'));
   }
+  state.notes.push(...comparedFromNotes(input.diff));
 
   return state;
 };

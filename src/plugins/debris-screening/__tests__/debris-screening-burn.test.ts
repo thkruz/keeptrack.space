@@ -90,8 +90,23 @@ describe('DebrisScreening: screening burned copies', () => {
       },
     }) as unknown as ScreeningResult;
 
+  /** Like the real screener: per object, only the first (closest) of `results` inside the searched window. */
   const screen = (scc: string, results: ScreeningResult[] = []) => {
-    const screener = vi.spyOn(CatalogScreener, 'screenOneToMany').mockReturnValue(results);
+    const screener = vi.spyOn(CatalogScreener, 'screenOneToMany').mockImplementation((_primary, secondaries, options) =>
+      secondaries.flatMap((secondary) => {
+        const found = results.find((r) => {
+          const tcaMs = r.event.tca.toDateTime().getTime();
+
+          return r.secondaryId === secondary.name && tcaMs >= options.startTime.toDateTime().getTime() && tcaMs <= options.endTime.toDateTime().getTime();
+        });
+
+        return found ? [found] : [];
+      })
+    );
+
+    screener.mockClear();
+    // Building the plugin replaces the object list, so set it again.
+    ServiceLocator.getCatalogManager().objectCache = objects as never;
 
     (getEl('ds-scc') as HTMLInputElement).value = scc;
     (getEl('ds-time') as HTMLSelectElement).innerHTML = '<option value="24" selected>24</option>';
@@ -100,7 +115,7 @@ describe('DebrisScreening: screening burned copies', () => {
     });
     plugin.onFormSubmit();
 
-    const options = screener.mock.calls.at(-1)![2];
+    const options = screener.mock.calls[0][2];
 
     return { startMs: options.startTime.toDateTime().getTime(), endMs: options.endTime.toDateTime().getTime() };
   };
@@ -143,7 +158,7 @@ describe('DebrisScreening: screening burned copies', () => {
     expect(csvComments().some((line) => line.includes('burn'))).toBe(false);
   });
 
-  it('drops an approach of a secondary copy before that copy was burned', () => {
+  it('finds the approach of a secondary copy after its burn when a closer one comes before it', () => {
     screen('39084', [result('90001', BURN), result('90001', BURN + 2 * HOUR), result('90000', CLOCK + HOUR)]);
 
     expect(plugin.getRecentScreeningRuns()[0].rows.map((row) => [row.secondaryId, row.tcaMs])).toEqual([['90001', BURN + 2 * HOUR]]);

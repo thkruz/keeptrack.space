@@ -40,6 +40,9 @@ export type { ScreeningBoxKm, ScreeningEventInput, ScreeningRunInput } from '@ke
 /** A retained run that may say its start was moved from the clock to the primary's last burn. */
 export type WindowedRun = ScreeningRunInput & { requestedStartTimeMs?: number };
 
+/** A diff that may say it left out what one run found before a burn. */
+export type WindowedDiff = ScreeningDiff & { comparedFromIso?: string };
+
 export interface ScreeningDiffOptions {
   /** Lowest risk band that counts as "of concern". Default `medium`. */
   concernThreshold?: ScreeningRiskLevel;
@@ -288,7 +291,7 @@ const newestSharedWindowPair = <T extends ScreeningRunInput>(
  *    "Appeared (below threshold)" for one object and could read "Removed" as
  *    "gone". Rows of different secondaries never pair.
  */
-export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningRunInput, options: ScreeningDiffOptions = {}): ScreeningDiff => {
+export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningRunInput, options: ScreeningDiffOptions = {}): WindowedDiff => {
   const concernThreshold = options.concernThreshold ?? 'medium';
   const tcaMatchToleranceMs = options.tcaMatchToleranceMs ?? DEFAULT_TCA_TOLERANCE_MS;
   const excluded = new Set(options.excludeSecondaryIds ?? []);
@@ -315,6 +318,7 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
     movedToleranceMs,
     excludedSecondaryIds: [...excluded],
     isWindowMismatch: !isSameWindow,
+    ...(span && Number.isFinite(span.from) ? { comparedFromIso: new Date(span.from).toISOString() } : {}),
     counts,
     entries,
   };

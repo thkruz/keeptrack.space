@@ -50,7 +50,7 @@ import {
 } from 'ootk';
 import './debris-screening.css';
 import { getCatalog } from '@keeptrack/plugin-api';
-import { isBeforeLastBurn, screeningStart } from './screening-burn';
+import { groupByScreeningStart, screeningStart } from './screening-burn';
 
 interface RiskLevel {
   label: string;
@@ -848,25 +848,26 @@ export class DebrisScreening extends KeepTrackPlugin {
       const { startTimeMs, requestedStartTimeMs } = screeningStart(sat.sccNum, timeManager.simulationTimeObj.getTime());
       this.showBurnStartNote_(requestedStartTimeMs === undefined ? null : startTimeMs);
       const endTimeMs = startTimeMs + timeVal * 3600 * 1000;
-      const startTime = EpochUTC.fromDateTime(new Date(startTimeMs));
       const endTime = EpochUTC.fromDateTime(new Date(endTimeMs));
 
       try {
-        const allResults = CatalogScreener.screenOneToMany(primary, secondaries, {
-          startTime,
-          endTime,
-          searchStepSize: 240 as Seconds,
-          // Coarse-to-fine keeps the synchronous fallback usable on multi-day windows
-          tcaSearchMode: 'coarse-to-fine',
-          // ootk's own shell filter defaults to a 10 km pad; widen it to the box as above
-          shellPad,
-        });
+        // One closest approach comes back per object, so a burned copy is searched only from its own burn.
+        const allResults = [...groupByScreeningStart(secondaries, startTimeMs, endTimeMs)].flatMap(([fromMs, group]) =>
+          CatalogScreener.screenOneToMany(primary, group, {
+            startTime: EpochUTC.fromDateTime(new Date(fromMs)),
+            endTime,
+            searchStepSize: 240 as Seconds,
+            // Coarse-to-fine keeps the synchronous fallback usable on multi-day windows
+            tcaSearchMode: 'coarse-to-fine',
+            // ootk's own shell filter defaults to a 10 km pad; widen it to the box as above
+            shellPad,
+          })
+        );
 
         // Filter by individual RIC components (box filter, not spherical)
         const inBox = allResults.filter(
           (result) =>
             isPlausibleConjunction(result.event) &&
-            !isBeforeLastBurn(result.secondaryId, result.event.tca.toDateTime().getTime()) &&
             Math.abs(result.event.radialDistance) <= uVal &&
             Math.abs(result.event.intrackDistance) <= vVal &&
             Math.abs(result.event.crosstrackDistance) <= wVal

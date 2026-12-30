@@ -1,8 +1,17 @@
+import { buildScreeningCompareState } from '@app/plugins/reports/conjunction-report-core';
 import { diffScreeningRuns, isSameScreeningWindow, WindowedRun } from '@app/plugins/reports/screening-diff';
 
 const HOUR = 3600_000;
 const CLOCK = Date.UTC(2026, 9, 22, 0);
 const BURN = CLOCK + 3 * HOUR;
+const env = {
+  analysisEpoch: new Date(CLOCK),
+  wallClock: new Date(CLOCK),
+  appVersion: 'test',
+  covarianceConfidenceLevel: 1,
+  primaryHardBodyRadiusKm: 0.01,
+  secondaryHardBodyRadiusKm: 0.005,
+};
 
 const event = (secondaryId: string, tcaMs: number) => ({
   secondaryId,
@@ -43,5 +52,15 @@ describe('comparing a parent with a copy whose window moved to the burn', () => 
 
     expect(diff.isWindowMismatch).toBe(false);
     expect(diff.entries.map((e) => [e.secondaryId, e.status])).toEqual([['both', 'unchanged']]);
+  });
+
+  it('says from when it compares, and only when a start was moved', () => {
+    const moved = diffScreeningRuns(run('1', CLOCK), run('90000', BURN, [], CLOCK));
+    const plain = diffScreeningRuns(run('1', BURN), run('90000', BURN));
+
+    expect(moved.comparedFromIso).toBe('2026-10-22T03:00:00.000Z');
+    expect(buildScreeningCompareState({ diff: moved, env }).notes.join(' ')).toContain('from 2026-10-22 03:00:00 UTC');
+    expect(plain.comparedFromIso).toBeUndefined();
+    expect(buildScreeningCompareState({ diff: plain, env }).notes.join(' ')).not.toContain('last burn');
   });
 });

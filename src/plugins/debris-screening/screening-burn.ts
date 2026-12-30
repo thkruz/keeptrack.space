@@ -28,9 +28,26 @@ export const screeningStart = (sccNum: string, clockMs: number): { startTimeMs: 
   return burnMs !== null && burnMs > clockMs ? { startTimeMs: burnMs, requestedStartTimeMs: clockMs } : { startTimeMs: clockMs };
 };
 
-/** True when `timeMs` is before the object's last burn, so an approach there belongs to its old orbit. */
-export const isBeforeLastBurn = (sccNum: string, timeMs: number): boolean => {
-  const burnMs = lastBurnMs(sccNum);
+/**
+ * Groups secondaries by the time they can be screened from: the start of the window, or their own last burn
+ * when it is later. Those whose burn is at or after the end are left out. The group at `startMs` is always first.
+ */
+export const groupByScreeningStart = <T extends { name?: string }>(secondaries: readonly T[], startMs: number, endMs: number): Map<number, T[]> => {
+  const groups = new Map<number, T[]>([[startMs, []]]);
 
-  return burnMs !== null && timeMs < burnMs;
+  for (const secondary of secondaries) {
+    const fromMs = Math.max(startMs, lastBurnMs(secondary.name ?? '') ?? startMs);
+
+    if (fromMs === startMs || fromMs < endMs) {
+      const group = groups.get(fromMs);
+
+      if (group) {
+        group.push(secondary);
+      } else {
+        groups.set(fromMs, [secondary]);
+      }
+    }
+  }
+
+  return groups;
 };

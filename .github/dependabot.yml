@@ -25,6 +25,10 @@ updates:
       # release with the Boot Smoke Test before removing this.
       - dependency-name: '@rspack/*'
         versions: ['>=2.1.0']
+      # The types must match the Node version the project runs on (24).
+      # Raise this together with the Node version.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types:

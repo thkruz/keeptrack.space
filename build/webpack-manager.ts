@@ -285,6 +285,9 @@ export class WebpackManager {
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
           ootk$: `${dirName}/../src/engine/ootk/src/main.ts`,
+          // The package's own bundle is a development build that wraps every module in `eval`, which the
+          // Content-Security-Policy blocks (Pro issue #589). Build it from its source instead.
+          'webgl-obj-loader$': `${dirName}/../node_modules/webgl-obj-loader/src/index.ts`,
           '@klgs/passes': `${dirName}/../vendor/klgs/packages/passes/src`,
         },
       },
@@ -347,7 +350,7 @@ export class WebpackManager {
             // re-type-checked the whole program on every build child.
             test: /\.tsx?$/u,
             loader: 'builtin:swc-loader',
-            exclude: [/node_modules/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
+            exclude: [/node_modules[\\/](?!.*webgl-obj-loader[\\/]src[\\/])/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
             options: {
               jsc: {
                 parser: {
@@ -357,6 +360,11 @@ export class WebpackManager {
                 target: 'es2022',
               },
             },
+          },
+          {
+            // Its index re-exports types, which are gone once the files are transpiled one by one.
+            test: /webgl-obj-loader[\\/]src[\\/]/u,
+            parser: { reexportExportsPresence: false },
           },
           {
             // JS is transpiled by rspack's builtin SWC (no babel-loader). This

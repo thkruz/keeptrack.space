@@ -15,6 +15,8 @@ import rocket3Jpg from '@public/img/wallpaper/rocket3.jpg';
 import rocket4Jpg from '@public/img/wallpaper/rocket4.jpg';
 import saturnVNightJpg from '@public/img/wallpaper/saturn-v-night.jpg';
 import saturnVNightPhoneJpg from '@public/img/wallpaper/saturn-v-night-phone.jpg';
+import soyuzDawnJpg from '@public/img/wallpaper/soyuz-dawn.jpg';
+import soyuzDawnPhoneJpg from '@public/img/wallpaper/soyuz-dawn-phone.jpg';
 import starlinkJpg from '@public/img/wallpaper/starlink.jpg';
 import starshipLaunchJpg from '@public/img/wallpaper/starship-launch.jpg';
 import starshipLaunchPhoneJpg from '@public/img/wallpaper/starship-launch-phone.jpg';
@@ -31,6 +33,8 @@ export const wallpapers: string[] = [
   saturnVNightPhoneJpg,
   starshipLaunchJpg,
   starshipLaunchPhoneJpg,
+  soyuzDawnJpg,
+  soyuzDawnPhoneJpg,
   blueMarbleJpg,
   issEarthJpg,
   crewDragonJpg,

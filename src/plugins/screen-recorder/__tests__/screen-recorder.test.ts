@@ -4,7 +4,7 @@ import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { ScreenRecorder } from '@app/plugins/screen-recorder/screen-recorder';
 import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
-import { standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { initPluginUi, standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
 
 /* eslint-disable dot-notation */
@@ -33,7 +33,7 @@ describe.each(['menu event', 'icon callback'])('ScreenRecorder via %s', (entry) 
 
   // Tests stopping a video
   test('ScreenRecorder_stop_video', () => {
-    websiteInit(screenRecorderPlugin);
+    initPluginUi(screenRecorderPlugin);
 
     screenRecorderPlugin['streamManagerInstance_']['state_'] = 'recording';
     const stop = vi.fn();
@@ -50,7 +50,7 @@ describe.each(['menu event', 'icon callback'])('ScreenRecorder via %s', (entry) 
 
   // Tests error handling
   test('ScreenRecorder_error_checking', () => {
-    websiteInit(screenRecorderPlugin);
+    initPluginUi(screenRecorderPlugin);
 
     const start = vi.fn(() => {
       throw new Error('test');
@@ -68,12 +68,11 @@ describe('ScreenRecorder callbacks', () => {
 
   beforeEach(() => {
     screenRecorderPlugin = new ScreenRecorder();
+    initPluginUi(screenRecorderPlugin);
   });
 
   // Tests onStop_ callback
   test('ScreenRecorder_onStop_callback', () => {
-    websiteInit(screenRecorderPlugin);
-
     screenRecorderPlugin['streamManagerInstance_'].save = vi.fn();
     screenRecorderPlugin.setBottomIconToUnselected = vi.fn();
 
@@ -85,8 +84,6 @@ describe('ScreenRecorder callbacks', () => {
 
   // Tests onError_ callback
   test('ScreenRecorder_onError_callback', () => {
-    websiteInit(screenRecorderPlugin);
-
     screenRecorderPlugin.setBottomIconToDisabled = vi.fn();
     screenRecorderPlugin.shakeBottomIcon = vi.fn();
 
@@ -101,8 +98,6 @@ describe('ScreenRecorder callbacks', () => {
 
   // Tests onMinorError_ callback
   test('ScreenRecorder_onMinorError_callback', () => {
-    websiteInit(screenRecorderPlugin);
-
     screenRecorderPlugin.setBottomIconToUnselected = vi.fn();
 
     screenRecorderPlugin['onMinorError_']();
@@ -112,8 +107,6 @@ describe('ScreenRecorder callbacks', () => {
 
   // Tests compatibility issue warning
   test('ScreenRecorder_compatibility_issue_warning', () => {
-    websiteInit(screenRecorderPlugin);
-
     screenRecorderPlugin['isCompatibilityIssue_'] = true;
     screenRecorderPlugin.shakeBottomIcon = vi.fn();
 
@@ -124,16 +117,12 @@ describe('ScreenRecorder callbacks', () => {
 
   // Tests getRecorderObject
   test('ScreenRecorder_getRecorderObject', () => {
-    websiteInit(screenRecorderPlugin);
-
     const recorder = screenRecorderPlugin.getRecorderObject();
 
     expect(recorder).toBe(screenRecorderPlugin['streamManagerInstance_']);
   });
 
   test('shows requesting, recording duration and stopping status, then clears it on idle', () => {
-    vi.useFakeTimers();
-    websiteInit(screenRecorderPlugin);
     screenRecorderPlugin['onStateChange_']('requesting');
     const status = document.getElementById('screen-recorder-status')!;
 
@@ -149,7 +138,6 @@ describe('ScreenRecorder callbacks', () => {
     expect(status.hidden).toBe(true);
     expect(status.textContent).toBe('');
     expect(vi.getTimerCount()).toBe(0);
-    vi.useRealTimers();
   });
 });
 
@@ -159,7 +147,7 @@ describe('ScreenRecorder feedback', () => {
 
   beforeEach(() => {
     plugin = new ScreenRecorder();
-    websiteInit(plugin);
+    initPluginUi(plugin);
     toast = vi.fn();
     vi.spyOn(ServiceLocator, 'getUiManager').mockReturnValue({ toast } as never);
   });

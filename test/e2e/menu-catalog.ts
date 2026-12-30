@@ -23,6 +23,8 @@ export interface MenuEntry {
 }
 
 export interface SkipEntry {
+  /** Excluded only from the ordinary ISS scene. Layout tests can supply extra data. */
+  scene?: 'extended';
   plugin: string;
   reason: string;
 }

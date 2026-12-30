@@ -89,7 +89,7 @@
       "disablingGodrays": "Your computer is struggling! Disabling Godrays.",
       "disablingAurora": "Your computer is struggling! Disabling Aurora.",
       "disablingAtmosphere": "Your computer is struggling! Disabling Atmosphere.",
-      "disablingMoon": "Your computer is struggling! Disabling Moon.",
+      "disablingMoon": "Your computer is struggling! Disabling planets.",
       "disablingMilkyWay": "Your computer is struggling! Disabling Milky Way.",
       "disablingSun": "Your computer is struggling! Disabling Sun."
     },
@@ -279,7 +279,7 @@
     "reasonSelectSatellite": "Select a satellite first",
     "reasonSelectTleSatellite": "Select a satellite with an orbit (TLE) to use this",
     "reasonSelectSatelliteOrLaunchSite": "Select a satellite or a launch site to use this",
-    "reasonEnablePlanets": "Turn on planets in Settings to use this",
+    "reasonEnablePlanets": "Planets are turned off",
     "reasonAddToWatchlist": "Add satellites to your watchlist first",
     "reasonFreeAccount": "Free account unlocks this",
     "openPluginMenu": "Open plugin menu",

@@ -46,7 +46,7 @@ import { EpochUTC, ellipsoidRadiusAlong, J2000, Kilometers, KilometersPerSecond,
 import { Body, BackdatePosition as backdatePosition, KM_PER_AU } from 'astronomy-engine';
 import { mat4, vec3 } from 'gl-matrix';
 import type { Texture } from 'three';
-import { DataTexture } from 'three/webgpu';
+import { DataTexture, LinearFilter } from 'three/webgpu';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { PersistenceManager, StorageKey } from '../../utils/persistence-manager';
 import { DepthManager } from '../depth-manager';
@@ -1086,6 +1086,10 @@ export class Earth {
     }
     const makePixel = (rgba: [number, number, number, number]): Texture => {
       const pixel = new DataTexture(new Uint8Array(rgba), 1, 1);
+
+      // With "nearest", three.js builds a shader without a sampler. It would clamp the real map at the date line and never smooth it.
+      pixel.minFilter = LinearFilter;
+      pixel.magFilter = LinearFilter;
       pixel.needsUpdate = true;
       return pixel;
     };

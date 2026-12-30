@@ -353,6 +353,8 @@
           "noEncounter": "Nessun massimo avvicinamento nella finestra di ricerca; allarga la finestra o avvicina il tempo di simulazione all'evento.",
           "windowMismatchManeuver": "Gli screening prima e dopo coprono finestre diverse; gli eventi vicini ai bordi potrebbero essere classificati in modo errato.",
           "windowMismatchCompare": "I due screening coprono finestre diverse; gli eventi vicini ai bordi potrebbero essere classificati in modo errato.",
+          "comparedFromBurn": "Sono confrontati solo gli avvicinamenti dopo l'ultima accensione, da {time} UTC. Quelli precedenti all'accensione sono esclusi.",
+          "comparedUncertain": "Controllare questi oggetti: {ids}. L'altra analisi ha conservato solo un avvicinamento fuori dal periodo confrontato, quindi potrebbero non essere davvero nuovi o rimossi. Per conferma, analizzare di nuovo l'oggetto originale dal momento dell'accensione.",
           "noScreeningRuns": "Nessuna esecuzione di screening disponibile.",
           "noSensor": "Nessun sensore selezionato; seleziona un sensore per elencare le finestre di passaggio.",
           "uncertaintyAssumed": "L'incertezza 1-sigma e l'età GP dell'oggetto analista sono assunte dal genitore ({parent}) e la Pc dell'avvicinamento usa la covarianza del genitore. L'errore di esecuzione della manovra non è modellato."

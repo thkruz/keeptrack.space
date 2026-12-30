@@ -9,7 +9,6 @@ import { LineManager } from '@app/engine/rendering/line-manager';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { RAD2DEG, Satellite } from '@ootk/src/main';
-import numeric from 'numeric';
 import type { ControlSite } from './ControlSite';
 
 export enum SatConstellationString {
@@ -240,12 +239,9 @@ export class SatLinkManager {
     // NOTE: Reference old version for debug code
     return (
       Math.acos(
-        <number>(
-          numeric.dot(
-            [-sat1.position.x, -sat1.position.y, -sat1.position.z],
-            [-sat1.position.x + sat2.position.x, -sat1.position.y + sat2.position.y, -sat1.position.z + sat2.position.z]
-          )
-        ) /
+        (-sat1.position.x * (-sat1.position.x + sat2.position.x) +
+          -sat1.position.y * (-sat1.position.y + sat2.position.y) +
+          -sat1.position.z * (-sat1.position.z + sat2.position.z)) /
           (Math.sqrt((-sat1.position.x) ** 2 + (-sat1.position.y) ** 2 + (-sat1.position.z) ** 2) *
             Math.sqrt((-sat1.position.x + sat2.position.x) ** 2 + (-sat1.position.y + sat2.position.y) ** 2 + (-sat1.position.z + sat2.position.z) ** 2))
       ) * RAD2DEG

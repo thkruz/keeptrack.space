@@ -59,11 +59,6 @@ import {
   WGS84_B,
 } from '@ootk/src/main';
 import { vec3 } from 'gl-matrix';
-import numeric from 'numeric';
-
-if (!global) {
-  window._numeric = numeric; // numeric will break if it is not available globally
-}
 
 export type StringifiedNumber = `${number}.${number}`;
 
@@ -366,7 +361,8 @@ export abstract class SatMath {
     const observer = sensor.eci(propTime);
     const toSun = [sun.eci.x - sat.position.x, sun.eci.y - sat.position.y, sun.eci.z - sat.position.z];
     const toObserver = [observer.x - sat.position.x, observer.y - sat.position.y, observer.z - sat.position.z];
-    const cosPhase = <number>numeric.dot(toSun, toObserver) / (Math.hypot(toSun[0], toSun[1], toSun[2]) * Math.hypot(toObserver[0], toObserver[1], toObserver[2]));
+    const dot = toSun[0] * toObserver[0] + toSun[1] * toObserver[1] + toSun[2] * toObserver[2];
+    const cosPhase = dot / (Math.hypot(toSun[0], toSun[1], toSun[2]) * Math.hypot(toObserver[0], toObserver[1], toObserver[2]));
     const phaseAngle = Math.acos(Math.max(-1, Math.min(1, cosPhase)));
 
     // Degenerate geometry (zero-length vector) or the Sun directly behind the object: treat as not visible

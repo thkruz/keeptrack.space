@@ -89,7 +89,7 @@
       "disablingGodrays": "Twój komputer ma trudności! Wyłączanie promieni boskich.",
       "disablingAurora": "Twój komputer ma trudności! Wyłączanie zorzy polarnej.",
       "disablingAtmosphere": "Twój komputer ma trudności! Wyłączanie atmosfery.",
-      "disablingMoon": "Twój komputer ma trudności! Wyłączanie Księżyca.",
+      "disablingMoon": "Twój komputer ma trudności! Wyłączanie planet.",
       "disablingMilkyWay": "Twój komputer ma trudności! Wyłączanie Drogi Mlecznej.",
       "disablingSun": "Twój komputer ma trudności! Wyłączanie Słońca."
     },
@@ -284,7 +284,7 @@
     "reasonSelectSatellite": "Najpierw wybierz satelitę",
     "reasonSelectTleSatellite": "Aby tego użyć, wybierz satelitę z orbitą (TLE)",
     "reasonSelectSatelliteOrLaunchSite": "Aby tego użyć, wybierz satelitę lub miejsce startu",
-    "reasonEnablePlanets": "Aby tego użyć, włącz planety w Ustawieniach",
+    "reasonEnablePlanets": "Planety są wyłączone",
     "reasonAddToWatchlist": "Najpierw dodaj satelity do listy obserwowanych",
     "reasonFreeAccount": "Odblokowuje bezpłatne konto",
     "openPluginMenu": "Otwórz menu wtyczek",

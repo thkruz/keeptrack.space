@@ -380,19 +380,23 @@
  * wide viewports, so the tall (250px) reservation only applies when
  * 50vh - 260px allows it. Phones stack more compactly, hence the wider
  * allowance under 800px so they can still fit a 300x250.
+ * The band ends above the legal text, which wraps to more lines on phones and in some languages. SplashScreen measures
+ * it into --loading-legal-height; the height shrinks by the same amount, so the band never moves toward the button.
  */
 #adsense-placeholder {
+  /* 12px: the legal text's own distance from the bottom edge (style.common.css) */
+  --ad-band-bottom: max(50px, var(--loading-legal-height, 0px) + 12px);
   display: none;
   position: absolute;
-  bottom: 50px;
+  bottom: var(--ad-band-bottom);
   width: min(970px, calc(100vw - 24px));
-  height: clamp(90px, 50vh - 260px, 250px);
+  height: clamp(90px, 50vh - 210px - var(--ad-band-bottom), 250px);
   margin: 16px 0;
 }
 
 @media (max-width: 800px) {
   #adsense-placeholder {
-    height: clamp(90px, 50vh - 170px, 250px);
+    height: clamp(90px, 50vh - 120px - var(--ad-band-bottom), 250px);
   }
 }
 

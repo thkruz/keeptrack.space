@@ -49,6 +49,18 @@ describe('Calendar', () => {
     expect(days[28].querySelector('.ui-datepicker-jday')?.textContent).toBe('060');
   });
 
+  it('puts each date under its own weekday, with the weekend marked', () => {
+    cal.setDate(new Date(Date.UTC(2026, 11, 30, 12, 0, 0))); // A Wednesday
+
+    const headers = [...document.querySelectorAll<HTMLTableCellElement>('.ui-datepicker-calendar th')];
+    const day30 = [...document.querySelectorAll<HTMLTableCellElement>('td[data-handler="selectDay"]')][29];
+    const header = headers[day30.cellIndex];
+
+    expect(header.textContent?.trim()).toBe('Wed');
+    expect(headers.map((h) => h.querySelector('span')?.title.slice(0, 3))).toEqual(headers.map((h) => h.textContent?.trim()));
+    expect(headers.filter((h) => h.classList.contains('ui-datepicker-week-end')).map((h) => h.textContent?.trim())).toEqual(['Sun', 'Sat']);
+  });
+
   it('toggles, shows and hides the datepicker', () => {
     cal.setDate(new Date());
 

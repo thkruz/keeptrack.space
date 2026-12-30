@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Incertidumbre tomada del objeto de origen {name} ({norad})",
       "showParentRows": "Mostrar fila de origen ({count})",
       "notInCatalog": "(no está en el catálogo cargado)",
-      "resultsCapped": "Se muestran las {limit} primeras de {total} conjunciones (mayor Pc primero)"
+      "resultsCapped": "Se muestran las {limit} primeras de {total} conjunciones (mayor Pc primero)",
+      "screenedFromBurn": "Analizado desde el último encendido: {time} UTC"
     }
   }
 }

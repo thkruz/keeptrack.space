@@ -65,8 +65,11 @@ describe('listWorlds and goToWorld', () => {
     expect(goToWorld('Mars')).toEqual({ went: false, reason: 'not-loaded' });
     expect(goToWorld('Krypton')).toEqual({ went: false, reason: 'unknown' });
     settingsManager.isDisablePlanets = true;
-    expect(goToWorld('Earth')).toEqual({ went: false, reason: 'unavailable' });
-    expect(world('Earth')?.canVisit).toBe(false);
+    expect(goToWorld('Mars')).toEqual({ went: false, reason: 'unavailable' });
+    expect(world('Mars')?.canVisit).toBe(false);
+    // Turned off while running: Earth and the Moon are still drawn, so both can be visited.
+    expect(world('Earth')?.canVisit).toBe(true);
+    expect(world('Moon')?.canVisit).toBe(true);
     expect(apply).not.toHaveBeenCalled();
   });
 

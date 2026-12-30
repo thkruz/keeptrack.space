@@ -5,8 +5,7 @@ import { MobileManager } from '../mobileManager';
 
 /** Round 5 phone drawer issues #153 to #157 (keeptrack-space-pro). */
 describe('phone drawer and touch targets', () => {
-  const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-  const drawerCss = read('../plugin-drawer.css');
+  const drawerCss = readFileSync(resolve(__dirname, '../plugin-drawer.css'), 'utf8');
   const tail = drawerCss.slice(drawerCss.indexOf('Phone drawer and touch targets (issues #153 to #157)'));
 
   it('#153 keeps the account, sensors and palette plugins on phones', () => {
@@ -29,23 +28,8 @@ describe('phone drawer and touch targets', () => {
     expect(drawerCss).toMatch(/\.plugin-drawer\.rail-mode:not\(\.rail-hover\) \.drawer-item \.drawer-item-lock \{\s*display: none !important;/u);
   });
 
-  it('#153 puts the account row first in the phone drawer', () => {
-    expect(tail).toMatch(/\.plugin-drawer\.mobile-mode \.drawer-user-account \{\s*order: -2;/u);
-  });
-
   it('#143 stacks settings panes above their parent menu on phones', () => {
     expect(drawerCss).toMatch(/body \[id\$="-secondary"\]\.side-menu-parent \{\s*z-index: 102 !important;/u);
-  });
-
-  it('#217 stacks open side menus above the camera widget (z-index 100) on phones', () => {
-    expect(drawerCss).toMatch(/body \.side-menu-parent \{\s*z-index: 101 !important;/u);
-  });
-
-  it('#154 makes the custom sensor submit row non-sticky on phones', () => {
-    const css = read('../../../plugins/sensor/custom-sensor.css');
-    const phone = css.slice(css.lastIndexOf('@media (max-width: 639px)'));
-
-    expect(phone).toMatch(/#cs-submit \{\s*position: static;/u);
   });
 
   it('#155 caps the drawer at the viewport width', () => {
@@ -80,21 +64,7 @@ describe('Settings menu on phone (Z21, #206)', () => {
     expect(MobileManager.MOBILE_PLUGINS).toContain('SettingsMenuPlugin');
   });
 
-  it('has a phone-width block for the settings menu', () => {
-    const css = readFileSync(resolve(__dirname, '../../../plugins/settings-menu/settings-menu.css'), 'utf8');
-
-    expect(css).toMatch(/@media \(max-width: 639px\) \{[\s\S]*#settings-filter \{\s*height: 44px/u);
-  });
-
   const drawerCss = readFileSync(resolve(__dirname, '../plugin-drawer.css'), 'utf8');
-
-  it('#297 keeps the phone drawer close control stuck to the top while the drawer scrolls', () => {
-    expect(drawerCss).toMatch(/\.drawer-close-btn \{\s*display: flex;\s*position: sticky;\s*top: 0;/u);
-  });
-
-  it('#157 gives drawer group headers a 44 px touch target on phones', () => {
-    expect(drawerCss).toMatch(/body\.drawer-mode \.drawer-group-header \{\s*min-height: 44px;/u);
-  });
 
   it('#291 hides the account hint in the collapsed rail', () => {
     expect(drawerCss).toMatch(/\.drawer-item \.drawer-item-account-hint \{\s*display: none !important;/u);

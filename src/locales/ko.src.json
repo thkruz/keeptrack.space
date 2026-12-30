@@ -89,7 +89,7 @@
       "disablingGodrays": "컴퓨터 성능이 부족합니다! 광선 효과를 비활성화합니다.",
       "disablingAurora": "컴퓨터 성능이 부족합니다! 오로라를 비활성화합니다.",
       "disablingAtmosphere": "컴퓨터 성능이 부족합니다! 대기를 비활성화합니다.",
-      "disablingMoon": "컴퓨터 성능이 부족합니다! 달을 비활성화합니다.",
+      "disablingMoon": "컴퓨터 성능이 부족합니다! 행성을 비활성화합니다.",
       "disablingMilkyWay": "컴퓨터 성능이 부족합니다! 은하수를 비활성화합니다.",
       "disablingSun": "컴퓨터 성능이 부족합니다! 태양을 비활성화합니다."
     },
@@ -284,7 +284,7 @@
     "reasonSelectSatellite": "먼저 위성을 선택하세요",
     "reasonSelectTleSatellite": "궤도(TLE)가 있는 위성을 선택하세요",
     "reasonSelectSatelliteOrLaunchSite": "위성 또는 발사장을 선택하세요",
-    "reasonEnablePlanets": "설정에서 행성을 켜세요",
+    "reasonEnablePlanets": "행성이 꺼져 있습니다",
     "reasonAddToWatchlist": "먼저 관심 목록에 위성을 추가하세요",
     "reasonFreeAccount": "무료 계정으로 잠금 해제",
     "openPluginMenu": "플러그인 메뉴 열기",

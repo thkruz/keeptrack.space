@@ -1,6 +1,6 @@
 {
   "name": "keeptrack.space",
-  "version": "14.5.0",
+  "version": "14.6.0",
   "private": true,
   "type": "module",
   "description": "Complex astrodynamics tools designed for non-engineers to make learning about orbital mechanics and satellite operations more accessible.",
@@ -128,7 +128,6 @@
     "@types/file-saver": "^2.0.7",
     "@types/google-publisher-tag": "^1.20261109.1",
     "@types/node": "^24.19.2",
-    "@types/numeric": "^1.2.7",
     "@types/opener": "^1.4.3",
     "@types/papaparse": "^5.5.3",
     "@types/semver": "^7.8.0",
@@ -185,7 +184,6 @@
     "material-icons": "^1.13.14",
     "meshoptimizer": "1.3.0",
     "new-github-issue-url": "^1.1.0",
-    "numeric": "^1.2.6",
     "openmeteo": "^1.2.3",
     "requestidlecallback-polyfill": "^1.0.2",
     "resizable": "^2.0.0",

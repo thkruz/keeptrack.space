@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { getEl } from '@app/engine/utils/get-el';
@@ -209,8 +210,9 @@ export abstract class DraggableModal extends DraggableBox {
     if (this.width) {
       modalContent.style.width = this.width;
     }
-    modalContent.style.top = `${(window.innerHeight - modalContent.offsetHeight) / 2}px`;
-    modalContent.style.left = `${(window.innerWidth - modalContent.offsetWidth) / 2}px`;
+    // Never above the screen: the overlay scrolls down to the rest of a tall modal, but not up to a hidden close button.
+    modalContent.style.top = `${Math.max(0, (window.innerHeight - modalContent.offsetHeight) / 2)}px`;
+    modalContent.style.left = `${Math.max(0, (window.innerWidth - modalContent.offsetWidth) / 2)}px`;
   }
 
   private attachModalListeners_(): void {
@@ -294,6 +296,11 @@ export abstract class DraggableModal extends DraggableBox {
   protected initDraggabilly_() {
     const boxContent = getEl(`${this.boxId}`);
 
+    // A modal fills most of a phone screen, so there is nowhere to drag it.
+    if (settingsManager.isMobileModeEnabled) {
+      return;
+    }
+
     if (boxContent && !this.draggie) {
       withDraggabilly((Ctor) => {
         // Bind the element that is current now: the modal may have been rebuilt while the loader ran.
@@ -301,6 +308,9 @@ export abstract class DraggableModal extends DraggableBox {
 
         if (!this.draggie && current?.isConnected) {
           this.draggie = new Ctor(current, {
+            // Draggabilly cancels every touch on its handle except on form fields and buttons. With the whole modal as
+            // the handle, links could not be tapped and long content could not be scrolled on a touch screen.
+            handle: '.draggable-box__title-bar',
             containment: getEl(`${this.boxId}-container`)!,
           });
         }

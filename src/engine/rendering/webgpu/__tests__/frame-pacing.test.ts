@@ -25,11 +25,12 @@ describe('frames waiting on the GPU (#1027)', () => {
     expect(session.startFrame()).toBe(true);
     session.frameSubmitted();
     expect(session.startFrame()).toBe(true);
-    now += 8;
+    now += 4;
     session.frameSubmitted();
-    // A fast screen: two frames under way, neither of them late.
+    // A screen of 240 Hz: two frames under way, neither of them late.
+    now += 3;
     expect(session.startFrame()).toBe(true);
-    now += 13;
+    now += 3;
     expect(session.startFrame()).toBe(false);
     finish[0]();
     await Promise.resolve();
@@ -47,57 +48,47 @@ describe('frames waiting on the GPU (#1027)', () => {
     expect(session.startFrame()).toBe(true);
   });
 
-  /** Runs a screen and a GPU for a while. Returns the times between the frames that were started. */
-  const run = async (session: WebGpuSession, refreshMs: number, gpuMs: number, seconds: number): Promise<number[]> => {
-    const gaps: number[] = [];
+  /** Runs a screen and a GPU for a while. Returns the steps between the frames that were started, in refreshes. */
+  const run = async (hz: number, gpuMs: number): Promise<number[]> => {
+    const session = makeSession();
+    const steps: number[] = [];
     const jobs: Array<{ end: number; done: () => void }> = [];
-    let last = now;
     let free = now;
+    let last = 0;
+    const start = now;
 
-    for (const end = now + seconds * 1000; now < end; now += refreshMs) {
+    for (let i = 1; i <= hz * 2; i++) {
+      now = start + (i * 1000) / hz;
       while (jobs.length > 0 && jobs[0].end <= now) {
         jobs.shift()!.done();
       }
       await Promise.resolve();
       if (session.startFrame()) {
-        gaps.push(now - last);
-        last = now;
+        steps.push(i - last);
+        last = i;
         session.frameSubmitted();
         free = Math.max(free, now) + gpuMs;
         jobs.push({ end: free, done: finish.pop()! });
       }
     }
 
-    return gaps;
+    return steps;
   };
 
-  it('draws at every second refresh when the GPU cannot fill a 120 Hz screen', async () => {
-    const session = makeSession();
+  it.each([9, 10, 11, 12, 13, 15])('never stands still for longer than two refreshes at 120 Hz with a GPU of %i ms', async (gpuMs) => {
+    const steps = await run(120, gpuMs);
 
-    await run(session, 25 / 3, 11, 2);
-    const gaps = await run(session, 25 / 3, 11, 2);
-
-    expect(gaps.length).toBeGreaterThan(110);
-    expect(Math.max(...gaps.slice(1))).toBeCloseTo(50 / 3);
-    expect(Math.min(...gaps.slice(1))).toBeCloseTo(50 / 3);
-  });
-
-  it('tries the full rate again after a minute', async () => {
-    const session = makeSession();
-
-    await run(session, 25 / 3, 11, 2);
-    now += 60_000;
-    expect((await run(session, 25 / 3, 5, 1)).length).toBeGreaterThan(115);
+    expect(Math.max(...steps)).toBe(2);
+    // No slower than the GPU
+    expect(steps.length).toBeGreaterThan((2000 / gpuMs) * 0.95);
   });
 
   it.each([
-    ['a 120 Hz screen that the GPU can fill', 25 / 3, 6, 120],
-    ['a 60 Hz screen', 50 / 3, 22, 40],
-    ['a 90 Hz screen', 100 / 9, 14, 60],
-  ])('leaves %s alone', async (_name, refreshMs, gpuMs, leastPerSecond) => {
-    const session = makeSession();
-
-    await run(session, refreshMs, gpuMs, 2);
-    expect((await run(session, refreshMs, gpuMs, 2)).length / 2).toBeGreaterThan(leastPerSecond - 2);
+    [60, 15],
+    [120, 8],
+    [144, 6.5],
+    [240, 4],
+  ])('draws at every refresh of a %i Hz screen that a GPU of %f ms keeps up with', async (hz, gpuMs) => {
+    expect(Math.max(...(await run(hz, gpuMs)))).toBe(1);
   });
 });

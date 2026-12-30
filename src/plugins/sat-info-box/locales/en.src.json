@@ -22,6 +22,10 @@
       "tooltip": "Data Source for the Satellite Information",
       "notRecorded": "Not recorded"
     },
+    "Received": {
+      "label": "Received",
+      "tooltip": "When the orbit data shown was received from its source"
+    },
     "Confidence": {
       "label": "Confidence",
       "tooltip": "High: likely within 1 km of the position shown. Medium: within 10 km. Low: more than 10 km. Based on the source and age of the data.",

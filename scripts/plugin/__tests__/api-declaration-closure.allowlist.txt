@@ -13,6 +13,7 @@ src/app/data/catalog-manager.d.ts
 src/app/data/catalog-manager/ControlSite.d.ts
 src/app/data/catalog-manager/LaunchFacility.d.ts
 src/app/data/catalog-manager/satLinkManager.d.ts
+src/app/data/catalog-provenance.d.ts
 src/app/data/catalog-search.d.ts
 src/app/data/catalogs/control-sites.d.ts
 src/app/data/catalogs/countries.d.ts

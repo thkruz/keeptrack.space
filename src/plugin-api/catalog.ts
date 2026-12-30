@@ -12,6 +12,8 @@ export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
 export type { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
+/** Which catalog is loaded, and when an object's element set was received from its feed. */
+export { type CatalogProvenance, getCatalogProvenance, getElsetReceivedAt } from '@app/app/data/catalog-provenance';
 export { CatalogSearch } from '@app/app/data/catalog-search';
 export {
   buildCountryCodeGroups,

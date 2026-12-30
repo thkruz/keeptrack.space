@@ -18,6 +18,7 @@ export const EL = {
   ALT_NAME: 'sat-alt-name',
   ALT_ID: 'sat-alt-id',
   SOURCE: 'sat-source',
+  RECEIVED: 'sat-received',
   CONFIDENCE: 'sat-confidence',
   POSITION_ERROR: 'sat-position-error',
 };

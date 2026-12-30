@@ -30,6 +30,7 @@ import { DetailedSensor } from '@keeptrack/plugin-api';
 import { formatInTimeZone, normalizeTimeZone, resolveSiteTimeZone } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { Degrees, J2000, Kilometers, LlaVec3, MILLISECONDS_PER_SECOND, PosVel, Satellite, Tle, TleLine1 } from 'ootk';
+import { dataSourceHeaderLines } from './report-data-source';
 import { doc, docEn, fillDoc } from './report-i18n';
 
 /** A structured report table: a header row plus pre-formatted string cells. */
@@ -371,7 +372,8 @@ export const buildReportHeader = (title: string, sat: HeaderSat, sensor: Detaile
     line('satellite', sat.name) +
     line('noradId', sat.sccNum ?? none) +
     line('altId', sat.altId || none) +
-    `${line('intlDes', sat.intlDes || none)}\n`;
+    line('intlDes', sat.intlDes || none) +
+    `${dataSourceHeaderLines(sat, tr)}\n`;
 
   if (!sensor) {
     return satData;

@@ -117,7 +117,13 @@
           "passCaveat": "サイトのローカル時刻はタイムゾーン {zone} を使用します。ウィンドウは幾何学的な可視性のみを示し、信号を受信できる証拠ではありません。最大仰角は最も近い秒まで精密化されています。",
           "passCaveatDisplay": "ローカル時刻は表示タイムゾーン {zone} を使用します。ウィンドウは幾何学的な可視性のみを示し、信号を受信できる証拠ではありません。最大仰角は最も近い秒まで精密化されています。",
           "sensorCoverage": "センサー {sensor} のみが対象です。",
-          "sensorCoverageOthers": "センサー {sensor} のみが対象です。他の有効なセンサーまたはサイト {count} 件は含まれていません。"
+          "sensorCoverageOthers": "センサー {sensor} のみが対象です。他の有効なセンサーまたはサイト {count} 件は含まれていません。",
+          "dataSource": "データソース",
+          "received": "受信 {time}",
+          "catalog": "カタログ",
+          "catalogLoaded": "読み込み {time}",
+          "catalogBundled": "アプリ同梱のコピー、読み込み {time}",
+          "catalogSnapshot": "スナップショット {id}"
         },
         "titles": {
           "aer": "方位角・仰角・距離レポート",

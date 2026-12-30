@@ -117,7 +117,13 @@
           "passCaveat": "Ortszeiten der Station verwenden die Zone {zone}. Die Fenster zeigen nur geometrische Sichtbarkeit, keinen Nachweis, dass ein Signal empfangen werden kann. Die Maximalelevation ist auf die nächste Sekunde genau berechnet.",
           "passCaveatDisplay": "Ortszeiten verwenden die Anzeigezone {zone}. Die Fenster zeigen nur geometrische Sichtbarkeit, keinen Nachweis, dass ein Signal empfangen werden kann. Die Maximalelevation ist auf die nächste Sekunde genau berechnet.",
           "sensorCoverage": "Gilt nur für den Sensor {sensor}.",
-          "sensorCoverageOthers": "Gilt nur für den Sensor {sensor}. {count} weitere aktive Sensoren oder Standorte sind nicht enthalten."
+          "sensorCoverageOthers": "Gilt nur für den Sensor {sensor}. {count} weitere aktive Sensoren oder Standorte sind nicht enthalten.",
+          "dataSource": "Datenquelle",
+          "received": "empfangen {time}",
+          "catalog": "Katalog",
+          "catalogLoaded": "geladen {time}",
+          "catalogBundled": "mit der App gelieferte Kopie, geladen {time}",
+          "catalogSnapshot": "Stand {id}"
         },
         "titles": {
           "aer": "Bericht Azimut, Elevation, Entfernung",

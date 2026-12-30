@@ -1,5 +1,6 @@
 /* eslint-disable dot-notation, @typescript-eslint/no-explicit-any */
 
+import { setElsetReceivedAt } from '@app/app/data/catalog-provenance';
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -308,6 +309,19 @@ describe('SatInfoBox gate coverage', () => {
       expect(dom().style.color).toBe(color);
       expect(dom().innerHTML).not.toMatch(/\d/u);
       expect(errorDom().innerHTML).toBe(`${text}, ${t7e('satInfoBox.PositionError.measured')}`);
+    });
+
+    it('shows when the orbit data was received, or N/A when that is not known', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div id="sat-received"></div>');
+      const received = document.getElementById('sat-received') as HTMLElement;
+      const sat = satWith('9');
+
+      p().updateCatalogIdentifierRows_(sat, 'N/A');
+      expect(received.innerHTML).toBe('N/A');
+      setElsetReceivedAt(sat, 1798635600);
+      p().updateCatalogIdentifierRows_(sat, 'N/A');
+      expect(received.innerHTML).toBe('2026-12-30 13:00 UTC');
+      received.remove();
     });
 
     it('says when the error is modeled, and grows it with the simulation clock', () => {

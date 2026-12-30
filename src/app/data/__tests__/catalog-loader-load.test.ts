@@ -1,6 +1,7 @@
 import * as apiFetchMod from '@app/app/data/api-fetch';
 import { getCatalogFreshness, isCatalogOld, medianEpochMs, setCatalogFreshness } from '@app/app/data/catalog-freshness';
 import { CatalogLoader } from '@app/app/data/catalog-loader';
+import { getCatalogProvenance } from '@app/app/data/catalog-provenance';
 import { orgDataService } from '@app/app/data/catalogs/org-data-service';
 import { SatCruncherThreadManager } from '@app/app/threads/sat-cruncher-thread-manager';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -192,6 +193,20 @@ describe('CatalogLoader.load orchestration', () => {
       await CatalogLoader.load();
       expect(getCatalogFreshness()).toMatchObject({ isFallback: false });
       expect(isCatalogOld(NOW)).toBe(false);
+    });
+
+    it('keeps which catalog was loaded, and forgets it when the next one is not ours', async () => {
+      const headers = new Headers({ ETag: '"0123456789abcdef"', 'X-Data-Updated-At': '2026-12-30T13:00:00.000Z' });
+
+      apiFetchSpy.mockResolvedValue({ ...okResponse(march), headers } as never);
+      setSettings();
+      await CatalogLoader.load();
+      expect(getCatalogProvenance()).toMatchObject({ snapshotId: '0123456789ab', isBundledCopy: false });
+
+      parseSpy.mockRestore();
+      vi.spyOn(CatalogLoader, 'filterTLEDatabase').mockResolvedValue(undefined as never);
+      await CatalogLoader.parse({}).catch(() => undefined);
+      expect(getCatalogProvenance()).toBeNull();
     });
 
     it('calls an old copy from the live address old too, and offline mode a choice', async () => {

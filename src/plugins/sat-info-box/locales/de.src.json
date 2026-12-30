@@ -22,6 +22,10 @@
       "tooltip": "Datenquelle für die Satelliteninformationen",
       "notRecorded": "Nicht erfasst"
     },
+    "Received": {
+      "label": "Empfangen",
+      "tooltip": "Wann die angezeigten Bahndaten von ihrer Quelle empfangen wurden"
+    },
     "Confidence": {
       "label": "Vertrauen",
       "tooltip": "Hoch: wahrscheinlich höchstens 1 km von der angezeigten Position entfernt. Mittel: höchstens 10 km. Niedrig: mehr als 10 km. Basierend auf Quelle und Alter der Daten.",

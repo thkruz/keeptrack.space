@@ -117,7 +117,13 @@
           "passCaveat": "Místní časy stanoviště používají pásmo {zone}. Okna ukazují jen geometrický dosah, ne důkaz, že lze signál přijmout. Maximální elevace je zpřesněna na nejbližší sekundu.",
           "passCaveatDisplay": "Místní časy používají zobrazované pásmo {zone}. Okna ukazují jen geometrický dosah, ne důkaz, že lze signál přijmout. Maximální elevace je zpřesněna na nejbližší sekundu.",
           "sensorCoverage": "Pokrývá pouze senzor {sensor}.",
-          "sensorCoverageOthers": "Pokrývá pouze senzor {sensor}. Dalších aktivních senzorů nebo stanovišť ({count}) zahrnuto není."
+          "sensorCoverageOthers": "Pokrývá pouze senzor {sensor}. Dalších aktivních senzorů nebo stanovišť ({count}) zahrnuto není.",
+          "dataSource": "Zdroj dat",
+          "received": "přijato {time}",
+          "catalog": "Katalog",
+          "catalogLoaded": "načten {time}",
+          "catalogBundled": "kopie dodaná s aplikací, načtená {time}",
+          "catalogSnapshot": "verze {id}"
         },
         "titles": {
           "aer": "Zpráva azimut, elevace, vzdálenost",

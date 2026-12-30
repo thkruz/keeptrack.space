@@ -3110,6 +3110,7 @@
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.confidenceScore :: number
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.cosparId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.country :: string
+@keeptrack/plugin-api/analysis AnalysisObjectSummary.dataReceivedIso :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.dataSource :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.derivedFromNoradId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.gpAgeHours :: number
@@ -3119,6 +3120,7 @@
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.noradId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.objectType :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.owner :: string
+@keeptrack/plugin-api/analysis AnalysisObjectSummary.positionError :: { km: number; basis: "measured" | "modeled"; band: "low" | "medium" | "high"; }
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.ricSigmasKm :: RicVector
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.role :: AnalysisObjectRole
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.tleEpochIso :: string
@@ -3153,6 +3155,7 @@
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analysisEpochIso :: string
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analyst :: AnalystInfo
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.appVersion :: string
+@keeptrack/plugin-api/analysis ConjunctionAnalysisState.catalog :: { loadedAtIso: string; snapshotId: string | null; updatedAtIso: string | null; isBundledCopy: boolean; }
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.closeApproachProfile :: Array<RelativeGeometrySample>
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.encounter :: ConjunctionEncounter
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.externalMessage :: ExternalMessageComparison
@@ -3557,6 +3560,11 @@
 @keeptrack/plugin-api/catalog CONFIDENCE_THRESHOLDS :: value Readonly<{ high: 7; medium: 4; }>
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_DEFAULT_NAME :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_OBJNAME_PREFIX :: value "Custom Sensor"
+@keeptrack/plugin-api/catalog CatalogProvenance :: interface
+@keeptrack/plugin-api/catalog CatalogProvenance.isBundledCopy :: boolean
+@keeptrack/plugin-api/catalog CatalogProvenance.loadedAtMs :: number
+@keeptrack/plugin-api/catalog CatalogProvenance.snapshotId :: string
+@keeptrack/plugin-api/catalog CatalogProvenance.updatedAtMs :: number
 @keeptrack/plugin-api/catalog CatalogReplacement :: type | { readonly kind: 'default' } | { readonly kind: 'tle'; readonly text: string; readonly merge?: boolean; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'records'; readonly records: readonly KeepTrackTLEFile[]; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'vimpel'; readonly vimpel: readonly JsSat[] }
 @keeptrack/plugin-api/catalog CatalogSearch :: class
 @keeptrack/plugin-api/catalog CatalogSearch.static bus :: (satData: Satellite[], text: string) => Satellite[]
@@ -3686,6 +3694,7 @@
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.power :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.purpose :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.rcs :: string
+@keeptrack/plugin-api/catalog KeepTrackTLEFile.retrievedAt :: number
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.sccNum :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.shape :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.source :: CatalogSource
@@ -4283,6 +4292,7 @@
 @keeptrack/plugin-api/catalog formatInTimeZone :: value (ms: number, zone: string) => { date: string; time: string; }
 @keeptrack/plugin-api/catalog formatPositionErrorKm :: value (km: number) => string
 @keeptrack/plugin-api/catalog getApiKeyRevision :: value () => number
+@keeptrack/plugin-api/catalog getCatalogProvenance :: value () => CatalogProvenance | null
 @keeptrack/plugin-api/catalog getConfidence :: value (sat: { confidence?: number; tle1?: string; } | null | undefined) => number
 @keeptrack/plugin-api/catalog getCountryDisplayName :: value (id: string) => string
 @keeptrack/plugin-api/catalog getCountryGroupValues :: value (data: string) => Set<string>
@@ -4290,6 +4300,7 @@
 @keeptrack/plugin-api/catalog getCustomSensorDefaultDisplayName :: value () => string
 @keeptrack/plugin-api/catalog getDisplayTimeZone :: value () => string
 @keeptrack/plugin-api/catalog getDisplayZoneChoices :: value (current?: string, siteZone?: string | null) => string[]
+@keeptrack/plugin-api/catalog getElsetReceivedAt :: value (sat: Satellite) => Date | null
 @keeptrack/plugin-api/catalog getHostLabel :: value (host: string) => string
 @keeptrack/plugin-api/catalog getPositionError :: value (sat: Satellite, date: Date) => (PositionError & { band: ConfidenceBand; }) | null
 @keeptrack/plugin-api/catalog getSavedSite :: value (id: string | null | undefined) => SavedSite | null

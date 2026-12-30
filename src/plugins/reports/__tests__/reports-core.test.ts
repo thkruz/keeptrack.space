@@ -1,3 +1,4 @@
+import { resetCatalogProvenance, setCatalogProvenance, setElsetReceivedAt } from '@app/app/data/catalog-provenance';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { buildDownloadPayload } from '@app/plugins/reports/report-formatter';
 import {
@@ -82,6 +83,25 @@ describe('reports-core', () => {
       expect(header).toContain(`NORAD ID: ${defaultSat.sccNum}`);
       expect(header).toContain(generatedAt.toISOString());
       expect(header).not.toContain('Sensor:');
+    });
+
+    it('says where the orbit came from, when it was received and which catalog was loaded', () => {
+      const sat = new Satellite({ tle1: defaultSat.tle1, tle2: defaultSat.tle2, source: 'spacetrack' });
+
+      resetCatalogProvenance();
+      expect(buildReportHeader('My Report', sat, null, generatedAt)).toContain('Data source: USSF\n');
+      expect(buildReportHeader('My Report', sat, null, generatedAt)).not.toContain('Catalog:');
+
+      setElsetReceivedAt(sat, 1798635600);
+      setCatalogProvenance({ loadedAtMs: Date.UTC(2026, 11, 30, 14), snapshotId: '0123456789ab', updatedAtMs: null, isBundledCopy: false });
+      const header = buildReportHeader('My Report', sat, null, generatedAt);
+
+      expect(header).toContain('Data source: USSF, received 2026-12-30T13:00:00.000Z\n');
+      expect(header).toContain('Catalog: loaded 2026-12-30T14:00:00.000Z, snapshot 0123456789ab\n');
+
+      setCatalogProvenance({ loadedAtMs: Date.UTC(2026, 11, 30, 14), snapshotId: null, updatedAtMs: null, isBundledCopy: true });
+      expect(buildReportHeader('My Report', sat, null, generatedAt)).toContain('Catalog: copy shipped with the app, loaded 2026-12-30T14:00:00.000Z\n');
+      resetCatalogProvenance();
     });
 
     it('appends the sensor block when a sensor is given', () => {

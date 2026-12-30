@@ -2,7 +2,50 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.7.0](https://github.com/thkruz/keeptrack.space/compare/v14.6.0...v14.7.0)
+
+- Keep the ad card's look whichever stylesheet loads last [`#1797`](https://github.com/thkruz/keeptrack.space/pull/1797)
+- Draw the streamed Earth map with far fewer triangles [`#1796`](https://github.com/thkruz/keeptrack.space/pull/1796)
+- Skip a refresh sooner when the GPU is behind while dragging [`#1795`](https://github.com/thkruz/keeptrack.space/pull/1795)
+- perf(rendering): keep dragging smooth on phones [`#1794`](https://github.com/thkruz/keeptrack.space/pull/1794)
+- fix(best-pass): name the source of the searched satellites and skip a missing example [`#1793`](https://github.com/thkruz/keeptrack.space/pull/1793)
+- perf(aurora): cheaper 3D aurora on phones [`#1792`](https://github.com/thkruz/keeptrack.space/pull/1792)
+- Models: no pause on selection, clicks on a model, and a way to pause the scene [`#1790`](https://github.com/thkruz/keeptrack.space/pull/1790)
+- Level flights, names hidden by planets, and settings for apps built on the engine [`#1789`](https://github.com/thkruz/keeptrack.space/pull/1789)
+- fix: do not queue frames behind a GPU that is still busy [`#1788`](https://github.com/thkruz/keeptrack.space/pull/1788)
+- fix: maneuvered copies do not use the new orbit before the burn [`#1787`](https://github.com/thkruz/keeptrack.space/pull/1787)
+- fix(ui): stop controls from covering each other on small screens [`#1786`](https://github.com/thkruz/keeptrack.space/pull/1786)
+- feat: show where a satellite's orbit data came from and when it was received [`#1785`](https://github.com/thkruz/keeptrack.space/pull/1785)
+- feat: show how far a satellite's position can be trusted, in km [`#1784`](https://github.com/thkruz/keeptrack.space/pull/1784)
+- feat(plugin-api): camera, light and drawer options for KeepTrack Discovery [`#1783`](https://github.com/thkruz/keeptrack.space/pull/1783)
+- fix(ui): keep dialogs above Google's text ad [`#1782`](https://github.com/thkruz/keeptrack.space/pull/1782)
+- feat(three-fx): open the start page of a served folder, fix the blank picture check [`#1779`](https://github.com/thkruz/keeptrack.space/pull/1779)
+- feat: say where a satellite's orbit data came from and when it was received [`f0dddc4`](https://github.com/thkruz/keeptrack.space/commit/f0dddc48d016ea54e1bc77663f773502353e1475)
+- feat(plugin-api): add the camera, light and drawer options that KeepTrack Discovery asked for [`ef11bf4`](https://github.com/thkruz/keeptrack.space/commit/ef11bf407546c76cd16d019ff565fb066a551ad4)
+- feat(models): no pause on selection, and clicks on a model keep it selected [`c8a8979`](https://github.com/thkruz/keeptrack.space/commit/c8a8979c5700d738ff1e02901ba8844cf75fdfd3)
+- feat(settings): let an app name drawer groups, word the offline banner, hide commands and set the quality [`ce4b5cf`](https://github.com/thkruz/keeptrack.space/commit/ce4b5cf8612adfb5e17a9ca080bfe0d0ed9bd268)
+- fix: skip a refresh sooner when the GPU is behind while dragging [`d5c5156`](https://github.com/thkruz/keeptrack.space/commit/d5c51560b00cb5e08b4b2715cc0c5b216401aa2c)
+- fix(camera): keep north up on flights between planets and moons [`38b10d7`](https://github.com/thkruz/keeptrack.space/commit/38b10d7dba2384d5c800d23fec8477636bbab90b)
+- fix(color-schemes): judge confidence colors at the simulation date, as the info box does [`299866e`](https://github.com/thkruz/keeptrack.space/commit/299866e809dbbd6f2d8500fbc148a8001ab248ee)
+- feat(plugin-api): let a full-screen page stop the scene behind it from drawing [`8f1d3a2`](https://github.com/thkruz/keeptrack.space/commit/8f1d3a24d29d25db79a937e0f17643577b53522a)
+- fix: keep the rest of a contact that is under way at the burn [`65c1b51`](https://github.com/thkruz/keeptrack.space/commit/65c1b5158ff55a0b7685cf060ac475068e9adc36)
+- fix(camera): do not flip a rolled view during a flight between bodies [`b470a4d`](https://github.com/thkruz/keeptrack.space/commit/b470a4d0dc5bd5e31b47525b0420e42f8de12d3f)
+- test(e2e): click greyed-out footer icons now that they are buttons [`e6721e5`](https://github.com/thkruz/keeptrack.space/commit/e6721e525be5ef19c8d135e020ae32adb4117190)
+- fix(input): count a click on a model only for the selected satellite [`12cb5cb`](https://github.com/thkruz/keeptrack.space/commit/12cb5cb5960d49142e1fe53d814c00e35930d431)
+- fix(catalog): drop the received time when an orbit is edited [`8155821`](https://github.com/thkruz/keeptrack.space/commit/8155821ec3964c214270ad54042cfd983dfbf639)
+- fix(three-fx): count the colors of detailed pictures without a stack overflow [`2144f09`](https://github.com/thkruz/keeptrack.space/commit/2144f096ef8e77cec1ab3c7206eaa49e6f190613)
+- feat(three-fx): open the start page of a served folder first [`7f29977`](https://github.com/thkruz/keeptrack.space/commit/7f29977321629ba48c53d48d2c246c49cb1ff979)
+- docs(reports): describe the data source lines [`44ff3ab`](https://github.com/thkruz/keeptrack.space/commit/44ff3ab38caab23de9690a1ffd313f4a6d49a3ce)
+- fix(three-fx): print the address of the start page when there is one [`4626ca0`](https://github.com/thkruz/keeptrack.space/commit/4626ca09cc688d1a47c43ed48759f3446a766c6f)
+- fix(sponsor): keep the ad card's look whichever stylesheet loads last [`3bb7cf0`](https://github.com/thkruz/keeptrack.space/commit/3bb7cf03cea92a2cf3e6d2defa958b9ca59dd6a3)
+- perf(earth): draw the streamed map with far fewer triangles [`3e9bb82`](https://github.com/thkruz/keeptrack.space/commit/3e9bb821378c4a1e8e23954130f62992d1821119)
+- chore: move the Pro pin to the cloud fix [`a4f81e2`](https://github.com/thkruz/keeptrack.space/commit/a4f81e24b64ea0c8a070c422885cf9ba82990271)
+- build(pro): move Pro to the detailed moon maps [`aef9192`](https://github.com/thkruz/keeptrack.space/commit/aef9192d5368aeee6901e62bfc7a254da29ae5d9)
+- test(plugin-api): list the new color scheme property [`c05c00b`](https://github.com/thkruz/keeptrack.space/commit/c05c00b4bfad8345c3ea933ab11908cb1a897064)
+
 #### [v14.6.0](https://github.com/thkruz/keeptrack.space/compare/v14.5.0...v14.6.0)
+
+>  
 
 - Release 14.6.0 [`#1780`](https://github.com/thkruz/keeptrack.space/pull/1780)
 - fix(ui): let phone users tap links in dialogs [`#1778`](https://github.com/thkruz/keeptrack.space/pull/1778)
@@ -25,21 +68,22 @@ All notable changes to this project will be documented in this file. Dates are d
 - fix(security): run without eval and complete the report-only policy [`#1760`](https://github.com/thkruz/keeptrack.space/pull/1760)
 - Reduce setup work in recorder and watchlist tests [`#1759`](https://github.com/thkruz/keeptrack.space/pull/1759)
 - fix(planets): keep Earth and the Moon reachable when a slow computer turns planets off [`#1758`](https://github.com/thkruz/keeptrack.space/pull/1758)
-- Check rendered menu and chrome styles, share desktop sizing and load the web locale bundle [`3d6188d`](https://github.com/thkruz/keeptrack.space/commit/3d6188d224bc40db1d6de3da56017887fed0c2eb)
-- fix(reports): say from when two screenings are compared after a burn [`8f3de3e`](https://github.com/thkruz/keeptrack.space/commit/8f3de3e8db1b48b5584c3b19b6194c80c6f1ca54)
-- chore(release): prepare 14.6.0 [`6eafa2c`](https://github.com/thkruz/keeptrack.space/commit/6eafa2c9a2c9a6cb66d5bf5c065c277b80857eaf)
-- chore(plugins-pro): use the stricter sign-in test [`0ff9b4b`](https://github.com/thkruz/keeptrack.space/commit/0ff9b4b16750507046e54d07d605a1a832a29f67)
-- Merge develop into test/615-finish [`5541e3e`](https://github.com/thkruz/keeptrack.space/commit/5541e3e8571f3af69324ff890d0d2f4cc040a0c2)
-- fix(i18n): translate two input hints, shorten titles and check closed dropdowns [`50d86d3`](https://github.com/thkruz/keeptrack.space/commit/50d86d39f77ded0a5b98bd08685074a181794984)
-- Merge develop into test/615-finish [`52350ab`](https://github.com/thkruz/keeptrack.space/commit/52350ab888b5b48cdb6e998a80b06baa2c522be0)
 - fix(debris-screening): screen a maneuvered copy only from its last burn (pro#1011) [`6009b1e`](https://github.com/thkruz/keeptrack.space/commit/6009b1e87e8aff61e3fd211ef6637eedcaf09a12)
+- Check rendered menu and chrome styles, share desktop sizing and load the web locale bundle [`3d6188d`](https://github.com/thkruz/keeptrack.space/commit/3d6188d224bc40db1d6de3da56017887fed0c2eb)
 - test: isolate plugin UI checks and measure color updates on the test thread [`3b54c58`](https://github.com/thkruz/keeptrack.space/commit/3b54c584de44ba750935538a977d239dd249e5b1)
 - fix(ui): :bug: keep panels and the loading screen readable on narrow windows [`9baca0e`](https://github.com/thkruz/keeptrack.space/commit/9baca0eab02b7c621ad3d501572b7c28a1a375f6)
+- fix(reports): say from when two screenings are compared after a burn [`8f3de3e`](https://github.com/thkruz/keeptrack.space/commit/8f3de3e8db1b48b5584c3b19b6194c80c6f1ca54)
 - Check visible side-menu labels against German and Japanese web locales [`700ef0e`](https://github.com/thkruz/keeptrack.space/commit/700ef0e2299b18811cdc2014cc207d235a99ab46)
 - test(mesh): :white_check_mark: compare the flag decal's frame time in short alternating blocks [`7c322e6`](https://github.com/thkruz/keeptrack.space/commit/7c322e6553e294c1da01baa1363ad3d08cdf0bdb)
+- fix(i18n): translate two input hints, shorten titles and check closed dropdowns [`50d86d3`](https://github.com/thkruz/keeptrack.space/commit/50d86d39f77ded0a5b98bd08685074a181794984)
 - fix(reports): name objects a comparison after a burn cannot settle [`7115e6c`](https://github.com/thkruz/keeptrack.space/commit/7115e6c30f0d556bbbea9393e08d8fe58bf0678e)
+- chore(release): prepare 14.6.0 [`6eafa2c`](https://github.com/thkruz/keeptrack.space/commit/6eafa2c9a2c9a6cb66d5bf5c065c277b80857eaf)
 - fix(url): start the app when the address has a bare hash (pro#1010) [`38b9ca0`](https://github.com/thkruz/keeptrack.space/commit/38b9ca00bc6fac6e4c1e234c22077a904a6291fc)
+- chore(release): :bookmark: 14.6.0 [skip ci] [`df5b4c2`](https://github.com/thkruz/keeptrack.space/commit/df5b4c214542d55ee98e9802e7c5787cc50648b7)
 - chore(deps): :wrench: hold @types/node at the Node 24 major [`f051ac2`](https://github.com/thkruz/keeptrack.space/commit/f051ac284ee632fb3c77883910ffdc769544df15)
+- chore(plugins-pro): use the stricter sign-in test [`0ff9b4b`](https://github.com/thkruz/keeptrack.space/commit/0ff9b4b16750507046e54d07d605a1a832a29f67)
+- Merge develop into test/615-finish [`5541e3e`](https://github.com/thkruz/keeptrack.space/commit/5541e3e8571f3af69324ff890d0d2f4cc040a0c2)
+- Merge develop into test/615-finish [`52350ab`](https://github.com/thkruz/keeptrack.space/commit/52350ab888b5b48cdb6e998a80b06baa2c522be0)
 - chore: move the Pro pin (repaired cloud tiles, pro#996) [`6611924`](https://github.com/thkruz/keeptrack.space/commit/66119242d492a5d3441c142e9be848a3f26d6bda)
 - fix(plugins): reserve the id of the new password window [`597f169`](https://github.com/thkruz/keeptrack.space/commit/597f169088cd0544801cb84cabb1cd40092c2100)
 - chore: move the Pro pin (password reset and expired links, pro#1010) [`f572328`](https://github.com/thkruz/keeptrack.space/commit/f572328e41a31b06db0c5763d070f75dc5133a75)
@@ -4421,7 +4465,9 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
+
+#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
 
 >  
 
@@ -4750,7 +4796,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
 
 >  
 
@@ -4758,6 +4804,8 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
+
+#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

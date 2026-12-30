@@ -110,6 +110,29 @@ describe('camera flight between bodies', () => {
       }
     });
 
+    it('and a view that the user has rolled does not flip on the way', () => {
+      const rad = (deg: number) => (deg * Math.PI) / 180;
+      const rolled = (yaw: number, pitch: number, roll: number, distance: number): FlightPose => {
+        const forward = [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)];
+        const level = unit(cross(forward, [0, 0, 1]));
+        const lift = cross(level, forward);
+        const right = level.map((x, i) => x * Math.cos(roll) + lift[i] * Math.sin(roll));
+
+        return { eye: forward.map((x) => -x * distance), forward, right, up: cross(right, forward) };
+      };
+      const from = rolled(rad(30), rad(-25), rad(90), 45_000);
+      const to = rolled(rad(150), rad(-60), rad(90), 20_000);
+      let last: number[] | null = null;
+
+      for (let t = 0; t <= 1; t += 0.002) {
+        const right = Array.from(flightFrame(t, from, to, [1.6e8, 2e7, 5e6]).right);
+
+        // 4 degrees
+        expect(last ? dot(last, right) : 1).toBeGreaterThan(Math.cos(rad(4)));
+        last = right;
+      }
+    });
+
     it('and a flight over a pole rolls instead of spinning around in one frame', () => {
       const [from, to] = [view(30, -25, 45000), view(187.1, -25, 20000)];
       let last = flightFrame(0, from, to, MARS);

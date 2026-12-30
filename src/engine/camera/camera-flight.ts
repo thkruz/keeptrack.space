@@ -287,7 +287,10 @@ export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separat
   // Turning to the aim rolls the picture a little. Take that out, so that north stays up.
   const forward = vec3.transformQuat(vec(), vec(0, 1, 0), rotation);
   const extraRoll = rollOf({ eye, forward, right: vec3.transformQuat(vec(), vec(1, 0, 0), rotation), up: forward }) - rollOf(from) * (1 - turn) - rollOf(to) * finish;
-  const wayRound = Math.atan2(Math.sin(extraRoll), Math.cos(extraRoll)) * levelPart(direction, toForward);
+  // When only a part of it is taken out, half a turn to the left and half a turn to the right must still give the same
+  // picture, or it would flip on the way. A small part is zero there; a large one is the whole half turn.
+  const part = levelPart(direction, toForward);
+  const wayRound = part < 0.5 ? part * Math.sin(extraRoll) : 2 * Math.atan2(part * Math.sin(extraRoll / 2), Math.cos(extraRoll / 2));
 
   quat.multiply(rotation, quat.setAxisAngle(identity(), forward, wayRound), rotation);
 

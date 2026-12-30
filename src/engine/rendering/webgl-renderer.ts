@@ -83,6 +83,8 @@ export class WebGLRenderer {
   /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
   steadyProjectionCameraMatrix: mat4 | null = null;
   readonly exclusiveView = new ExclusiveViewSlot();
+  /** One entry for each full-screen page that hides the scene (`coverScene` in the plugin API). While there is any, the scene is not drawn. */
+  readonly sceneCovers = new Set<symbol>();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;

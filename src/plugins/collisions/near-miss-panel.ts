@@ -28,7 +28,7 @@ export function screenSection(): string {
         <div id="kt-near-tabs"></div>
         <p id="kt-near-note"></p>
         <p id="kt-near-warning">${labels('warning')}</p>
-        <input id="kt-near-search" type="search" placeholder="NORAD ID" aria-label="NORAD ID" />
+        <input id="kt-near-search" type="search" placeholder="${labels('search')}" aria-label="${labels('search')}" />
         <div id="kt-near-results"></div>
         <div id="kt-near-pages">
           <button type="button" id="kt-near-prev" aria-label="${labels('prev')}">‹</button>

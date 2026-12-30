@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.7.0](https://github.com/thkruz/keeptrack.space/compare/v14.6.0...v14.7.0)
 
+- Release 14.7.0 [`#1798`](https://github.com/thkruz/keeptrack.space/pull/1798)
 - Keep the ad card's look whichever stylesheet loads last [`#1797`](https://github.com/thkruz/keeptrack.space/pull/1797)
 - Draw the streamed Earth map with far fewer triangles [`#1796`](https://github.com/thkruz/keeptrack.space/pull/1796)
 - Skip a refresh sooner when the GPU is behind while dragging [`#1795`](https://github.com/thkruz/keeptrack.space/pull/1795)
@@ -27,6 +28,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - fix: skip a refresh sooner when the GPU is behind while dragging [`d5c5156`](https://github.com/thkruz/keeptrack.space/commit/d5c51560b00cb5e08b4b2715cc0c5b216401aa2c)
 - fix(camera): keep north up on flights between planets and moons [`38b10d7`](https://github.com/thkruz/keeptrack.space/commit/38b10d7dba2384d5c800d23fec8477636bbab90b)
 - fix(color-schemes): judge confidence colors at the simulation date, as the info box does [`299866e`](https://github.com/thkruz/keeptrack.space/commit/299866e809dbbd6f2d8500fbc148a8001ab248ee)
+- chore(release): prepare 14.7.0 [`0888324`](https://github.com/thkruz/keeptrack.space/commit/088832492758dda1a60bfb9c0f2976cbe6f5ded3)
 - feat(plugin-api): let a full-screen page stop the scene behind it from drawing [`8f1d3a2`](https://github.com/thkruz/keeptrack.space/commit/8f1d3a24d29d25db79a937e0f17643577b53522a)
 - fix: keep the rest of a contact that is under way at the burn [`65c1b51`](https://github.com/thkruz/keeptrack.space/commit/65c1b5158ff55a0b7685cf060ac475068e9adc36)
 - fix(camera): do not flip a rolled view during a flight between bodies [`b470a4d`](https://github.com/thkruz/keeptrack.space/commit/b470a4d0dc5bd5e31b47525b0420e42f8de12d3f)
@@ -4465,9 +4467,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
-
-#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
 
 >  
 
@@ -4796,7 +4796,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
 
 >  
 
@@ -4804,8 +4804,6 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
-
-#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

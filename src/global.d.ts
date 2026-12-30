@@ -28,7 +28,6 @@ declare global {
     randomizer: unknown;
     keepTrackApi: import('./keepTrackApi').PublicKeepTrackApi;
     dataLayer?: unknown[]; // For Google Tag Manager / gtag
-    _numeric: unknown;
     satellite: import('./engine/math/sat-math').SatMath;
     settingsOverride: any;
     /** Dev inspect hook for the engine focus ids. */

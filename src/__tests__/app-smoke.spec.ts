@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@test/e2e/coverage';
 import { expectCleanBoot, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
@@ -41,6 +42,50 @@ test.describe('App smoke tests', () => {
     });
 
     expectCleanBoot(page);
+  });
+
+  test('boots without eval under the shipped Content-Security-Policy', async ({ page }) => {
+    const policy = /Content-Security-Policy-Report-Only: (?<value>.+)/u.exec(readFileSync('public/_headers', 'utf8'))?.groups?.value;
+
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("'unsafe-eval'");
+    // Cloudflare Pages ignores a longer line.
+    expect(`  Content-Security-Policy-Report-Only: ${policy}`.length).toBeLessThan(2000);
+
+    // The local server sends no security headers. Leave out the report address: a test must not report to the live collector.
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() !== 'document') {
+        await route.fallback();
+
+        return;
+      }
+      const response = await route.fetch();
+
+      await route.fulfill({
+        response,
+        headers: { ...response.headers(), 'content-security-policy-report-only': policy!.replace(/; report-uri.*/u, '') },
+      });
+    });
+    await page.addInitScript(() => {
+      const state = window as unknown as { cspEvals: string[]; cspPolicies: number };
+
+      state.cspEvals = [];
+      state.cspPolicies = 0;
+      document.addEventListener('securitypolicyviolation', (event) => {
+        if (event.blockedURI === 'eval') {
+          state.cspEvals.push(`${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`);
+        } else if (event.blockedURI.startsWith('http://csp-probe.invalid')) {
+          state.cspPolicies++;
+        }
+      });
+    });
+
+    await waitForAppReady(page);
+
+    // A forbidden address has to be reported, or the policy was not active and the check below proves nothing.
+    await page.evaluate(() => fetch('http://csp-probe.invalid/').catch(() => null));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { cspPolicies: number }).cspPolicies)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => (window as unknown as { cspEvals: string[] }).cspEvals)).toEqual([]);
   });
 
   test('drawer opens and shows plugin groups', async ({ page }) => {

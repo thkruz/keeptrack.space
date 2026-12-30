@@ -1,9 +1,9 @@
 import { t7e } from '@app/engine/locales/keys';
 import { SatMath } from '@app/engine/math/sat-math';
 import { AzEl, DEG2RAD, Degrees, ecef2rae, eci2ecef, Kilometers, MILLISECONDS_PER_SECOND, Satellite } from '@ootk/src/main';
-import numeric from 'numeric';
 import { dateFormat } from '../utils/dateFormat';
 import { getEl } from '../utils/get-el';
+import { singularValues } from './singular-values';
 
 export type DopValues = {
   pdop: string;
@@ -70,28 +70,19 @@ export abstract class DopMath {
       return dops;
     }
 
-    const A = numeric.rep([nsat, 4], 0) as number[][];
+    const geometry = azElList.map(({ az, el }) => [Math.cos(el * DEG2RAD) * Math.sin(az * DEG2RAD), Math.cos(el * DEG2RAD) * Math.cos(az * DEG2RAD), Math.sin(el * DEG2RAD), 1]);
+    const { values, normalInverseDiagonal } = singularValues(geometry);
 
-    for (let n = 1; n <= nsat; n++) {
-      const { az, el } = azElList[n - 1];
-
-      const B = [Math.cos(el * DEG2RAD) * Math.sin(az * DEG2RAD), Math.cos(el * DEG2RAD) * Math.cos(az * DEG2RAD), Math.sin(el * DEG2RAD), 1];
-
-      numeric.setBlock(A, [n - 1, 0], [n - 1, 3], [B]);
-    }
     // Satellite count alone does not establish an invertible position/clock geometry.
-    const singularValues = numeric.svd(A).S;
-
-    if (Math.min(...singularValues) <= Math.max(...singularValues) * 1e-10) {
+    if (Math.min(...values) <= Math.max(...values) * 1e-10) {
       return dops;
     }
-    const Q = <number[][]>numeric.dot(numeric.transpose(A), A);
-    const Qinv = numeric.inv(Q);
-    const pdop = Math.sqrt(Qinv[0][0] + Qinv[1][1] + Qinv[2][2]);
-    const hdop = Math.sqrt(Qinv[0][0] + Qinv[1][1]);
-    const gdop = Math.sqrt(Qinv[0][0] + Qinv[1][1] + Qinv[2][2] + Qinv[3][3]);
-    const vdop = Math.sqrt(Qinv[2][2]);
-    const tdop = Math.sqrt(Qinv[3][3]);
+    const [east, north, up, clock] = normalInverseDiagonal;
+    const pdop = Math.sqrt(east + north + up);
+    const hdop = Math.sqrt(east + north);
+    const gdop = Math.sqrt(east + north + up + clock);
+    const vdop = Math.sqrt(up);
+    const tdop = Math.sqrt(clock);
 
     if (![pdop, hdop, gdop, vdop, tdop].every(Number.isFinite)) {
       return dops;

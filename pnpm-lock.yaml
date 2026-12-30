@@ -72,9 +72,6 @@ importers:
       new-github-issue-url:
         specifier: ^1.1.0
         version: 1.1.0
-      numeric:
-        specifier: ^1.2.6
-        version: 1.2.6
       openmeteo:
         specifier: ^1.2.3
         version: 1.2.3
@@ -157,9 +154,6 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
-      '@types/numeric':
-        specifier: ^1.2.7
-        version: 1.2.7
       '@types/opener':
         specifier: ^1.4.3
         version: 1.4.3
@@ -1623,9 +1617,6 @@ packages:
 
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==}
-
-  '@types/numeric@1.2.7':
-    resolution: {integrity: sha512-PtoJ5ATuln3zJHYdycI9d1PlBHG+GP81nG+kUrMX3toHiHeZi2v90uZcexloP6Df1MOMtPcclckg7vlVdMRgvw==}
 
   '@types/opener@1.4.3':
     resolution: {integrity: sha512-g7TYSmy2RKZkU3QT/9pMISrhVmQtMNaYq6Aojn3Y6pht29Nu9VuijJCYIjofRj7ZaFtKdxh1I8xf3vdW4l86fg==}
@@ -3410,9 +3401,6 @@ packages:
       - treeverse
       - validate-npm-package-name
       - which
-
-  numeric@1.2.6:
-    resolution: {integrity: sha512-avBiDAP8siMa7AfJgYyuxw1oyII4z2sswS23+O+ZfV28KrtNzy0wxUFwi4f3RyM4eeeXNs1CThxR7pb5QQcMiw==}
 
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
@@ -5735,8 +5723,6 @@ snapshots:
 
   '@types/normalize-package-data@2.4.4': {}
 
-  '@types/numeric@1.2.7': {}
-
   '@types/opener@1.4.3':
     dependencies:
       '@types/node': 24.19.2
@@ -7274,8 +7260,6 @@ snapshots:
       unicorn-magic: 0.3.0
 
   npm@11.21.2: {}
-
-  numeric@1.2.6: {}
 
   object-assign@4.1.1: {}
 

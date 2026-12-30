@@ -1,12 +1,9 @@
 /**
- * Orbit confidence: the single home for the score scale, the band cut-offs and
- * the helper that reads a score off a satellite.
+ * Orbit confidence: the score of the source an element set came from, its scale and its band cut-offs.
  *
- * Phase 1 (#582): the score is still the per-source provenance baseline that the
- * catalog loader stamps into column 65 of TLE line 1. Phases 2 and 3 replace the
- * value (computed score, covariance-driven bands) without touching consumers:
- * they read `Satellite.confidence` and compare it through {@link confidenceBand}.
- * Extend {@link CONFIDENCE_THRESHOLDS} or the band function, never a call site.
+ * The catalog loader stamps the score into column 65 of TLE line 1. It says who made the element set, not how good
+ * it still is. For how far an object can be from the position shown, and for the band a user sees, read
+ * satellite-position-error.ts.
  */
 
 /** Lowest and highest value a confidence score can take. */

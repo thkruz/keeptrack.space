@@ -36,6 +36,7 @@ test.describe('SatInfoBox and Related Plugins', () => {
     await expect(page.locator('#sat-alt-id')).toBeAttached();
     await expect(page.locator('#sat-source')).toBeAttached();
     await expect(page.locator('#sat-confidence')).toBeAttached();
+    await expect(page.locator('#sat-position-error')).toBeAttached();
 
     // Collapse icon for identifiers section
     await expect(page.locator('#sat-identifier-data-collapse')).toBeAttached();

@@ -3,10 +3,13 @@
 import { ToastMsgType } from '@app/engine/core/interfaces';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 import { t7e } from '@app/engine/locales/keys';
 import { HELP_ICON_CLASS, PHONE_QUERY, watchPhoneHelpIcons } from '@app/plugins/sat-info-box/phone-help-icons';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
+import { Satellite } from '@ootk/src/main';
+import { defaultSat } from '@test/environment/apiMocks';
 import { mockSelection } from '@test/environment/selection-requests';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { websiteInit } from '@test/generic-tests';
@@ -271,40 +274,52 @@ describe('SatInfoBox gate coverage', () => {
   });
 
   describe('updateConfidenceDom_', () => {
-    const satWith = (score: string, over: Record<string, unknown> = {}) => ({
-      isStatic: () => false,
-      isSensor: () => false,
-      tle1: `${'1'.repeat(64)}${score}`,
-      ...over,
-    });
+    const satWith = (score: string, over: Record<string, unknown> = {}) =>
+      Object.assign(new Satellite({ ...defaultSat, id: 0 }), { tle1: `${defaultSat.tle1.slice(0, 64)}${score}`, ...over });
+    /** Sets the simulation clock to this many days after the element set. */
+    const setClock = (days: number) => {
+      ServiceLocator.getTimeManager().simulationTimeObj = new Date(defaultSat.toTle().epoch.toDateTime().getTime() + days * 86_400_000);
+    };
+    const errorDom = () => document.getElementById('sat-position-error') as HTMLElement;
     const dom = () => document.getElementById('sat-confidence') as HTMLElement;
 
     beforeEach(() => {
       if (!document.getElementById('sat-confidence')) {
         document.body.insertAdjacentHTML('beforeend', '<div id="sat-confidence"></div>');
       }
+      if (!errorDom()) {
+        document.body.insertAdjacentHTML('beforeend', '<div id="sat-position-error"></div>');
+      }
+      setMeasuredPositionErrors(null);
       dom().innerHTML = 'untouched';
       settingsManager.dataSources.externalTLEsOnly = false;
     });
 
     it.each([
-      ['9', 'green'],
-      ['7', 'green'],
-      ['5', 'orange'],
-      ['4', 'orange'],
-      ['2', 'red'],
-    ])('colors confidence %s as %s', (score, color) => {
+      [0.4, '9', 'green', '~0.4 km'],
+      [0.4, '5', 'orange', '~0.4 km'],
+      [4, '9', 'orange', '~4 km'],
+      [44, '9', 'red', '~44 km'],
+    ])('shows a measured %s km error from a source with score %s as %s', (rss, score, color, text) => {
+      setClock(1);
+      setMeasuredPositionErrors(() => ({ rss, intervalDays: 1 }));
       p().updateConfidenceDom_(satWith(score));
 
       expect(dom().style.color).toBe(color);
-      expect(dom().innerHTML).toContain(`(${score})`);
+      expect(dom().innerHTML).not.toMatch(/\d/u);
+      expect(errorDom().innerHTML).toBe(`${text}, ${t7e('satInfoBox.PositionError.measured')}`);
     });
 
-    it('treats a non-numeric score as zero and low confidence', () => {
-      p().updateConfidenceDom_(satWith('X'));
+    it('says when the error is modeled, and grows it with the simulation clock', () => {
+      const km = (days: number) => {
+        setClock(days);
+        p().updateConfidenceDom_(satWith('9'));
 
-      expect(dom().style.color).toBe('red');
-      expect(dom().innerHTML).toContain('(0)');
+        return parseFloat(errorDom().innerHTML.replace(/[~,]/gu, ''));
+      };
+
+      expect(km(10)).toBeGreaterThan(km(1));
+      expect(errorDom().innerHTML).toContain(t7e('satInfoBox.PositionError.modeled'));
     });
 
     it('shows gray external text when only external TLEs are used', () => {
@@ -312,7 +327,7 @@ describe('SatInfoBox gate coverage', () => {
       p().updateConfidenceDom_(satWith('9'));
 
       expect(dom().style.color).toBe('gray');
-      expect(dom().innerHTML).not.toContain('(9)');
+      expect(dom().innerHTML).toBe(t7e('satInfoBox.Confidence.external'));
     });
 
     it('leaves the field alone for static objects, sensors and missing satellites', () => {

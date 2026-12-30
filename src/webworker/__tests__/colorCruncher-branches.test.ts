@@ -2,7 +2,7 @@ import { CameraType } from '@app/engine/camera/camera-type';
 import { type ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '@app/engine/rendering/color-worker/color-data-arrays';
 import { vi } from 'vitest';
 
-const MSG = { INIT_CATALOG: 0, UPDATE_DYNAMIC: 3, UPDATE_SETTINGS: 5, FORCE_RECOLOR: 7, UPDATE_OBJ_TYPE_FLAGS: 8, UPDATE_COLOR_THEME: 9 } as const;
+const MSG = { INIT_CATALOG: 0, UPDATE_DYNAMIC: 3, UPDATE_SETTINGS: 5, UPDATE_PARAMS: 6, FORCE_RECOLOR: 7, UPDATE_OBJ_TYPE_FLAGS: 8, UPDATE_COLOR_THEME: 9 } as const;
 
 interface Obj {
   type: number;
@@ -11,7 +11,12 @@ interface Obj {
   temp?: number;
   active?: number;
   conf?: number;
+  errorKm?: number;
+  epochDay?: number;
 }
+
+/** Age of every element set here; the measured errors are for data of this age. */
+const AGE_DAYS = 2;
 
 const catalogOf = (objs: Obj[]): ColorDataArrays => {
   const n = objs.length;
@@ -21,17 +26,20 @@ const catalogOf = (objs: Obj[]): ColorDataArrays => {
     objFlags: Uint8Array.from(objs.map((o) => o.flags ?? ObjFlags.NONE)),
     country: Uint8Array.from(objs.map(() => CountryCode.US)),
     source: Uint8Array.from(objs.map(() => SourceCode.OTHER)),
-    apogee: new Float32Array(n),
-    perigee: new Float32Array(n),
+    apogee: new Float32Array(n).fill(510),
+    perigee: new Float32Array(n).fill(500),
     inclination: new Float32Array(n),
     eccentricity: new Float32Array(n),
     rcs: new Float32Array(n).fill(NaN),
     status: new Uint8Array(n),
     vmag: Float32Array.from(objs.map((o) => o.vmag ?? NaN)),
     mission: Uint8Array.from(objs.map(() => MissionCategory.UNKNOWN)),
-    tle1EpochYear: new Uint8Array(n),
-    tle1EpochDay: new Float32Array(n),
+    tle1EpochYear: new Uint8Array(n).fill(27),
+    tle1EpochDay: Float32Array.from(objs.map((o) => o.epochDay ?? 1)),
     tle1Confidence: Uint8Array.from(objs.map((o) => o.conf ?? 0)),
+    bstar: new Float32Array(n),
+    measuredErrorKm: Float32Array.from(objs.map((o) => o.errorKm ?? 0.5)),
+    measuredErrorInterval: new Float32Array(n).fill(AGE_DAYS),
     starColorTemp: Float32Array.from(objs.map((o) => o.temp ?? 0)),
     specialColor: new Float32Array(n * 4),
     active: Uint8Array.from(objs.map((o) => o.active ?? 1)),
@@ -77,6 +85,7 @@ const colorize = async (objs: Obj[], opts: { settings?: Record<string, unknown>;
   dispatch({ typ: MSG.INIT_CATALOG, catalogData: catalogOf(objs), seqNum: 1 });
   dispatch({ typ: MSG.UPDATE_SETTINGS, settingsFlags: settingsWith(opts.settings ?? {}) });
   dispatch({ typ: 1, schemeId: opts.scheme ?? 'ObjectTypeColorScheme', isGroupScheme: false });
+  dispatch({ typ: MSG.UPDATE_PARAMS, params: { year: 27, jday: 1 + AGE_DAYS } });
   dispatch({ typ: MSG.UPDATE_OBJ_TYPE_FLAGS, objectTypeFlags: opts.flags ?? {} });
   dispatch({ typ: MSG.UPDATE_COLOR_THEME, colorTheme: THEME });
   dispatch({
@@ -221,8 +230,15 @@ describe('colorCruncher branches', () => {
     const conf = (c: number, extra: Partial<Obj> = {}): Obj => ({ type: 1, conf: c, ...extra });
     const run = (objs: Obj[], flags: Record<string, boolean> = {}, settings: Record<string, unknown> = {}) => colorize(objs, { scheme: 'ConfidenceColorScheme', flags, settings });
 
-    it('splits objects into high (7+), medium (4-6) and low (0-3) bands at the shared thresholds', async () => {
-      const { px } = await run([conf(9), conf(7), conf(6), conf(4), conf(3), conf(0)]);
+    it('colors by the position error, and gives high only to sources that track the object', async () => {
+      const { px } = await run([
+        conf(9, { errorKm: 0.5 }),
+        conf(7, { errorKm: 1 }),
+        conf(6, { errorKm: 0.5 }),
+        conf(9, { errorKm: 5 }),
+        conf(9, { errorKm: 11 }),
+        conf(0, { errorKm: 11 }),
+      ]);
 
       expect(px(0)).toEqual({ rgba: [0, 1, 0, 1], pick: 1 });
       expect(px(1)).toEqual({ rgba: [0, 1, 0, 1], pick: 1 });
@@ -232,8 +248,14 @@ describe('colorCruncher branches', () => {
       expect(px(5)).toEqual({ rgba: [1, 0, 0, 1], pick: 1 });
     });
 
+    it('deselects an object without an epoch, whose error is not known', async () => {
+      const { px } = await run([conf(9, { epochDay: 0 })]);
+
+      expect(px(0)).toEqual({ rgba: [0.25, 0.25, 0.25, 0.5], pick: 0 });
+    });
+
     it('deselects each band when its flag is off', async () => {
-      const { px } = await run([conf(8), conf(5), conf(1)], { confidenceHi: false, confidenceMed: false, confidenceLow: false });
+      const { px } = await run([conf(8), conf(5), conf(1, { errorKm: 50 })], { confidenceHi: false, confidenceMed: false, confidenceLow: false });
 
       expect([px(0).pick, px(1).pick, px(2).pick]).toEqual([0, 0, 0]);
       expect(px(0).rgba).toEqual([0.25, 0.25, 0.25, 0.5]);

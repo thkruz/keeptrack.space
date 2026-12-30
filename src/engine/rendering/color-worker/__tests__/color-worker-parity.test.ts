@@ -7,6 +7,7 @@
  */
 
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 import { BaseObject } from '@app/engine/ootk/src/objects';
 import { ColorSchemeManager } from '@app/engine/rendering/color-scheme-manager';
 import { CountryCode, MissionCategory, ObjFlags, SourceCode } from '@app/engine/rendering/color-worker/color-data-arrays';
@@ -266,7 +267,7 @@ describe('buildColorDataArrays', () => {
 
 describe('Color Worker Parity', () => {
   const testCatalog = buildTestCatalog();
-  const catalogArrays = buildColorDataArrays(testCatalog);
+  let catalogArrays = buildColorDataArrays(testCatalog);
   let colorSchemeManager: ColorSchemeManager;
 
   // Default settings matching what main thread uses
@@ -685,6 +686,61 @@ describe('Color Worker Parity', () => {
         expect(hasVisibleDot).toBe(true);
       });
     }
+  });
+
+  describe('Confidence colors', () => {
+    it.each(['modeled', 'measured'])('match the main thread for every satellite with %s errors', (basis) => {
+      if (basis === 'measured') {
+        setMeasuredPositionErrors((sat) => ({ rss: 0.2 * (sat.id + 1) ** 3, intervalDays: Math.abs(sat.ageOfElset(new Date())) }));
+        catalogArrays = buildColorDataArrays(testCatalog);
+      }
+      const scheme = colorSchemeManager.colorSchemeInstances.ConfidenceColorScheme;
+
+      initWorker('ConfidenceColorScheme');
+      sendToWorker({ typ: ColorWorkerMsgType.UPDATE_PARAMS, params: scheme.calculateParams() as never });
+      const output = forceRecolorAndGetOutput();
+      const colors = new Set<string>();
+
+      testCatalog.forEach((obj, i) => {
+        if (!obj.isSatellite() || obj.isStar()) {
+          return;
+        }
+        const expected = scheme.update(obj);
+
+        expect(output.pickableData[i], `satellite ${i}`).toBe(expected.pickable);
+        [...output.colorData.slice(i * 4, i * 4 + 4)].forEach((v, k) => expect(v, `satellite ${i}`).toBeCloseTo(expected.color[k], 2));
+        colors.add(String(expected.color));
+      });
+      setMeasuredPositionErrors(null);
+      catalogArrays = buildColorDataArrays(testCatalog);
+      expect(colors.size).toBeGreaterThan(basis === 'measured' ? 1 : 0);
+    });
+
+    it('change with the age of the data on the same day as the main thread', () => {
+      const scheme = colorSchemeManager.colorSchemeInstances.ConfidenceColorScheme;
+      const i = testCatalog.findIndex((obj) => obj.isSatellite() && !obj.isStar());
+      const sat = testCatalog[i] as Satellite;
+      const epochMs = Date.now() - sat.ageOfElset(new Date()) * 86_400_000;
+      const colors = new Set<string>();
+
+      sat.confidence = 9;
+      catalogArrays = buildColorDataArrays(testCatalog);
+      initWorker('ConfidenceColorScheme');
+      try {
+        for (let ageDays = 0.1; ageDays < 6; ageDays += 0.1) {
+          settingsManager.catalogReferenceTime = epochMs + ageDays * 86_400_000;
+          sendToWorker({ typ: ColorWorkerMsgType.UPDATE_PARAMS, params: scheme.calculateParams() as never });
+          const output = forceRecolorAndGetOutput();
+          const expected = scheme.update(sat).color;
+
+          [...output.colorData.slice(i * 4, i * 4 + 4)].forEach((v, k) => expect(v, `age ${ageDays}`).toBeCloseTo(expected[k], 2));
+          colors.add(String(expected));
+        }
+      } finally {
+        settingsManager.catalogReferenceTime = null;
+      }
+      expect(colors.size).toBe(3);
+    });
   });
 
   // ─── Sequence Number / Stale Data Protection ──────────────────────────────

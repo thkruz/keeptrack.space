@@ -24,11 +24,17 @@
     },
     "Confidence": {
       "label": "置信度",
-      "tooltip": "数据置信度等级（越高越好），范围1-10。基于数据来源和数据时效",
+      "tooltip": "高：很可能在所示位置 1 km 以内。中：10 km 以内。低：超过 10 km。基于数据来源和数据时效。",
       "high": "高",
       "medium": "中",
       "low": "低",
       "external": "外部"
+    },
+    "PositionError": {
+      "label": "位置误差 (1σ)",
+      "tooltip": "物体可能偏离所示位置的距离，为 1 西格玛估计值。轨道数据越旧，误差越大。实测：来自该物体自身近期的轨道数据。模型：此类轨道的典型值。上次更新后如有机动，误差可能更大。",
+      "measured": "实测",
+      "modeled": "模型"
     },
     "notAvailable": "不适用",
     "notAvailableJscVimpel": "不适用 (JSC Vimpel)",

@@ -20,6 +20,7 @@
  */
 
 import { settingsManager } from '@app/engine/core/engine-settings';
+import { getDayOfYear } from '@ootk/src/main';
 
 /**
  * Returns the reference "now" used when computing the age of GP/TLE data.
@@ -32,3 +33,13 @@ import { settingsManager } from '@app/engine/core/engine-settings';
  * The engine depends only on this global setting — never on the plugin that writes it.
  */
 export const getCatalogReferenceDate = (): Date => (typeof settingsManager.catalogReferenceTime === 'number' ? new Date(settingsManager.catalogReferenceTime) : new Date());
+
+/** {@link getCatalogReferenceDate} as element sets write a date: two-digit year and day of the year with its fraction. */
+export const getCatalogReferenceDay = (): { year: number; jday: number } => {
+  const now = getCatalogReferenceDate();
+
+  return {
+    jday: getDayOfYear(now) + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) / 86400,
+    year: now.getUTCFullYear() % 100,
+  };
+};

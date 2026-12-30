@@ -87,6 +87,9 @@ export interface ColorDataArrays {
   tle1EpochYear: Uint8Array; // 2-digit epoch year from tle1[18:20]
   tle1EpochDay: Float32Array; // epoch day from tle1[20:32]
   tle1Confidence: Uint8Array; // classification digit from tle1[64:65]
+  bstar: Float32Array; // drag term, for the modeled position error
+  measuredErrorKm: Float32Array; // measured 1-sigma position error (0 if none)
+  measuredErrorInterval: Float32Array; // usual days between element sets (0 if none)
 
   // Star data
   starColorTemp: Float32Array; // color temperature (0 if not star)
@@ -121,6 +124,9 @@ export function getTransferList(data: ColorDataArrays): ArrayBuffer[] {
     data.tle1EpochYear.buffer as ArrayBuffer,
     data.tle1EpochDay.buffer as ArrayBuffer,
     data.tle1Confidence.buffer as ArrayBuffer,
+    data.bstar.buffer as ArrayBuffer,
+    data.measuredErrorKm.buffer as ArrayBuffer,
+    data.measuredErrorInterval.buffer as ArrayBuffer,
     data.starColorTemp.buffer as ArrayBuffer,
     data.specialColor.buffer as ArrayBuffer,
     data.active.buffer as ArrayBuffer,

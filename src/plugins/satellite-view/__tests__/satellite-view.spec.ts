@@ -16,9 +16,11 @@ test.describe('SatelliteViewPlugin', () => {
 
     await watchForShake(utilityIcon);
     // The utility footer is a collapsed pill until hovered, so hover it like a user does. The icon is not
-    // natively disabled (aria-disabled without a role), so a plain click runs the app's disabled path.
+    // natively disabled, only aria-disabled, so a click still runs the app's disabled path. Playwright would wait
+    // for an aria-disabled button to be enabled, so the click is forced once the footer is open.
     await page.locator('#drawer-utility-footer').hover();
-    await utilityIcon.click();
+    await utilityIcon.hover();
+    await utilityIcon.click({ force: true });
     // The disabled icon explains itself by shaking; it does not run its action
     await expectShook(utilityIcon);
     await expect(utilityIcon).not.toHaveClass(/bmenu-item-selected/u, { timeout: 2_000 });

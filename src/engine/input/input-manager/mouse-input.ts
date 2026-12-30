@@ -20,11 +20,14 @@ import { getEl } from '../../utils/get-el';
 import { InputManager, LatLon } from '../input-manager';
 import { KeyboardInput } from './keyboard-input';
 import { isNativeKeyboardTarget } from './keyboard-native-target';
+import { SideMenuKeys } from './side-menu-keys';
+
 export class MouseInput {
   private dragHasMoved = false;
   /** True when the current left press only dismissed the right-click menu, so its release must not select or deselect. */
   private isClickConsumed_ = false;
   private readonly keyboard_: KeyboardInput;
+  private readonly sideMenuKeys_ = new SideMenuKeys(() => MouseInput.isMouseTaken_() || ServiceLocator.getInputManager().isRmbMenuOpen || MouseInput.hasVisibleOverlay_());
   private mouseTimeout = -1;
 
   init(canvasDOM: HTMLCanvasElement) {
@@ -151,9 +154,11 @@ export class MouseInput {
     window.addEventListener('keydown', (e: KeyboardEvent) => this.dismissRmbMenuOnEscape_(e));
 
     // One Escape rule: the first press closes whatever is open (search, right-click menu,
-    // drawer, dialog); the next press, from the bare scene, deselects the object.
+    // drawer, dialog, side menu); the next press, from the bare scene, deselects the object.
     // Capture phase so the state is read before the other Escape handlers close things.
     window.addEventListener('keydown', (e: KeyboardEvent) => this.deselectOnEscape_(e), true);
+    window.addEventListener('keydown', (e: KeyboardEvent) => this.sideMenuKeys_.finishEscape(e));
+    window.addEventListener('keydown', (e: KeyboardEvent) => this.sideMenuKeys_.enterOnTab(e), true);
 
     this.bindRmbClickTargets_(extraRmbTargets);
     this.bindRmbMenuHover_(canvasDOM, rightBtnMenuDOM);
@@ -450,6 +455,10 @@ export class MouseInput {
     }
 
     if (ServiceLocator.getInputManager().isRmbMenuOpen) {
+      return;
+    }
+
+    if (this.sideMenuKeys_.claimEscape(evt)) {
       return;
     }
 

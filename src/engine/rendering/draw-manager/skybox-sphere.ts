@@ -113,7 +113,14 @@ export class SkyBoxSphere {
     const source = this.textureMilkyWay[this.loadedPicture_()];
 
     if (source) {
-      getSceneryLayer()?.add({ owner: this, kind: 'sky', shape, offset: ServiceLocator.getMainCamera().getCamPos(), values: {}, pictures: { map: { source } } });
+      getSceneryLayer()?.add({
+        owner: this,
+        kind: 'sky',
+        shape,
+        offset: ServiceLocator.getMainCamera().getCamPos(),
+        values: { boost: settingsManager.milkyWayBoost },
+        pictures: { map: { source } },
+      });
     }
   }
 

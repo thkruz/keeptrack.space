@@ -1,4 +1,5 @@
 import { type Page } from '@playwright/test';
+import type { EnglishCheck } from './locale-mode';
 
 /**
  * Geometry and computed-style invariants for an open side menu and for the core chrome (#612).
@@ -8,6 +9,7 @@ import { type Page } from '@playwright/test';
  */
 
 export type LayoutRule =
+  | 'computed-style'
   | 'h-overflow'
   | 'clipped-text'
   | 'outside-viewport'
@@ -15,6 +17,7 @@ export type LayoutRule =
   | 'overlap'
   | 'line-through'
   | 'bare-select'
+  | 'english-label'
   | 'raw-key'
   | 'chrome-topbar-overlap'
   | 'chrome-topbar-outside'
@@ -41,6 +44,7 @@ export const CHROME_IDS = {
 } as const;
 
 interface ProbeArgs {
+  english?: EnglishCheck;
   mode: 'menu' | 'chrome';
   root: string | null;
   chromeIds: { topBar: string; toastContainer: string; offlineBanner: string; infoBox: string; bottomControls: string[]; utilityPill: string; resultsPane: string };
@@ -227,6 +231,25 @@ function layoutProbe(args: ProbeArgs): LayoutViolation[] {
   const rootRect = root.getBoundingClientRect();
   const all = [root, ...root.querySelectorAll('*')].filter(isShown);
 
+  const english = new Set(args.english?.labels);
+
+  // Read whole labels, including the text shown by native controls. Ignore editable data values.
+  const labelOf = (el: HTMLElement): string => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      // A closed material select shows its choice in a read-only input.
+      if (el.matches('[type=button], [type=submit], [type=reset], input.select-dropdown[readonly]')) {
+        return el.value;
+      }
+
+      return el.matches(':placeholder-shown') ? el.placeholder : '';
+    }
+    if (el instanceof HTMLSelectElement) {
+      return el.selectedOptions[0]?.text ?? '';
+    }
+
+    return el.childElementCount ? el.innerText : el.textContent ?? '';
+  };
+
   for (const el of all) {
     const cs = getComputedStyle(el);
     const he = el as HTMLElement;
@@ -236,9 +259,21 @@ function layoutProbe(args: ProbeArgs): LayoutViolation[] {
       out.push({ rule: 'h-overflow', selector: selectorOf(el), detail: `scrollWidth ${he.scrollWidth} > clientWidth ${he.clientWidth}` });
     }
 
-    // clipped-text: own text cut off by its own hidden overflow.
     const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0);
 
+    if (english.size && el instanceof HTMLElement && (ownText || el.matches('input, textarea, select'))) {
+      const text = labelOf(el).trim().replace(/\s+/gu, ' ');
+
+      if (english.has(text)) {
+        const selector = selectorOf(el);
+
+        if (!args.english?.exceptions.some((e) => e.selector === selector && e.text === text)) {
+          out.push({ rule: 'english-label', selector, detail: text });
+        }
+      }
+    }
+
+    // clipped-text: own text cut off by its own hidden overflow.
     if (ownText && cs.display !== 'inline') {
       const hidesX = /^(?:hidden|clip)$/u.test(cs.overflowX);
       const hidesY = /^(?:hidden|clip)$/u.test(cs.overflowY);
@@ -324,7 +359,7 @@ function layoutProbe(args: ProbeArgs): LayoutViolation[] {
   const seen = new Map<string, LayoutViolation & { n: number }>();
 
   for (const v of out) {
-    const k = `${v.rule}\u0000${v.selector}`;
+    const k = `${v.rule}\u0000${v.selector}\u0000${v.rule === 'english-label' ? v.detail : ''}`;
     const prev = seen.get(k);
 
     if (prev) {
@@ -338,8 +373,8 @@ function layoutProbe(args: ProbeArgs): LayoutViolation[] {
 }
 
 /** Layout violations for one open menu, `rootSelector` being the menu element (for example `#graphics-menu`). */
-export function collectViolations(page: Page, rootSelector: string): Promise<LayoutViolation[]> {
-  return page.evaluate<LayoutViolation[], ProbeArgs>(layoutProbe, { mode: 'menu', root: rootSelector, chromeIds: { ...CHROME_IDS, bottomControls: [...CHROME_IDS.bottomControls] } });
+export function collectViolations(page: Page, rootSelector: string, english?: EnglishCheck): Promise<LayoutViolation[]> {
+  return page.evaluate<LayoutViolation[], ProbeArgs>(layoutProbe, { mode: 'menu', english, root: rootSelector, chromeIds: { ...CHROME_IDS, bottomControls: [...CHROME_IDS.bottomControls] } });
 }
 
 /** Core chrome violations; pass the open menu's selector to also check toasts and the offline banner against it. */

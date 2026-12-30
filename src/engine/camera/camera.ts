@@ -59,8 +59,9 @@ import { errorManagerInstance } from '../utils/errorManager';
 import { alt2zoom, lat2pitch, normalizeAngle } from '../utils/transforms';
 import { GroundWalk, groundDragScale, isNearGround, LEAST_GROUND_ZOOM } from './camera-ground';
 import { CameraInputHandler } from './camera-input-handler';
+import { CameraMoves } from './camera-move';
 import { CameraTransition, TransitionAnchor } from './camera-transition';
-import { CameraType } from './camera-type';
+import { type CameraArrival, type CameraMoveTarget, CameraType, isCameraTypeInEdition } from './camera-type';
 import { starName2Id } from './star-lookup';
 import { CameraState } from './state/camera-state';
 /**
@@ -108,6 +109,8 @@ export interface GroundUnderCamera {
   height: number;
   /** Radius of the body (km) */
   radius: number;
+  /** False to keep orbiting close to the ground, instead of the first-person controls */
+  isWalkable?: boolean;
   /** Height of the drawn ground over that radius (km) in a direction from the middle of the body, in axes of the scene, of length 1 */
   heightAt?(x: number, y: number, z: number): number;
 }
@@ -136,6 +139,7 @@ export class Camera {
   state = new CameraState();
   inputHandler = new CameraInputHandler(this);
   readonly transition = new CameraTransition();
+  private readonly moves_ = new CameraMoves();
 
   /**
    * Fraction of the view's flat-curve zoom level used as the scroll-out floor. Chosen so the
@@ -440,6 +444,26 @@ export class Camera {
     this.state.isAutoRotate = val;
   }
 
+  /** True in the views where {@link moveTo} works: those that orbit the center body. */
+  get canMove(): boolean {
+    return CameraMoves.isPossible(this);
+  }
+
+  /** Go to a direction and a distance in a fixed time (ms), and hold them. See {@link CameraMoves}. */
+  moveTo(target: CameraMoveTarget, duration: number): Promise<CameraArrival> {
+    return this.moves_.start(this, target, duration);
+  }
+
+  /** Resolves when the running move or flight ends, or at once when there is none. */
+  whenArrived(): Promise<CameraArrival> {
+    return this.moves_.whenArrived(this);
+  }
+
+  /** Go to the end of whatever is moving the camera at once. */
+  finishMove(): void {
+    this.moves_.finish(this);
+  }
+
   camSnap(pitch: Radians, yaw: Radians): void {
     // this.isPanReset = true
     this.state.camPitchTarget = pitch;
@@ -637,7 +661,7 @@ export class Camera {
    * without it you are trapped at close zoom.
    *
    * It used to be the constant 0.1, which is that value for the Earth view and nowhere else.
-   * A deep-space probe view spans 50 m to 15 billion km, where the flat region ends around
+   * A deep-space probe view spans 50 m to 80 billion km, where the flat region ends around
    * 2e-4, so a floor of 0.1 was five hundred times too coarse: measured from Voyager's framing
    * distance, ONE notch went from 84 m to 24.4 km and the spacecraft vanished. Deriving the
    * floor from the range instead reproduces 0.1 for Earth (that is where the 0.245 comes from)
@@ -1260,7 +1284,7 @@ export class Camera {
         return isSensorSelected && this.hasModeDelegate(CameraType.POLAR_VIEW);
       case CameraType.PLANETARIUM:
       case CameraType.ASTRONOMY:
-        return isSensorSelected;
+        return isSensorSelected && isCameraTypeInEdition(type);
       default:
         return true;
     }
@@ -1313,7 +1337,7 @@ export class Camera {
   }
 
   private static isRestoreTypeInvalid_(type: CameraType): boolean {
-    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS;
+    return type <= CameraType.CURRENT || type >= CameraType.MAX_CAMERA_TYPES || type === CameraType.FPS || !isCameraTypeInEdition(type);
   }
 
   /**
@@ -1468,6 +1492,7 @@ export class Camera {
     this.updateFovLerp_(dt);
 
     this.updateCameraSnapMode(dt);
+    this.moves_.update(this);
 
     this.updateEarthRotationCompensation_();
     this.clampCamPitch_();
@@ -1475,6 +1500,7 @@ export class Camera {
     // Wrap camYaw to [0, TAU) — use modulo to handle multi-revolution overflow
     this.state.camYaw = <Radians>(((this.state.camYaw % TAU) + TAU) % TAU);
 
+    this.moves_.afterUpdate(this);
     this.syncEarthCenteredAngles_();
     this.getModeDelegate_(this.cameraType)?.afterUpdate?.(this, dt);
   }
@@ -1535,8 +1561,8 @@ export class Camera {
    * so the camera stays fixed to geographic coordinates
    */
   private updateEarthRotationCompensation_(): void {
-    // A plugin that draws the ground of another body holds the camera above it.
-    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation || this.ground) {
+    // Around another body nothing turns with Earth. A plugin that draws the ground of one holds the camera above it.
+    if (this.cameraType !== CameraType.FIXED_TO_EARTH || !settingsManager.isCompensateForEarthRotation || this.ground || settingsManager.centerBody !== SolarBody.Earth) {
       this.state.hasPrevGmst = false;
 
       return;
@@ -1856,8 +1882,8 @@ export class Camera {
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [this.state.panCurrent.x, this.state.panCurrent.y, this.state.panCurrent.z]);
 
-    const targetPosition = vec3.fromValues(target.position.x, target.position.y, target.position.z);
-    const targetDistance = vec3.length(targetPosition);
+    // A vec3 holds 32-bit numbers. At Mars that would move the camera by kilometers.
+    const targetDistance = Math.hypot(target.position.x, target.position.y, target.position.z);
 
     mat4.translate(this.matrixWorldInverse, this.matrixWorldInverse, [0, this.calcDistanceBasedOnZoom() - targetDistance, 0]);
 

@@ -157,6 +157,20 @@ export class LineManager {
     return orbitPathLine;
   }
 
+  /**
+   * Gives a line from `createOrbitPath` new points and keeps its color, place in the list and drawing order. The number
+   * of points may change. Returns false, and changes nothing, for another kind of line, a removed line or an empty path.
+   */
+  updateOrbitPath(line: Line | null, path: vec3[] | vec4[]): boolean {
+    if (!(line instanceof OrbitPathLine) || line.isGarbage || !this.lines.includes(line) || !path || path.length === 0) {
+      return false;
+    }
+
+    line.updateVertBuf(path);
+
+    return true;
+  }
+
   createSensorToSun(sensor: DetailedSensor | null): void {
     if (!sensor) {
       return;

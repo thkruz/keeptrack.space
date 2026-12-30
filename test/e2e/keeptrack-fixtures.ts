@@ -127,6 +127,14 @@ export async function isProBuild(page: Page): Promise<boolean> {
   return (await page.locator('#time-slider-container').count()) === 0;
 }
 
+/** True on a build with PRODUCT_SCOPE=earth-moon (Pro and offline), where the Planets menu lists only Earth and the Moon. */
+export async function isEarthMoonBuild(page: Page): Promise<boolean> {
+  return (await page.locator('#planets-menu').count()) > 0 && (await page.locator('#planets-filter-input').count()) === 0;
+}
+
+/** Why a spec about other planets skips on such a build. */
+export const EARTH_MOON_SKIP = 'this build is about Earth and the Moon only; build with PRODUCT_SCOPE=solar-system to run it';
+
 /** Attribute that identifies a drawer row: plugin rows use data-plugin-id, top-bar links use data-top-menu-id. */
 export type DrawerItemKey = 'plugin-id' | 'top-menu-id';
 

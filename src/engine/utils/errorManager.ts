@@ -104,8 +104,12 @@ const isProxySecurityError_ = (err: Error): boolean => err.name === 'SecurityErr
  * Second, a bare reject() with no reason carries nothing to debug, and the frames toError_
  * synthesizes for it point only at the trapper, so the frameless check cannot catch it. Check the
  * raw reason instead (#1453). Rocket Loader rejections also land here (#1371).
+ *
+ * Third, an AbortError means that KeepTrack or the browser canceled a request on purpose, for
+ * example a map tile that left the view (#1736). Nothing failed, so there is nothing to show.
  */
-const isNoiseRejection_ = (err: Error, ctx: ErrorContext): boolean => !hasStackFrame_(err.stack ?? '') || ctx.error === null || typeof ctx.error === 'undefined';
+const isNoiseRejection_ = (err: Error, ctx: ErrorContext): boolean =>
+  err.name === 'AbortError' || !hasStackFrame_(err.stack ?? '') || ctx.error === null || typeof ctx.error === 'undefined';
 
 export class ErrorManager {
   private minLevel_: LogLevel;

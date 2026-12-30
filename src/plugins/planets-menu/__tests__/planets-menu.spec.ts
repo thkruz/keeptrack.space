@@ -1,6 +1,6 @@
 import { expect, test } from '@test/e2e/coverage';
 import { openDrawerItem } from '@test/e2e/drawer';
-import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
+import { EARTH_MOON_SKIP, isEarthMoonBuild, waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
 test.describe('PlanetsMenuPlugin', () => {
   test('open side menu, verify planet lists and sections, close', async ({ page }) => {
@@ -8,6 +8,7 @@ test.describe('PlanetsMenuPlugin', () => {
       plugins: { PlanetsMenuPlugin: { enabled: true } },
       settings: { isMobileModeEnabled: true },
     });
+    test.skip(await isEarthMoonBuild(page), EARTH_MOON_SKIP);
 
     // Bottom icon should exist in DOM
     const bottomIcon = page.locator('#menu-planets');

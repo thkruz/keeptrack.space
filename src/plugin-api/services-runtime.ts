@@ -196,6 +196,7 @@ export const createLineService = (resolve: () => unknown): LineService =>
       'createSensorToMoon',
       'createSensorMarkers',
       'createOrbitPath',
+      'updateOrbitPath',
       'createGrid',
       'createGridRadial',
     ]

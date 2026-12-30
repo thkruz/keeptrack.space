@@ -11,6 +11,8 @@ import type { PaneRect, ThreeHost, ThreeView } from './three-host';
 const POLAR_RADIUS_KM = 6356.752314245;
 /** With more single colors than this, sending all of them is simpler. */
 const MAX_SINGLE_COLORS = 64;
+/** With more dots in full precision than this, sending the whole array is cheaper than one write for each. */
+const MAX_SINGLE_RESTS = 64;
 const BITS_PER_GLYPH = 4;
 const GLYPHS_PER_WORD = 32 / BITS_PER_GLYPH;
 const IDENTITY = mat4.create();
@@ -64,6 +66,9 @@ export class DotLayer {
   private earth_: THREE.BufferGeometry | null = null;
   private capacity_ = 0;
   private position_ = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+  private positionRest_ = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+  /** Dots with an entry in {@link positionRest_} */
+  private restIds_: number[] = [];
   private color_ = new THREE.InstancedBufferAttribute(new Float32Array(4), 4);
   private info_ = new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true);
   private bytes_ = new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true);
@@ -301,6 +306,7 @@ export class DotLayer {
       this.positionFrame_ = frame ?? -1;
       this.position_.array = data.positions;
       this.position_.needsUpdate = true;
+      this.updateRests_(data);
     }
     this.updateInfo_(data);
     this.updateColors_(data);
@@ -322,10 +328,13 @@ export class DotLayer {
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     this.position_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.positionRest_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.restIds_ = [];
     this.color_ = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.info_ = new THREE.InstancedBufferAttribute(new Uint8Array(capacity * 4), 4, true);
     this.bytes_ = new THREE.InstancedBufferAttribute(new Uint8Array(capacity * 4), 4, true);
     geometry.setAttribute('dotPosition', this.position_);
+    geometry.setAttribute('dotPositionRest', this.positionRest_);
     geometry.setAttribute('dotColor', this.color_);
     geometry.setAttribute('dotInfo', this.info_);
     geometry.setAttribute('dotExtra', this.bytes_);
@@ -342,6 +351,31 @@ export class DotLayer {
       }
     }
     old.dispose();
+  }
+
+  /** What the 32-bit positions leave out. Without it, craft at Mars jump by up to 16 km. */
+  private updateRests_({ positions, exactPositions }: DotData): void {
+    if (exactPositions.size === 0 && this.restIds_.length === 0) {
+      return;
+    }
+    const attribute = this.positionRest_;
+    const out = attribute.array as Float32Array;
+    const ids = [...exactPositions.keys()].filter((id) => id < this.capacity_);
+    const changed = new Set([...this.restIds_, ...ids]);
+
+    attribute.clearUpdateRanges();
+    for (const id of changed) {
+      const exact = exactPositions.get(id);
+
+      for (let axis = 0; axis < 3; axis++) {
+        out[id * 3 + axis] = exact ? exact[axis] - positions[id * 3 + axis] : 0;
+      }
+      if (changed.size <= MAX_SINGLE_RESTS) {
+        attribute.addUpdateRange(id * 3, 3);
+      }
+    }
+    this.restIds_ = ids;
+    attribute.needsUpdate = true;
   }
 
   private updateInfo_({ status, pickable, edits, firstBody, lastBody, glyphWords }: DotData): void {

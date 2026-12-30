@@ -144,6 +144,38 @@ describe('createWebGpuSession', () => {
     warn.mockRestore();
   });
 
+  describe('graphics that lose the device soon after the start (Pro #783)', () => {
+    const start = async (info: { vendor: string; architecture: string }, setting?: RendererBackend) => {
+      const made = setup();
+
+      Object.assign(made.adapter.info, info);
+
+      return { ...made, session: await createWebGpuSession(made.canvas, replaceCanvas, setting) };
+    };
+    const hd4000 = { vendor: 'intel', architecture: 'gen-7' };
+
+    it('leaves the canvas to WebGL2 on Intel gen-7', async () => {
+      const { session, adapter, getContext } = await start(hd4000);
+
+      expect(session).toBeNull();
+      expect(adapter.requestDevice).not.toHaveBeenCalled();
+      expect(getContext).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { vendor: 'intel', architecture: 'gen-9' },
+      { vendor: 'nvidia', architecture: 'gen-7' },
+    ])('starts WebGPU on $vendor $architecture', async (info) => {
+      expect((await start(info)).session).not.toBeNull();
+    });
+
+    it('still starts WebGPU there when the setting or the address asks for it', async () => {
+      expect((await start(hd4000, 'webgpu')).session).not.toBeNull();
+      setAddress('?renderer=webgpu');
+      expect((await start(hd4000)).session).not.toBeNull();
+    });
+  });
+
   it('destroys the device when the canvas gives no WebGPU context', async () => {
     const { canvas, getContext, device } = setup();
 

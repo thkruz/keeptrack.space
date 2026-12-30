@@ -2061,3 +2061,28 @@ body.is-mobile-mode {
     bottom: 7%;
   }
 }
+
+/*
+ * Desktop user agent below 1024px: the icon rail lies over the canvas, so the full-width satellite info box and the search
+ * results start at the rail's right edge. At 0 the rail covered their field names. From 1024px both sit on the right side.
+ */
+@media (max-width: 1023px) {
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #search-results {
+    left: var(--drawer-offset, 0px);
+    width: calc(100% - var(--drawer-offset, 0px));
+  }
+}
+
+@media (max-width: 640px) {
+  /* The rail is 44px wide here, see the narrow rail rules above. */
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #search-results {
+    --drawer-offset: 44px;
+  }
+}
+
+@media (max-width: 639px) {
+  body.drawer-mode.kt-drawer-rail:not(.is-mobile-mode) #sat-infobox {
+    left: 44px;
+    width: calc(100% - 44px);
+  }
+}

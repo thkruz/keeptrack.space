@@ -20,7 +20,7 @@ export interface PluginDescriptorInfo {
 /** Lifecycle state of a plugin. A {@link PluginInfo} reads it live from the plugin. */
 export type PluginState = 'loaded' | 'destroyed';
 
-/** Describes one loaded plugin. `id`, `name` and `version` are fixed; `state` is read live. */
+/** Describes one loaded plugin. `id` and `version` are fixed; `name` (localized during startup) and `state` are read live. */
 export interface PluginInfo {
   /** Registry id (the plugin's `id`, which is also its key in `PluginApiMap` when it publishes one). */
   readonly id: string;
@@ -42,7 +42,9 @@ function toInfo_(plugin: KeepTrackPlugin): PluginInfo {
 
     info = Object.freeze({
       id: plugin.id,
-      name: plugin.bottomIconLabel || plugin.id,
+      get name(): string {
+        return plugin.bottomIconLabel || plugin.id;
+      },
       ...(typeof version === 'string' ? { version } : {}),
       get state(): PluginState {
         return plugin.isDestroyed ? 'destroyed' : 'loaded';

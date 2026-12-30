@@ -89,7 +89,7 @@
       "disablingGodrays": "Váš počítač má potíže! Deaktivace paprsků.",
       "disablingAurora": "Váš počítač má potíže! Deaktivace polární záře.",
       "disablingAtmosphere": "Váš počítač má potíže! Deaktivace atmosféry.",
-      "disablingMoon": "Váš počítač má potíže! Deaktivace Měsíce.",
+      "disablingMoon": "Váš počítač má potíže! Deaktivace planet.",
       "disablingMilkyWay": "Váš počítač má potíže! Deaktivace Mléčné dráhy.",
       "disablingSun": "Váš počítač má potíže! Deaktivace Slunce."
     },
@@ -284,7 +284,7 @@
     "reasonSelectSatellite": "Nejprve vyberte družici",
     "reasonSelectTleSatellite": "Pro použití vyberte družici s oběžnou dráhou (TLE)",
     "reasonSelectSatelliteOrLaunchSite": "Pro použití vyberte družici nebo startovací místo",
-    "reasonEnablePlanets": "Pro použití zapněte planety v Nastavení",
+    "reasonEnablePlanets": "Planety jsou vypnuté",
     "reasonAddToWatchlist": "Nejprve přidejte družice do seznamu sledovaných",
     "reasonFreeAccount": "Odemkne bezplatný účet",
     "openPluginMenu": "Otevřít nabídku pluginů",

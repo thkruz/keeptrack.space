@@ -8,6 +8,7 @@ Object.assign(globalThis, {
   __COMMIT_HASH__: 'test',
   __IS_PRO__: false,
   __EDITION__: 'oss',
+  __PRODUCT_SCOPE__: 'solar-system',
   __PROPAGATOR_BACKEND__: 'sgp4',
   __DEV_API_KEY__: '',
   __TURNSTILE_SITE_KEY__: '',

@@ -281,7 +281,7 @@ export class WebGLRenderer {
       return this.graphics!;
     }
     if (!this.gl && !isThisNode() && isWebGpuWanted(settingsManager.rendererBackend)) {
-      const session = await createWebGpuSession(this.domElement, () => this.replaceCanvas_());
+      const session = await createWebGpuSession(this.domElement, () => this.replaceCanvas_(), settingsManager.rendererBackend);
       if (session) {
         try {
           if (session.isContextLost()) {

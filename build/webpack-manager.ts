@@ -20,6 +20,7 @@ import { BuildConfig } from './lib/config-manager';
 import { reporter } from './lib/reporter';
 import { shouldKeepSourceMaps } from './lib/sourcemap-policy';
 import { GAME_EDITION, GAME_MESHES } from './lib/game-files';
+import { MARS_MESHES } from './lib/product-scope';
 export class WebpackManager {
   static readonly DEFAULT_MODE = 'development';
   static readonly DEFAULT_WATCH = false;
@@ -52,11 +53,11 @@ export class WebpackManager {
    * {@link createProMeshAssetPlugins_} copies - two copy patterns writing the same
    * `meshes/<name>.obj` was a collision waiting to happen.
    *
-   * Returns nothing at all for an OSS build: no pack, no copy, and the bodies that would have
+   * Returns nothing at all for an OSS build, or a build about Earth and the Moon only: no pack, no copy, and the bodies that would have
    * used these assets are not registered either.
    */
   private static createSolarSystemPackAssetPlugins_(dirName: string): CopyRspackPlugin[] {
-    if (!this.config.isPro) {
+    if (!this.config.isPro || this.config.productScope === 'earth-moon') {
       return [];
     }
 
@@ -108,7 +109,7 @@ export class WebpackManager {
     // `to` is resolved relative to output.path (`<subFolder>/js`) - see the note above.
     return [
       new CopyRspackPlugin({
-        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: this.isGameBuild_() ? [] : [GAME_MESHES] } }],
+        patterns: [{ from: proMeshes, to: '../meshes', globOptions: { ignore: [...(this.isGameBuild_() ? [] : [GAME_MESHES]), ...(this.config.productScope === 'earth-moon' ? [MARS_MESHES] : [])] } }],
       }),
     ];
   }
@@ -149,6 +150,7 @@ export class WebpackManager {
       __IS_PRO__: JSON.stringify(this.config.isPro),
       __GLB_MESH_NAMES__: JSON.stringify(this.glbMeshNames_(dirName)),
       __EDITION__: JSON.stringify(this.config.edition),
+      __PRODUCT_SCOPE__: JSON.stringify(this.config.productScope),
       __PROPAGATOR_BACKEND__: JSON.stringify(this.config.propagatorBackend),
       __DEV_API_KEY__: JSON.stringify(resolveDevApiKey(config.mode ?? 'development', isWatch || config.isWatch, `./${config.envFilePath}`)),
       __TURNSTILE_SITE_KEY__: JSON.stringify(config.PUBLIC_TURNSTILE_SITE_KEY ?? ''),
@@ -283,6 +285,9 @@ export class WebpackManager {
           // Bare `ootk` (used by external plugins) resolves to the in-tree
           // submodule so the bundle carries one ootk instance.
           ootk$: `${dirName}/../src/engine/ootk/src/main.ts`,
+          // The package's own bundle is a development build that wraps every module in `eval`, which the
+          // Content-Security-Policy blocks (Pro issue #589). Build it from its source instead.
+          'webgl-obj-loader$': `${dirName}/../node_modules/webgl-obj-loader/src/index.ts`,
           '@klgs/passes': `${dirName}/../vendor/klgs/packages/passes/src`,
         },
       },
@@ -345,7 +350,7 @@ export class WebpackManager {
             // re-type-checked the whole program on every build child.
             test: /\.tsx?$/u,
             loader: 'builtin:swc-loader',
-            exclude: [/node_modules/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
+            exclude: [/node_modules[\\/](?!.*webgl-obj-loader[\\/]src[\\/])/u, /\test/u, /\dist/u, /\coverage/u, /\.test\.tsx?$/u, /\src\/admin/u],
             options: {
               jsc: {
                 parser: {
@@ -355,6 +360,11 @@ export class WebpackManager {
                 target: 'es2022',
               },
             },
+          },
+          {
+            // Its index re-exports types, which are gone once the files are transpiled one by one.
+            test: /webgl-obj-loader[\\/]src[\\/]/u,
+            parser: { reexportExportsPresence: false },
           },
           {
             // JS is transpiled by rspack's builtin SWC (no babel-loader). This

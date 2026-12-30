@@ -353,6 +353,8 @@
           "noEncounter": "Aucune approche minimale dans la fenêtre de recherche ; élargissez la fenêtre ou rapprochez le temps de simulation de l'événement.",
           "windowMismatchManeuver": "Les criblages avant et après couvrent des fenêtres différentes ; les événements proches des bords peuvent être mal classés.",
           "windowMismatchCompare": "Les deux criblages couvrent des fenêtres différentes ; les événements proches des bords peuvent être mal classés.",
+          "comparedFromBurn": "Seuls les rapprochements après la dernière poussée sont comparés, à partir de {time} UTC. Ceux qui précèdent la poussée sont exclus.",
+          "comparedUncertain": "Vérifiez ces objets : {ids}. L'autre analyse n'a gardé qu'un rapprochement hors de la période comparée ; ils ne sont donc peut-être pas vraiment nouveaux ou supprimés. Pour en être sûr, relancez l'analyse de l'objet d'origine à partir de la poussée.",
           "noScreeningRuns": "Aucune exécution de criblage disponible.",
           "noSensor": "Aucun capteur sélectionné ; sélectionnez un capteur pour lister les fenêtres de passage.",
           "uncertaintyAssumed": "L'incertitude à 1 sigma et l'âge GP de l'objet analyste sont repris de son parent ({parent}), et la Pc du rapprochement utilise la covariance du parent. L'erreur d'exécution de la manœuvre n'est pas modélisée."

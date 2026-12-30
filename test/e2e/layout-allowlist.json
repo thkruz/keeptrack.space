@@ -3,7 +3,8 @@
     "CustomSensorPlugin": [
       {
         "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit"
+        "selector": "#cs-mask | #cs-submit",
+        "proOnly": true
       }
     ],
     "KtocNoticesPlugin": [
@@ -21,10 +22,6 @@
   },
   "chromium@de": {
     "CustomSensorPlugin": [
-      {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
-      },
       {
         "rule": "overlap",
         "selector": "#cs-mask | #cs-submit"
@@ -46,8 +43,8 @@
   "chromium@ja": {
     "CustomSensorPlugin": [
       {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
+        "rule": "overlap",
+        "selector": "#cs-mask | #cs-submit"
       }
     ],
     "KtocNoticesPlugin": [
@@ -71,10 +68,6 @@
       }
     ],
     "CustomSensorPlugin": [
-      {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
-      },
       {
         "rule": "overlap",
         "selector": "#cs-mask | #cs-submit"
@@ -118,20 +111,6 @@
     ]
   },
   "laptop@de": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-maxaz | #cs-submit"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-minaz | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -147,10 +126,6 @@
   },
   "laptop@ja": {
     "CustomSensorPlugin": [
-      {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
-      },
       {
         "rule": "overlap",
         "selector": "#cs-maxaz | #cs-submit"
@@ -178,20 +153,6 @@
       {
         "rule": "clipped-text",
         "selector": "#breakup-analysis-live-selected-btn > span.kt-action-label"
-      }
-    ],
-    "CustomSensorPlugin": [
-      {
-        "rule": "clipped-text",
-        "selector": "#custom-sensor-menu-content > div.side-menu-title-bar > h5.side-menu-title-text"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-maxaz | #cs-submit"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-minaz | #cs-submit"
       }
     ],
     "KtocNoticesPlugin": [
@@ -229,7 +190,8 @@
       },
       {
         "rule": "overlap",
-        "selector": "[top bar and info box] #sat-watchlist-toggle | #sat-manage-lists"
+        "selector": "[top bar and info box] #sat-watchlist-toggle | #sat-manage-lists",
+        "proOnly": true
       }
     ]
   },

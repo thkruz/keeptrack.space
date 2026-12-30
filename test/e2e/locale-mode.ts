@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dropGameText from '../../build/lib/drop-game-text-loader.mjs';
 
 /**
  * Locale modes for the layout check (#615). KT_LAYOUT_LOCALE=<code> boots the app in that language; `longest`
@@ -18,7 +19,7 @@ export const LONGEST = 'longest';
 const CARRIER = 'de';
 const SHIPPED = ['en', 'cs', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'ru', 'uk', 'zh'];
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const DIST_JS = join(ROOT, 'dist/js');
+const DIST_JS = join(ROOT, process.env.KEEPTRACK_SMOKE_DIR || 'dist', 'js');
 
 /** The requested locale (`en` when KT_LAYOUT_LOCALE is unset). */
 export const requestedLocale = (): string => (process.env.KT_LAYOUT_LOCALE ?? '').trim() || DEFAULT_LOCALE;
@@ -49,13 +50,18 @@ function walk(node: Json, path: string, visit: (path: string, value: string) => 
   }
 }
 
+// Match the locale loader used by the web build, which omits game-only plugins.
+function webLocale(code: string): string {
+  return dropGameText(readFileSync(join(ROOT, 'src/locales', `${code}.json`), 'utf8'));
+}
+
 /** Builds the longest-per-key bundle from the locale JSON the build produces (src/locales/<code>.json, which already holds the plugin strings). */
 export function buildLongestBundle(): { bundle: Json; keys: number; changed: number } {
   const longest = new Map<string, string>();
   const english = new Map<string, string>();
 
   for (const code of SHIPPED) {
-    const data = JSON.parse(readFileSync(join(ROOT, 'src/locales', `${code}.json`), 'utf8')) as Json;
+    const data = JSON.parse(webLocale(code)) as Json;
 
     walk(data, '', (path, value) => {
       if (code === 'en') {
@@ -87,9 +93,9 @@ export function buildLongestBundle(): { bundle: Json; keys: number; changed: num
   return { bundle, keys: longest.size, changed };
 }
 
-/** Finds the German chunk by its content: the chunk whose JSON equals src/locales/de.json. */
+/** Finds the German chunk by its content: the chunk whose JSON equals the web build of src/locales/de.json. */
 function findCarrierChunk(): string {
-  const de = JSON.stringify(JSON.parse(readFileSync(join(ROOT, 'src/locales/de.json'), 'utf8')));
+  const de = webLocale(CARRIER);
 
   for (const f of readdirSync(DIST_JS).filter((n) => /^\d+\.[0-9a-f]+\.js$/u.test(n))) {
     const text = readFileSync(join(DIST_JS, f), 'utf8');
@@ -142,7 +148,7 @@ export async function installLocale(page: Page): Promise<LocaleState> {
   }
   if (locale === LONGEST) {
     if (!existsSync(DIST_JS)) {
-      throw new Error('dist/js not found');
+      throw new Error(`${DIST_JS} not found`);
     }
     const { bundle, keys, changed } = buildLongestBundle();
     const chunk = findCarrierChunk();
@@ -171,4 +177,50 @@ export async function assertLocaleActive(page: Page, state: LocaleState): Promis
   if (state.locale === LONGEST && !state.replaced) {
     throw new Error('longest mode: the German chunk was never requested, the longest bundle was not used');
   }
+}
+
+interface LabelException {
+  selector: string;
+  text: string;
+  reason: string;
+}
+
+export interface EnglishCheck {
+  labels: string[];
+  exceptions: LabelException[];
+}
+
+/** One exception list at runtime, with any private selectors kept in the optional submodule. */
+function labelExceptions(): LabelException[] {
+  const pro = join(ROOT, 'src/plugins-pro/e2e/english-labels.json');
+
+  return [
+    { selector: '#sensor-country', text: 'United States', reason: '#615: SensorManager displays the fixed sensor’s catalog country.' },
+    { selector: '#shortcut-editor-list > div.se-row > div.se-controls > button.se-combo', text: 'Shift', reason: '#615: formatted keyboard binding.' },
+    { selector: '#TransponderChannelData-table > thead > tr > td', text: 'en', reason: '#615: language code from a channel record.' },
+    ...(existsSync(pro) ? (JSON.parse(readFileSync(pro, 'utf8')) as LabelException[]) : []),
+  ];
+}
+
+/** A valid translation elsewhere may share the English spelling. Avoid flagging those ambiguous labels. */
+export function englishCheck(locale: string): EnglishCheck | undefined {
+  if (locale !== 'de' && locale !== 'ja') {
+    return undefined;
+  }
+  const normalize = (s: string) => s.trim().replace(/\s+/gu, ' ');
+  const translated = new Map<string, string>();
+
+  walk(JSON.parse(webLocale(locale)), '', (key, value) => translated.set(key, normalize(value)));
+  const valid = new Set(translated.values());
+  const labels = new Set<string>();
+
+  walk(JSON.parse(webLocale('en')), '', (key, value) => {
+    const label = normalize(value);
+
+    if (translated.get(key) && /[a-z]/iu.test(label) && !valid.has(label)) {
+      labels.add(label);
+    }
+  });
+
+  return { labels: [...labels], exceptions: labelExceptions() };
 }

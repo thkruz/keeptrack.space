@@ -50,6 +50,7 @@ import {
 } from 'ootk';
 import './debris-screening.css';
 import { getCatalog } from '@keeptrack/plugin-api';
+import { groupByScreeningStart, screeningStart } from './screening-burn';
 
 interface RiskLevel {
   label: string;
@@ -84,6 +85,8 @@ export interface DebrisScreeningRun {
   primaryId: string;
   /** Screened window start, ms since the Unix epoch (null when unknown). */
   startTimeMs: number | null;
+  /** The clock time the screen was asked from, set only when the start was moved to the primary's last burn. */
+  requestedStartTimeMs?: number;
   /** Screened window end, ms since the Unix epoch (null when unknown). */
   endTimeMs: number | null;
   /** RIC search box half-widths (km), null when the caller did not record them. */
@@ -121,7 +124,7 @@ export class DebrisScreening extends KeepTrackPlugin {
   // and Pro worker paths both populate this same shape.
   protected rows_: DsResultRow[] = [];
   /** Window and RIC box of the run that produced rows_, written into the CSV export (null until a run completes). */
-  protected exportedRun_: Pick<DebrisScreeningRun, 'startTimeMs' | 'endTimeMs' | 'boxKm'> | null = null;
+  protected exportedRun_: Pick<DebrisScreeningRun, 'startTimeMs' | 'requestedStartTimeMs' | 'endTimeMs' | 'boxKm'> | null = null;
 
   /**
    * Screening key (the row's `secondaryId`) to catalog id, recorded when the
@@ -365,6 +368,7 @@ export class DebrisScreening extends KeepTrackPlugin {
             <div id="${this.formPrefix_}-ric-convention" class="kt-note ds-note">${l('ricConvention')}</div>
             <div id="${this.formPrefix_}-pc-inputs" class="kt-note ds-note">${this.pcInputsText_()}</div>
             <div id="${this.formPrefix_}-uncertainty-note" class="kt-note ds-note" style="display: none;"></div>
+            <div id="${this.formPrefix_}-burn-start-note" class="kt-note ds-note" style="display: none;"></div>
           </div>
           <div class="ds-table-container">
             <table id="${this.formPrefix_}-results-table" class="striped highlight">
@@ -566,11 +570,13 @@ export class DebrisScreening extends KeepTrackPlugin {
     startTimeMs: number | null,
     endTimeMs: number | null,
     rows: readonly DsResultRow[],
-    boxKm: DebrisScreeningRun['boxKm'] = null
+    boxKm: DebrisScreeningRun['boxKm'] = null,
+    requestedStartTimeMs?: number
   ): void {
     const run: DebrisScreeningRun = {
       primaryId: DebrisScreening.screeningKey(primary),
       startTimeMs,
+      requestedStartTimeMs,
       endTimeMs,
       boxKm,
       rows: rows.map((row) => ({ ...row })),
@@ -578,9 +584,13 @@ export class DebrisScreening extends KeepTrackPlugin {
     const sameBox = (a: DebrisScreeningRun['boxKm'], b: DebrisScreeningRun['boxKm']): boolean =>
       !a || !b || (a.radial === b.radial && a.intrack === b.intrack && a.crosstrack === b.crosstrack);
     const isSameKey = (other: DebrisScreeningRun): boolean =>
-      other.primaryId === run.primaryId && other.startTimeMs === run.startTimeMs && other.endTimeMs === run.endTimeMs && sameBox(other.boxKm, run.boxKm);
+      other.primaryId === run.primaryId &&
+      other.startTimeMs === run.startTimeMs &&
+      other.requestedStartTimeMs === run.requestedStartTimeMs &&
+      other.endTimeMs === run.endTimeMs &&
+      sameBox(other.boxKm, run.boxKm);
 
-    this.exportedRun_ = { startTimeMs, endTimeMs, boxKm };
+    this.exportedRun_ = { startTimeMs, requestedStartTimeMs, endTimeMs, boxKm };
     this.recentRuns_ = [run, ...this.recentRuns_.filter((other) => !isSameKey(other))].slice(0, DebrisScreening.MAX_RETAINED_RUNS);
 
     // Achievement signal: a screening run completed on this primary
@@ -591,6 +601,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     this.rows_ = [];
     this.uncertaintyParent_ = null;
     this.updateUncertaintyNote_();
+    this.showBurnStartNote_(null);
     // Nothing has run for the new target yet, so do not claim an empty result.
     this.renderRows_(this.rows_, l('notScreened'));
   }
@@ -629,6 +640,7 @@ export class DebrisScreening extends KeepTrackPlugin {
     this.isParentRowShown_ = false;
     this.uncertaintyParent_ = uncertaintyParentOf(primary);
     this.updateUncertaintyNote_();
+    this.showBurnStartNote_(null);
 
     const toggle = getEl(`${this.formPrefix_}-show-parent`, true) as HTMLInputElement | null;
 
@@ -642,6 +654,17 @@ export class DebrisScreening extends KeepTrackPlugin {
     const parent = this.uncertaintyParent_;
 
     return parent ? l('uncertaintyAssumedFromParent').replace('{name}', parent.name).replace('{norad}', DebrisScreening.screeningKey(parent)) : '';
+  }
+
+  /** Say in the results area that the window starts at the primary's last burn; null hides the line. */
+  protected showBurnStartNote_(burnMs: number | null): void {
+    const noteEl = getEl(`${this.formPrefix_}-burn-start-note`, true);
+
+    if (!noteEl) {
+      return;
+    }
+    noteEl.textContent = burnMs === null ? '' : l('screenedFromBurn').replace('{time}', this.formatTcaMs_(burnMs));
+    noteEl.style.display = burnMs === null ? 'none' : '';
   }
 
   /** Show the clone note in the results area while the current run's primary is an analyst clone. */
@@ -822,21 +845,24 @@ export class DebrisScreening extends KeepTrackPlugin {
       const secondaries = this.buildSecondaries_(catalogManager.objectCache, sat, satId, shellPad);
 
       // Build screening options
-      const startTimeMs = timeManager.simulationTimeObj.getTime();
+      const { startTimeMs, requestedStartTimeMs } = screeningStart(sat.sccNum, timeManager.simulationTimeObj.getTime());
+      this.showBurnStartNote_(requestedStartTimeMs === undefined ? null : startTimeMs);
       const endTimeMs = startTimeMs + timeVal * 3600 * 1000;
-      const startTime = EpochUTC.fromDateTime(new Date(startTimeMs));
       const endTime = EpochUTC.fromDateTime(new Date(endTimeMs));
 
       try {
-        const allResults = CatalogScreener.screenOneToMany(primary, secondaries, {
-          startTime,
-          endTime,
-          searchStepSize: 240 as Seconds,
-          // Coarse-to-fine keeps the synchronous fallback usable on multi-day windows
-          tcaSearchMode: 'coarse-to-fine',
-          // ootk's own shell filter defaults to a 10 km pad; widen it to the box as above
-          shellPad,
-        });
+        // One closest approach comes back per object, so a burned copy is searched only from its own burn.
+        const allResults = [...groupByScreeningStart(secondaries, startTimeMs, endTimeMs)].flatMap(([fromMs, group]) =>
+          CatalogScreener.screenOneToMany(primary, group, {
+            startTime: EpochUTC.fromDateTime(new Date(fromMs)),
+            endTime,
+            searchStepSize: 240 as Seconds,
+            // Coarse-to-fine keeps the synchronous fallback usable on multi-day windows
+            tcaSearchMode: 'coarse-to-fine',
+            // ootk's own shell filter defaults to a 10 km pad; widen it to the box as above
+            shellPad,
+          })
+        );
 
         // Filter by individual RIC components (box filter, not spherical)
         const inBox = allResults.filter(
@@ -852,7 +878,7 @@ export class DebrisScreening extends KeepTrackPlugin {
           .slice(0, DebrisScreening.MAX_ROWS)
           .map((result) => DebrisScreening.toRow_(result));
 
-        this.recordScreeningRun_(sat, startTimeMs, endTimeMs, this.rows_, { radial: uVal, intrack: vVal, crosstrack: wVal });
+        this.recordScreeningRun_(sat, startTimeMs, endTimeMs, this.rows_, { radial: uVal, intrack: vVal, crosstrack: wVal }, requestedStartTimeMs);
 
         // Say so when the row cap cut the list instead of reading as the whole result.
         this.renderRows_(
@@ -977,6 +1003,9 @@ export class DebrisScreening extends KeepTrackPlugin {
 
     if (typeof run?.startTimeMs === 'number' && typeof run.endTimeMs === 'number') {
       lines.push(`# Screening window (UTC): ${this.formatTcaMs_(run.startTimeMs)} to ${this.formatTcaMs_(run.endTimeMs)}`);
+    }
+    if (typeof run?.startTimeMs === 'number' && run.requestedStartTimeMs !== undefined) {
+      lines.push(`# Window start moved from the clock to the last burn (UTC): ${this.formatTcaMs_(run.startTimeMs)}`);
     }
     if (run?.boxKm) {
       lines.push(`# RIC search box half-widths (km): radial ${run.boxKm.radial}, intrack ${run.boxKm.intrack}, crosstrack ${run.boxKm.crosstrack}`);

@@ -3,11 +3,11 @@ import { SolarBody } from '@app/engine/core/interfaces';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { ReferenceFrame } from '@app/engine/math/reference-frames';
 import { LineManager } from '@app/engine/rendering/line-manager';
-import { LineColors } from '@app/engine/rendering/line-manager/line';
+import { type Line, LineColors } from '@app/engine/rendering/line-manager/line';
 import { RefToRefLine } from '@app/engine/rendering/line-manager/ref-to-ref-line';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
-import { mat4 } from 'gl-matrix';
+import { mat4, type vec3 } from 'gl-matrix';
 import { vi } from 'vitest';
 
 describe('LineManager', () => {
@@ -109,6 +109,52 @@ describe('LineManager', () => {
 
       expect(line).not.toBeNull();
       expect(lm.lines).toHaveLength(1);
+    });
+
+    describe('updateOrbitPath', () => {
+      const requested = (line: Line) => {
+        const path = vi.fn();
+
+        line.request({ path, segments: vi.fn(), triangles: vi.fn() }, lm);
+
+        return path.mock.calls[0];
+      };
+      const shortPath = [
+        [0, 0, 0],
+        [1, 1, 1],
+      ] as vec3[];
+
+      it('draws the new points on the same line, also when their number changes', () => {
+        const line = lm.createOrbitPath(shortPath, LineColors.BLUE, SolarBody.Earth)!;
+        const [pathBefore, optionsBefore] = requested(line);
+        const longPath = [
+          [2, 3, 4],
+          [5, 6, 7],
+          [8, 9, 10],
+        ] as vec3[];
+
+        expect(lm.updateOrbitPath(line, longPath)).toBe(true);
+        const [pathAfter, optionsAfter] = requested(line);
+
+        expect([...pathAfter.points]).toEqual([2, 3, 4, 1, 5, 6, 7, 1, 8, 9, 10, 1]);
+        // The drawing layer knows a line by this object: a new one would leave the old points on the graphics card.
+        expect(pathAfter).toBe(pathBefore);
+        expect(optionsAfter.color).toEqual(optionsBefore.color);
+        expect(lm.lines).toEqual([line]);
+      });
+
+      it('says that nothing changed for an empty path, a removed line, another kind of line and no line', () => {
+        const line = lm.createOrbitPath(shortPath, LineColors.BLUE, SolarBody.Earth)!;
+        const other = lm.createRef2Ref([0, 0, 0], [1, 1, 1], LineColors.RED);
+
+        expect(lm.updateOrbitPath(line, [])).toBe(false);
+        expect(lm.updateOrbitPath(other, shortPath)).toBe(false);
+        expect(lm.updateOrbitPath(null, shortPath)).toBe(false);
+        expect([...requested(line)[0].points]).toEqual([0, 0, 0, 1, 1, 1, 1, 1]);
+
+        line.remove();
+        expect(lm.updateOrbitPath(line, shortPath)).toBe(false);
+      });
     });
 
     it('createSat2Sun / createSat2CelestialBody add sat-to-body lines', () => {

@@ -60,9 +60,10 @@ describe('drawer disabled reasons (#193 F2)', () => {
   });
 
   it('PlanetsMenu explains disabled planets and clears when enabled', () => {
+    settingsManager.isDisablePlanets = true;
     const plugin = new PlanetsMenuPlugin();
 
-    settingsManager.isDisablePlanets = true;
+    plugin.addHtml();
     expect(plugin.getDisabledReason()).toBe(t7e('pluginDrawer.reasonEnablePlanets'));
     settingsManager.isDisablePlanets = false;
     expect(plugin.getDisabledReason()).toBeNull();

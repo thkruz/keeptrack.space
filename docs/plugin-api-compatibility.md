@@ -64,6 +64,9 @@ points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 
 ### Changes for 3.0.0
 
+Camera moves: `moveCamera`, `whenCameraArrives` and `finishCameraMove` are new. The view no longer turns with Earth's rotation
+while it is centered on another body.
+
 The root `glsl` tag and the rendering subpath’s shader generators and snippets were removed. See the [migration guide](plugin-api-migration.md#plugin-api-300).
 
 ### Decisions for 2.0.0 (2026-12-16)
@@ -268,6 +271,10 @@ import of either fails `scripts/check-plugin-api-boundary.mjs` (`host-only-publi
   `highlightSearchGroup(query)` and `releaseSearchGroupHighlight()`, `getSearchResultIds()`, and
   `addSearchAliasSource(source)` (returns a `Disposable`). Commands return `false` and do nothing when the search UI
   is not up yet; they never throw. `searchStringForIds` returns `''` without a loaded catalog.
+- Search entries (3.0.0): `addSearchEntrySource(source)` (returns a `Disposable`) adds entries that are not catalog
+  objects, and `refreshSearchResults()` runs the open search again when they changed.
+- Worlds (3.0.0): `listWorlds()` and `goToWorld(id)`. The list is empty and `goToWorld` says `unavailable` without the
+  Planets menu.
 - Drawer: `getDrawerItems()`, `getRecentDrawerItems()`, `recordRecentDrawerItem(id)`, `getDrawerItemPluginId(el)`,
   `refreshDrawerItemState(el)`, `DRAWER_PLUGIN_ITEM_SELECTOR`, and `openDrawer()`, `closeDrawer()`,
   `setDrawerDefaultOpenGroups(keys)` (each returns `false` without the drawer).

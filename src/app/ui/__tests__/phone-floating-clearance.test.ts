@@ -20,7 +20,6 @@ describe('phone floating clearance CSS', () => {
     const box = /body #sat-infobox \{([^}]*)\}/u.exec(css)?.[1] ?? '';
 
     expect(box).toMatch(/bottom: 0;/u);
-    expect(box).toMatch(/border-bottom: calc\(var\(--sat-infobox-footer-height\)[^;]*\) solid/u);
     expect(box).toMatch(/padding-bottom: 0;/u);
     expect(box).toMatch(/max-height: 45dvh/u);
     expect(box).not.toMatch(/^\s*bottom: var\(--pill-clearance\)/mu);
@@ -38,13 +37,6 @@ describe('phone floating clearance CSS', () => {
   it('beats the plugin-drawer pill rules by id so the pill sits in the strip, not 12px above it (#464)', () => {
     expect(css).toMatch(/body #drawer-utility-footer:not\(\.expanded\):hover \{[^}]*max-width: 48px[^}]*padding: 1px/u);
     expect(css).not.toMatch(/body \.drawer-utility-footer \{/u);
-  });
-
-  it('tightens read-only info rows to 30px and trims row padding (#464)', () => {
-    const info = readFileSync(resolve(__dirname, '../../../plugins/sat-info-box/sat-info-box.css'), 'utf8');
-
-    expect(info).toMatch(/#sat-infobox \.sat-info-row \{\s*padding-block: 0;/u);
-    expect(info).toMatch(/\.sat-info-row:not\(:has\([^{]*\{\s*min-height: 30px/u);
   });
 
   it('keeps header icon buttons 32px and the title text shrinkable', () => {

@@ -311,6 +311,20 @@ describe('ViewportManager', () => {
       expect(camera.state.camZoomSnappedOnSat).toBe(true);
     });
 
+    it('keeps the pane as it is when the edition has no Astronomy view', () => {
+      vi.stubGlobal('__PRODUCT_SCOPE__', 'earth-moon');
+      manager.ensureMainViewport(mainCamera);
+      manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL, { secondaryCameraType: CameraType.FIXED_TO_EARTH });
+
+      expect(manager.setSecondaryCameraType(CameraType.ASTRONOMY)).toBe(false);
+      manager.setLayout(ViewportLayout.SPLIT_HORIZONTAL, { secondaryCameraType: CameraType.ASTRONOMY });
+      expect(manager.getSecondaryViewport()!.camera.cameraType).toBe(CameraType.FIXED_TO_EARTH);
+
+      vi.stubGlobal('__PRODUCT_SCOPE__', 'solar-system');
+      expect(manager.setSecondaryCameraType(CameraType.ASTRONOMY)).toBe(true);
+      expect(manager.getSecondaryViewport()!.camera.cameraType).toBe(CameraType.ASTRONOMY);
+    });
+
     it('switches to a plain mode without snap flags', () => {
       manager.ensureMainViewport(mainCamera);
       manager.setLayout(ViewportLayout.PIP);

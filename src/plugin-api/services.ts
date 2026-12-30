@@ -176,6 +176,11 @@ export interface LineService {
   createSensorToMoon(sensor: DetailedSensor | null): void;
   createSensorMarkers(sensors: DetailedSensor[], detail?: string, color?: PluginVec4): void;
   createOrbitPath(path: PluginVec3[] | PluginVec4[], color: PluginVec4, solarBody?: SolarBody): Line | null;
+  /**
+   * Gives a line from `createOrbitPath` new points, without removing it: no flicker and no events. The number of points
+   * may change. Returns false, and changes nothing, for another kind of line, a removed line or an empty path.
+   */
+  updateOrbitPath(line: Line | null, path: PluginVec3[] | PluginVec4[]): boolean;
   createGrid(type: 'x' | 'y' | 'z', color: PluginVec4, scalar?: number, referenceFrame?: ReferenceFrame): void;
   createGridRadial(params: { color: PluginVec4; [key: string]: unknown }): void;
 }

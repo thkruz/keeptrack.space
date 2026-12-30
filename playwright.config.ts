@@ -50,6 +50,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        ...viewportUse('desktop'),
         launchOptions: {
           args: chromiumArgs,
           executablePath: localBrowser,

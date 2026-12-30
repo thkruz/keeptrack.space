@@ -26,6 +26,7 @@ import { OrbitPathLine } from '../../line-manager/orbit-path';
 import { bodyGroundOf } from '../../three/body-ground';
 import { bodyPlace, getSceneryLayer } from '../../three/scenery';
 import type { SceneryPart, SceneryPicture, SceneryShape } from '../../three/scenery-types';
+import { drawWorldLook } from '../../three/world-looks';
 import type { SunOccluder } from '../sun';
 import { occluderMatrix } from '../sun-three';
 import { sampleOrbitPath } from './orbit-path-samples';
@@ -255,6 +256,11 @@ export abstract class CelestialBody {
   loadTexture(): void {
     const graphics = this.graphics_;
 
+    // A body can be chosen before init() ran (moons come last). init() then loads the picture chosen here.
+    if (!graphics) {
+      return;
+    }
+
     StaticImages.load(graphics, this.getTexturePath())
       .then((texture) => {
         this.map_?.dispose?.();
@@ -397,7 +403,7 @@ export abstract class CelestialBody {
 
     const part = this.sceneryPart_(shape, sunPosition);
 
-    return bodyGroundOf(this.getName())?.(part, scenery) || scenery.add(part);
+    return bodyGroundOf(this.getName())?.(part, scenery) || drawWorldLook(this.getName(), this.RADIUS, part, scenery) || scenery.add(part);
   }
 
   /** What three.js needs for this body besides its map and relief. Plain types: this class is part of the public plugin API. */
@@ -525,12 +531,8 @@ export abstract class CelestialBody {
 
     this.calculateRelativeSatPos();
 
-    const positionData = ServiceLocator.getDotsManager().positionData;
-
-    if (positionData && this.planetObject?.id) {
-      positionData[Number(this.planetObject.id) * 3] = this.position[0];
-      positionData[Number(this.planetObject.id) * 3 + 1] = this.position[1];
-      positionData[Number(this.planetObject.id) * 3 + 2] = this.position[2];
+    if (this.planetObject?.id) {
+      ServiceLocator.getDotsManager().setPosition(Number(this.planetObject.id), this.position[0], this.position[1], this.position[2]);
     }
   }
 

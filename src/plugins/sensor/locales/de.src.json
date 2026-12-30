@@ -50,7 +50,7 @@
     },
     "CustomSensorPlugin": {
       "bottomIconLabel": "Benutzerdefinierter Sensor",
-      "title": "Menü für benutzerdefinierte Sensoren",
+      "title": "Benutzerdefinierte Sensoren",
       "help": {
         "overview": "Mit dem benutzerdefinierten Sensor erstellen Sie einen Bodensensor an einem beliebigen Ort der Erde: einen völlig neuen Standort oder eine veränderte Kopie eines bestehenden. Der Sensor funktioniert dann überall dort, wo ein echter funktioniert, einschließlich Blickwinkeln, Sichtfelddarstellung und Überflugberechnungen.",
         "imgAlt": "Das Menü für benutzerdefinierte Sensoren mit Feldern für Standort und Sichtfeld",

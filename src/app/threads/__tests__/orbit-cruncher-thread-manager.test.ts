@@ -10,6 +10,7 @@ const orbitCache = new Map<number, Float32Array>();
 const inProgress: Record<number, boolean> = { 7: true };
 const setOrbitAnchor = vi.fn();
 const setOrbitPoints = vi.fn();
+const setOrbitSampleTimes = vi.fn();
 
 const stubServiceLocator = () => {
   vi.spyOn(ServiceLocator, 'getOrbitManager').mockReturnValue({
@@ -17,6 +18,7 @@ const stubServiceLocator = () => {
     inProgress_: inProgress,
     setOrbitAnchor,
     setOrbitPoints,
+    setOrbitSampleTimes,
   } as unknown as ReturnType<typeof ServiceLocator.getOrbitManager>);
 };
 

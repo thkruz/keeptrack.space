@@ -399,7 +399,8 @@ export class Calendar {
   }
 
   private renderDayHeaders(): string {
-    const daysOfWeek = [dt('days-short.1'), dt('days-short.2'), dt('days-short.3'), dt('days-short.4'), dt('days-short.5'), dt('days-short.6'), dt('days-short.0')];
+    // Sunday first, like the day cells, the full names and the weekend marks.
+    const daysOfWeek = [dt('days-short.0'), dt('days-short.1'), dt('days-short.2'), dt('days-short.3'), dt('days-short.4'), dt('days-short.5'), dt('days-short.6')];
 
     return daysOfWeek
       .map(
@@ -811,6 +812,8 @@ export class Calendar {
       return;
     }
 
+    // This press is used; a side menu below the picker stays open.
+    e.preventDefault();
     // Drop the typed text first so the blur that hiding triggers cannot apply it
     this.isEscapeCancel_ = true;
     this.updateTimeInput(true);

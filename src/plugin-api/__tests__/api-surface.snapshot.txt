@@ -16,6 +16,7 @@ BatchReportsCapability type
 BehaviorSettings type
 BurnHistoryCapability type
 CAMERA_SETTING_KEYS value
+CameraArrival type
 CameraInputSource type
 CameraModeCameraType type
 CameraModeDefinition type
@@ -24,6 +25,7 @@ CameraModeFrame type
 CameraModeHandler type
 CameraModeOverrides type
 CameraMotionFrame type
+CameraMoveTarget type
 CameraRegistration type
 CameraSettings value
 CameraSettingsPatch type
@@ -41,6 +43,7 @@ ChipList value
 Classification value
 ClassificationString type
 ClickDragOptions type
+CloseApproach type
 ColorInformation type
 ColorPick value
 ColorSchemeLegend type
@@ -50,6 +53,7 @@ CovarianceBubbleTarget type
 CustomSensorsCapability type
 DISPLAY_SETTING_KEYS value
 DRAWER_PLUGIN_ITEM_SELECTOR value
+DataFeed value
 DeepReadonly type
 DetailedSensor value
 DisplaySettings type
@@ -69,6 +73,8 @@ EventBusEvent value
 ExportFormat type
 FavoritesCapability type
 FeatureProviders value
+FeedCapability type
+FeedState type
 FilterPluginSettings type
 FocusTarget value
 FocusTargetView type
@@ -121,6 +127,7 @@ KeepTrackPlugin value
 KeepTrackPluginsConfiguration type
 KeyboardShortcutRegistry value
 KeyboardShortcutsCapability type
+LaunchFeedItem type
 LaunchSiteInfo type
 LineOverlayState type
 LinkConstellation type
@@ -137,9 +144,11 @@ MissilesCapability type
 ModalConfirm value
 ModalInput value
 MouseView type
+MoveCameraOptions type
 NOOP_DISPOSABLE value
 NO_FOCUS_ID value
 NULLABLE_SETTING_KEYS value
+NoticeFeedItem type
 NotificationHistoryStore value
 OBSERVER_SETTING_KEYS value
 ObjectGroupView type
@@ -172,6 +181,7 @@ PluginWorkerError type
 PluginWorkerOptions type
 RawManagerGetter type
 RecentDrawerItem type
+ReentryFeedItem type
 RegisteredShortcut type
 RemovedGetter type
 ReplaceCatalogObjectOptions type
@@ -191,6 +201,9 @@ ScenarioStateCapability type
 ScenePositionKm type
 SceneService type
 SearchAliasSource type
+SearchEntry type
+SearchEntryMessage type
+SearchEntrySource type
 SearchService type
 SearchSettings type
 SearchableFields type
@@ -244,10 +257,15 @@ UpdatableSettings type
 UtilityGroup value
 WatchlistCapability type
 WorkspaceCapability type
+WorldInfo type
+WorldKind type
+WorldRefusal type
+WorldVisitResult type
 activateCameraMode value
 addAnalystObject value
 addSatInfoBoxSection value
 addSearchAliasSource value
+addSearchEntrySource value
 addSecondarySensor value
 addStfSensor value
 appendCsvBrandFooter value
@@ -305,6 +323,7 @@ fileExcelPng value
 filterGroupIds value
 findFovMesh value
 findObjectIdByNorad value
+finishCameraMove value
 focusDeepSpaceSatellite value
 formatCatalogAge value
 formatCatalogSourceName value
@@ -351,6 +370,7 @@ getTime value
 getTleEpochFields value
 getUnique value
 getUrlParams value
+goToWorld value
 gpAgeHours value
 gpEpochMs value
 hasCommandPaletteCommands value
@@ -386,11 +406,13 @@ keepTrackApi value
 listAnalystSats value
 listFovMeshes value
 listPlugins value
+listWorlds value
 loadSensorJson value
 lookAtLatLon value
 lookanglesRow type
 markAllNotificationsRead value
 migrateLegacyBottomIconId value
+moveCamera value
 normalizePluginSearch value
 notifyCatalogChanged value
 notifyObjectFilterChanged value
@@ -411,6 +433,7 @@ refreshColorSchemeLegend value
 refreshColors value
 refreshDrawerItemState value
 refreshMaterialSelect value
+refreshSearchResults value
 registerCameraInputSource value
 registerCameraMode value
 registerColorScheme value
@@ -534,6 +557,7 @@ updateSetting value
 updateSideMenuTabIndicator value
 useHighestQualityBodyTexture value
 userActionGate value
+whenCameraArrives value
 withBrandComment value
 withDraggabilly value
 writeAttrIfChanged value
@@ -597,11 +621,14 @@ SatAzEl type
 SatMath value
 SatMathApi value
 ScheduledMissionEvent type
+ScreeningBoxKm type
 ScreeningDiff type
 ScreeningDiffEntry type
 ScreeningDiffStatus type
+ScreeningEventInput type
 ScreeningEventSummary type
 ScreeningRiskLevel type
+ScreeningRunInput type
 SensorMath value
 StdMagWithSource type
 StringifiedNumber type
@@ -649,6 +676,7 @@ scorePass value
 screeningSigmasKm value
 selectPair value
 smoothstep value
+sunTeme value
 trackRaeFailure value
 trustBands value
 trustLevel value
@@ -1108,12 +1136,16 @@ SurfaceFinish type
 SurfaceLayer type
 SurfaceOptions type
 SurfaceShape type
+WorldLook type
+WorldLookChooser type
+WorldToDraw type
 getEffectLayer value
 getSceneryLayer value
 getSurfaceLayer value
 registerDotExtension value
 registerSceneryLook value
 registerThreeEffect value
+registerWorldLook value
 
 # @keeptrack/plugin-api/three-fx
 AutoExposure value
@@ -1205,5 +1237,6 @@ findTca value
 handleSgp4WasmBackendMsg value
 isSgp4WasmBackendMsg value
 jday value
+sunTeme value
 workerCheckIsInViewMasked value
 workerGetRae value

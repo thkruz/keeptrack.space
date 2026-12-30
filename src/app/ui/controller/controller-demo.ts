@@ -634,7 +634,9 @@ export class ControllerDemo {
   private planetItems_(): DemoItem[] {
     const hasPlanets = !settingsManager.isDisablePlanets;
 
-    return PLANETS.map(([body, color]) => ({
+    const isOffered = (body: SolarBody) => __PRODUCT_SCOPE__ !== 'earth-moon' || body === SolarBody.Earth || body === SolarBody.Moon;
+
+    return PLANETS.filter(([body]) => isOffered(body)).map(([body, color]) => ({
       id: `planet.${body}`,
       label: body,
       color,

@@ -207,8 +207,15 @@ export interface EarthSurfaceSteps {
   finish?: (color: Vec3) => Vec3;
 }
 
-/** Shaders of the Earth that a look can use */
+/** Shaders of the engine that a look can use */
 export interface SceneryTools {
+  /**
+   * The ground of a world as the engine draws it: map, tiles, relief and light. For a look from `registerWorldLook`; pass on
+   * `p` and `options`. To change a picture first, pass an object made from `p` with a `picture()` of your own.
+   */
+  worldGround(p: SceneryParams, options: SceneryOptions): Vec4;
+  /** The clouds of a world as the engine draws them, for a look from `registerWorldLook`. */
+  worldClouds(p: SceneryParams): Vec4;
   /**
    * The Earth with its map, relief, night lights and clouds. `steps` change parts of it. For the shadow of the Moon the part
    * needs the values `eclipseSun` and `eclipseMoon`, see `sunlightLeft`. A missing value is an error that names it.
@@ -237,6 +244,28 @@ export interface SceneryTools {
 }
 
 export type SceneryLookMaker = (p: SceneryParams, options: SceneryOptions, tools: SceneryTools) => SceneryLook;
+
+/** A planet, moon or asteroid that is about to be drawn. */
+export interface WorldToDraw {
+  /** Name of the body, such as `Mars` */
+  name: string;
+  radiusKm: number;
+  /** From the camera to the middle of the world, in radii: 1 is on the ground */
+  cameraRadii: number;
+  layer: 'ground' | 'clouds';
+}
+
+export interface WorldLook {
+  /** Name given to `registerSceneryLook` */
+  kind: string;
+  /** Numbers that the look reads besides those of the engine. Always the same names for one kind. */
+  values?: Readonly<Record<string, SceneryValue>>;
+  /** Choices that make another shader. They stay the same for one world and kind. */
+  choices?: SceneryOptions['choices'];
+}
+
+/** Runs in every frame for every world. Null keeps the look of the engine. */
+export type WorldLookChooser = (world: WorldToDraw) => WorldLook | null;
 
 /** What the last step can read besides the color. Places count from the bottom left, as `gl_FragCoord` does. */
 export interface FinishView {

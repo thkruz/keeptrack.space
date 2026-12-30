@@ -3,7 +3,10 @@
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-status-bar",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-Breakup",
@@ -58,32 +61,22 @@
       "menu-Time2LonPlots",
       "menu-VideoDirectorPlugin",
       "menu-VisibleTonight",
-      "menu-WatchlistPlugin"
+      "menu-WatchlistPlugin",
+      "state-button-focus",
+      "state-button-hover",
+      "state-field-error",
+      "state-field-focus"
     ],
-    "flaky": [
-      {
-        "name": "menu-DebugMenuPlugin",
-        "reason": "live camera X/Y text changes every frame (observed in the second run: 327 to 358 px)"
-      },
-      {
-        "name": "menu-MissileSimulatorPlugin",
-        "reason": "launch and target location selects start on random cities (observed: 892 px on laptop)"
-      },
-      {
-        "name": "menu-MostTracked",
-        "reason": "live data: 'updated N minutes ago' and view counts change between runs (observed: 408 px on laptop)"
-      },
-      {
-        "name": "menu-TheSpaceDevLaunchCalendarPlugin",
-        "reason": "live launch list from a network feed differs between runs (observed in the third run, chromium and laptop)"
-      }
-    ]
+    "flaky": []
   },
   "laptop": {
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-status-bar",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-Breakup",
@@ -138,32 +131,21 @@
       "menu-Time2LonPlots",
       "menu-VideoDirectorPlugin",
       "menu-VisibleTonight",
-      "menu-WatchlistPlugin"
+      "menu-WatchlistPlugin",
+      "state-button-focus",
+      "state-button-hover",
+      "state-field-error",
+      "state-field-focus"
     ],
-    "flaky": [
-      {
-        "name": "menu-DebugMenuPlugin",
-        "reason": "live camera X/Y text changes every frame (observed in the second run: 327 to 358 px)"
-      },
-      {
-        "name": "menu-MissileSimulatorPlugin",
-        "reason": "launch and target location selects start on random cities (observed: 892 px on laptop)"
-      },
-      {
-        "name": "menu-MostTracked",
-        "reason": "live data: 'updated N minutes ago' and view counts change between runs (observed: 408 px on laptop)"
-      },
-      {
-        "name": "menu-TheSpaceDevLaunchCalendarPlugin",
-        "reason": "live launch list from a network feed differs between runs (observed in the third run, chromium and laptop)"
-      }
-    ]
+    "flaky": []
   },
   "phone": {
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-ColorMenu",
@@ -186,23 +168,6 @@
       "menu-VisibleTonight",
       "menu-WatchlistPlugin"
     ],
-    "flaky": [
-      {
-        "name": "menu-DebugMenuPlugin",
-        "reason": "live camera X/Y text changes every frame (observed in the second run: 327 to 358 px)"
-      },
-      {
-        "name": "menu-MissileSimulatorPlugin",
-        "reason": "launch and target location selects start on random cities (observed: 892 px on laptop)"
-      },
-      {
-        "name": "menu-MostTracked",
-        "reason": "live data: 'updated N minutes ago' and view counts change between runs (observed: 408 px on laptop)"
-      },
-      {
-        "name": "menu-TheSpaceDevLaunchCalendarPlugin",
-        "reason": "live launch list from a network feed differs between runs (observed in the third run, chromium and laptop)"
-      }
-    ]
+    "flaky": []
   }
 }

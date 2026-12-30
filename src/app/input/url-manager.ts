@@ -148,8 +148,8 @@ export abstract class UrlManager {
     const hashIndex = loc.hash?.indexOf('#') ?? -1;
 
     if (hashIndex !== -1) {
-      queryStr = loc.hash.split('#')[1]; // Get the part after the hash
-      queryStr = queryStr.split('?')[1]; // Remove any query string after the hash
+      // The query string after the hash, if there is one. A bare hash (`#error=...`) keeps the address's own.
+      queryStr = loc.hash.split('#')[1].split('?')[1] ?? queryStr;
     }
 
     // The settingsManagerOverride value is JSON, so its double quotes are part of the value, not quote
@@ -358,7 +358,7 @@ export abstract class UrlManager {
       settingsManager.numberOfEcfOrbitsToDraw = ecfValue;
 
       EventBus.getInstance().on(EventBusEvent.onKeepTrackReady, () => {
-        ServiceLocator.getOrbitManager().orbitThreadMgr.sendSettingsUpdate(settingsManager.numberOfEcfOrbitsToDraw);
+        ServiceLocator.getOrbitManager().setEcfOrbitCount(settingsManager.numberOfEcfOrbitsToDraw);
       });
     }
   }

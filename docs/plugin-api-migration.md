@@ -22,6 +22,8 @@ The `/three` types no longer mention WebGL objects.
 
 `getSceneryLayer()`, `getEffectLayer()` and `getSurfaceLayer()` return null until the renderer has started. There is no older shader path to fall back to.
 
+A plugin that patched a planet class to change how it looks can use `registerWorldLook()` from `@keeptrack/plugin-api/three` instead.
+
 Community plugins can use the line and overlay APIs. Custom shader injection has no public replacement.
 Test the plugin with both renderers and declare `"pluginApi": "^3.0.0"` for this host.
 Only include API 2 in the supported range if you also tested the plugin on a 2.x host.
@@ -375,6 +377,8 @@ from the public `keepTrackApi` for the same reason. Which manager members you ca
 | `uiManager.doSearch(str, true)` | `runSearch(str, { showResults: false })` |
 | `doSearch` plus `isGroupHighlightHeld` / `isResultsOpen` | `highlightSearchGroup(str)`, `releaseSearchGroupHighlight()` |
 | `searchManager.getLastResultGroup()?.ids` | `getSearchResultIds()` |
+| clicking `.planets-menu-item[data-planet]` rows | `listWorlds()` and `goToWorld(id)`, which says why it did not go |
+| your own search box for things that are not satellites | `addSearchEntrySource(() => entries)` |
 | `registerSearchAliasSource(fn)` | `addSearchAliasSource(fn)`, disposed on teardown |
 | `keyboard.keyStates.clear()` | `releaseHeldKeys()` |
 | `uiManager.pluginDrawer.open()` / `close()` / `setDefaultOpenGroups(keys)` | `openDrawer()`, `closeDrawer()`, `setDrawerDefaultOpenGroups(keys)` |

@@ -62,6 +62,8 @@ const NOWHERE = vec4(2, 2, 2, 1);
 export class DotUniforms {
   readonly matrix = uniform(new THREE.Matrix4());
   readonly offset = uniform(new THREE.Vector3());
+  /** What the 32-bit {@link offset} leaves out */
+  readonly offsetRest = uniform(new THREE.Vector3());
   readonly camera = uniform(new THREE.Vector3());
   /** Cosine and sine of how far the Earth turned since the positions were computed */
   readonly lateTurn = uniform(new THREE.Vector2(1, 0));
@@ -93,6 +95,7 @@ export class DotUniforms {
 
     this.matrix.value.fromArray(view.matrix as unknown as number[]);
     this.offset.value.fromArray(view.offset as number[]);
+    this.offsetRest.value.fromArray(Array.from(view.offset, (km) => km - Math.fround(km)));
     this.camera.value.fromArray(view.camera as number[]);
     this.lateTurn.value.set(Math.cos(late), Math.sin(late));
     this.positionGmst.value = view.positionGmst;
@@ -140,6 +143,8 @@ interface Placed {
 export class DotMaterials {
   readonly uniforms = new DotUniforms();
   private readonly position_ = attribute<'vec3'>('dotPosition', 'vec3');
+  /** What the 32-bit position leaves out (km) */
+  private readonly positionRest_ = attribute<'vec3'>('dotPositionRest', 'vec3');
   private readonly color_ = attribute<'vec4'>('dotColor', 'vec4');
   /** Status, glyph, pick flag */
   private readonly info_ = attribute<'vec4'>('dotInfo', 'vec4').mul(255);
@@ -329,12 +334,14 @@ export class DotMaterials {
   }
 
   private inSpace_(): Vec3Node {
-    const { offset, camera, lateTurn } = this.uniforms;
+    const { offset, offsetRest, camera, lateTurn } = this.uniforms;
     const p = this.position_;
     // Objects on the ground turn with the Earth between two updates of the positions.
     const ground = vec3(p.x.mul(lateTurn.x).sub(p.y.mul(lateTurn.y)), p.x.mul(lateTurn.y).add(p.y.mul(lateTurn.x)), p.z).add(offset);
+    // The two large numbers first: near the centered world they cancel, and the small rests still count.
+    const inOrbit = p.add(offset).add(this.positionRest_.add(offsetRest));
     // Stars are directions, so they stay around the camera.
-    const point = select(this.isStarIndex_(), p.add(camera), select(length(p).lessThan(GROUND_RADIUS_KM), ground, p.add(offset))).toVar();
+    const point = select(this.isStarIndex_(), p.add(camera), select(length(p).lessThan(GROUND_RADIUS_KM), ground, inOrbit)).toVar();
     const toCamera = camera.sub(point).toVar();
     const pull = min(length(toCamera).mul(this.shape_.depthPullFactor), this.shape_.depthPullMaxKm);
 

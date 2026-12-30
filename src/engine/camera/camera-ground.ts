@@ -205,7 +205,7 @@ export class GroundWalk {
   update(camera: Camera, dt: number, viewHeight: number): boolean {
     const { ground, state } = camera;
 
-    this.isOn = ground !== null && camera.cameraType === CameraType.FIXED_TO_EARTH && ground.height < (this.isOn ? WALK_ENDS : WALK_BELOW);
+    this.isOn = ground !== null && ground.isWalkable !== false && camera.cameraType === CameraType.FIXED_TO_EARTH && ground.height < (this.isOn ? WALK_ENDS : WALK_BELOW);
     if (!this.isOn || !ground) {
       this.held_.clear();
       this.ahead_ = 0;

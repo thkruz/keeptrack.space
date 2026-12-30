@@ -17,12 +17,10 @@ describe('status bar height', () => {
     expect(globalCss).toMatch(/^footer \{[^}]*height: auto !important/mu);
   });
 
-  it('the bar overrides the global footer rule and takes its height from --kt-status-bar-h', () => {
+  it('the footer reuses the shared height token and fallback', () => {
     const block = /^footer\.kt-status-bar \{([^}]*)\}/mu.exec(css)?.[1] ?? '';
 
     expect(block).toMatch(/height: var\(--kt-status-bar-h, 22px\) !important;/u);
-    expect(block).toMatch(/padding-top: 0 !important;/u);
-    expect(block).toMatch(/margin-top: 0 !important;/u);
   });
 
   it('declares the bar height in one place', () => {

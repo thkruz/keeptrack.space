@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Uncertainty assumed from parent {name} ({norad})",
       "showParentRows": "Show parent row ({count})",
       "notInCatalog": "(not in loaded catalog)",
-      "resultsCapped": "Showing the top {limit} of {total} conjunctions (highest Pc first)"
+      "resultsCapped": "Showing the top {limit} of {total} conjunctions (highest Pc first)",
+      "screenedFromBurn": "Screened from the last burn: {time} UTC"
     }
   }
 }

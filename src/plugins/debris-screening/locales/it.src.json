@@ -76,7 +76,8 @@
       "uncertaintyAssumedFromParent": "Incertezza presa dal genitore {name} ({norad})",
       "showParentRows": "Mostra riga genitore ({count})",
       "notInCatalog": "(non nel catalogo caricato)",
-      "resultsCapped": "Mostrate le prime {limit} di {total} congiunzioni (Pc più alta prima)"
+      "resultsCapped": "Mostrate le prime {limit} di {total} congiunzioni (Pc più alta prima)",
+      "screenedFromBurn": "Analisi a partire dall'ultima accensione: {time} UTC"
     }
   }
 }

@@ -118,6 +118,8 @@ export class SkyCardPlugin extends KeepTrackPlugin {
     const target = evt.target instanceof Element ? evt.target : null;
 
     if (evt.key === 'Escape' && this.isOpen && !target?.closest('input, textarea, select, [contenteditable="true"], dialog')) {
+      // This press is used; a side menu stays open.
+      evt.preventDefault();
       this.hide();
     }
   };
@@ -181,7 +183,7 @@ export class SkyCardPlugin extends KeepTrackPlugin {
       credit: map?.credits,
       rows,
       position: isEarth ? null : SkyCardPlugin.positionOf_(body.name),
-      action: menu && settingsManager.centerBody !== body.name ? this.flyAction_(body.name, () => menu.changePlanet(body.name)) : undefined,
+      action: menu?.canVisit(body.name) && settingsManager.centerBody !== body.name ? this.flyAction_(body.name, () => menu.changePlanet(body.name)) : undefined,
     };
   }
 

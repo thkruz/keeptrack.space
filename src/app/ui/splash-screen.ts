@@ -92,6 +92,8 @@ export abstract class SplashScreen {
         </div>
       </div>`;
 
+    SplashScreen.trackLegalHeight_();
+
     if (!settingsManager.isShowLoadingHints) {
       hideEl('loading-hint');
     }
@@ -117,6 +119,32 @@ export abstract class SplashScreen {
       saveTips();
       ShortcutOverrides.onChange(saveTips);
     });
+  }
+
+  /**
+   * Publishes the height of the legal text as --loading-legal-height, so the band above it (loading-screen.common.css)
+   * can end where the text starts. The text wraps differently per width, language and font. Only the text's own height is
+   * read: its position is wrong until the stylesheet has loaded, and no observer reports a move.
+   */
+  private static trackLegalHeight_(): void {
+    const screen = getEl('loading-screen', true);
+    const notice = getEl('copyright-notice', true);
+
+    if (!screen || !notice) {
+      return;
+    }
+
+    const measure = () => {
+      // Hidden once the app starts; keep the last value then.
+      if (notice.offsetHeight > 0) {
+        screen.style.setProperty('--loading-legal-height', `${notice.offsetHeight}px`);
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(measure).observe(notice);
+    }
   }
 
   /**
@@ -303,6 +331,22 @@ export abstract class SplashScreen {
     resetLocalData();
   }
 
+  private static wallpaperName_(imgPath: string): string {
+    return imgPath.split('/').pop()?.split('.')[0]?.toLowerCase() ?? '';
+  }
+
+  /** Where a picture comes in two forms (`name` and `name-phone`), keep the one that fits: a tall screen cuts the sides off a wide picture. */
+  private static fitToScreen_(images: string[]): string[] {
+    const names = new Set(images.map((img) => SplashScreen.wallpaperName_(img)));
+    const isTall = window.innerHeight > window.innerWidth;
+
+    return images.filter((img) => {
+      const name = SplashScreen.wallpaperName_(img);
+
+      return isTall ? !names.has(`${name}-phone`) : !name.endsWith('-phone');
+    });
+  }
+
   static loadImages() {
     const splashList = settingsManager.splashScreenList;
 
@@ -311,11 +355,13 @@ export abstract class SplashScreen {
       const allowedNames = new Set(splashList);
 
       this.splashScreenImgList_ = wallpapers.filter((imgPath) => {
-        const fileName = imgPath.split('/').pop()?.split('.')[0]?.toLowerCase();
+        const fileName = SplashScreen.wallpaperName_(imgPath);
 
-        return fileName && allowedNames.has(fileName);
+        return allowedNames.has(fileName) || allowedNames.has(fileName.replace(/-phone$/u, ''));
       });
     }
+
+    this.splashScreenImgList_ = SplashScreen.fitToScreen_(this.splashScreenImgList_);
 
     // If no images remain, skip setting background
     if (this.splashScreenImgList_.length === 0) {

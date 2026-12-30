@@ -40,7 +40,10 @@ describe('FrustumMesh', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    ServiceLocator.getScene().worldShift = [0, 0, 0];
+    vi.restoreAllMocks();
+  });
 
   it('init builds 8 vertices / 36 indices', () => {
     const mesh = build();
@@ -53,6 +56,21 @@ describe('FrustumMesh', () => {
   });
 
   describe('update', () => {
+    it.each([undefined, { id: 1 }])('puts its near side exactly in front of a satellite at Mars that the scene is centered on (target %o)', (targetObj) => {
+      const mars = [213456789.123, -98765432.1, 45678901.7] as const;
+      const mesh = build({ targetObj });
+
+      ServiceLocator.getDotsManager().setPosition(0, ...mars);
+      ServiceLocator.getDotsManager().setPosition(1, mars[0] + 20, mars[1], mars[2]);
+      ServiceLocator.getScene().worldShift = mars.map((km) => -km) as [number, number, number];
+      mesh.update();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { vertices_: corners, nearDistance } = mesh as any;
+      const center = [0, 1, 2].map((axis) => (corners[axis] + corners[3 + axis] + corners[6 + axis] + corners[9 + axis]) / 4);
+
+      expect(Math.hypot(...center)).toBeCloseTo(nearDistance, 3);
+    });
+
     it('earth-center mode computes frustum corners without GPU writes', () => {
       const mesh = build();
       const subSpy = vi.spyOn(gl(), 'bufferSubData');

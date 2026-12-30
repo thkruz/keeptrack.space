@@ -502,3 +502,14 @@ describe('UrlManager.parseGetVariables parameter dispatch', () => {
     });
   });
 });
+
+describe('UrlManager.getParams with a bare hash', () => {
+  afterEach(() => resetUrlLocation());
+
+  // Supabase sends an expired email link to `/#error=...`, which used to stop the app from starting
+  it('keeps the query string and does not throw', () => {
+    setLocation('?sat=5#error=access_denied&error_code=otp_expired');
+
+    expect(UrlManager.getParams()).toEqual(['sat=5']);
+  });
+});

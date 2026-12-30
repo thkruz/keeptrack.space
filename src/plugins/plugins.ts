@@ -33,7 +33,7 @@ import { isSantaFlight, mountSantaFlightControls } from './santa-flight/santa-fl
 const SANTA_FLIGHT_PLUGINS = new Set(['SantaTrackerPlugin', 'SatInfoBoxCore', 'ThemeSwitcher', 'TiledEarth', 'EarthAtmosphere', 'StarsPlugin']);
 
 /** First-party plugin ids that differ from the exported class name. */
-const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-profile'];
+const FIRST_PARTY_IDS_BY_OTHER_NAME = ['OfflineBundle', 'ScenarioManagementMenu', 'modal-email-updates', 'modal-login', 'modal-new-password', 'modal-profile'];
 
 /**
  * Every first-party plugin id, enabled or not, loaded or not: from the first-party table, not from what is loaded.

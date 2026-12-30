@@ -63,7 +63,7 @@
   margin-top: 4px;
 }
 #createSat-menu .input-field input[aria-invalid="true"] {
-  border-bottom-color: var(--color-error, #ffb4ab);
+  border-bottom-color: var(--color-error, #ffb4ab) !important;
   box-shadow: 0 1px 0 0 var(--color-error, #ffb4ab);
 }
 

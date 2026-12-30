@@ -30,6 +30,21 @@ async function pinLiveFeeds(page: Page): Promise<void> {
       },
     })
   );
+  // No generated_at: the menu would turn it into "updated N minutes ago", which changes with the wall clock.
+  await page.route('https://api.keeptrack.space/v4/stats/most-tracked', (route) =>
+    route.fulfill({
+      headers: { ...CORS, 'access-control-allow-headers': '*' },
+      json: {
+        window_hours: 24,
+        top: [
+          { rank: 1, norad_cat_id: '25544', count: 90, users: 40 },
+          { rank: 2, norad_cat_id: '70001', count: 45, users: 20 },
+          { rank: 3, norad_cat_id: '70002', count: 9, users: 5 },
+        ],
+        trending: [{ rank: 1, norad_cat_id: '70003', count: 12, users: 6 }],
+      },
+    })
+  );
   await page.route('https://r2.keeptrack.space/spacetrack-tip.json', (route) =>
     route.fulfill({
       headers: CORS,
@@ -76,6 +91,28 @@ async function pinLiveFeeds(page: Page): Promise<void> {
   );
 }
 
+/** The missile simulator opens on a random launch and target pair each session. Aleysk to Washington DC is one of its own presets. */
+async function pinMissileScenario(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const [id, value] of [
+      ['ms-attacker', '200'],
+      ['ms-target', '0'],
+    ]) {
+      const el = document.getElementById(id) as HTMLSelectElement | null;
+
+      // Phones do not load this menu.
+      if (!el) {
+        continue;
+      }
+      el.value = value;
+      if (el.value !== value) {
+        throw new Error(`#${id} has no option ${value}`);
+      }
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+}
+
 /** chromium runs the menu specs at the desktop size; laptop and phone get theirs from the project. Boots the pinned ISS scene, sensor NSN-WALLOPS, ISS selected. */
 export async function bootMenuScene(page: Page, testInfo: TestInfo, query?: string): Promise<void> {
   if (testInfo.project.name === 'chromium') {
@@ -83,6 +120,7 @@ export async function bootMenuScene(page: Page, testInfo: TestInfo, query?: stri
   }
   await pinLiveFeeds(page);
   await loadFixedIssScene(page, { date: MENU_SCENE_DATE, query });
+  await pinMissileScenario(page);
   await selectSensor(page);
   await selectFixedIss(page);
 }

@@ -1,3 +1,4 @@
+import { FocusTarget } from '@app/engine/core/focus-target';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { InputManager } from '@app/engine/input/input-manager';
 import { mat4, type vec3, vec4 } from 'gl-matrix';
@@ -10,11 +11,14 @@ describe('InputManager.getModelIdAt', () => {
   const getIdAt = vi.fn((_eye: vec3, _point: vec3) => 25544);
   let isDrawable: boolean;
   let isMultiView: boolean;
+  let selected: number;
 
   beforeEach(() => {
     isDrawable = true;
     isMultiView = false;
+    selected = 25544;
     getIdAt.mockClear();
+    vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockImplementation(() => selected);
     vi.spyOn(ServiceLocator, 'getRenderer').mockReturnValue({ graphics: {}, meshManager: { isDrawable, getIdAt } } as never);
     vi.spyOn(ServiceLocator, 'getViewportManager').mockReturnValue({ isMultiViewActive: () => isMultiView } as never);
     vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ projectionMatrix, matrixWorldInverse, getViewportNdc: () => ({ x: 0.25, y: -0.4 }) } as never);
@@ -32,6 +36,13 @@ describe('InputManager.getModelIdAt', () => {
     expect(seen[0] / seen[3]).toBeCloseTo(0.25, 4);
     expect(seen[1] / seen[3]).toBeCloseTo(-0.4, 4);
     expect(Math.hypot(camera[0], camera[1], camera[2])).toBeCloseTo(0, 4);
+  });
+
+  it('finds only the selected object, not a deep-space craft or the model of the last selection', () => {
+    getIdAt.mockReturnValueOnce(0);
+    expect(InputManager.getModelIdAt(750, 560)).toBe(-1);
+    selected = -1;
+    expect(InputManager.getModelIdAt(750, 560)).toBe(-1);
   });
 
   it('does not look while no model is drawn, or with several views', () => {

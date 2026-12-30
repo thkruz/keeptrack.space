@@ -381,13 +381,14 @@ export class InputManager {
   }
 
   /**
-   * The object whose model is at a point of the canvas, or -1. Only the dot in its middle is in the picking picture, so a
+   * The selected object if its model is at a point of the canvas, or -1. Only the dot in its middle is in the picking picture, so a
    * click on a solar panel of a model that fills the picture would count as a click on empty sky.
    */
   static getModelIdAt(x: number, y: number): number {
     const camera = ServiceLocator.getMainCamera();
+    const selected = FocusTarget.getInstance().primaryId;
 
-    if (!ServiceLocator.getRenderer().meshManager?.isDrawable || ServiceLocator.getViewportManager()?.isMultiViewActive()) {
+    if (selected < 0 || !ServiceLocator.getRenderer().meshManager?.isDrawable || ServiceLocator.getViewportManager()?.isMultiViewActive()) {
       return -1;
     }
     const toWorld = mat4.invert(mat4.create(), camera.matrixWorldInverse);
@@ -402,7 +403,10 @@ export class InputManager {
     const { x: ndcX, y: ndcY } = camera.getViewportNdc(ServiceLocator.getRenderer().graphics!, x, y);
     const point = vec3.transformMat3(vec3.create(), [ndcX, ndcY, 1], toDirection);
 
-    return ServiceLocator.getRenderer().meshManager.getIdAt(mat4.getTranslation(vec3.create(), toWorld), vec3.transformMat4(point, point, toWorld));
+    const id = ServiceLocator.getRenderer().meshManager.getIdAt(mat4.getTranslation(vec3.create(), toWorld), vec3.transformMat4(point, point, toWorld));
+
+    // The model of the last selection stays loaded, and a deep-space craft has a number that belongs to a satellite.
+    return id === selected ? id : -1;
   }
 
   /** Read this click's ID bytes independently of concurrent hover and menu reads. */

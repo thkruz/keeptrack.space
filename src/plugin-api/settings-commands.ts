@@ -6,9 +6,11 @@
  * Like the group commands, none of these persist; call `saveSettings()` for that.
  */
 
+import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { isAccountKey } from '@app/engine/persistence/storage-scope';
+import type { GraphicsQualityLevel } from '@app/engine/plugins/core/plugin-capabilities';
 import type { PluginScope } from '@app/engine/plugins/plugin-scope';
 import { PersistenceManager, type StorageKey } from '@app/engine/utils/persistence-manager';
 import type { KeepTrackPluginsConfiguration } from '@app/plugins/keeptrack-plugins-configuration';
@@ -79,6 +81,39 @@ export function updateSetting<K extends UpdatableSettingKey>(key: K, value: Upda
   }
 
   return route[1]({ [key]: value });
+}
+
+const GRAPHICS_QUALITY_LEVELS_: readonly GraphicsQualityLevel[] = ['low', 'medium', 'high', 'ultra'];
+
+/** The part of the Graphics menu that knows which value every control has at each level. */
+interface GraphicsMenu_ {
+  getQualityLevel(): GraphicsQualityLevel | 'custom';
+  setQualityLevel(level: GraphicsQualityLevel): void;
+}
+
+const graphicsMenu_ = () => PluginRegistry.getPluginByName('GraphicsMenuPlugin') as unknown as GraphicsMenu_ | null | undefined;
+
+/**
+ * The overall graphics quality that all controls of the Graphics menu match now, or `'custom'` when they match no
+ * level. Null when the app has no Graphics menu. `settingsManager.graphicsQuality` is only the level chosen last.
+ */
+export function getGraphicsQualityLevel(): GraphicsQualityLevel | 'custom' | null {
+  return graphicsMenu_()?.getQualityLevel() ?? null;
+}
+
+/**
+ * Move every quality-aware control of the Graphics menu to its value at `level`, as its own buttons do, and save the
+ * choice. Returns false when the app has no Graphics menu. Throws RangeError for an unknown level.
+ */
+export function setGraphicsQualityLevel(level: GraphicsQualityLevel): boolean {
+  if (!GRAPHICS_QUALITY_LEVELS_.includes(level)) {
+    throw new RangeError(`Graphics quality not changed: ${String(level)} is not a level`);
+  }
+  const menu = graphicsMenu_();
+
+  menu?.setQualityLevel(level);
+
+  return Boolean(menu);
 }
 
 /** Dot size limits of the object shader, pixels. */

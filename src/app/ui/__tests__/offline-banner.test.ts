@@ -1,5 +1,6 @@
 import { setCatalogFreshness } from '@app/app/data/catalog-freshness';
 import { CATALOG_STALE_AFTER_MS, formatCatalogAge, OfflineBanner } from '@app/app/ui/offline-banner';
+import '@app/settings/settings';
 import i18next from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -257,7 +257,9 @@ export function getShortcutHint(pluginId: string): string | undefined {
 function initDrawerGroups_(menuGroups: Record<string, DrawerGroup>, utilityGroups: Record<string, DrawerGroup>): void {
   // Initialize MenuMode groups (scrollable content)
   for (const [mode, key] of Object.entries(MODE_LABEL_KEYS)) {
-    menuGroups[`mode-${mode}`] = { label: t7e(key), items: [] };
+    const groupKey = `mode-${mode}`;
+
+    menuGroups[groupKey] = { label: settingsManager.drawerGroupNames?.[groupKey] ?? t7e(key), items: [] };
   }
 
   // Initialize utility groups (pinned footer)

@@ -262,9 +262,9 @@ export class WebGLRenderer {
     }
   }
 
-  /** True while the GPU still works on earlier frames, so that a new one would only wait. Always false on WebGL2. */
-  get isGpuBehind(): boolean {
-    return this.session_?.isBehind() ?? false;
+  /** Whether to draw at this refresh of the screen. False when the GPU cannot keep up. Always true on WebGL2. */
+  startFrame(): boolean {
+    return this.session_?.startFrame() ?? true;
   }
 
   async glInit(): Promise<GraphicsDevice> {

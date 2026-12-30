@@ -8,6 +8,23 @@ export interface NativeGpu {
 const MAX_WAITING_FRAMES = 2;
 /** Two waiting frames are normal on a fast screen; they only count as a queue once the oldest is this old. */
 const QUEUE_AGE_MS = 20;
+/**
+ * Even pace. A phone screen that goes to 120 Hz when touched asks for frames faster than its GPU makes them. They then
+ * come in twos and threes with a gap behind them. Drawing at every second refresh shows about as many pictures without
+ * the gaps, and the slowest ones come almost twice as fast (Pro #1027).
+ *
+ * It starts after this many refreshes were skipped within a second, and is given up now and then to try the full rate.
+ */
+const EVEN_PACE_SKIPS = 6;
+const EVEN_PACE_MS = 60_000;
+/** Longest time between refreshes of a screen that is fast enough: at 90 Hz every second refresh would be only 45 a second. */
+const FAST_REFRESH_MS = 9.5;
+/** Shortest time between frames at an even pace: two refreshes at 120 or 144 Hz, less a margin for refreshes that come early */
+const EVEN_FRAME_MS = 11;
+/** At an even pace two frames are always under way */
+const EVEN_WAITING_FRAMES = 3;
+/** Refreshes that the refresh time is taken from */
+const REFRESHES = 15;
 /** A frame that takes longer than this no longer holds up the next one: the browser may never report it. */
 const WAITING_FRAME_TIMEOUT_MS = 250;
 
@@ -37,6 +54,13 @@ export class WebGpuSession {
   private readonly reported_ = new Set<string>();
   /** Submit times of the frames the GPU has not finished, oldest first. */
   private readonly waiting_: number[] = [];
+  /** Times between the last refreshes of the screen */
+  private readonly refreshes_: number[] = [];
+  private lastRefresh_ = 0;
+  private lastStart_ = 0;
+  /** When refreshes were skipped because the GPU was busy, in the last second */
+  private readonly skips_: number[] = [];
+  private evenPaceUntil_ = 0;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -78,17 +102,52 @@ export class WebGpuSession {
   }
 
   /**
-   * True while the GPU is still busy with earlier frames. Another frame would only wait behind them: the picture gets
-   * later and the frames come out in bursts. Phones do this when a touch raises the screen to 120 Hz (Pro #1027).
+   * Whether to draw a frame at this refresh of the screen. Call it once at each refresh.
+   *
+   * Not while the GPU is still busy with earlier frames: another one would only wait behind them, the picture would get
+   * later and the frames would come out in bursts.
    */
-  isBehind(): boolean {
+  startFrame(): boolean {
     const now = performance.now();
 
     while (this.waiting_.length > 0 && now - this.waiting_[0] > WAITING_FRAME_TIMEOUT_MS) {
       this.waiting_.shift();
     }
+    this.refreshes_.push(now - this.lastRefresh_);
+    this.lastRefresh_ = now;
+    if (this.refreshes_.length > REFRESHES) {
+      this.refreshes_.shift();
+    }
+    const isEven = now < this.evenPaceUntil_ && this.isFastScreen_();
 
-    return this.waiting_.length >= MAX_WAITING_FRAMES && now - this.waiting_[0] > QUEUE_AGE_MS;
+    if (isEven && now - this.lastStart_ < EVEN_FRAME_MS) {
+      return false;
+    }
+    if (this.waiting_.length >= (isEven ? EVEN_WAITING_FRAMES : MAX_WAITING_FRAMES) && now - this.waiting_[0] > QUEUE_AGE_MS) {
+      this.noteSkip_(now);
+
+      return false;
+    }
+    this.lastStart_ = now;
+
+    return true;
+  }
+
+  private isFastScreen_(): boolean {
+    const sorted = [...this.refreshes_].sort((a, b) => a - b);
+
+    return sorted.length === REFRESHES && sorted[(REFRESHES - 1) / 2] < FAST_REFRESH_MS;
+  }
+
+  private noteSkip_(now: number): void {
+    this.skips_.push(now);
+    while (now - this.skips_[0] > 1000) {
+      this.skips_.shift();
+    }
+    if (this.skips_.length >= EVEN_PACE_SKIPS) {
+      this.evenPaceUntil_ = now + EVEN_PACE_MS;
+      this.skips_.length = 0;
+    }
   }
 
   errors(): string[] {

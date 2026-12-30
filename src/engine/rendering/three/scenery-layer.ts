@@ -1,6 +1,7 @@
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { clamp, float, mix, uniform, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { CloudPattern } from './cloud-pattern';
 import type { EffectLayer } from './effect-layer';
 import { prepare } from './line-batches';
 import type { ModelHost } from './model-layer';
@@ -25,8 +26,8 @@ const BLEND_FACTORS: Record<SceneryBlend, [THREE.BlendingSrcFactor, THREE.Blendi
   tint: [THREE.DstColorFactor, THREE.SrcColorFactor],
 };
 
-interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu' | 'measurePass'> {
-  readonly renderer: Pick<THREE.WebGPURenderer, 'getMaxAnisotropy' | 'initTexture' | 'resetState' | 'backend' | 'getContext'>;
+interface SceneryHost extends ModelHost, Pick<ThreeHost, 'readScenery' | 'nativeGpu' | 'measurePass' | 'use'> {
+  readonly renderer: THREE.WebGPURenderer;
   readonly canvasRect: Pick<PaneRect, 'width' | 'height'>;
   readonly effects?: Pick<EffectLayer, 'get'>;
 }
@@ -68,6 +69,7 @@ export class SceneryLayer {
   private readonly indices_ = new WeakMap<SceneryShape['indices'], THREE.BufferAttribute>();
   private readonly shapes_ = new WeakMap<SceneryShape, { geometry: THREE.BufferGeometry; users: number }>();
   private readonly pictureSize_ = uniform(new THREE.Vector2(1, 1));
+  private readonly cloudPattern_ = new CloudPattern();
   private readonly loading_ = new Set<string>();
   private readonly failedLooks_ = new Set<string>();
   private view_: ThreeView | null = null;
@@ -405,6 +407,7 @@ export class SceneryLayer {
       isShared,
       pictureSize: this.pictureSize_ as unknown as Vec2,
       effect: this.host_.effects?.get(part.effectOwner ?? part.owner),
+      cloudPattern: this.cloudPattern_,
     });
     const look = this.looks_.get(part.kind)!(params, part.options ?? {}, SCENERY_TOOLS);
     const program: Program = { material: this.materialOf_(look), look, params, ready: new Set(), hasFailed: false, isShared };
@@ -509,6 +512,9 @@ export class SceneryLayer {
   private update_({ mesh, program }: Entry, part: SceneryPart): void {
     const { elements } = mesh.matrixWorld;
 
+    if (part.values.cloudHoles0 && this.cloudPattern_.isStale(part.values)) {
+      this.host_.use('Cloud pattern', () => this.cloudPattern_.draw(this.host_.renderer, part.values));
+    }
     mesh.matrixWorld.fromArray((part.matrix ?? NO_MATRIX.elements) as number[]);
     for (let axis = 0; axis < 3; axis++) {
       elements[12 + axis] += part.offset?.[axis] ?? 0;

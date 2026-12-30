@@ -1,5 +1,6 @@
 import { attribute, cameraProjectionMatrix, floor, positionGeometry, positionView, uniform, uniformTexture, varying, vec2, vec4 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import type { CloudPattern } from './cloud-pattern';
 import type { ThreeEffect } from './fx/effect';
 import type { SceneryPart, SceneryPicture, SceneryValue } from './scenery-types';
 
@@ -29,6 +30,7 @@ export interface SceneryFrame {
   pictureSize: Vec2;
   /** The effect that has the same owner as the part */
   effect?: ThreeEffect<unknown> | null;
+  cloudPattern?: CloudPattern;
 }
 
 const PART = 'sceneryPart';
@@ -190,6 +192,15 @@ export class SceneryParams {
     }
 
     return this.frame_.effect as unknown as Effect;
+  }
+
+  /** Noise of the changing clouds. For looks whose part has the values of `cloudEvolutionValues`. */
+  get cloudPattern(): Pick<CloudPattern, 'periods' | 'detail'> {
+    if (!this.frame_.cloudPattern) {
+      throw new Error(`No cloud pattern is ready for the scenery "${this.part_.kind}"`);
+    }
+
+    return this.frame_.cloudPattern;
   }
 
   get pictureSize(): Vec2 {

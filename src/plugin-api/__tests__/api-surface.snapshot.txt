@@ -280,6 +280,7 @@ brandImageDataUrl value
 brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
+burnStartNote value
 classifyAnalystSat value
 clearAllPersistedSettings value
 clearAllSimulations value
@@ -404,6 +405,7 @@ jumpToFollowDistance value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
+lastBurnMs value
 listAnalystSats value
 listFovMeshes value
 listPlugins value

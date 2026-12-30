@@ -97,6 +97,8 @@ export interface AnalysisEnv {
   /** Hard-body radii (km), from the Debris Screening constants. */
   primaryHardBodyRadiusKm: number;
   secondaryHardBodyRadiusKm: number;
+  /** Time (ms) of an object's last burn, or null. A maneuvered copy was not on its orbit before it. */
+  lastBurnMs?: (sccNum: string) => number | null;
 }
 
 /** NORAD number of the object an analyst satellite was derived from (shared with the screening tools). */
@@ -354,6 +356,16 @@ const applyScanGeometry = (primary: Satellite, secondary: Satellite, refined: En
   }
 };
 
+/** The latest burn among the objects (ms), or -Infinity when none was maneuvered. */
+const lastBurnOf = (sats: readonly Satellite[], env: AnalysisEnv): number => Math.max(...sats.map((sat) => env.lastBurnMs?.(sat.sccNum) ?? Number.NEGATIVE_INFINITY));
+
+/** The note that the encounter search started at a burn, when it did. */
+const fromBurnNotes = (sats: readonly Satellite[], env: AnalysisEnv, halfWidthSec: number): string[] => {
+  const burnMs = lastBurnOf(sats, env);
+
+  return burnMs > env.analysisEpoch.getTime() - halfWidthSec * 1000 ? [fillDoc(doc('notes.searchFromBurn'), { time: fmtIsoTime(new Date(burnMs).toISOString()) })] : [];
+};
+
 /**
  * Finds the closest approach between two objects within plus/minus `halfWidthSec`
  * of the analysis epoch, then re-runs the ootk assessment in a narrow window
@@ -370,8 +382,12 @@ export const findEncounter = (
   /** Same for the secondary. */
   secondaryCovarianceSource: Satellite = secondary
 ): ConjunctionEncounter | null => {
-  const startMs = env.analysisEpoch.getTime() - halfWidthSec * 1000;
-  const windowMs = 2 * halfWidthSec * 1000;
+  const startMs = Math.max(env.analysisEpoch.getTime() - halfWidthSec * 1000, lastBurnOf([primary, secondary], env));
+  const windowMs = env.analysisEpoch.getTime() + halfWidthSec * 1000 - startMs;
+
+  if (windowMs <= 0) {
+    return null; // The burn is after the window
+  }
   const distFn = (t: number): number => separationKm(primary, secondary, new Date(startMs + t));
   const minima = findApproachMinima(distFn, windowMs, TCA_SCAN_STEP_MS, TCA_TOL_MS);
 
@@ -644,6 +660,7 @@ export const buildConjunctionState = (input: ConjunctionReportInput): Conjunctio
   if (!encounter) {
     state.notes.push(doc('notes.noEncounter'));
   }
+  state.notes.push(...fromBurnNotes([primary, secondary], env, input.halfWidthSec ?? CONJUNCTION_DEFAULT_HALF_WIDTH_SEC));
 
   return state;
 };
@@ -771,6 +788,7 @@ export const buildManeuverState = (input: ManeuverReportInput): ConjunctionAnaly
     preEncounter = findEncounter(parent, input.secondary, env, halfWidthSec, root);
     postEncounter = findEncounter(analyst, input.secondary, env, halfWidthSec, root);
     state.encounter = postEncounter;
+    state.notes.push(...fromBurnNotes([analyst, input.secondary], env, halfWidthSec));
   }
 
   state.maneuverOptions = [buildManeuverOption(input, parentSummary, analystSummary, { preEncounter, postEncounter })];

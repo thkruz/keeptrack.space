@@ -27,7 +27,7 @@ import { SatMath, SensorMath, type TearrData } from '@keeptrack/plugin-api/analy
 import { isCustomSensor, OemSatellite, sensorGroups, sensors } from '@keeptrack/plugin-api/catalog';
 import tableRowsPng from '@public/img/icons/table-rows.png';
 import { BaseObject, Degrees, Kilometers, MINUTES_PER_DAY, Satellite, SatelliteRecord, Seconds, TAU, TemeVec3 } from 'ootk';
-import { compactUtcStamp, lookSpanSeconds, roundOrNull } from './look-angles-plugin';
+import { compactUtcStamp, lookSpanSeconds, lookStartOffsetMs, roundOrNull, updateBurnNote } from './look-angles-plugin';
 import './multi-sensor-look-angles.css';
 import { getSensors, updateSensorUiStyling } from '@keeptrack/plugin-api';
 
@@ -96,6 +96,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     <section class="kt-section">
       <div class="kt-section-label">${l('sections.results')}</div>
       <table id="multi-sensor-look-angles-table" class="msla-table center-align"></table>
+      <p id="multi-sensor-look-angles-burn-note" class="la-optical-note" style="display: none;"></p>
       <p id="multi-sensor-look-angles-optical-note" style="display: none;"></p>
     </section>`;
   sideMenuSecondaryHtml: string = html`
@@ -383,10 +384,11 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
 
     updateSensorUiStyling([sensor]);
+    const startOffsetMs = lookStartOffsetMs(sat, timeManagerInstance);
     let offset = 0;
 
     for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
-      offset = i * 1000; // Offset in seconds (msec * 1000)
+      offset = startOffsetMs + i * 1000; // Offset in seconds (msec * 1000)
       const now = timeManagerInstance.getOffsetTimeObj(offset);
 
       const multiSitePass = isOemSat
@@ -460,6 +462,7 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
     }
 
     this.populateMultiSiteTable_(multiSiteArray, sensors);
+    updateBurnNote('multi-sensor-look-angles-burn-note', sat);
 
     this.emitMultiSiteUsed_(sat, sensors);
   }

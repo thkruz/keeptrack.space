@@ -253,6 +253,13 @@
   color: color-mix(in srgb, var(--kt-text-strong) 75%, transparent);
 }
 
+.sat-info-note {
+  margin: 4px 7px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--kt-text-strong);
+}
+
 .sat-info-help[hidden] {
   display: none;
 }

@@ -46,7 +46,7 @@ import {
 } from 'ootk';
 import { fetchWeatherApi } from 'openmeteo';
 import './sensor-timeline.css';
-import { getSensors, updateSensorUiStyling } from '@keeptrack/plugin-api';
+import { getSensors, lastBurnMs, updateSensorUiStyling } from '@keeptrack/plugin-api';
 
 interface Pass {
   start: Date;
@@ -651,13 +651,16 @@ export class SensorTimeline extends KeepTrackPlugin {
     const canSkip = !this.detailedPlot;
     const reach = SensorTimeline.visibilityReach_(satellite, sensor);
 
+    // A maneuvered copy has no passes before its last burn.
+    const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
+
     this.prefillNonOpticalRows_(isOptical, startDate, endDate, night, clear);
 
     for (let i = 0; i < durationInSeconds; i += interval) {
       const now = new Date(startDate.getTime() + i * 1000);
       const isLastSample = i + interval >= durationInSeconds;
       const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
-      const isSatInFov = SensorTimeline.isRaeInFov_(rae, sensor);
+      const isSatInFov = now.getTime() >= validFromMs && SensorTimeline.isRaeInFov_(rae, sensor);
       const weather = this.weatherAt_(isSatInFov, isOptical, weatherReport, now);
 
       const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);

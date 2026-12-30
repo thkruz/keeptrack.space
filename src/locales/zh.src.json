@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "自 {time} UTC（最后一次点火的时间）起有效。在此之前，该卫星仍在原轨道上。",
     "orbitPreview": "轨道预览",
     "unknown": "未知",
     "close": "关闭",

@@ -2754,6 +2754,7 @@
 @keeptrack/plugin-api brandJsonMeta :: value () => { generator: string; url: string; }
 @keeptrack/plugin-api brandedCanvasDataUrl :: value (source: HTMLCanvasElement, type?: string) => string
 @keeptrack/plugin-api buildSideMenuTabsHtml :: value (tabsId: string, tabs: SideMenuTabDef[]) => string
+@keeptrack/plugin-api burnStartNote :: value (sccNum: string, fromMs: number) => string
 @keeptrack/plugin-api classifyAnalystSat :: value (sat: Satellite) => AnalystSatKind
 @keeptrack/plugin-api clearAllPersistedSettings :: value (scope: PluginScope) => void
 @keeptrack/plugin-api clearAllSimulations :: value (scope: PluginScope) => readonly SimulationClearCount[]
@@ -2878,6 +2879,7 @@
 @keeptrack/plugin-api jumpToNow :: value () => void
 @keeptrack/plugin-api jumpToTime :: value (time: Date | number) => void
 @keeptrack/plugin-api keepTrackApi :: value KeepTrackApi
+@keeptrack/plugin-api lastBurnMs :: value (sccNum: string) => number | null
 @keeptrack/plugin-api listAnalystSats :: value (kind?: AnalystSatKind) => readonly Satellite[]
 @keeptrack/plugin-api listFovMeshes :: value (shape?: FovMeshShape) => readonly FovMeshView[]
 @keeptrack/plugin-api listPlugins :: value () => readonly PluginInfo[]
@@ -3139,6 +3141,7 @@
 @keeptrack/plugin-api/analysis BestPassOptions.intervalSec :: number
 @keeptrack/plugin-api/analysis BestPassOptions.lengthDays :: number
 @keeptrack/plugin-api/analysis BestPassOptions.maxResults :: number
+@keeptrack/plugin-api/analysis BestPassOptions.notBeforeMs :: number
 @keeptrack/plugin-api/analysis BestPassResult :: interface
 @keeptrack/plugin-api/analysis BestPassResult.passes :: Array<lookanglesRow>
 @keeptrack/plugin-api/analysis BestPassResult.truncated :: boolean
@@ -7976,6 +7979,7 @@
 @keeptrack/plugin-api/worker BestPassOptions.intervalSec :: number
 @keeptrack/plugin-api/worker BestPassOptions.lengthDays :: number
 @keeptrack/plugin-api/worker BestPassOptions.maxResults :: number
+@keeptrack/plugin-api/worker BestPassOptions.notBeforeMs :: number
 @keeptrack/plugin-api/worker BestPassResult :: interface
 @keeptrack/plugin-api/worker BestPassResult.passes :: Array<lookanglesRow>
 @keeptrack/plugin-api/worker BestPassResult.truncated :: boolean

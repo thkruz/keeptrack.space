@@ -164,6 +164,9 @@ export abstract class ColorScheme {
     // Nothing cached by default.
   }
 
+  /** True when the colors depend on the simulation date, so they need new params as that clock moves. */
+  readonly followsSimulationTime: boolean = false;
+
   calculateParams(): {
     year?: number;
     jday?: number;

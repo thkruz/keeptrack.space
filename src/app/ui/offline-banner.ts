@@ -1,4 +1,5 @@
 import { getCatalogFreshness, isCatalogOld, onCatalogFreshnessChange } from '@app/app/data/catalog-freshness';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { t7e } from '@app/engine/locales/keys';
 import i18next from 'i18next';
 import './offline-banner.css';
@@ -153,7 +154,36 @@ export class OfflineBanner {
     }
   }
 
+  /** The app's own words (`settingsManager.offlineBannerText`) replace every text of the banner, and an empty text hides it. */
+  private renderOwnText_(text: string): void {
+    const freshness = getCatalogFreshness();
+    const isDue = this.isOffline || (freshness !== null && !freshness.isChosenOffline && (freshness.isFallback || isCatalogOld()));
+
+    if (!text || !isDue) {
+      if (this.el_) {
+        this.el_.hidden = true;
+      }
+
+      return;
+    }
+    const el = this.ensureElement_();
+
+    el.hidden = false;
+    this.syncMenu_();
+    (el.querySelector('.kt-offline-banner-message') as HTMLElement).textContent = text;
+    if (this.catalogEl_) {
+      this.catalogEl_.hidden = true;
+    }
+  }
+
   private render_(): void {
+    const ownText = settingsManager.offlineBannerText ?? null;
+
+    if (ownText !== null) {
+      this.renderOwnText_(ownText);
+
+      return;
+    }
     if (!this.isOffline) {
       this.renderOldCatalog_();
 

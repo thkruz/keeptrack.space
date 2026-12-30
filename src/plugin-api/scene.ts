@@ -626,3 +626,23 @@ export function setDefaultFovConeOptions(options: Omit<FovConeOptions, 'targetId
 
   requireScene_(fn).coneFactory.editSettings({ fieldOfView: requireAngle_(fn, 'fieldOfView', options?.fieldOfView) as Degrees, color: requireColor_(fn, options.color) });
 }
+
+/**
+ * Stop drawing the scene while your own full-screen page hides it, so that the graphics chip works for that page only.
+ * Time, positions and events go on. Call the returned function when the page closes; the scene is drawn again once every
+ * caller has done so. Calling it twice does no harm. The canvas keeps its last picture, so do not leave it in view.
+ */
+export function coverScene(): () => void {
+  const covers = ServiceLocator.getRenderer()?.sceneCovers;
+
+  if (!covers) {
+    throw new PluginApiUnavailableError('coverScene: the renderer is not ready');
+  }
+  const cover = Symbol('cover');
+
+  covers.add(cover);
+
+  return () => {
+    covers.delete(cover);
+  };
+}

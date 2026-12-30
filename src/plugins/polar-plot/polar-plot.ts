@@ -29,7 +29,7 @@ import { BaseObject, Degrees, Kilometers, Satellite, SatelliteRecord } from 'oot
 import { findPolarPasses, PolarPass } from './polar-plot-pass';
 import { drawPolarChart, PolarChartLabels } from './polar-plot-renderer';
 import './polar-plot.css';
-import { getCatalog, getSensors } from '@keeptrack/plugin-api';
+import { getCatalog, getSensors, lastBurnMs } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.PolarPlotPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -288,6 +288,7 @@ export class PolarPlotPlugin extends KeepTrackPlugin {
     return findPolarPasses(sat.sccNum, satrec, sensor, this.buildPassDeps_(), {
       windowDays: this.windowDays_,
       maxPasses: this.maxPasses_,
+      notBeforeMs: lastBurnMs(sat.sccNum),
     });
   }
 

@@ -24,7 +24,7 @@ import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
 import './satellite-timeline.css';
-import { getCatalog, getSensors } from '@keeptrack/plugin-api';
+import { getCatalog, getSensors, lastBurnMs } from '@keeptrack/plugin-api';
 
 interface Pass {
   start: Date;
@@ -353,10 +353,17 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     let isExitView = false;
     let startTime: Date | null = null;
 
+    // A maneuvered copy has no passes before its last burn.
+    const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
+
     for (let i = 0; i < durationInSeconds; i += this.angleCalculationInterval_) {
       // 5second Looks
       offset = i * 1000; // Offset in seconds (msec * 1000)
       const now = keepTrackApi.getTimeManager().getOffsetTimeObj(offset);
+
+      if (now.getTime() < validFromMs) {
+        continue;
+      }
       const multiSitePass = SatelliteTimeline.propagateMultiSite(now, satellite.satrec, sensor);
 
       // Check if in FOV

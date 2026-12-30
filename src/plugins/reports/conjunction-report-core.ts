@@ -50,8 +50,10 @@ import {
   type ScreeningDiff,
   screeningSigmasKm,
 } from '@keeptrack/plugin-api/analysis';
+import { getElsetReceivedAt, getPositionError } from '@keeptrack/plugin-api/catalog';
 // biome-ignore lint/plugin: reviewed exception, see biome-plugins/first-party-plugin-api-exceptions.json
 import { ConjunctionAssessment, cappedScreeningCovarianceFromTle, EpochUTC, j2SecularRates, Kilometers, RIC, Satellite, Seconds, StateCovariance } from 'ootk';
+import { catalogInfo, catalogText, dataSourceText } from './report-data-source';
 import { doc, docEn, fillDoc } from './report-i18n';
 import { formatReportTime, ReportData, ReportTable, ReportText, tleEpochFromLine1 } from './reports-core';
 import { formatPc, riskLevelFromPc, type WindowedDiff } from './screening-diff';
@@ -95,10 +97,12 @@ export interface AnalysisEnv {
   /** Hard-body radii (km), from the Debris Screening constants. */
   primaryHardBodyRadiusKm: number;
   secondaryHardBodyRadiusKm: number;
+  /** Time (ms) of an object's last burn, or null. A maneuvered copy was not on its orbit before it. */
+  lastBurnMs?: (sccNum: string) => number | null;
 }
 
 /** NORAD number of the object an analyst satellite was derived from (shared with the screening tools). */
-export { analystParentSccNum };
+export { analystParentSccNum, catalogText, dataSourceText };
 
 // =============================================================================
 // Building blocks
@@ -210,6 +214,12 @@ const cosparIdOf = (sat: Satellite): string | null => (sat.intlDes && !isPlaceho
 
 const gpAgeHoursOf = (env: AnalysisEnv, sourceEpoch: Date | null): number | null => (sourceEpoch ? (env.analysisEpoch.getTime() - sourceEpoch.getTime()) / MS_PER_HOUR : null);
 
+const positionErrorOf = (sat: Satellite, date: Date): AnalysisObjectSummary['positionError'] => {
+  const error = getPositionError(sat, date);
+
+  return error && { km: error.km, basis: error.basis, band: error.band };
+};
+
 /**
  * Object summary block (name, ids, TLE epoch, GP age, Pc sigmas, mean elements).
  *
@@ -231,6 +241,9 @@ export const buildObjectSummary = (sat: Satellite, role: AnalysisObjectRole, env
     cosparId: cosparIdOf(sat),
     tleEpochIso: epoch ? epoch.toISOString() : null,
     gpAgeHours: gpAgeHoursOf(env, sourceEpoch),
+    dataSource: source.source || null,
+    dataReceivedIso: getElsetReceivedAt(source)?.toISOString() ?? null,
+    positionError: positionErrorOf(source, env.analysisEpoch),
     ricSigmasKm: ricSigmas(source),
     meanElements: meanElementsOf(sat),
     isAnalystObject: parent !== null,
@@ -343,6 +356,16 @@ const applyScanGeometry = (primary: Satellite, secondary: Satellite, refined: En
   }
 };
 
+/** The latest burn among the objects (ms), or -Infinity when none was maneuvered. */
+const lastBurnOf = (sats: readonly Satellite[], env: AnalysisEnv): number => Math.max(...sats.map((sat) => env.lastBurnMs?.(sat.sccNum) ?? Number.NEGATIVE_INFINITY));
+
+/** The note that the encounter search started at a burn, when it did. */
+const fromBurnNotes = (sats: readonly Satellite[], env: AnalysisEnv, halfWidthSec: number): string[] => {
+  const burnMs = lastBurnOf(sats, env);
+
+  return burnMs > env.analysisEpoch.getTime() - halfWidthSec * 1000 ? [fillDoc(doc('notes.searchFromBurn'), { time: fmtIsoTime(new Date(burnMs).toISOString()) })] : [];
+};
+
 /**
  * Finds the closest approach between two objects within plus/minus `halfWidthSec`
  * of the analysis epoch, then re-runs the ootk assessment in a narrow window
@@ -359,8 +382,12 @@ export const findEncounter = (
   /** Same for the secondary. */
   secondaryCovarianceSource: Satellite = secondary
 ): ConjunctionEncounter | null => {
-  const startMs = env.analysisEpoch.getTime() - halfWidthSec * 1000;
-  const windowMs = 2 * halfWidthSec * 1000;
+  const startMs = Math.max(env.analysisEpoch.getTime() - halfWidthSec * 1000, lastBurnOf([primary, secondary], env));
+  const windowMs = env.analysisEpoch.getTime() + halfWidthSec * 1000 - startMs;
+
+  if (windowMs <= 0) {
+    return null; // The burn is after the window
+  }
   const distFn = (t: number): number => separationKm(primary, secondary, new Date(startMs + t));
   const minima = findApproachMinima(distFn, windowMs, TCA_SCAN_STEP_MS, TCA_TOL_MS);
 
@@ -434,6 +461,7 @@ const baseState = (kind: AnalysisKind, env: AnalysisEnv, missionImpact: MissionI
   generatedAtIso: env.analysisEpoch.toISOString(),
   generatedWallClockIso: env.wallClock.toISOString(),
   appVersion: env.appVersion,
+  catalog: catalogInfo(),
   analysisEpochIso: env.analysisEpoch.toISOString(),
   ricConvention: RIC_CONVENTION,
   pcConvention: PC_CONVENTION,
@@ -464,6 +492,7 @@ const headerBlock = (title: string, state: ConjunctionAnalysisState): string =>
   `${doc('header.date')}: ${state.generatedAtIso}\n` +
   `${doc('header.generatedWallClock')}: ${state.generatedWallClockIso}\n` +
   `${doc('header.appVersion')}: ${state.appVersion}\n` +
+  (state.catalog ? `${doc('header.catalog')}: ${catalogText(state.catalog)}\n` : '') +
   `${doc('header.ricConvention')}: ${state.ricConvention}\n\n`;
 
 /** Object comparison table: one column per object. */
@@ -477,6 +506,7 @@ const objectsTable = (objects: AnalysisObjectSummary[]): ReportTable => {
       [doc('objects.noradId'), ...cell((o) => o.noradId ?? doc('header.none'))],
       [doc('objects.cosparId'), ...cell((o) => o.cosparId ?? doc('header.none'))],
       [doc('objects.tleEpoch'), ...cell((o) => fmtIsoTime(o.tleEpochIso))],
+      [doc('header.dataSource'), ...cell((o) => assumedCell(o, dataSourceText(o.dataSource, o.dataReceivedIso)))],
       [doc('objects.gpAge'), ...cell((o) => assumedCell(o, fmtAge(o.gpAgeHours)))],
       [doc('objects.sigma'), ...cell((o) => assumedCell(o, fmtSigmas(o.ricSigmasKm)))],
       [doc('objects.derivedFrom'), ...cell((o) => o.derivedFromNoradId ?? '-')],
@@ -630,6 +660,7 @@ export const buildConjunctionState = (input: ConjunctionReportInput): Conjunctio
   if (!encounter) {
     state.notes.push(doc('notes.noEncounter'));
   }
+  state.notes.push(...fromBurnNotes([primary, secondary], env, input.halfWidthSec ?? CONJUNCTION_DEFAULT_HALF_WIDTH_SEC));
 
   return state;
 };
@@ -757,6 +788,7 @@ export const buildManeuverState = (input: ManeuverReportInput): ConjunctionAnaly
     preEncounter = findEncounter(parent, input.secondary, env, halfWidthSec, root);
     postEncounter = findEncounter(analyst, input.secondary, env, halfWidthSec, root);
     state.encounter = postEncounter;
+    state.notes.push(...fromBurnNotes([analyst, input.secondary], env, halfWidthSec));
   }
 
   state.maneuverOptions = [buildManeuverOption(input, parentSummary, analystSummary, { preEncounter, postEncounter })];

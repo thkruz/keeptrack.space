@@ -8,10 +8,26 @@ import { installLoginGateHost } from '@app/engine/plugins/login-gate-host';
 import { adviceManagerInstance } from '@app/engine/utils/adviceManager';
 import { buildMissions, sortMissionsForPersona, wireMissionAutoChecks } from '@app/plugins/onboarding/checklist';
 import { OnboardingPlugin } from '@app/plugins/onboarding/onboarding';
+import { TourEngine } from '@app/plugins/onboarding/tour-engine';
 import { settingsManager } from '@app/settings/settings';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSuite } from '@test/generic-tests';
 import { vi } from 'vitest';
+
+/** A tour that is still open keeps a timer that fires after the test page is gone, so every test closes its tours. */
+const openTours = new Set<TourEngine>();
+const startTour = TourEngine.prototype.start;
+
+TourEngine.prototype.start = function (this: TourEngine, ...args: Parameters<typeof startTour>) {
+  openTours.add(this);
+  startTour.apply(this, args);
+};
+afterEach(() => {
+  for (const tour of openTours) {
+    tour.stop();
+  }
+  openTours.clear();
+});
 
 describe('OnboardingPlugin', () => {
   beforeEach(() => {

@@ -27,7 +27,7 @@ import tableChartPng from '@public/img/icons/table-chart.png';
 import { BaseObject, Degrees, Kilometers, Satellite, TemeVec3 } from 'ootk';
 import { computeFraming, describeFraming, parseExposureStart } from './look-angles-framing';
 import './look-angles.css';
-import { getSensors } from '@keeptrack/plugin-api';
+import { burnStartNote, getSensors, lastBurnMs } from '@keeptrack/plugin-api';
 
 /**
  * One Look Angles row. Three states are kept apart: above the horizon (geometric, in the sensor's view), satellite
@@ -44,6 +44,20 @@ export const lookSpanSeconds = (sat: Satellite, isOemSat: boolean, timeManagerIn
   isOemSat
     ? Math.max(0, ((sat as unknown as OemSatellite).header.STOP_TIME.getTime() - timeManagerInstance.simulationTimeObj.getTime()) / 1000)
     : lengthOfLookAnglesDays * 24 * 60 * 60;
+
+/** Milliseconds from the clock to the start of a look-angle search: 0, or the time to the last burn of a maneuvered copy. */
+export const lookStartOffsetMs = (sat: Satellite, timeManagerInstance: TimeView): number =>
+  Math.max(0, (lastBurnMs(sat.sccNum) ?? 0) - timeManagerInstance.simulationTimeObj.getTime());
+
+/** Shows the note that a maneuvered copy is only valid from its last burn, or hides it. */
+export const updateBurnNote = (elementId: string, sat: Satellite | null): void => {
+  const el = getEl(elementId, true);
+
+  if (el) {
+    el.textContent = sat ? burnStartNote(sat.sccNum, keepTrackApi.getTimeManager().simulationTimeObj.getTime()) : '';
+    el.style.display = el.textContent ? '' : 'none';
+  }
+};
 
 /**
  * Compact UTC stamp (`YYYYMMDDTHHMMSSZ`) for export file names, built from a look-angle
@@ -119,6 +133,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     <section class="kt-section">
       <div id="looks-title" class="kt-section-label">${l('sections.results')}</div>
       <table id="looks" class="la-table center-align"></table>
+      <p id="looks-burn-note" class="la-optical-note" style="display: none;"></p>
       <p id="looks-optical-note" class="la-optical-note" style="display: none;"></p>
     </section>`;
   sideMenuSecondaryHtml = html`
@@ -521,10 +536,11 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
   private getLooksForSensor_(sat: Satellite, sensor: DetailedSensor, isOemSat: boolean, maxSeconds: number, lookanglesInterval: number): LookAngleData[] {
     const timeManagerInstance = keepTrackApi.getTimeManager();
     const looksArray = <LookAngleData[]>[];
+    const startOffsetMs = lookStartOffsetMs(sat, timeManagerInstance);
     let isMaxElFound = false;
 
     for (let i = 0; i < maxSeconds; i += lookanglesInterval) {
-      const now = timeManagerInstance.getOffsetTimeObj(i * 1000); // Offset in seconds (msec * 1000)
+      const now = timeManagerInstance.getOffsetTimeObj(startOffsetMs + i * 1000); // Offset in seconds (msec * 1000)
       const tearrData = this.getTearrAt_(sat, isOemSat, now, [sensor], this.isRiseSetOnly_, isMaxElFound);
       const looksPass: LookAngleData = { ...tearrData };
 
@@ -591,6 +607,7 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
     this.lastlooksArray_ = looksArray;
     this.updateFraming_();
+    updateBurnNote('looks-burn-note', sat);
 
     // Populate the Side Menu
     this.populateSideMenuTable_(looksArray);
@@ -615,7 +632,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
       return; // The pass starts inside the window; its Rise row already says so
     }
 
-    const start = keepTrackApi.getTimeManager().getOffsetTimeObj(0);
+    const startOffsetMs = lookStartOffsetMs(sat, keepTrackApi.getTimeManager());
+    const start = keepTrackApi.getTimeManager().getOffsetTimeObj(startOffsetMs);
     const probe = this.getTearrAt_(sat, isOemSat, start, sensors, false, false);
 
     if (!probe || probe.time === '' || !probe.inView) {
@@ -624,7 +642,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     const row: LookAngleData = { ...probe, type: undefined, inProgress: true };
 
     LookAnglesPlugin.annotateLighting_(row, sat, isOemSat, start, sensors);
-    if (!isOemSat) {
+    // A copy was not on this orbit before its burn, so there is no earlier rise to look for.
+    if (!isOemSat && startOffsetMs === 0) {
       this.applyTruePassStart_(looksArray, row, sat, sensors[0], start);
     }
     looksArray.unshift(row);

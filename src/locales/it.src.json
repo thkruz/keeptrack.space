@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Valido dalle {time} UTC, l'ora dell'ultima accensione. Prima, questo satellite era ancora sulla vecchia orbita.",
     "orbitPreview": "Anteprima orbita",
     "unknown": "Sconosciuto",
     "close": "Chiudi",

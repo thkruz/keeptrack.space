@@ -548,6 +548,14 @@ export class PluginDrawer {
       utilityFooter.addEventListener('click', (evt: Event) => {
         this.onUtilityFooterClick_(evt, utilityFooter);
       });
+      utilityFooter.addEventListener('keydown', (evt: KeyboardEvent) => {
+        const iconEl = evt.target as HTMLElement;
+
+        if ((evt.key === 'Enter' || evt.key === ' ') && iconEl.classList.contains('drawer-utility-icon')) {
+          evt.preventDefault();
+          iconEl.click();
+        }
+      });
 
       // On mobile, collapse utility footer when tapping outside it.
       // Use touchstart because the WebGL canvas swallows click events.

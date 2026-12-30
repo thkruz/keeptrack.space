@@ -253,6 +253,13 @@
   color: color-mix(in srgb, var(--kt-text-strong) 75%, transparent);
 }
 
+.sat-info-note {
+  margin: 4px 7px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--kt-text-strong);
+}
+
 .sat-info-help[hidden] {
   display: none;
 }
@@ -403,6 +410,11 @@
     box-sizing: content-box;
     padding: 13px;
     margin: -13px;
+  }
+
+  /* Pro shows two of these side by side; the negative margins made their hit areas overlap by 22 px (#1019). */
+  #sat-infobox .sat-watchlist-icon + .sat-watchlist-icon {
+    margin-left: 10px;
   }
 
   #sat-infobox .sat-info-copy-values {

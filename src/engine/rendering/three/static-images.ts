@@ -16,6 +16,12 @@ export interface InitTextureOptions {
   isMemoryChecked?: boolean;
 }
 
+/** One answer for several readers: the body of a response can only be read once. */
+interface TextureAnswer {
+  readonly resp: Response;
+  readonly blob: () => Promise<Blob>;
+}
+
 type UploadRenderer = Pick<THREE.WebGPURenderer, 'initTexture' | 'getMaxAnisotropy' | 'backend' | 'resetState'>;
 interface Host {
   renderer: UploadRenderer;
@@ -115,7 +121,9 @@ export class StaticImages {
         stage = 'fetch';
         try {
           // biome-ignore lint/performance/noAwaitInLoops: retry with backoff requires sequential awaits
-          resp = await StaticImages.fetchTexture_(url, attempts > 1);
+          const answer = await StaticImages.fetchShared_(url, attempts > 1);
+
+          resp = answer.resp;
           if (resp.ok) {
             stage = 'body';
             /*
@@ -124,7 +132,7 @@ export class StaticImages {
              * fetch() - and when this lived below the loop that was fatal on the first try,
              * so a large texture could fail permanently ("Failed to fetch") with no recovery.
              */
-            blob = await resp.blob();
+            blob = await answer.blob();
             break;
           }
 
@@ -233,6 +241,46 @@ export class StaticImages {
       };
       img.src = url;
     }).then((img) => createImageBitmap(img, { premultiplyAlpha: 'none', imageOrientation: 'none' }));
+  }
+
+  /** Requests under way. Several bodies use the same picture at the start (four small worlds share Makemake's). */
+  private static readonly underWay_ = new Map<string, Promise<TextureAnswer>>();
+
+  /** Fetches a picture once for everybody who asks while it is on its way. A retry always gets its own request. */
+  private static fetchShared_(url: string, isRetry: boolean): Promise<TextureAnswer> {
+    const known = isRetry ? undefined : StaticImages.underWay_.get(url);
+
+    if (known) {
+      return known;
+    }
+    const done = () => {
+      if (StaticImages.underWay_.get(url) === answer) {
+        StaticImages.underWay_.delete(url);
+      }
+    };
+    const answer = StaticImages.fetchTexture_(url, isRetry).then((resp): TextureAnswer => {
+      let body: Promise<Blob> | undefined;
+
+      if (!resp.ok) {
+        done();
+      }
+
+      return {
+        resp,
+        blob: () => {
+          body ??= resp.blob().finally(done);
+
+          return body;
+        },
+      };
+    });
+
+    if (!isRetry) {
+      StaticImages.underWay_.set(url, answer);
+      answer.catch(done);
+    }
+
+    return answer;
   }
 
   /**

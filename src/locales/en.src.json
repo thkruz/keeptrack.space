@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Valid from {time} UTC, the time of the last burn. Before that, this satellite was still on its old orbit.",
     "orbitPreview": "Orbit Preview",
     "unknown": "Unknown",
     "close": "Close",

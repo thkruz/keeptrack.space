@@ -12,6 +12,8 @@ export { apiFetch, getApiKeyRevision } from '@app/app/data/api-fetch';
 /** Catalog export. */
 export type { JsSat, KeepTrackTLEFile } from '@app/app/data/catalog-loader';
 export { LaunchSite } from '@app/app/data/catalog-manager/LaunchFacility';
+/** Which catalog is loaded, and when an object's element set was received from its feed. */
+export { type CatalogProvenance, getCatalogProvenance, getElsetReceivedAt } from '@app/app/data/catalog-provenance';
 export { CatalogSearch } from '@app/app/data/catalog-search';
 export {
   buildCountryCodeGroups,
@@ -95,6 +97,9 @@ export { StringExtractor } from '@app/app/ui/string-extractor';
 export { UiGeolocation } from '@app/app/ui/ui-manager-geolocation';
 /** Orbit confidence scores, bands and matching display colors. */
 export { CONFIDENCE_BAND_CSS_COLOR, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
+/** Position error of a satellite in km (1 sigma), measured or modeled, with its band. */
+export { type MeasuredPositionError, POSITION_ERROR_BANDS_KM, type PositionError } from '@app/engine/data/position-error';
+export { formatPositionErrorKm, getPositionError, type MeasuredPositionErrorLookup, setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 export { getHostLabel, getStationModule } from '@app/engine/data/station-modules';
 export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';

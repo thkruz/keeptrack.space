@@ -1,3 +1,4 @@
+import { setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { OEM_OBJECT_BRAND } from '@app/engine/objects/oem-object';
@@ -61,6 +62,16 @@ describe('buildColorDataArrays', () => {
     expect(data.tle1Confidence[1]).toBe(3);
     expect(data.tle1EpochYear[0]).toBe(parseInt(defaultSat.tle1.substring(18, 20), 10));
     expect(data.tle1EpochDay[0]).toBeCloseTo(parseFloat(defaultSat.tle1.substring(20, 32)), 3);
+  });
+
+  it('carries the drag term and the measured position error', () => {
+    setMeasuredPositionErrors((sat) => (sat.sccNum === '00005' ? { rss: 2, intervalDays: 0.5 } : null));
+    const data = buildColorDataArrays([makeSat({ sccNum: '00005' }), makeSat({ sccNum: '00011' })]);
+
+    setMeasuredPositionErrors(null);
+    expect(data.bstar[0]).toBeCloseTo(defaultSat.bstar, 6);
+    expect([...data.measuredErrorKm]).toEqual([2, 0]);
+    expect([...data.measuredErrorInterval]).toEqual([0.5, 0]);
   });
 
   it('leaves confidence at 0 when the TLE is too short to hold the digit', () => {

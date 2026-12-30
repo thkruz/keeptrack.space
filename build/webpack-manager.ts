@@ -46,7 +46,7 @@ export class WebpackManager {
    * Everything else the app loads at runtime lives in `public/` and is served straight from
    * there, but these assets are Pro content and cannot sit in the OSS tree - so the pro build
    * copies them into the same `textures/` path the free build serves from `public/`, which is
-   * what lets `CelestialBody` ask for `textures/europa4k.jpg` without knowing which build it
+   * what lets `CelestialBody` ask for `textures/europa-usgs4k.jpg` without knowing which build it
    * is in.
    *
    * The pack's meshes (Lucy, Parker Solar Probe) moved to the one Pro mesh directory that

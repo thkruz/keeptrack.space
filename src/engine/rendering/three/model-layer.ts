@@ -1,7 +1,8 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
-import { mat3, vec3 } from 'gl-matrix';
+import { mat3, mat4, vec3 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
-import { hasModelGeometry } from '../mesh/mesh-layout';
+import { GLB_VERTEX_FLOATS, GLB_VERTEX_LAYOUT, hasModelGeometry } from '../mesh/mesh-layout';
 import { AMBIENT_DIRECTIONS, AMBIENT_GRID, ambientDirection, axesAround, DIRECTIONS_PER_FRAME, SHADOW_SIZES, SUN_MOVED_COS } from '../mesh/mesh-shadow';
 import { cellsPerUv, featureSize, mapFlags } from '../mesh/pbr-bindings';
 import { SurfaceClass } from '../mesh/surface-class';
@@ -45,11 +46,40 @@ NO_TEXTURE.minFilter = THREE.LinearFilter;
 NO_TEXTURE.magFilter = THREE.LinearFilter;
 NO_TEXTURE.needsUpdate = true;
 
+/**
+ * Stands in for a map that a part of a model does not have. three.js builds a shader for each way of reading a texture,
+ * so this one is read as the maps are: a model then needs one shader, not one for each set of maps its parts have.
+ */
+const NO_MAP = NO_TEXTURE.clone();
+
+NO_MAP.minFilter = THREE.LinearMipmapLinearFilter;
+NO_MAP.wrapS = THREE.RepeatWrapping;
+NO_MAP.wrapT = THREE.RepeatWrapping;
+NO_MAP.needsUpdate = true;
+
 const AMBIENT_VIEWS = Array.from({ length: AMBIENT_DIRECTIONS }, (_, i) => axesAround(ambientDirection(i)));
 const NO_CENTER = [0, 0, 0];
 
 /** The parts of a model. A model without PBR materials is one part. */
 const groupsOf = ({ pbr, geometry }: MeshModel) => pbr?.groups ?? [{ start: 0, count: geometry!.indices.length, material: null }];
+
+/**
+ * An invisible model with the kinds of parts that models have. three.js forgets a shader when nothing uses it any more,
+ * so this one is never freed: the models after it find their shaders ready.
+ */
+const STAND_IN = {
+  name: 'stand-in',
+  layout: GLB_VERTEX_LAYOUT,
+  geometry: { vertices: new Float32Array(3 * GLB_VERTEX_FLOATS), indices: new Uint32Array(6) },
+  pbr: {
+    groups: [false, true].map((doubleSided, i) => ({
+      start: 3 * i,
+      count: 3,
+      material: { maps: [-1, -1, -1, -1], metallic: 0, roughness: 1, normalScale: 1, occlusionStrength: 1, doubleSided },
+    })),
+    textures: [],
+  },
+} as unknown as MeshModel;
 
 type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial[]>;
 
@@ -73,6 +103,8 @@ export class ModelLayer {
   private compiling_: Promise<void> | null = null;
   /** WebGL2: kinds of parts whose shader is ready for a pass. All models share these. */
   private readonly warm_ = new Set<string>();
+  /** Passes that {@link prepareAhead} is done with */
+  private readonly ahead_ = new Set<ModelPass>();
 
   constructor(private readonly host_: ShadowedModelHost) {
     for (const scene of [this.scene, this.depthScene_]) {
@@ -101,6 +133,7 @@ export class ModelLayer {
     if (this.materials_ && (this.materials_.sunPicture.value === NO_TEXTURE) !== !shadows) {
       this.dispose_();
       this.materials_ = null;
+      this.ahead_.clear();
     }
     this.materials_ ??= new ModelMaterials(this.host_.depth, this.host_.isWebGpu, { ...this.pictures_(frame, shadows), flag: NO_TEXTURE });
     if (model !== this.model_) {
@@ -119,6 +152,21 @@ export class ModelLayer {
     this.host_.render(pass === 'depth' ? this.depthScene_ : this.scene, view);
 
     return true;
+  }
+
+  /** Prepares the shaders of a pass while there is no model to draw. Call it for each picture; it returns at once when done. */
+  prepareAhead(frame: Pick<ModelFrame, 'earthshine' | 'shadowQuality' | 'detail' | 'hasDetail'>, view: ThreeView, pass: ModelPass): void {
+    if (this.ahead_.has(pass) || (this.model_ && this.model_ !== STAND_IN)) {
+      return;
+    }
+    if (this.passes_.has(pass)) {
+      this.ahead_.add(pass);
+
+      return;
+    }
+    const up = [0, 0, 1];
+
+    this.draw({ ...frame, model: STAND_IN, matrix: mat4.create(), normalMatrix: mat3.create(), sun: up, inSun: 1, earthModel: up, sunModel: up, flag: null }, view, pass);
   }
 
   /** The depth pictures for the shadows, up to date. Null until the effect can draw them. */
@@ -254,7 +302,7 @@ export class ModelLayer {
 
     return this.materials_!.create(
       data,
-      material.maps.map((map) => (map >= 0 ? textures[map] : NO_TEXTURE)),
+      material.maps.map((map) => (map >= 0 ? textures[map] : NO_MAP)),
       material.doubleSided
     );
   }
@@ -284,6 +332,7 @@ export class ModelLayer {
     u.viewToWorld.value.fromArray(mat3.transpose(this.toView_, toView) as unknown as number[]);
     u.sun.value.fromArray(direction(frame.sun)).normalize();
     u.inSun.value = Math.min(1, Math.max(0, frame.inSun));
+    u.lightFloor.value = Math.min(1, Math.max(0, settingsManager.meshLightFloor));
     const earth = u.earth.value.fromArray(direction(earthshine.direction));
 
     earth.divideScalar(Math.max(earth.length(), 0.0001));
@@ -329,6 +378,8 @@ export class ModelLayer {
     if (mesh) {
       this.scene.remove(mesh);
       this.depthScene_.remove(this.depthMesh_!);
+    }
+    if (mesh && this.model_ !== STAND_IN) {
       const free = () => {
         mesh.geometry.dispose();
         // The depth materials stay: all models share them.

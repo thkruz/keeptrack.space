@@ -75,7 +75,7 @@ self.onmessage = async function onmessage(event: MessageEvent<BpWorkerInMsg>) {
         const satrec = Sgp4.createSatrec(sat.tle1, sat.tle2);
 
         for (let s = 0; s < sensors.length; s++) {
-          const result = findPassesForSat(sat.sccNum, satrec, sensors[s], options, satDeps, msg.sensorNames[s] ?? null);
+          const result = findPassesForSat(sat.sccNum, satrec, sensors[s], { ...options, notBeforeMs: sat.notBeforeMs }, satDeps, msg.sensorNames[s] ?? null);
 
           satPasses.push(...result.passes);
           truncated = truncated || result.truncated;

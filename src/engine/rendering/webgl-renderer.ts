@@ -83,6 +83,8 @@ export class WebGLRenderer {
   /** The same without the sub-pixel offset, while the scenery is drawn with one. Null otherwise. */
   steadyProjectionCameraMatrix: mat4 | null = null;
   readonly exclusiveView = new ExclusiveViewSlot();
+  /** One entry for each full-screen page that hides the scene (`coverScene` in the plugin API). While there is any, the scene is not drawn. */
+  readonly sceneCovers = new Set<symbol>();
 
   sensorPos: { x: number; y: number; z: number; lat: number; lon: number; gmst: GreenwichMeanSiderealTime } | null = null;
   lastResizeTime: number;
@@ -258,6 +260,11 @@ export class WebGLRenderer {
       this.isResizePendingAfterContextRestore_ = false;
       this.resizeCanvas();
     }
+  }
+
+  /** Whether to draw at this refresh of the screen. False when the GPU cannot keep up. Always true on WebGL2. */
+  startFrame(): boolean {
+    return this.session_?.startFrame() ?? true;
   }
 
   async glInit(): Promise<GraphicsDevice> {
@@ -745,8 +752,8 @@ export class WebGLRenderer {
     }
     /*
      * Backing-store scale (settingsManager.canvasPixelRatio): 1 = historical
-     * CSS-pixel rendering; 0 = auto min(devicePixelRatio, 2); >1 used as-is
-     * (clamped to 3). High-DPR phones render at native resolution instead of
+     * CSS-pixel rendering; 0 = auto min(devicePixelRatio, 2); others used as-is
+     * (clamped to 0.5 and 3). High-DPR phones render at native resolution instead of
      * upscaling a 1/2–1/3 size buffer. CSS size is pinned so layout never moves.
      */
     const ratio = Math.min(WebGLRenderer.getBackingScale_(), (this.startup_?.maxBufferSize ?? Infinity) / Math.max(1, vw, vh));
@@ -792,7 +799,7 @@ export class WebGLRenderer {
   private static getBackingScale_(): number {
     const configuredRatio = settingsManager.canvasPixelRatio ?? 1;
 
-    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 1), 3);
+    return configuredRatio === 0 ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(Math.max(configuredRatio, 0.5), 3);
   }
 
   /**

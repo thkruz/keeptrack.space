@@ -77,6 +77,27 @@ export function beginCenterBodyTransition(): void {
   camera_().beginCenterBodyTransition();
 }
 
+/**
+ * Go to the follow distance of the selected object at the next frame instead of easing there. The easing falls behind an
+ * object that moves fast relative to the center body, so an arrival can end too far away.
+ */
+export function jumpToFollowDistance(): void {
+  camera_().jumpToFollowDistance();
+}
+
+/**
+ * Move the picture on the screen without turning the camera, for example to center a scene above a bottom panel. `x` and
+ * `y` are shares of the picture's width and height, from -1 to 1; positive is right and up. It stays until you set it
+ * again, so set it back to `(0, 0)` when your panel closes. It has no effect in the flat map.
+ */
+export function setCameraViewShift(x: number, y: number): void {
+  requireFinite_('setCameraViewShift', { x, y });
+  if (Math.abs(x) > 1 || Math.abs(y) > 1) {
+    throw new RangeError(`setCameraViewShift: x and y must be between -1 and 1, got ${String(x)}, ${String(y)}`);
+  }
+  camera_().setViewShift(x, y);
+}
+
 /** Drop any pan offset at once (no easing), so the view is centred on the centre body again. */
 export function clearCameraPan(): void {
   const state = camera_().state;
@@ -97,6 +118,9 @@ export function snapCameraView(pitch: Radians, yaw: Radians, zoom: number): void
   const state = camera.state;
 
   state.isAutoPitchYawToTarget = false;
+  // A turn that was still running would carry the view past the angles it was given.
+  state.camPitchSpeed = 0;
+  state.camYawSpeed = 0;
   state.camPitch = pitch;
   state.camYaw = yaw;
   state.camPitchTarget = pitch;

@@ -59,7 +59,7 @@ describe('Scene.renderOpaque', () => {
     renderer = {
       projectionCameraMatrix: 'pcm',
       domElement: { height: 900 },
-      meshManager: { drawWithThree: vi.fn(() => calls.push('mesh')) },
+      meshManager: { drawWithThree: vi.fn(() => calls.push('mesh')), prepareAhead: vi.fn() },
     };
 
     vi.spyOn(EventBus.getInstance().methods, 'shouldSkipEarthDraw').mockReturnValue(false);

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable no-undefined */
 import { Pickable } from '@app/engine/core/interfaces';
+import { setMeasuredPositionErrors } from '@app/engine/data/satellite-position-error';
 import { ConfidenceColorScheme } from '@app/engine/rendering/color-schemes/confidence-color-scheme';
 import { ColorSchemeTestUtils } from '@test/engine/rendering/color-schemes/__helpers__/color-scheme-test-utils';
 import { vi } from 'vitest';
@@ -27,9 +28,14 @@ const tleWithConfidence = (digit: string): string => `${baseTle.substring(0, 64)
 describe('ConfidenceColorScheme', () => {
   let colorScheme: ConfidenceColorScheme;
 
+  /** A measured error for the age the data has today, so the test does not depend on the date. */
+  const errorOf = (rss: number) => setMeasuredPositionErrors((sat) => ({ rss, intervalDays: Math.abs(sat.ageOfElset(new Date())) }));
+
   beforeEach(() => {
     colorScheme = new ConfidenceColorScheme();
   });
+
+  afterEach(() => setMeasuredPositionErrors(null));
 
   describe('Constructor and Initialization', () => {
     it('should initialize with correct id', () => {
@@ -45,47 +51,33 @@ describe('ConfidenceColorScheme', () => {
   });
 
   describe('Color Assignment Logic', () => {
-    it('should assign confidenceHi for score >= 7', () => {
+    it.each([
+      [0.4, '8', 'confidenceHi'],
+      [0.4, '5', 'confidenceMed'],
+      [4, '8', 'confidenceMed'],
+      [44, '8', 'confidenceLow'],
+    ] as const)('colors an error of %s km from a source with score %s as %s', (rss, digit, key) => {
       const sat = ColorSchemeTestUtils.createMockSatellite({});
 
-      (sat as any).tle1 = tleWithConfidence('8');
+      errorOf(rss);
+      (sat as any).tle1 = tleWithConfidence(digit);
       const result = colorScheme.update(sat);
 
       ColorSchemeTestUtils.assertValidColorInformation(result);
       expect(result.pickable).toBe(Pickable.Yes);
-      expect(result.color).toEqual(colorScheme.colorTheme.confidenceHi);
+      expect(result.color).toEqual(colorScheme.colorTheme[key]);
     });
 
-    it('should assign confidenceMed for score 4..6', () => {
-      const sat = ColorSchemeTestUtils.createMockSatellite({});
-
-      (sat as any).tle1 = tleWithConfidence('5');
-      const result = colorScheme.update(sat);
-
-      ColorSchemeTestUtils.assertValidColorInformation(result);
-      expect(result.pickable).toBe(Pickable.Yes);
-      expect(result.color).toEqual(colorScheme.colorTheme.confidenceMed);
-    });
-
-    it('should assign confidenceLow for score < 4', () => {
-      const sat = ColorSchemeTestUtils.createMockSatellite({});
-
-      (sat as any).tle1 = tleWithConfidence('2');
-      const result = colorScheme.update(sat);
-
-      ColorSchemeTestUtils.assertValidColorInformation(result);
-      expect(result.pickable).toBe(Pickable.Yes);
-      expect(result.color).toEqual(colorScheme.colorTheme.confidenceLow);
-    });
     it('should hide a band whose object-type flag is off and keep the others', () => {
       colorScheme.objectTypeFlags.confidenceHi = false;
       colorScheme.objectTypeFlags.confidenceMed = false;
       colorScheme.objectTypeFlags.confidenceLow = false;
 
-      for (const digit of ['8', '5', '1']) {
+      for (const rss of [0.4, 4, 44]) {
         const sat = ColorSchemeTestUtils.createMockSatellite({});
 
-        (sat as any).tle1 = tleWithConfidence(digit);
+        errorOf(rss);
+        (sat as any).tle1 = tleWithConfidence('8');
         const result = colorScheme.update(sat);
 
         expect(result.pickable).toBe(Pickable.No);
@@ -95,7 +87,8 @@ describe('ConfidenceColorScheme', () => {
       colorScheme.objectTypeFlags.confidenceMed = true;
       const med = ColorSchemeTestUtils.createMockSatellite({});
 
-      (med as any).tle1 = tleWithConfidence('5');
+      errorOf(4);
+      (med as any).tle1 = tleWithConfidence('8');
       expect(colorScheme.update(med).pickable).toBe(Pickable.Yes);
     });
 
@@ -129,21 +122,6 @@ describe('ConfidenceColorScheme', () => {
       expect(result!.color).toEqual(colorScheme.colorTheme.transparent);
     });
 
-    it('colours an explicit confidence as high even when tle1 is short or missing', () => {
-      const shortSat = ColorSchemeTestUtils.createMockSatellite({});
-
-      (shortSat as any).tle1 = '1 25544U';
-      (shortSat as any).confidence = 8;
-      const missingSat = ColorSchemeTestUtils.createMockSatellite({});
-
-      (missingSat as any).tle1 = undefined;
-      (missingSat as any).confidence = 8;
-
-      expect(colorScheme.update(shortSat).color).toEqual(colorScheme.colorTheme.confidenceHi);
-      expect(colorScheme.update(missingSat).color).toEqual(colorScheme.colorTheme.confidenceHi);
-      expect(colorScheme.update(missingSat).pickable).toBe(Pickable.Yes);
-    });
-
     it('should not throw when sat.tle1 is too short to slice the confidence digit', () => {
       const sat = ColorSchemeTestUtils.createMockSatellite({});
 
@@ -163,8 +141,8 @@ describe('ConfidenceColorScheme', () => {
 
   describe('Lifecycle Methods', () => {
     it('should have proper layersHtml', () => {
-      expect(ConfidenceColorScheme.layersHtml).toContain('3 or Lower');
-      expect(ConfidenceColorScheme.layersHtml).toContain('7 or Higher');
+      expect(ConfidenceColorScheme.layersHtml).toContain('More than 10 km');
+      expect(ConfidenceColorScheme.layersHtml).toContain('1 km or less');
     });
   });
 });

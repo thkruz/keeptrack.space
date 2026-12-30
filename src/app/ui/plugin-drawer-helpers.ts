@@ -7,6 +7,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { migrateLegacyBottomIconId } from '@app/engine/plugins/bottom-icon-id';
 import { IconPlacement, UtilityGroup } from '@app/engine/plugins/core/plugin-capabilities';
 import { TopMenuPlugin } from '@app/engine/plugins/top-menu-plugin';
+import { escapeHtml } from '@app/engine/utils/escape-html';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
@@ -256,7 +257,9 @@ export function getShortcutHint(pluginId: string): string | undefined {
 function initDrawerGroups_(menuGroups: Record<string, DrawerGroup>, utilityGroups: Record<string, DrawerGroup>): void {
   // Initialize MenuMode groups (scrollable content)
   for (const [mode, key] of Object.entries(MODE_LABEL_KEYS)) {
-    menuGroups[`mode-${mode}`] = { label: t7e(key), items: [] };
+    const groupKey = `mode-${mode}`;
+
+    menuGroups[groupKey] = { label: settingsManager.drawerGroupNames?.[groupKey] ?? t7e(key), items: [] };
   }
 
   // Initialize utility groups (pinned footer)
@@ -439,7 +442,8 @@ function utilityIconFlags_(item: DrawerItemData): { disabledClass: string; proAt
 function utilityIconTipAndAria_(item: DrawerItemData): { tip: string; ariaAttr: string } {
   const reason = item.isDisabled && !item.isTopMenu ? drawerDisabledReasonText(item.id) : '';
   const tip = reason ? `${item.label}: ${reason}` : item.label;
-  const ariaAttr = item.isDisabled ? ` aria-disabled="true" aria-label="${tip}"` : '';
+  // A disabled icon can still be reached: its label says why it is disabled.
+  const ariaAttr = ` role="button" tabindex="0"${item.isDisabled ? ` aria-disabled="true" aria-label="${tip}"` : ''}`;
 
   return { tip, ariaAttr };
 }
@@ -535,10 +539,19 @@ const FOOTER_LINKS_ = [
 
 /** The About / Data / Terms / Privacy row. Plain links, so they are reachable signed out. */
 function footerLinksHtml_(): string {
-  const links = FOOTER_LINKS_.map(
-    ({ key, href }) =>
-      `<a class="drawer-footer-link" data-footer-link="${key}" href="${href}" target="_blank" rel="noopener noreferrer">${t7e(`pluginDrawer.footerLinks.${key}` as TranslationKey)}</a>`
-  ).join('<span class="drawer-footer-links__sep" aria-hidden="true">·</span>');
+  const ownLinks = settingsManager.drawerFooter?.links;
+
+  if (ownLinks?.length === 0) {
+    return '';
+  }
+
+  const entries = ownLinks ?? FOOTER_LINKS_.map(({ key, href }) => ({ key, href, label: t7e(`pluginDrawer.footerLinks.${key}` as TranslationKey) }));
+  const links = entries
+    .map(
+      ({ key, href, label }) =>
+        `<a class="drawer-footer-link" data-footer-link="${escapeHtml(key)}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
+    )
+    .join('<span class="drawer-footer-links__sep" aria-hidden="true">·</span>');
 
   // A div with the navigation role, not <nav>: the global nav styles (materialize) take <nav> out of the flow.
   return `  <div class="drawer-footer-links" role="navigation" aria-label="${t7e('pluginDrawer.footerLinks.label' as TranslationKey)}">${links}</div>`;
@@ -574,7 +587,7 @@ export function renderStatusFooter(): void {
     `    <span class="drawer-status-connectivity-label${isOnline ? '' : ' drawer-status-connectivity-label--offline'}">${connectivityLabel_(isOnline)}</span>`,
     phoneLinkIcon,
     '  </div>',
-    `  <span class="drawer-status-version">KeepTrack v${__VERSION__}</span>`,
+    `  <span class="drawer-status-version">${escapeHtml(settingsManager.drawerFooter?.version ?? `KeepTrack v${__VERSION__}`)}</span>`,
     footerLinksHtml_(),
     '</div>',
   ].join('');

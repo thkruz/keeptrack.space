@@ -211,7 +211,16 @@ export class GraphicsMenuPlugin extends KeepTrackPlugin {
    */
   selectQualityLevel(level: GraphicsQualityLevel): void {
     keepTrackApi.getSoundManager()?.play(SoundNames.BUTTON_CLICK);
+    this.setQualityLevel(level);
+  }
 
+  /** The level that every control matches now, or `'custom'`. */
+  getQualityLevel(): GraphicsQualityDisplay {
+    return deriveQualityLevel(this.allControls_());
+  }
+
+  /** {@link selectQualityLevel} without the click sound, for code (`setGraphicsQualityLevel` in the plugin API). */
+  setQualityLevel(level: GraphicsQualityLevel): void {
     this.runBatched_(() => {
       applyQualityLevel(level, this.allControls_());
       updateGraphicsSettings({ graphicsQuality: level });

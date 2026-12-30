@@ -6,6 +6,7 @@ import { isOemObject, OemObject } from '@app/engine/objects/oem-object';
  */
 
 import { getConfidence } from '@app/engine/data/orbit-confidence';
+import { getMeasuredPositionError } from '@app/engine/data/satellite-position-error';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { Planet } from '@app/engine/objects/planet';
 import { CatalogSource, Satellite, SpaceObjectType, Star } from '@ootk/src/main';
@@ -154,6 +155,9 @@ function allocColorData(n: number): ColorDataArrays {
     tle1EpochYear: new Uint8Array(n),
     tle1EpochDay: new Float32Array(n),
     tle1Confidence: new Uint8Array(n),
+    bstar: new Float32Array(n),
+    measuredErrorKm: new Float32Array(n),
+    measuredErrorInterval: new Float32Array(n),
     starColorTemp: new Float32Array(n),
     specialColor: new Float32Array(n * 4),
     active: new Uint8Array(n),
@@ -196,6 +200,14 @@ function fillSatelliteFields(data: ColorDataArrays, i: number, sat: Satellite, m
 function fillTleFields(data: ColorDataArrays, i: number, sat: Satellite): void {
   // Independent of the epoch guard: an explicit confidence needs no TLE column.
   data.tle1Confidence[i] = getConfidence(sat);
+  data.bstar[i] = sat.bstar ?? 0;
+
+  const measured = getMeasuredPositionError(sat);
+
+  if (measured) {
+    data.measuredErrorKm[i] = measured.rss;
+    data.measuredErrorInterval[i] = measured.intervalDays;
+  }
 
   if (!sat.tle1 || sat.tle1.length <= 32) {
     return;

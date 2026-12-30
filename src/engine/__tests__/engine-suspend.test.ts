@@ -8,7 +8,7 @@ type Internals = {
   lastFrameTime_: number;
   isPaused: boolean;
   application_: { isReady: boolean };
-  renderer: { isCapturing: boolean; resizeCanvas: ReturnType<typeof vi.fn> };
+  renderer: { isCapturing: boolean; startFrame: ReturnType<typeof vi.fn>; resizeCanvas: ReturnType<typeof vi.fn> };
   timeManager: { setNow: ReturnType<typeof vi.fn> };
   update_: ReturnType<typeof vi.fn>;
   draw_: ReturnType<typeof vi.fn>;
@@ -25,7 +25,7 @@ function makeEngine(): { engine: Engine; s: Internals } {
   s.lastFrameTime_ = 0;
   s.isPaused = false;
   s.application_ = { isReady: true };
-  s.renderer = { isCapturing: false, resizeCanvas: vi.fn() };
+  s.renderer = { isCapturing: false, startFrame: vi.fn(() => true), resizeCanvas: vi.fn() };
   s.timeManager = { setNow: vi.fn() };
   s.update_ = vi.fn();
   s.draw_ = vi.fn();
@@ -58,6 +58,20 @@ describe('Engine render parking', () => {
     tick(s);
     expect(raf).toHaveBeenCalledTimes(2);
     expect(s.update_).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips a refresh while the GPU is behind, and the next frame covers that time (#1027)', () => {
+    const { s } = makeEngine();
+
+    tick(s, 16);
+    s.renderer.startFrame.mockReturnValue(false);
+    tick(s, 24);
+    expect(s.update_).toHaveBeenCalledTimes(1);
+    expect(raf).toHaveBeenCalledTimes(2);
+    s.renderer.startFrame.mockReturnValue(true);
+    tick(s, 32);
+    expect(s.update_).toHaveBeenLastCalledWith(16);
+    expect(s.draw_).toHaveBeenCalledTimes(2);
   });
 
   it('suspend cancels the pending frame and the loop stops rescheduling', () => {

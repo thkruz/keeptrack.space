@@ -38,6 +38,7 @@ import { apiFetch } from './api-fetch';
 import { medianEpochMs, setCatalogFreshness } from './catalog-freshness';
 import { CatalogManager } from './catalog-manager';
 import { LaunchSite } from './catalog-manager/LaunchFacility';
+import { provenanceOf, setCatalogProvenance, setElsetReceivedAt } from './catalog-provenance';
 import { orgDataService } from './catalogs/org-data-service';
 import { hasRealSccNum, isSyntheticVimpel } from './synthetic-vimpel';
 
@@ -65,6 +66,8 @@ export interface AsciiTleSat {
 }
 
 export interface KeepTrackTLEFile {
+  /** When the catalog server received this element set, in Unix seconds */
+  retrievedAt?: number;
   /** First TLE line */
   tle1: TleLine1;
   /** Second TLE line */
@@ -445,6 +448,7 @@ export class CatalogLoader {
       externalCatalog: catalogs.externalCatalog,
       vimpelCatalog: catalogs.jsCatalog,
     });
+    setCatalogProvenance(provenanceOf(response, isFallback || window.settingsManager.offlineMode));
   }
 
   /**
@@ -470,6 +474,8 @@ export class CatalogLoader {
     vimpelCatalog?: Promise<JsSat[]> | null;
   }): Promise<void> {
     await Promise.all([extraSats, asciiCatalog, externalCatalog, jsCatalog]).then(async ([extraSats, asciiCatalog, externalCatalog, jsCatalog]) => {
+      // Not known for a catalog from a file or another server; parseResponse_ sets it for ours.
+      setCatalogProvenance(null);
       asciiCatalog = externalCatalog || asciiCatalog;
 
       // Make sure everyone agrees on what time it is.
@@ -2182,7 +2188,15 @@ export class CatalogLoader {
    * which is right for synthetic JSC objects. A real NORAD object served from a
    * newer Vimpel elset keeps its number: build it untagged, then set the source.
    */
-  private static createSatellite_(params: ConstructorParameters<typeof Satellite>[0]): Satellite {
+  private static createSatellite_(params: ConstructorParameters<typeof Satellite>[0] & { retrievedAt?: number }): Satellite {
+    const satellite = CatalogLoader.buildSatellite_(params);
+
+    setElsetReceivedAt(satellite, params.retrievedAt);
+
+    return satellite;
+  }
+
+  private static buildSatellite_(params: ConstructorParameters<typeof Satellite>[0]): Satellite {
     if (params.source === CatalogSource.VIMPEL && CatalogLoader.hasRealSccNum(params.sccNum)) {
       const satellite = new Satellite({ ...params, source: '' });
 

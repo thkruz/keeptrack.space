@@ -1,9 +1,12 @@
 /* eslint-disable complexity */
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
-import { CONFIDENCE_BAND_KEY, CONFIDENCE_THRESHOLDS, confidenceBand, getConfidence } from '@app/engine/data/orbit-confidence';
-import { hasConfidenceOverride } from '@app/engine/data/satellite-confidence';
+import { ServiceLocator } from '@app/engine/core/service-locator';
+import { CONFIDENCE_BAND_KEY } from '@app/engine/data/orbit-confidence';
+import { POSITION_ERROR_BANDS_KM } from '@app/engine/data/position-error';
+import { getPositionError } from '@app/engine/data/satellite-position-error';
 import { t7e } from '@app/engine/locales/keys';
+import { toElementSetDate } from '@app/engine/utils/catalog-reference-time';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
@@ -42,6 +45,13 @@ export class ConfidenceColorScheme extends ColorScheme {
     };
   }
 
+  override readonly followsSimulationTime = true;
+
+  /** The error is for the position shown, so it counts to the simulation time, as the info box and hover card do. */
+  override calculateParams() {
+    return toElementSetDate(ServiceLocator.getTimeManager().simulationTimeObj);
+  }
+
   update(obj: BaseObject): ColorInformation {
     if (!obj.isSatellite()) {
       return {
@@ -51,18 +61,16 @@ export class ConfidenceColorScheme extends ColorScheme {
     }
     const sat = obj as Satellite;
 
-    // An explicit confidence (override) counts even when the TLE cannot carry the digit.
-    const hasTle = !!sat.tle1 && sat.tle1.length >= 65;
-    const hasExplicit = hasConfidenceOverride(sat) || (Object.hasOwn(sat, 'confidence') && Number.isFinite(sat.confidence));
+    const error = getPositionError(sat, ServiceLocator.getTimeManager().simulationTimeObj);
 
-    if (!hasTle && !hasExplicit) {
+    if (!error) {
       return {
         color: this.colorTheme.transparent,
         pickable: Pickable.No,
       };
     }
 
-    const key = CONFIDENCE_BAND_KEY[confidenceBand(getConfidence(sat))];
+    const key = CONFIDENCE_BAND_KEY[error.band];
 
     if (!this.objectTypeFlags[key]) {
       return {
@@ -82,15 +90,15 @@ export class ConfidenceColorScheme extends ColorScheme {
   <ul id="layers-list-confidence">
     <li>
       <div class="Square-Box layers-confidenceLow-box"></div>
-      ${legendLabel('confidenceLow', { n: CONFIDENCE_THRESHOLDS.medium - 1 })}
+      ${legendLabel('confidenceLow', { n: POSITION_ERROR_BANDS_KM.medium })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceMed-box"></div>
-      ${legendLabel('confidenceMid', { low: CONFIDENCE_THRESHOLDS.medium, high: CONFIDENCE_THRESHOLDS.high - 1 })}
+      ${legendLabel('confidenceMid', { low: POSITION_ERROR_BANDS_KM.high, high: POSITION_ERROR_BANDS_KM.medium })}
     </li>
     <li>
       <div class="Square-Box layers-confidenceHi-box"></div>
-      ${legendLabel('confidenceHigh', { n: CONFIDENCE_THRESHOLDS.high })}
+      ${legendLabel('confidenceHigh', { n: POSITION_ERROR_BANDS_KM.high })}
     </li>
   </ul>
   `.trim();

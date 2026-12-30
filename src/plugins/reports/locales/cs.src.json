@@ -117,7 +117,14 @@
           "passCaveat": "Místní časy stanoviště používají pásmo {zone}. Okna ukazují jen geometrický dosah, ne důkaz, že lze signál přijmout. Maximální elevace je zpřesněna na nejbližší sekundu.",
           "passCaveatDisplay": "Místní časy používají zobrazované pásmo {zone}. Okna ukazují jen geometrický dosah, ne důkaz, že lze signál přijmout. Maximální elevace je zpřesněna na nejbližší sekundu.",
           "sensorCoverage": "Pokrývá pouze senzor {sensor}.",
-          "sensorCoverageOthers": "Pokrývá pouze senzor {sensor}. Dalších aktivních senzorů nebo stanovišť ({count}) zahrnuto není."
+          "sensorCoverageOthers": "Pokrývá pouze senzor {sensor}. Dalších aktivních senzorů nebo stanovišť ({count}) zahrnuto není.",
+          "dataSource": "Zdroj dat",
+          "received": "přijato {time}",
+          "validFrom": "Platí od (poslední zážeh)",
+          "catalog": "Katalog",
+          "catalogLoaded": "načten {time}",
+          "catalogBundled": "kopie dodaná s aplikací, načtená {time}",
+          "catalogSnapshot": "verze {id}"
         },
         "titles": {
           "aer": "Zpráva azimut, elevace, vzdálenost",
@@ -354,6 +361,7 @@
           "windowMismatchManeuver": "Screeningy před a po pokrývají různá okna; události blízko okrajů mohou být klasifikovány chybně.",
           "windowMismatchCompare": "Oba screeningy pokrývají různá okna; události blízko okrajů mohou být klasifikovány chybně.",
           "comparedFromBurn": "Porovnávají se jen přiblížení po posledním zážehu, od {time} UTC. Přiblížení před zážehem nejsou zahrnuta.",
+          "searchFromBurn": "Největší přiblížení se hledá od posledního zážehu, {time}. Předtím byla družice po manévru ještě na své původní dráze.",
           "comparedUncertain": "Zkontrolujte tyto objekty: {ids}. Druhé prověření zachovalo jen přiblížení mimo porovnávaný čas, takže nemusí být skutečně nové nebo odstraněné. Pro jistotu prověřte původní objekt znovu od času zážehu.",
           "noScreeningRuns": "Nejsou k dispozici žádné běhy screeningu.",
           "noSensor": "Není vybrán žádný senzor; vyberte senzor pro zobrazení oken přeletů.",

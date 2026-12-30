@@ -491,6 +491,7 @@ export class ThreeHost {
     }
     this.syncSize_();
     this.canvas_.present();
+    this.session_.frameSubmitted();
   }
 
   /** Coalesce all pane draws, including plugin-only frames. A capture can present early. */

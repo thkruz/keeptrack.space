@@ -22,13 +22,23 @@
       "tooltip": "Zdroj dat o satelitu",
       "notRecorded": "Nezaznamenáno"
     },
+    "Received": {
+      "label": "Přijato",
+      "tooltip": "Kdy byla zobrazená data o dráze přijata ze zdroje"
+    },
     "Confidence": {
       "label": "Spolehlivost",
-      "tooltip": "Úroveň spolehlivosti dat (vyšší je lepší) na stupnici 1-10. Na základě zdroje a stáří dat",
+      "tooltip": "Vysoká: pravděpodobně do 1 km od zobrazené polohy. Střední: do 10 km. Nízká: více než 10 km. Na základě zdroje a stáří dat.",
       "high": "Vysoká",
       "medium": "Střední",
       "low": "Nízká",
       "external": "Externí"
+    },
+    "PositionError": {
+      "label": "Chyba polohy (1σ)",
+      "tooltip": "Jak daleko může být objekt od zobrazené polohy, jako odhad 1 sigma. Roste se stářím orbitálních dat. Měřená: z nedávných orbitálních dat tohoto objektu. Modelovaná: typická pro tento druh oběžné dráhy. Manévr po poslední aktualizaci ji může zvětšit.",
+      "measured": "měřená",
+      "modeled": "modelovaná"
     },
     "notAvailable": "N/A",
     "notAvailableJscVimpel": "N/A (JSC Vimpel)",

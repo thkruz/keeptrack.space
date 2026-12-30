@@ -30,6 +30,7 @@ import type { MeshBounds } from './mesh/mesh-bounds';
 import { hasModelGeometry, type MeshVertexLayout } from './mesh/mesh-layout';
 import { MeshRegistry } from './mesh/mesh-registry';
 import { type MeshPass, MeshRenderer } from './mesh/mesh-renderer';
+import { isModelHit } from './mesh/model-hit';
 import type { PbrGpu } from './mesh/pbr-material';
 import type { ThreeView } from './three/three-host';
 
@@ -90,6 +91,9 @@ export interface MeshObject {
   flag?: { objectId: number; enabled: boolean; cell: Float32Array };
 }
 
+/** Within this distance the Sun is in the same direction as from Earth, to about 0.4 degrees; farther out each craft gets its own light. */
+const EARTH_LIGHT_RADIUS_KM = 1_000_000;
+
 export class MeshManager {
   calculateNadirYaw_: () => Radians;
   currentMeshObject: MeshObject = {
@@ -133,6 +137,20 @@ export class MeshManager {
   /** True when the selected model's geometry is ready and the camera is close enough to draw it. */
   get isDrawable(): boolean {
     return this.isReady && !!this.meshRenderer_?.isDrawable;
+  }
+
+  /** Prepares the shaders of the models before one is needed, so that the picture does not stop when the first one appears. */
+  prepareAhead(view: ThreeView, pass: MeshPass): void {
+    if (this.isReady) {
+      this.meshRenderer_?.prepareAhead(view, pass);
+    }
+  }
+
+  /** The object whose model is on the line of sight from `eye` through `point` (positions in the drawn world), or -1. */
+  getIdAt(eye: vec3, point: vec3): number {
+    const { id, model } = this.currentMeshObject;
+
+    return this.isDrawable && isModelHit(model, this.mvMatrix_, eye, point) ? id : -1;
   }
 
   drawWithThree(view: ThreeView, pass: MeshPass = 'canvas'): boolean {
@@ -239,7 +257,6 @@ export class MeshManager {
       return;
     }
 
-    // Catalog objects are lit with earth.lightDirection (see draw side).
     this.lightDirection = null;
 
     this.updateModel_(selectedDate, sat);
@@ -264,6 +281,11 @@ export class MeshManager {
       y: renderedPos[1],
       z: renderedPos[2],
     };
+    if (Math.hypot(...renderedPos) > EARTH_LIGHT_RADIUS_KM) {
+      const { x, y, z } = Scene.getInstance().sun.eci;
+
+      this.lightDirection = vec3.normalize(vec3.create(), [x - renderedPos[0], y - renderedPos[1], z - renderedPos[2]]);
+    }
     this.earthshine = computeEarthshine(renderedPos, ServiceLocator.getScene().earth.lightDirection, settingsManager.meshEarthshineStrength);
     // Presentation models need soft fill on the night side. Ordinary satellite lighting stays physical.
     if (FeatureProviders.meshModel?.hasModelOverride?.(sat)) {

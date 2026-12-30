@@ -95,7 +95,7 @@ import {
 } from './reports-core';
 import { diffScreeningRuns, pickScreeningRunPair, ScreeningRunInput } from './screening-diff';
 import './reports.css';
-import { getCatalog, getSensors } from '@keeptrack/plugin-api';
+import { getCatalog, getSensors, lastBurnMs } from '@keeptrack/plugin-api';
 
 /** Shorthand for this plugin's locale keys. */
 const l = (key: string): string => t7e(`plugins.ReportsPlugin.${key}` as Parameters<typeof t7e>[0]);
@@ -1041,7 +1041,9 @@ export class ReportsPlugin extends KeepTrackPlugin {
   protected buildContext_(sat: ReportTarget): ReportContext {
     // The report Date keeps seconds; the tables still start on the whole minute.
     const generatedAt = this.getStartTime_();
-    const startTime = new Date(this.resolveStartMs_(generatedAt));
+    // A maneuvered copy was not on its orbit before its last burn, so its tables start there, on the next whole minute.
+    const burnMs = sat instanceof Satellite ? lastBurnMs(sat.sccNum) : null;
+    const startTime = new Date(Math.max(this.resolveStartMs_(generatedAt), burnMs === null ? 0 : Math.ceil(burnMs / 60_000) * 60_000));
     const options: ReportOptions = { startTime, windowSec: this.windowSec_, stepSec: this.stepSec_ };
 
     return {
@@ -1393,6 +1395,7 @@ export class ReportsPlugin extends KeepTrackPlugin {
       covarianceConfidenceLevel: typeof k === 'number' ? k : 1,
       primaryHardBodyRadiusKm: PRIMARY_HARD_BODY_RADIUS_KM,
       secondaryHardBodyRadiusKm: SECONDARY_HARD_BODY_RADIUS_KM,
+      lastBurnMs,
     };
   }
 
@@ -1410,12 +1413,17 @@ export class ReportsPlugin extends KeepTrackPlugin {
     const opts: ReportOptions = { startTime: new Date(epoch.getTime() - halfWidthSec * 1000), windowSec: 2 * halfWidthSec, stepSec: 30 };
     const passWindows = sats.flatMap((sat) => {
       try {
-        return this.findPasses_(sat, activeSensor, opts).map((p) => ({
-          noradId: sat.sccNum || null,
-          aosIso: p.aos.toISOString(),
-          losIso: p.los.toISOString(),
-          maxElevationDeg: p.maxEl,
-        }));
+        // A maneuvered copy has no passes of its own before its last burn.
+        const validFromMs = lastBurnMs(sat.sccNum) ?? 0;
+
+        return this.findPasses_(sat, activeSensor, opts)
+          .filter((p) => p.los.getTime() > validFromMs)
+          .map((p) => ({
+            noradId: sat.sccNum || null,
+            aosIso: p.aos.toISOString(),
+            losIso: p.los.toISOString(),
+            maxElevationDeg: p.maxEl,
+          }));
       } catch {
         return [];
       }

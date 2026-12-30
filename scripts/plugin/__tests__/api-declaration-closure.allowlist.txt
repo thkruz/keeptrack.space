@@ -13,6 +13,7 @@ src/app/data/catalog-manager.d.ts
 src/app/data/catalog-manager/ControlSite.d.ts
 src/app/data/catalog-manager/LaunchFacility.d.ts
 src/app/data/catalog-manager/satLinkManager.d.ts
+src/app/data/catalog-provenance.d.ts
 src/app/data/catalog-search.d.ts
 src/app/data/catalogs/control-sites.d.ts
 src/app/data/catalogs/countries.d.ts
@@ -86,7 +87,9 @@ src/engine/core/time-manager.d.ts
 src/engine/core/user-action-gate.d.ts
 src/engine/data/deep-space-designators.d.ts
 src/engine/data/orbit-confidence.d.ts
+src/engine/data/position-error.d.ts
 src/engine/data/satellite-confidence.d.ts
+src/engine/data/satellite-position-error.d.ts
 src/engine/data/station-modules.d.ts
 src/engine/events/account-user.d.ts
 src/engine/events/event-bus-events.d.ts

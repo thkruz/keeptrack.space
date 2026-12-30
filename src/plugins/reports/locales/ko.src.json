@@ -117,7 +117,14 @@
           "passCaveat": "사이트 현지 시각은 {zone} 시간대를 사용합니다. 구간은 기하학적 접근 가능성만 보여 주며 신호를 수신할 수 있다는 증거가 아닙니다. 최대 고도각은 가장 가까운 초 단위로 정밀하게 계산됩니다.",
           "passCaveatDisplay": "현지 시각은 표시 시간대 {zone}를 사용합니다. 구간은 기하학적 접근 가능성만 보여 주며 신호를 수신할 수 있다는 증거가 아닙니다. 최대 고도각은 가장 가까운 초 단위로 정밀하게 계산됩니다.",
           "sensorCoverage": "센서 {sensor}만 포함합니다.",
-          "sensorCoverageOthers": "센서 {sensor}만 포함합니다. 활성 상태인 다른 센서 또는 사이트 {count}개는 포함되지 않습니다."
+          "sensorCoverageOthers": "센서 {sensor}만 포함합니다. 활성 상태인 다른 센서 또는 사이트 {count}개는 포함되지 않습니다.",
+          "dataSource": "데이터 출처",
+          "received": "수신 {time}",
+          "validFrom": "유효 시작(마지막 분사)",
+          "catalog": "카탈로그",
+          "catalogLoaded": "불러온 시각 {time}",
+          "catalogBundled": "앱에 포함된 사본, 불러온 시각 {time}",
+          "catalogSnapshot": "스냅샷 {id}"
         },
         "titles": {
           "aer": "방위각·고각·거리 보고서",
@@ -354,6 +361,7 @@
           "windowMismatchManeuver": "이전과 이후 스크리닝 실행의 구간이 다릅니다. 구간 경계 근처의 이벤트는 잘못 분류될 수 있습니다.",
           "windowMismatchCompare": "두 스크리닝 실행의 구간이 다릅니다. 구간 경계 근처의 이벤트는 잘못 분류될 수 있습니다.",
           "comparedFromBurn": "마지막 분사 이후({time} UTC부터)의 접근만 비교합니다. 분사 이전의 접근은 제외됩니다.",
+          "searchFromBurn": "최근접은 마지막 분사 {time} 이후로 탐색합니다. 그 전에는 기동한 위성이 이전 궤도에 있었습니다.",
           "comparedUncertain": "다음 물체를 확인하세요: {ids}. 다른 스크리닝에는 비교 시간 밖의 접근만 남아 있어 실제로 새로 생기거나 사라진 것이 아닐 수 있습니다. 확인하려면 원래 물체를 분사 시각부터 다시 스크리닝하세요.",
           "noScreeningRuns": "사용 가능한 스크리닝 실행이 없습니다.",
           "noSensor": "선택된 센서가 없습니다. 통과 구간을 보려면 센서를 선택하세요.",

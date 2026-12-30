@@ -218,6 +218,7 @@
 @keeptrack/plugin-api CameraStateView.camYawTarget :: readonly Radians
 @keeptrack/plugin-api CameraStateView.earthCenteredPitch :: readonly Radians
 @keeptrack/plugin-api CameraStateView.earthCenteredYaw :: readonly Radians
+@keeptrack/plugin-api CameraStateView.effectiveMinDistanceFromTarget :: readonly Kilometers
 @keeptrack/plugin-api CameraStateView.fpsPitch :: readonly Degrees
 @keeptrack/plugin-api CameraStateView.fpsYaw :: readonly Degrees
 @keeptrack/plugin-api CameraStateView.isAutoPitchYawToTarget :: readonly boolean
@@ -919,6 +920,7 @@
 @keeptrack/plugin-api GraphicsSettings.isThreeEnabled :: boolean
 @keeptrack/plugin-api GraphicsSettings.isUseSunTexture :: boolean
 @keeptrack/plugin-api GraphicsSettings.meshEarthshineStrength :: number
+@keeptrack/plugin-api GraphicsSettings.meshLightFloor :: number
 @keeptrack/plugin-api GraphicsSettings.meshListOverride :: Array<string>
 @keeptrack/plugin-api GraphicsSettings.meshOverride :: string
 @keeptrack/plugin-api GraphicsSettings.meshRotation :: { x: number; y: number; z: number; }
@@ -2295,6 +2297,7 @@
 @keeptrack/plugin-api SettingsView.groundDetail :: readonly "low" | "high" | "off"
 @keeptrack/plugin-api SettingsView.hiResHeight :: readonly number
 @keeptrack/plugin-api SettingsView.hiResWidth :: readonly number
+@keeptrack/plugin-api SettingsView.hiddenCommands :: readonly ReadonlyArray<string>
 @keeptrack/plugin-api SettingsView.hqAtmosphere :: readonly string
 @keeptrack/plugin-api SettingsView.hqCloudAmount :: readonly number
 @keeptrack/plugin-api SettingsView.hqClouds :: readonly string
@@ -2752,6 +2755,7 @@
 @keeptrack/plugin-api brandJsonMeta :: value () => { generator: string; url: string; }
 @keeptrack/plugin-api brandedCanvasDataUrl :: value (source: HTMLCanvasElement, type?: string) => string
 @keeptrack/plugin-api buildSideMenuTabsHtml :: value (tabsId: string, tabs: SideMenuTabDef[]) => string
+@keeptrack/plugin-api burnStartNote :: value (sccNum: string, fromMs: number) => string
 @keeptrack/plugin-api classifyAnalystSat :: value (sat: Satellite) => AnalystSatKind
 @keeptrack/plugin-api clearAllPersistedSettings :: value (scope: PluginScope) => void
 @keeptrack/plugin-api clearAllSimulations :: value (scope: PluginScope) => readonly SimulationClearCount[]
@@ -2770,6 +2774,7 @@
 @keeptrack/plugin-api compressToGzip :: value (jsonString: string) => Promise<Uint8Array>
 @keeptrack/plugin-api computeSideTooltipPlacement :: value ({ menu, target, tip, viewport, scrollY }: SideTooltipRects) => { left: number; top: number; }
 @keeptrack/plugin-api copyTsvToClipboard :: value <T extends Record<string, unknown>>(items: Array<T>) => Promise<void>
+@keeptrack/plugin-api coverScene :: value () => () => void
 @keeptrack/plugin-api createBrandedCsvBlob :: value (text: string) => Blob
 @keeptrack/plugin-api createGroup :: value <T extends GroupType>(type: GroupType, data?: GroupData[T] | null, name?: string | null) => ObjectGroupView
 @keeptrack/plugin-api createOwnedLines :: value () => OwnedLines
@@ -2822,6 +2827,7 @@
 @keeptrack/plugin-api getDrawerItems :: value () => DrawerItemsView
 @keeptrack/plugin-api getEarthScreenPoint :: value (x: number, y: number) => Kilometers[]
 @keeptrack/plugin-api getEl :: value (id: string, isExpectedMissing?: boolean) => HTMLElement | null
+@keeptrack/plugin-api getGraphicsQualityLevel :: value () => GraphicsQualityLevel | "custom" | null
 @keeptrack/plugin-api getGroups :: value () => GroupsView
 @keeptrack/plugin-api getInput :: value () => InputView
 @keeptrack/plugin-api getLanguage :: value () => string
@@ -2872,9 +2878,11 @@
 @keeptrack/plugin-api isSquareScreenshotRequested :: value () => boolean
 @keeptrack/plugin-api isThisNode :: value () => boolean
 @keeptrack/plugin-api isUpdatableSettingKey :: value (key: string) => key is UpdatableSettingKey
+@keeptrack/plugin-api jumpToFollowDistance :: value () => void
 @keeptrack/plugin-api jumpToNow :: value () => void
 @keeptrack/plugin-api jumpToTime :: value (time: Date | number) => void
 @keeptrack/plugin-api keepTrackApi :: value KeepTrackApi
+@keeptrack/plugin-api lastBurnMs :: value (sccNum: string) => number | null
 @keeptrack/plugin-api listAnalystSats :: value (kind?: AnalystSatKind) => readonly Satellite[]
 @keeptrack/plugin-api listFovMeshes :: value (shape?: FovMeshShape) => readonly FovMeshView[]
 @keeptrack/plugin-api listPlugins :: value () => readonly PluginInfo[]
@@ -3025,6 +3033,7 @@
 @keeptrack/plugin-api setCameraLookDirection :: value (pitch: Degrees, yaw: Degrees) => void
 @keeptrack/plugin-api setCameraMode :: value (type: CameraType) => void
 @keeptrack/plugin-api setCameraOrientation :: value (pitch: Radians, yaw: Radians) => void
+@keeptrack/plugin-api setCameraViewShift :: value (x: number, y: number) => void
 @keeptrack/plugin-api setCameraZoom :: value (zoom: number) => void
 @keeptrack/plugin-api setCatalogReferenceTime :: value (time: Date | number | null) => void
 @keeptrack/plugin-api setColorThemeEntry :: value (key: string, color: RgbaColor, options?: { scheme?: { colorTheme: Record<string, unknown>; }; }) => void
@@ -3037,6 +3046,7 @@
 @keeptrack/plugin-api setDrawerDefaultOpenGroups :: value (groupKeys: readonly string[]) => boolean
 @keeptrack/plugin-api setFovCone :: value (sourceId: number, options?: FovConeOptions) => FovMeshView
 @keeptrack/plugin-api setFovFrustum :: value (sourceId: number, options: FovFrustumOptions) => FovMeshView
+@keeptrack/plugin-api setGraphicsQualityLevel :: value (level: GraphicsQualityLevel) => boolean
 @keeptrack/plugin-api setGroupColoring :: value (useGroup: boolean, options?: { recalculate?: boolean; }) => void
 @keeptrack/plugin-api setGroupOverlayHidden :: value (group: ObjectGroupView, isHidden: boolean) => void
 @keeptrack/plugin-api setInnerHtml :: value (id: string, html: string) => void
@@ -3106,6 +3116,7 @@
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.confidenceScore :: number
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.cosparId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.country :: string
+@keeptrack/plugin-api/analysis AnalysisObjectSummary.dataReceivedIso :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.dataSource :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.derivedFromNoradId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.gpAgeHours :: number
@@ -3115,6 +3126,7 @@
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.noradId :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.objectType :: string
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.owner :: string
+@keeptrack/plugin-api/analysis AnalysisObjectSummary.positionError :: { km: number; basis: "measured" | "modeled"; band: "low" | "medium" | "high"; }
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.ricSigmasKm :: RicVector
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.role :: AnalysisObjectRole
 @keeptrack/plugin-api/analysis AnalysisObjectSummary.tleEpochIso :: string
@@ -3133,6 +3145,7 @@
 @keeptrack/plugin-api/analysis BestPassOptions.intervalSec :: number
 @keeptrack/plugin-api/analysis BestPassOptions.lengthDays :: number
 @keeptrack/plugin-api/analysis BestPassOptions.maxResults :: number
+@keeptrack/plugin-api/analysis BestPassOptions.notBeforeMs :: number
 @keeptrack/plugin-api/analysis BestPassResult :: interface
 @keeptrack/plugin-api/analysis BestPassResult.passes :: Array<lookanglesRow>
 @keeptrack/plugin-api/analysis BestPassResult.truncated :: boolean
@@ -3149,6 +3162,7 @@
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analysisEpochIso :: string
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.analyst :: AnalystInfo
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.appVersion :: string
+@keeptrack/plugin-api/analysis ConjunctionAnalysisState.catalog :: { loadedAtIso: string; snapshotId: string | null; updatedAtIso: string | null; isBundledCopy: boolean; }
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.closeApproachProfile :: Array<RelativeGeometrySample>
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.encounter :: ConjunctionEncounter
 @keeptrack/plugin-api/analysis ConjunctionAnalysisState.externalMessage :: ExternalMessageComparison
@@ -3553,6 +3567,11 @@
 @keeptrack/plugin-api/catalog CONFIDENCE_THRESHOLDS :: value Readonly<{ high: 7; medium: 4; }>
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_DEFAULT_NAME :: value "Custom Sensor"
 @keeptrack/plugin-api/catalog CUSTOM_SENSOR_OBJNAME_PREFIX :: value "Custom Sensor"
+@keeptrack/plugin-api/catalog CatalogProvenance :: interface
+@keeptrack/plugin-api/catalog CatalogProvenance.isBundledCopy :: boolean
+@keeptrack/plugin-api/catalog CatalogProvenance.loadedAtMs :: number
+@keeptrack/plugin-api/catalog CatalogProvenance.snapshotId :: string
+@keeptrack/plugin-api/catalog CatalogProvenance.updatedAtMs :: number
 @keeptrack/plugin-api/catalog CatalogReplacement :: type | { readonly kind: 'default' } | { readonly kind: 'tle'; readonly text: string; readonly merge?: boolean; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'records'; readonly records: readonly KeepTrackTLEFile[]; readonly vimpel?: readonly JsSat[] } | { readonly kind: 'vimpel'; readonly vimpel: readonly JsSat[] }
 @keeptrack/plugin-api/catalog CatalogSearch :: class
 @keeptrack/plugin-api/catalog CatalogSearch.static bus :: (satData: Satellite[], text: string) => Satellite[]
@@ -3682,6 +3701,7 @@
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.power :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.purpose :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.rcs :: string
+@keeptrack/plugin-api/catalog KeepTrackTLEFile.retrievedAt :: number
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.sccNum :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.shape :: string
 @keeptrack/plugin-api/catalog KeepTrackTLEFile.source :: CatalogSource
@@ -3725,6 +3745,10 @@
 @keeptrack/plugin-api/catalog LaunchSite.type :: SpaceObjectType
 @keeptrack/plugin-api/catalog LaunchSite.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
 @keeptrack/plugin-api/catalog LaunchSite.wikiUrl :: string
+@keeptrack/plugin-api/catalog MeasuredPositionError :: interface
+@keeptrack/plugin-api/catalog MeasuredPositionError.intervalDays :: number
+@keeptrack/plugin-api/catalog MeasuredPositionError.rss :: number
+@keeptrack/plugin-api/catalog MeasuredPositionErrorLookup :: object type
 @keeptrack/plugin-api/catalog MissileObject :: class
 @keeptrack/plugin-api/catalog MissileObject.active :: boolean
 @keeptrack/plugin-api/catalog MissileObject.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -3943,6 +3967,7 @@
 @keeptrack/plugin-api/catalog OrbitPhase.startTime :: Date
 @keeptrack/plugin-api/catalog OrbitPhase.type :: OrbitPhaseType
 @keeptrack/plugin-api/catalog OrbitPhaseType :: enum {ASCENT = 'ascent', PARKING = 'parking', TRANSFER = 'transfer', ORBIT = 'orbit'}
+@keeptrack/plugin-api/catalog POSITION_ERROR_BANDS_KM :: value Readonly<{ high: 1; medium: 10; }>
 @keeptrack/plugin-api/catalog ParsedOem :: interface
 @keeptrack/plugin-api/catalog ParsedOem.dataBlocks :: Array<OemDataBlock>
 @keeptrack/plugin-api/catalog ParsedOem.header :: OemHeader
@@ -4056,6 +4081,10 @@
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.updatePosAndVel :: (simTime: Seconds) => [number, number, number, number, number, number] | null
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.velocity :: TemeVec3<KilometersPerSecond>
+@keeptrack/plugin-api/catalog PositionError :: interface
+@keeptrack/plugin-api/catalog PositionError.ageDays :: number
+@keeptrack/plugin-api/catalog PositionError.basis :: PositionErrorBasis
+@keeptrack/plugin-api/catalog PositionError.km :: number
 @keeptrack/plugin-api/catalog RfSensor :: class
 @keeptrack/plugin-api/catalog RfSensor.active :: boolean
 @keeptrack/plugin-api/catalog RfSensor.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -4268,7 +4297,9 @@
 @keeptrack/plugin-api/catalog fetchSensorGroups :: value () => Promise<SensorGroup[]>
 @keeptrack/plugin-api/catalog formatCustomSensorLocation :: value (lat: number, lon: number) => string
 @keeptrack/plugin-api/catalog formatInTimeZone :: value (ms: number, zone: string) => { date: string; time: string; }
+@keeptrack/plugin-api/catalog formatPositionErrorKm :: value (km: number) => string
 @keeptrack/plugin-api/catalog getApiKeyRevision :: value () => number
+@keeptrack/plugin-api/catalog getCatalogProvenance :: value () => CatalogProvenance | null
 @keeptrack/plugin-api/catalog getConfidence :: value (sat: { confidence?: number; tle1?: string; } | null | undefined) => number
 @keeptrack/plugin-api/catalog getCountryDisplayName :: value (id: string) => string
 @keeptrack/plugin-api/catalog getCountryGroupValues :: value (data: string) => Set<string>
@@ -4276,7 +4307,9 @@
 @keeptrack/plugin-api/catalog getCustomSensorDefaultDisplayName :: value () => string
 @keeptrack/plugin-api/catalog getDisplayTimeZone :: value () => string
 @keeptrack/plugin-api/catalog getDisplayZoneChoices :: value (current?: string, siteZone?: string | null) => string[]
+@keeptrack/plugin-api/catalog getElsetReceivedAt :: value (sat: Satellite) => Date | null
 @keeptrack/plugin-api/catalog getHostLabel :: value (host: string) => string
+@keeptrack/plugin-api/catalog getPositionError :: value (sat: Satellite, date: Date) => (PositionError & { band: ConfidenceBand; }) | null
 @keeptrack/plugin-api/catalog getSavedSite :: value (id: string | null | undefined) => SavedSite | null
 @keeptrack/plugin-api/catalog getSavedSites :: value () => SavedSite[]
 @keeptrack/plugin-api/catalog getSensorGroupHeader :: value (group: Pick<SensorGroup, "name" | "header">) => string
@@ -4308,6 +4341,7 @@
 @keeptrack/plugin-api/catalog sensorGroups :: value Array<SensorGroup>
 @keeptrack/plugin-api/catalog sensors :: value SensorList
 @keeptrack/plugin-api/catalog setDisplayTimeZone :: value (zone: string) => string
+@keeptrack/plugin-api/catalog setMeasuredPositionErrors :: value (lookup: MeasuredPositionErrorLookup | null) => void
 @keeptrack/plugin-api/catalog stars :: value Array<{ name: string; ra: number; dec: number; vmag: number; }>
 @keeptrack/plugin-api/catalog toCustomSensorRecord :: value (sensor: CustomSensorSource) => CustomSensorRecord
 @keeptrack/plugin-api/catalog tryParseTleText :: value (text: string) => AsciiTleSat[] | null
@@ -4329,6 +4363,7 @@
 @keeptrack/plugin-api/rendering ColorScheme.checkSettingsVisibility_ :: (obj: BaseObject) => ColorInformation | null
 @keeptrack/plugin-api/rendering ColorScheme.colorTheme :: Record<string, rgbaArray>
 @keeptrack/plugin-api/rendering ColorScheme.earlyExitColor_ :: (obj: BaseObject) => ColorInformation | null
+@keeptrack/plugin-api/rendering ColorScheme.followsSimulationTime :: readonly boolean
 @keeptrack/plugin-api/rendering ColorScheme.getMarkerColor_ :: () => ColorInformation
 @keeptrack/plugin-api/rendering ColorScheme.id :: readonly string
 @keeptrack/plugin-api/rendering ColorScheme.invalidateCache :: () => void
@@ -7948,6 +7983,7 @@
 @keeptrack/plugin-api/worker BestPassOptions.intervalSec :: number
 @keeptrack/plugin-api/worker BestPassOptions.lengthDays :: number
 @keeptrack/plugin-api/worker BestPassOptions.maxResults :: number
+@keeptrack/plugin-api/worker BestPassOptions.notBeforeMs :: number
 @keeptrack/plugin-api/worker BestPassResult :: interface
 @keeptrack/plugin-api/worker BestPassResult.passes :: Array<lookanglesRow>
 @keeptrack/plugin-api/worker BestPassResult.truncated :: boolean

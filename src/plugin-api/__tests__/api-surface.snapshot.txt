@@ -280,6 +280,7 @@ brandImageDataUrl value
 brandJsonMeta value
 brandedCanvasDataUrl value
 buildSideMenuTabsHtml value
+burnStartNote value
 classifyAnalystSat value
 clearAllPersistedSettings value
 clearAllSimulations value
@@ -298,6 +299,7 @@ closeDrawer value
 compressToGzip value
 computeSideTooltipPlacement value
 copyTsvToClipboard value
+coverScene value
 createBrandedCsvBlob value
 createGroup value
 createOwnedLines value
@@ -350,6 +352,7 @@ getDrawerItemPluginId value
 getDrawerItems value
 getEarthScreenPoint value
 getEl value
+getGraphicsQualityLevel value
 getGroups value
 getInput value
 getLanguage value
@@ -400,9 +403,11 @@ isScreenshotCanvasResizing value
 isSquareScreenshotRequested value
 isThisNode value
 isUpdatableSettingKey value
+jumpToFollowDistance value
 jumpToNow value
 jumpToTime value
 keepTrackApi value
+lastBurnMs value
 listAnalystSats value
 listFovMeshes value
 listPlugins value
@@ -490,6 +495,7 @@ setCameraFollowDistance value
 setCameraLookDirection value
 setCameraMode value
 setCameraOrientation value
+setCameraViewShift value
 setCameraZoom value
 setCatalogReferenceTime value
 setColorThemeEntry value
@@ -502,6 +508,7 @@ setDotSensorFrame value
 setDrawerDefaultOpenGroups value
 setFovCone value
 setFovFrustum value
+setGraphicsQualityLevel value
 setGroupColoring value
 setGroupOverlayHidden value
 setInnerHtml value
@@ -690,6 +697,7 @@ CONFIDENCE_BAND_CSS_COLOR value
 CONFIDENCE_THRESHOLDS value
 CUSTOM_SENSOR_DEFAULT_NAME value
 CUSTOM_SENSOR_OBJNAME_PREFIX value
+CatalogProvenance type
 CatalogReplacement type
 CatalogSearch value
 CustomSensorFormValues type
@@ -703,6 +711,8 @@ GroupType value
 JsSat type
 KeepTrackTLEFile type
 LaunchSite value
+MeasuredPositionError type
+MeasuredPositionErrorLookup type
 MissileObject value
 OemCovarianceMatrix type
 OemDataBlock type
@@ -712,8 +722,10 @@ OemSatellite value
 OemSlotAllocator value
 OrbitPhase type
 OrbitPhaseType value
+POSITION_ERROR_BANDS_KM value
 ParsedOem type
 PhasedOrbitSatellite value
+PositionError type
 RfSensor value
 SavedSite type
 ScenarioData type
@@ -749,7 +761,9 @@ fetchJson value
 fetchSensorGroups value
 formatCustomSensorLocation value
 formatInTimeZone value
+formatPositionErrorKm value
 getApiKeyRevision value
+getCatalogProvenance value
 getConfidence value
 getCountryDisplayName value
 getCountryGroupValues value
@@ -757,7 +771,9 @@ getCountryMapList value
 getCustomSensorDefaultDisplayName value
 getDisplayTimeZone value
 getDisplayZoneChoices value
+getElsetReceivedAt value
 getHostLabel value
+getPositionError value
 getSavedSite value
 getSavedSites value
 getSensorGroupHeader value
@@ -789,6 +805,7 @@ saveSites value
 sensorGroups value
 sensors value
 setDisplayTimeZone value
+setMeasuredPositionErrors value
 stars value
 toCustomSensorRecord value
 tryParseTleText value

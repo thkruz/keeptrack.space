@@ -48,6 +48,7 @@ import {
   isGpStale,
   jumpToTime,
   KeepTrackPlugin,
+  lastBurnMs,
   MenuMode,
   selectSat,
   t7e,
@@ -537,7 +538,7 @@ export class VisibleTonight extends KeepTrackPlugin {
           sat.sccNum,
           satrec,
           sensor,
-          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC, includeClippedPasses: true },
+          { lengthDays: (toMs - fromMs) / 86_400_000, intervalSec: PASS_SEARCH_STEP_SEC, includeClippedPasses: true, notBeforeMs: lastBurnMs(sat.sccNum) },
           {
             baseTimeMs: fromMs,
             getRae: (date, rec, obs) => SatMath.getRae(date, rec, obs, true),

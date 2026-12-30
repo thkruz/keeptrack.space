@@ -262,7 +262,7 @@ export class PlanetsMenuPlugin extends KeepTrackPlugin implements ICommandPalett
     return html`
       <div class="planets-filter">
         <input id="planets-filter-input" type="text" class="planets-filter-input"
-          placeholder="${this.t_('filterPlaceholder')}" autocomplete="off" spellcheck="false" />
+          placeholder="${this.t_('filterPlaceholder')}" aria-label="${this.t_('filterPlaceholder')}" autocomplete="off" spellcheck="false" />
       </div>
       <div id="planets-filter-empty" class="kt-note planets-filter-empty" style="display: none;">${this.t_('filterNoMatches')}</div>
       ${sections}

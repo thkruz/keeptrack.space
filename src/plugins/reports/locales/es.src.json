@@ -117,7 +117,14 @@
           "passCaveat": "Las horas locales del sitio usan la zona {zone}. Las ventanas muestran solo acceso geométrico, no prueba de que se pueda recibir una señal. La elevación máxima está refinada al segundo más cercano.",
           "passCaveatDisplay": "Las horas locales usan la zona de visualización {zone}. Las ventanas muestran solo acceso geométrico, no prueba de que se pueda recibir una señal. La elevación máxima está refinada al segundo más cercano.",
           "sensorCoverage": "Cubre solo el sensor {sensor}.",
-          "sensorCoverageOthers": "Cubre solo el sensor {sensor}. No se incluyen otros {count} sensores o sitios activos."
+          "sensorCoverageOthers": "Cubre solo el sensor {sensor}. No se incluyen otros {count} sensores o sitios activos.",
+          "dataSource": "Fuente de datos",
+          "received": "recibido {time}",
+          "validFrom": "Válido desde (último encendido)",
+          "catalog": "Catálogo",
+          "catalogLoaded": "cargado {time}",
+          "catalogBundled": "copia incluida en la aplicación, cargada {time}",
+          "catalogSnapshot": "versión {id}"
         },
         "titles": {
           "aer": "Informe de azimut, elevación y alcance",
@@ -354,6 +361,7 @@
           "windowMismatchManeuver": "Los cribados previo y posterior cubren ventanas distintas; los eventos cerca de los bordes pueden clasificarse mal.",
           "windowMismatchCompare": "Los dos cribados cubren ventanas distintas; los eventos cerca de los bordes pueden clasificarse mal.",
           "comparedFromBurn": "Solo se comparan los acercamientos posteriores al último encendido, desde {time} UTC. Los anteriores al encendido no se incluyen.",
+          "searchFromBurn": "La máxima aproximación se busca desde el último encendido, {time}. Antes, el satélite maniobrado seguía en su órbita anterior.",
           "comparedUncertain": "Compruebe estos objetos: {ids}. El otro análisis solo conservó un acercamiento fuera del tiempo comparado, así que quizá no sean realmente nuevos o eliminados. Para confirmarlo, vuelva a analizar el objeto original desde el encendido.",
           "noScreeningRuns": "No hay ejecuciones de cribado disponibles.",
           "noSensor": "No hay ningún sensor seleccionado; seleccione un sensor para listar las ventanas de pase.",

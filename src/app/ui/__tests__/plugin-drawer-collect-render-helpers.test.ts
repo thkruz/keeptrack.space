@@ -51,6 +51,21 @@ describe('collectDrawerItems helpers (j2)', () => {
     expect(Object.values(utilityGroups).every((g) => g.items.length === 0)).toBe(true);
   });
 
+  it("uses the app's own names for the groups that it names", () => {
+    const key = `mode-${MenuMode.ANALYSIS}`;
+    const usual = collectDrawerItems().menuGroups;
+
+    settingsManager.drawerGroupNames = { [key]: 'Journeys' };
+    try {
+      const { menuGroups } = collectDrawerItems();
+
+      expect(menuGroups[key].label).toBe('Journeys');
+      expect(menuGroups[`mode-${MenuMode.CATALOG}`].label).toBe(usual[`mode-${MenuMode.CATALOG}`].label);
+    } finally {
+      settingsManager.drawerGroupNames = null;
+    }
+  });
+
   it('falls back to the catalog mode and honours drawerGroupKey', () => {
     addRaw(iconPlugin({ id: 'P2', bottomIconElementName: 'p2-icon', menuMode: [MenuMode.ALL] }));
     addRaw(iconPlugin({ id: 'P3', bottomIconElementName: 'p3-icon', drawerGroupKey: 'about' }));
@@ -157,6 +172,16 @@ describe('renderUtilityFooter icon html (j2)', () => {
     expect(html).toContain('data-plugin-id="x"');
     expect(html).toContain('id="PX-utility-icon"');
     expect(html).not.toContain('aria-disabled');
+  });
+
+  it('puts every icon in the Tab order as a button, also a disabled one', () => {
+    for (const isDisabled of [false, true]) {
+      render({ pluginId: 'PX', isDisabled });
+      const icon = document.getElementById('PX-utility-icon')!;
+
+      expect(icon.getAttribute('role')).toBe('button');
+      expect(icon.tabIndex).toBe(0);
+    }
   });
 
   it('renders top menu, disabled and login gated flags', () => {

@@ -201,6 +201,8 @@ export interface SettingsView {
   readonly graphicsQuality: GraphicsQualityLevel;
   /** Read by plugins (read and written). */
   readonly groundDetail: 'off' | 'low' | 'high';
+  /** Ids of commands that the command list leaves out. A `*` at the end stands for any rest. */
+  readonly hiddenCommands: DeepReadonly<string[]>;
   /** Written by plugins. */
   readonly hiResHeight: number | null;
   /** Read by plugins (read and written). */
@@ -865,6 +867,7 @@ const VIEW_KEYS_ = new Set<string>([
   'gpsElevationMask',
   'graphicsQuality',
   'groundDetail',
+  'hiddenCommands',
   'hiResHeight',
   'hiResWidth',
   'hqAtmosphere',

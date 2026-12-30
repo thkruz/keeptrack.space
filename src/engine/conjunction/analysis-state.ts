@@ -125,6 +125,13 @@ export interface AnalysisObjectSummary {
   country?: string | null;
   /** v2: where the GP data came from (e.g. "CelesTrak"), null when unknown. */
   dataSource?: string | null;
+  /** v2: when that element set was received from its feed, ISO 8601 UTC, null when unknown. */
+  dataReceivedIso?: string | null;
+  /**
+   * v2: 1-sigma position error at the analysis epoch, as the satellite info box shows it, null when unknown.
+   * A clone has its parent's (see `uncertaintyAssumedFromNoradId`).
+   */
+  positionError?: { km: number; basis: 'measured' | 'modeled'; band: 'low' | 'medium' | 'high' } | null;
   /** v2: KeepTrack confidence score 0 to 9 (TLE line 1 column 65), null when unknown. */
   confidenceScore?: number | null;
   /**
@@ -443,6 +450,17 @@ export interface ConjunctionAnalysisState {
   generatedWallClockIso: string;
   /** KeepTrack version (`__VERSION__`). */
   appVersion: string;
+  /** v2: the catalog the objects came from, null when it is not known. */
+  catalog?: {
+    /** When the app loaded it, ISO 8601 UTC. */
+    loadedAtIso: string;
+    /** Short id of the exact catalog; the same id means the same data. */
+    snapshotId: string | null;
+    /** When the server last changed the data, ISO 8601 UTC. */
+    updatedAtIso: string | null;
+    /** The copy shipped with the app was used. */
+    isBundledCopy: boolean;
+  } | null;
   /** Epoch the GP ages and search windows are measured from, ISO 8601 UTC. */
   analysisEpochIso: string;
   ricConvention: string;
@@ -589,10 +607,47 @@ class Checker {
     for (const key of ['objectType', 'owner', 'country', 'dataSource']) {
       this.optStr(v, key, path);
     }
+    if (v.dataReceivedIso !== undefined) {
+      this.iso(v, 'dataReceivedIso', path, true);
+    }
+    this.positionError(v.positionError, `${path}.positionError`);
     if (v.confidenceScore !== undefined) {
       this.num(v, 'confidenceScore', path, true);
     }
     this.optStr(v, 'uncertaintyAssumedFromNoradId', path);
+  }
+
+  /** An optional (v2) block: absent, null or a complete position error. */
+  positionError(v: unknown, path: string): void {
+    if (v === undefined || v === null) {
+      return;
+    }
+    if (!isRec(v)) {
+      this.fail(path, 'expected position error object or null');
+
+      return;
+    }
+    this.num(v, 'km', path);
+    this.oneOf(v, 'basis', path, ['measured', 'modeled']);
+    this.oneOf(v, 'band', path, ['low', 'medium', 'high']);
+  }
+
+  /** An optional (v2) block: absent, null or a complete catalog description. */
+  catalog(v: unknown, path: string): void {
+    if (v === undefined || v === null) {
+      return;
+    }
+    if (!isRec(v)) {
+      this.fail(path, 'expected catalog object or null');
+
+      return;
+    }
+    this.iso(v, 'loadedAtIso', path);
+    this.str(v, 'snapshotId', path, true);
+    this.iso(v, 'updatedAtIso', path, true);
+    if (typeof v.isBundledCopy !== 'boolean') {
+      this.fail(`${path}.isBundledCopy`, 'expected boolean');
+    }
   }
 
   /** An optional (v2) string field: absent, null or a string. */
@@ -991,6 +1046,7 @@ export const validateConjunctionAnalysisState = (value: unknown): string[] => {
   c.iso(value, 'generatedAtIso', '$');
   c.iso(value, 'generatedWallClockIso', '$');
   c.str(value, 'appVersion', '$');
+  c.catalog(value.catalog, '$.catalog');
   c.iso(value, 'analysisEpochIso', '$');
   c.str(value, 'ricConvention', '$');
 

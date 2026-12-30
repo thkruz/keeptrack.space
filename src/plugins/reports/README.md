@@ -167,6 +167,10 @@ unchanged / appeared / dropped classification). Each report builds a
 `schemaVersion`) and the JSON output is that state, unchanged. Text adds titled
 sections (`ReportData.sections`); CSV carries the main table only.
 
+Report headers also say where the orbit data came from: its source, when it was received (when the catalog
+gives that time) and which catalog was loaded. `report-data-source.ts` builds these lines, and the JSON output
+carries them as `catalog` and `dataReceivedIso`.
+
 A report can declare `unavailableReason(obj)`; a non-null string disables its row,
 becomes its tooltip, and hides its command palette entry.
 

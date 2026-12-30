@@ -178,3 +178,50 @@ export async function assertLocaleActive(page: Page, state: LocaleState): Promis
     throw new Error('longest mode: the German chunk was never requested, the longest bundle was not used');
   }
 }
+
+interface LabelException {
+  selector: string;
+  text: string;
+  reason: string;
+}
+
+export interface EnglishCheck {
+  labels: string[];
+  exceptions: LabelException[];
+}
+
+/** One exception list at runtime, with any private selectors kept in the optional submodule. */
+function labelExceptions(): LabelException[] {
+  const pro = join(ROOT, 'src/plugins-pro/e2e/english-labels.json');
+
+  return [
+    { selector: '#sensor-country', text: 'United States', reason: '#615: SensorManager displays the fixed sensor’s catalog country.' },
+    { selector: '#kt-near-search', text: 'NORAD ID', reason: '#615: hardcoded near-miss search placeholder.' },
+    { selector: '#shortcut-editor-list > div.se-row > div.se-controls > button.se-combo', text: 'Shift', reason: '#615: formatted keyboard binding.' },
+    { selector: '#TransponderChannelData-table > thead > tr > td', text: 'en', reason: '#615: language code from a channel record.' },
+    ...(existsSync(pro) ? (JSON.parse(readFileSync(pro, 'utf8')) as LabelException[]) : []),
+  ];
+}
+
+/** A valid translation elsewhere may share the English spelling. Avoid flagging those ambiguous labels. */
+export function englishCheck(locale: string): EnglishCheck | undefined {
+  if (locale !== 'de' && locale !== 'ja') {
+    return undefined;
+  }
+  const normalize = (s: string) => s.trim().replace(/\s+/gu, ' ');
+  const translated = new Map<string, string>();
+
+  walk(JSON.parse(webLocale(locale)), '', (key, value) => translated.set(key, normalize(value)));
+  const valid = new Set(translated.values());
+  const labels = new Set<string>();
+
+  walk(JSON.parse(webLocale('en')), '', (key, value) => {
+    const label = normalize(value);
+
+    if (translated.get(key) && /[a-z]/iu.test(label) && !valid.has(label)) {
+      labels.add(label);
+    }
+  });
+
+  return { labels: [...labels], exceptions: labelExceptions() };
+}

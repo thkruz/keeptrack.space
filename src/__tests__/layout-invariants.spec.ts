@@ -7,7 +7,7 @@ import { isProBuild } from '@test/e2e/keeptrack-fixtures';
 import { collectChromeViolations, collectViolations, type LayoutRule, type LayoutViolation } from '@test/e2e/layout-invariants';
 import { bootExtendedScene, prepareExtendedMenu } from '@test/e2e/layout-scene';
 import { collectStyleViolations } from '@test/e2e/layout-styles';
-import { allowKey, assertLocaleActive, installLocale } from '@test/e2e/locale-mode';
+import { allowKey, assertLocaleActive, englishCheck, installLocale, requestedLocale } from '@test/e2e/locale-mode';
 import { closeMenu, listMenus, loadSkipList, type MenuEntry, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
 import { MENU_LIMIT_MS, reloadScene, withLimit } from '@test/e2e/menu-loop';
 import { bootMenuScene } from '@test/e2e/menu-scene';
@@ -149,6 +149,7 @@ test.describe('Layout invariants @viewports @layout', () => {
     }
 
     const menus = (await listMenus(page)).filter((m) => !FILTER.length || FILTER.includes(m.plugin));
+    const english = englishCheck(requestedLocale());
     const exclusions = loadSkipList();
     const extended = new Set(exclusions.filter((s) => s.scene === 'extended').map((s) => s.plugin));
     const skips = new Map(exclusions.filter((s) => !s.scene).map((s) => [s.plugin, s.reason]));
@@ -188,7 +189,7 @@ test.describe('Layout invariants @viewports @layout', () => {
           if (menu.plugin === 'CovarianceStatsPlugin' || menu.plugin === 'TransponderChannelData') {
             await page.locator(`#${menu.sideMenuId} table td`).first().waitFor({ state: 'visible', timeout: 10_000 });
           }
-          const violations = await collectViolations(page, `#${menu.sideMenuId}`);
+          const violations = await collectViolations(page, `#${menu.sideMenuId}`, english);
 
           violations.push(...(await collectStyleViolations(page, `#${menu.sideMenuId}`)));
           found[menu.plugin] = violations;
@@ -307,6 +308,19 @@ test.describe('Layout invariants @viewports @layout', () => {
       document.body.innerHTML = h;
     }, clean);
     expect(await collectViolations(page, '#fx'), 'a clean fixture reports nothing').toEqual([]);
+
+    await page.setContent(`<div id="fx" style="${box}">
+      <label><span id="cancel">Cancel</span></label><span>Cancel tomorrow's launch</span>
+      <span hidden>Cancel</span><span>ISS (ZARYA)</span><span>km</span><span id="sensor-country">United States</span>
+      <input value="Cancel" placeholder="Cancel"><input id="empty" placeholder="Cancel">
+    </div>`);
+    const localized = await Promise.all(['de', 'ja'].map((locale) => collectViolations(page, '#fx', englishCheck(locale))));
+
+    for (const hits of localized) {
+      expect(hits.filter((v) => v.rule === 'english-label').map((v) => v.selector)).toEqual(['#cancel', '#empty']);
+    }
+    expect(englishCheck('longest')).toBeUndefined();
+    expect(englishCheck('en')).toBeUndefined();
 
     // Chrome rule: a toast over an open menu.
     await page.evaluate(() => {

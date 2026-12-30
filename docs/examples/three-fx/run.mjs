@@ -161,7 +161,9 @@ const server = await serve(code, Number(options.serve ?? 0), options.static);
 const address = `http://127.0.0.1:${server.address().port}`;
 
 if (options.serve) {
-  console.log(`${address}/?quality=high`);
+  const hasStart = options.static && existsSync(join(resolve(options.static), 'index.html'));
+
+  console.log(hasStart ? `${address}/` : `${address}/?quality=high`);
 } else {
   mkdirSync(options.out, { recursive: true });
   const browser = await chromium.launch({

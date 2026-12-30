@@ -3,7 +3,8 @@
     "CustomSensorPlugin": [
       {
         "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit"
+        "selector": "#cs-mask | #cs-submit",
+        "proOnly": true
       }
     ],
     "KtocNoticesPlugin": [
@@ -229,7 +230,8 @@
       },
       {
         "rule": "overlap",
-        "selector": "[top bar and info box] #sat-watchlist-toggle | #sat-manage-lists"
+        "selector": "[top bar and info box] #sat-watchlist-toggle | #sat-manage-lists",
+        "proOnly": true
       }
     ]
   },

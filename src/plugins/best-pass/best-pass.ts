@@ -73,8 +73,8 @@ export class BestPassPlugin extends KeepTrackPlugin {
       elementName: 'best-pass-icon',
       label: t7e('plugins.BestPassPlugin.bottomIconLabel' as Parameters<typeof t7e>[0]),
       image: eventNotePng,
-      // Sit in the Sensors section alongside the Look Angles tools (the related
-      // sensor/pass-analysis family), while staying discoverable under Events too.
+      // The drawer lists it under Plan Passes with the Look Angles tools (see
+      // drawer-task-groups.ts). The modes still drive the legacy bottom menu.
       menuMode: [MenuMode.SENSORS, MenuMode.EVENTS, MenuMode.ALL],
       isDisabledOnLoad: true,
     };

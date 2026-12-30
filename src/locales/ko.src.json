@@ -263,6 +263,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "찾기 및 추적",
+    "taskPasses": "패스 계획",
+    "taskSensors": "센서 및 커버리지",
+    "taskSky": "하늘 관측",
+    "taskCompare": "궤도 비교",
+    "taskApproaches": "근접 접근",
+    "taskEvents": "이벤트 및 소식",
+    "taskBuild": "생성 및 시뮬레이션",
+    "taskView": "지도 및 보기",
+    "taskShare": "캡처 및 공유",
+    "taskOther": "기타 도구",
     "modeCatalog": "카탈로그",
     "modeSensors": "센서",
     "modeEvents": "이벤트",

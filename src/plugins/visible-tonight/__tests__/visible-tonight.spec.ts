@@ -1,15 +1,15 @@
 import { expect, test } from '@test/e2e/coverage';
 import { waitForAppReady } from '@test/e2e/keeptrack-fixtures';
 
-/** Opens the menu from the drawer's EVENTS group (mode-2). */
+/** Opens the menu from the drawer's Observe the Sky group. */
 const openMenu = async (page: import('@playwright/test').Page) => {
   await page.locator('#drawer-hamburger').click();
 
-  const eventsGroup = page.locator('.drawer-group[data-group-key="mode-2"]');
-  const groupItems = eventsGroup.locator('.drawer-group-items');
+  const skyGroup = page.locator('.drawer-group[data-group-key="task-sky"]');
+  const groupItems = skyGroup.locator('.drawer-group-items');
 
   if (await groupItems.isHidden()) {
-    await eventsGroup.locator('.drawer-group-header').click();
+    await skyGroup.locator('.drawer-group-header').click();
     await expect(groupItems).toBeVisible({ timeout: 2_000 });
   }
 

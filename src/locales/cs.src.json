@@ -263,6 +263,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "Hledání a sledování",
+    "taskPasses": "Plánování přeletů",
+    "taskSensors": "Senzory a pokrytí",
+    "taskSky": "Pozorování oblohy",
+    "taskCompare": "Porovnání drah",
+    "taskApproaches": "Těsná přiblížení",
+    "taskEvents": "Události a zprávy",
+    "taskBuild": "Tvorba a simulace",
+    "taskView": "Mapy a zobrazení",
+    "taskShare": "Snímky a sdílení",
+    "taskOther": "Další nástroje",
     "modeCatalog": "Katalog",
     "modeSensors": "Senzory",
     "modeEvents": "Události",

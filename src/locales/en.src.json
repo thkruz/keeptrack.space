@@ -258,6 +258,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "Find & Track",
+    "taskPasses": "Plan Passes",
+    "taskSensors": "Sensors & Coverage",
+    "taskSky": "Observe the Sky",
+    "taskCompare": "Compare Orbits",
+    "taskApproaches": "Close Approaches",
+    "taskEvents": "Events & News",
+    "taskBuild": "Build & Simulate",
+    "taskView": "Maps & View",
+    "taskShare": "Capture & Share",
+    "taskOther": "More Tools",
     "modeCatalog": "Catalog",
     "modeSensors": "Sensors",
     "modeEvents": "Events",

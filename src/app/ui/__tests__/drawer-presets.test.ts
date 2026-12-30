@@ -1,6 +1,6 @@
-import { MenuMode } from '@app/engine/core/interfaces';
 import { describe, expect, it } from 'vitest';
 import { DRAWER_PRESET_VERSION, getPresetOpenGroups } from '../drawer-presets';
+import { DRAWER_TASK_GROUPS } from '../drawer-task-groups';
 import { defaultOpenGroupKeys, isGroupExpanded } from '../plugin-drawer-helpers';
 
 describe('drawer role presets (#124)', () => {
@@ -15,11 +15,18 @@ describe('drawer role presets (#124)', () => {
     expect(getPresetOpenGroups(null)).toEqual([]);
   });
 
-  it('operator opens sensors and analysis groups', () => {
+  it('operator opens passes, sensors and close approaches', () => {
     const keys = getPresetOpenGroups('operator');
 
-    expect(keys).toContain(`mode-${MenuMode.SENSORS}`);
-    expect(keys).toContain(`mode-${MenuMode.ANALYSIS}`);
+    expect(keys).toEqual(expect.arrayContaining(['task-passes', 'task-sensors', 'task-approaches']));
+  });
+
+  it('only names groups the drawer has', () => {
+    for (const role of ['student', 'operator', 'developer']) {
+      for (const key of getPresetOpenGroups(role)) {
+        expect(key === 'dev-tools' || Object.hasOwn(DRAWER_TASK_GROUPS, key)).toBe(true);
+      }
+    }
   });
 
   it('returns a copy, so callers cannot mutate the table', () => {
@@ -28,11 +35,11 @@ describe('drawer role presets (#124)', () => {
   });
 
   it('a preset never overrides a group the user collapsed or opened', () => {
-    const sensors = `mode-${MenuMode.SENSORS}`;
-    const open = defaultOpenGroupKeys([`mode-${MenuMode.CATALOG}`, sensors], getPresetOpenGroups('operator'));
+    const sensors = 'task-sensors';
+    const open = defaultOpenGroupKeys(['task-find', sensors], getPresetOpenGroups('operator'));
 
     expect(isGroupExpanded(sensors, {}, open)).toBe(true);
     expect(isGroupExpanded(sensors, { [sensors]: false }, open)).toBe(false);
-    expect(isGroupExpanded(`mode-${MenuMode.CATALOG}`, { [`mode-${MenuMode.CATALOG}`]: true }, defaultOpenGroupKeys([], ['x']))).toBe(true);
+    expect(isGroupExpanded('task-find', { 'task-find': true }, defaultOpenGroupKeys([], ['x']))).toBe(true);
   });
 });

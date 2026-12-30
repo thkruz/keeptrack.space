@@ -263,6 +263,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "検索と追跡",
+    "taskPasses": "パスの計画",
+    "taskSensors": "センサーと範囲",
+    "taskSky": "空を観測",
+    "taskCompare": "軌道の比較",
+    "taskApproaches": "接近",
+    "taskEvents": "イベントとニュース",
+    "taskBuild": "作成とシミュレーション",
+    "taskView": "地図と表示",
+    "taskShare": "撮影と共有",
+    "taskOther": "その他のツール",
     "modeCatalog": "カタログ",
     "modeSensors": "センサー",
     "modeEvents": "イベント",

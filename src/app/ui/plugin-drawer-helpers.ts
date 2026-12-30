@@ -1,4 +1,3 @@
-import { MenuMode } from '@app/engine/core/interfaces';
 import { KeyboardShortcutRegistry } from '@app/engine/core/keyboard-shortcut-registry';
 import { PluginRegistry } from '@app/engine/core/plugin-registry';
 import { ServiceLocator } from '@app/engine/core/service-locator';
@@ -11,6 +10,7 @@ import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
 import { shake } from '@app/engine/utils/shake';
 import { settingsManager } from '@app/settings/settings';
+import { type DrawerTaskGroupKey, drawerTaskPlacement } from './drawer-task-groups';
 import { getTopMenuNavItems, type TopMenuNavItem } from './top-menu-nav';
 
 type DrawerKey_ = Parameters<typeof t7e>[0];
@@ -29,6 +29,8 @@ export interface DrawerItemData {
   isDisabled?: boolean;
   isLoginRequired?: boolean;
   order: number;
+  /** Position inside its task group (drawer-task-groups.ts); absent for utility and top-menu rows. */
+  rank?: number;
   shortcutHint?: string;
   /** Plugin whose shortcut `shortcutHint` shows; lets a rebind refresh the badge in place. */
   shortcutPluginId?: string;
@@ -199,6 +201,11 @@ export function hideDrawerTooltips(): void {
   });
 }
 
+/** Drawer order inside a group: the task table first, then the plugin's own icon order. */
+export function compareDrawerItems(a: DrawerItemData, b: DrawerItemData): number {
+  return (a.rank ?? 0) - (b.rank ?? 0) || a.order - b.order;
+}
+
 // ---- Shared Item Collection ----
 
 /** The collected drawer items, split into scrollable menu groups and the pinned utility groups. */
@@ -207,17 +214,19 @@ export interface CollectedDrawerItems {
   utilityGroups: Record<string, DrawerGroup>;
 }
 
-const MODE_LABEL_KEYS: Record<number, DrawerKey_> = {
-  [MenuMode.CATALOG]: 'pluginDrawer.modeCatalog' as DrawerKey_,
-  [MenuMode.SENSORS]: 'pluginDrawer.modeSensors' as DrawerKey_,
-  [MenuMode.EVENTS]: 'pluginDrawer.modeEvents' as DrawerKey_,
-  [MenuMode.CREATE]: 'pluginDrawer.modeCreate' as DrawerKey_,
-  [MenuMode.ANALYSIS]: 'pluginDrawer.modeAnalysis' as DrawerKey_,
-  [MenuMode.CONJUNCTIONS]: 'pluginDrawer.modeConjunctions' as DrawerKey_,
-  [MenuMode.DISPLAY]: 'pluginDrawer.modeDisplay' as DrawerKey_,
-  [MenuMode.TOOLS]: 'pluginDrawer.modeTools' as DrawerKey_,
-  [MenuMode.SETTINGS]: 'pluginDrawer.modeSettings' as DrawerKey_,
-  [MenuMode.EXPERIMENTAL]: 'pluginDrawer.modeExperimental' as DrawerKey_,
+const TASK_LABEL_KEYS: Record<DrawerTaskGroupKey, DrawerKey_> = {
+  'task-find': 'pluginDrawer.taskFind' as DrawerKey_,
+  'task-passes': 'pluginDrawer.taskPasses' as DrawerKey_,
+  'task-sensors': 'pluginDrawer.taskSensors' as DrawerKey_,
+  'task-sky': 'pluginDrawer.taskSky' as DrawerKey_,
+  'task-compare': 'pluginDrawer.taskCompare' as DrawerKey_,
+  'task-approaches': 'pluginDrawer.taskApproaches' as DrawerKey_,
+  'task-events': 'pluginDrawer.taskEvents' as DrawerKey_,
+  'task-build': 'pluginDrawer.taskBuild' as DrawerKey_,
+  'task-view': 'pluginDrawer.taskView' as DrawerKey_,
+  'task-share': 'pluginDrawer.taskShare' as DrawerKey_,
+  'task-settings': 'pluginDrawer.modeSettings' as DrawerKey_,
+  'task-other': 'pluginDrawer.taskOther' as DrawerKey_,
 };
 
 /** Nav item IDs that should appear in the utility footer instead of Quick Actions */
@@ -254,9 +263,9 @@ export function getShortcutHint(pluginId: string): string | undefined {
 }
 
 function initDrawerGroups_(menuGroups: Record<string, DrawerGroup>, utilityGroups: Record<string, DrawerGroup>): void {
-  // Initialize MenuMode groups (scrollable content)
-  for (const [mode, key] of Object.entries(MODE_LABEL_KEYS)) {
-    menuGroups[`mode-${mode}`] = { label: t7e(key), items: [] };
+  // Initialize task groups (scrollable content), in drawer order
+  for (const [key, labelKey] of Object.entries(TASK_LABEL_KEYS)) {
+    menuGroups[key] = { label: t7e(labelKey), items: [] };
   }
 
   // Initialize utility groups (pinned footer)
@@ -314,7 +323,7 @@ function collectBottomIconPlugin_(plugin: KeepTrackPlugin, menuGroups: Record<st
     pushUtilityItem_(plugin, utilityGroups, imgSrc, order);
   }
 
-  // Put in first matching MenuMode group (only if not in the utility footer).
+  // Put in its task group (only if not in the utility footer).
   // A plugin can override its group via drawerGroupKey (e.g. 'about').
   if (plugin.iconPlacement === IconPlacement.BOTTOM_ONLY) {
     pushMenuItem_(plugin, menuGroups, imgSrc, order);
@@ -342,8 +351,8 @@ function pushUtilityItem_(plugin: KeepTrackPlugin, utilityGroups: Record<string,
 }
 
 function pushMenuItem_(plugin: KeepTrackPlugin, menuGroups: Record<string, DrawerGroup>, imgSrc: string, order: number): void {
-  const primaryMode = plugin.menuMode.find((m) => m !== MenuMode.ALL) ?? MenuMode.CATALOG;
-  const groupKey = plugin.drawerGroupKey && menuGroups[plugin.drawerGroupKey] ? plugin.drawerGroupKey : `mode-${primaryMode}`;
+  const placement = drawerTaskPlacement(plugin.id, plugin.menuMode);
+  const groupKey = plugin.drawerGroupKey && menuGroups[plugin.drawerGroupKey] ? plugin.drawerGroupKey : placement.group;
 
   menuGroups[groupKey]?.items.push({
     id: plugin.bottomIconElementName,
@@ -356,6 +365,7 @@ function pushMenuItem_(plugin: KeepTrackPlugin, menuGroups: Record<string, Drawe
     shortcutHint: getShortcutHint(plugin.id),
     shortcutPluginId: plugin.id,
     isExcludedFromRecent: plugin.isExcludedFromDrawerRecent,
+    rank: placement.rank,
   });
 }
 
@@ -394,7 +404,7 @@ function navItemToDrawerItem_(navItem: TopMenuNavItem): DrawerItemData {
 
 /**
  * Collect every menu item that should appear in the plugin drawer, grouped by
- * MenuMode (scrollable content) and utility category (pinned footer). This is the
+ * task (scrollable content) and utility category (pinned footer). This is the
  * single source of truth shared by the {@link PluginDrawer} and the Launchpad grid
  * so the two never drift apart.
  */

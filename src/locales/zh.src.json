@@ -263,6 +263,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "查找与跟踪",
+    "taskPasses": "规划过境",
+    "taskSensors": "传感器与覆盖",
+    "taskSky": "观测天空",
+    "taskCompare": "比较轨道",
+    "taskApproaches": "近距离接近",
+    "taskEvents": "事件与新闻",
+    "taskBuild": "创建与模拟",
+    "taskView": "地图与视图",
+    "taskShare": "截图与分享",
+    "taskOther": "更多工具",
     "modeCatalog": "目录",
     "modeSensors": "传感器",
     "modeEvents": "事件",

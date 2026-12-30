@@ -263,6 +263,17 @@
     }
   },
   "pluginDrawer": {
+    "taskFind": "Поиск и слежение",
+    "taskPasses": "Планирование пролётов",
+    "taskSensors": "Датчики и покрытие",
+    "taskSky": "Наблюдение неба",
+    "taskCompare": "Сравнение орбит",
+    "taskApproaches": "Тесные сближения",
+    "taskEvents": "События и новости",
+    "taskBuild": "Создание и симуляция",
+    "taskView": "Карты и вид",
+    "taskShare": "Съёмка и обмен",
+    "taskOther": "Другие инструменты",
     "modeCatalog": "Каталог",
     "modeSensors": "Датчики",
     "modeEvents": "События",

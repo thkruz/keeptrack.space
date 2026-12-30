@@ -23,6 +23,7 @@ import {
   ALL_DRAWER_PLUGIN_ITEMS_SELECTOR,
   buildRecentGroupFromCache,
   collectDrawerItems,
+  compareDrawerItems,
   computeFooterPlacement,
   type DrawerBadge,
   type DrawerGroup,
@@ -417,7 +418,7 @@ export class PluginDrawer {
         continue;
       }
 
-      group.items.sort((a, b) => a.order - b.order);
+      group.items.sort(compareDrawerItems);
 
       const isExpanded = isGroupExpanded(key, this.groupStates_, defaultOpen);
 

@@ -157,7 +157,7 @@ export class VisibleTonight extends KeepTrackPlugin {
   // Composition-based configuration methods
   // =========================================================================
 
-  /** Bottom icon in the Events group: the menu's entry point on desktop and in the phone drawer. */
+  /** Bottom icon in the drawer's Observe the Sky group: the menu's entry point on desktop and in the phone drawer. */
   getBottomIconConfig(): IBottomIconConfig {
     return {
       elementName: 'visible-tonight-bottom-icon',

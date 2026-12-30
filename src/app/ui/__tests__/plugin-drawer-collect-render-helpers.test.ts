@@ -43,20 +43,20 @@ describe('collectDrawerItems helpers (j2)', () => {
     document.body.innerHTML = '';
   });
 
-  it('puts a bottom-only plugin in its first non-ALL mode group', () => {
+  it('puts an unlisted plugin in the task group of its first non-ALL mode', () => {
     addRaw(iconPlugin());
     const { menuGroups, utilityGroups } = collectDrawerItems();
 
-    expect(menuGroups[`mode-${MenuMode.ANALYSIS}`].items.map((i) => i.id)).toEqual(['p1-icon']);
+    expect(menuGroups['task-compare'].items.map((i) => i.id)).toEqual(['p1-icon']);
     expect(Object.values(utilityGroups).every((g) => g.items.length === 0)).toBe(true);
   });
 
-  it('falls back to the catalog mode and honours drawerGroupKey', () => {
+  it('falls back to Find & Track and honours drawerGroupKey', () => {
     addRaw(iconPlugin({ id: 'P2', bottomIconElementName: 'p2-icon', menuMode: [MenuMode.ALL] }));
     addRaw(iconPlugin({ id: 'P3', bottomIconElementName: 'p3-icon', drawerGroupKey: 'about' }));
     const { menuGroups } = collectDrawerItems();
 
-    expect(menuGroups[`mode-${MenuMode.CATALOG}`].items.map((i) => i.id)).toEqual(['p2-icon']);
+    expect(menuGroups['task-find'].items.map((i) => i.id)).toEqual(['p2-icon']);
     expect(menuGroups.about.items.map((i) => i.id)).toEqual(['p3-icon']);
   });
 

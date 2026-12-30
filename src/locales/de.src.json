@@ -546,6 +546,17 @@
     "ESA/JAXA": "ESA/JAXA"
   },
   "pluginDrawer": {
+    "taskFind": "Suchen & Verfolgen",
+    "taskPasses": "Überflüge planen",
+    "taskSensors": "Sensoren & Abdeckung",
+    "taskSky": "Himmel beobachten",
+    "taskCompare": "Bahnen vergleichen",
+    "taskApproaches": "Enge Annäherungen",
+    "taskEvents": "Ereignisse & Meldungen",
+    "taskBuild": "Erstellen & Simulieren",
+    "taskView": "Karten & Ansicht",
+    "taskShare": "Aufnehmen & Teilen",
+    "taskOther": "Weitere Werkzeuge",
     "modeCatalog": "Katalog",
     "modeSensors": "Sensoren",
     "modeEvents": "Ereignisse",

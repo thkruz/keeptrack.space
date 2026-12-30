@@ -28,6 +28,7 @@ import { bootMenuScene } from '@test/e2e/menu-scene';
 export const MENU_MASKS: { selector: string; reason: string }[] = [
   { selector: 'canvas', reason: 'WebGL canvases inside a menu (plots, previews) depend on the GPU frame' },
   { selector: '.sat-infobox-live, [data-live-value]', reason: 'live values updated every frame' },
+  { selector: '.debug-readouts', reason: 'Debug menu camera and satellite positions, refreshed every second' },
   { selector: '#share-url-input', reason: 'Share menu link prints the dev server host and port' },
   {
     selector: '#op-lat, #op-lon, #op-alt, #tf-lat, #tf-lon, #tf-alt',
@@ -345,6 +346,52 @@ test.describe('Menu screenshot baselines @viewports @baseline @local', () => {
       console.log(`[baseline ${project}] menus with problems: ${JSON.stringify(problems)}`);
     }
     checkShotSet(project, 'menu-', taken, failures);
+    expect(failures, 'baseline failures').toEqual([]);
+  });
+
+  // One form shows the shared hover, focus and error styles; its menu is not loaded on phones.
+  test('button and field states', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the Create Satellite menu is not loaded on phones');
+    test.setTimeout(180_000);
+    const project = testInfo.project.name;
+
+    await bootMenuScene(page, testInfo);
+    await bindBuildProfile(page);
+    const flaky = flakyFor(project);
+    const taken: string[] = [];
+    const failures: string[] = [];
+    const menu = (await listMenus(page)).find((m) => m.plugin === 'CreateSat');
+
+    if (!menu) {
+      throw new Error('CreateSat is not loaded');
+    }
+    await openMenu(page, menu);
+    const form = page.locator('#createSat-basic-form .kt-section', { has: page.locator('#createSat-basic-submit') });
+    const button = page.locator('#createSat-basic-submit');
+    const inclination = form.locator('#createSat-basic-inc');
+    const take = (name: string) => shoot(testInfo, name, () => clipShot(page, form, []), flaky, taken, failures);
+
+    await button.hover();
+    await take('state-button-hover');
+    await page.mouse.move(0, 0);
+
+    // Reached with the Tab key: a click or a script does not show the keyboard focus ring.
+    await form.locator('#createSat-basic-perigee').focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await take('state-button-focus');
+
+    await inclination.focus();
+    await take('state-field-focus');
+
+    await inclination.fill('999');
+    await button.click();
+    await expect(inclination).toHaveAttribute('aria-invalid', 'true');
+    await page.mouse.move(0, 0);
+    await button.blur();
+    await take('state-field-error');
+
+    checkShotSet(project, 'state-', taken, failures);
     expect(failures, 'baseline failures').toEqual([]);
   });
 

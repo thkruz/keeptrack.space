@@ -1,18 +1,14 @@
 {
   "phone": [
-    "a: listed but not loaded: SatInfoBoxCore",
-    "a: listed but not loaded: TimeSlider"
+    "a: listed but not loaded: SatInfoBoxCore"
   ],
   "phone@de": [
-    "a: listed but not loaded: SatInfoBoxCore",
-    "a: listed but not loaded: TimeSlider"
+    "a: listed but not loaded: SatInfoBoxCore"
   ],
   "phone@ja": [
-    "a: listed but not loaded: SatInfoBoxCore",
-    "a: listed but not loaded: TimeSlider"
+    "a: listed but not loaded: SatInfoBoxCore"
   ],
   "phone@longest": [
-    "a: listed but not loaded: SatInfoBoxCore",
-    "a: listed but not loaded: TimeSlider"
+    "a: listed but not loaded: SatInfoBoxCore"
   ]
 }

@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dropGameText from '../../build/lib/drop-game-text-loader.mjs';
 
 /**
  * Locale modes for the layout check (#615). KT_LAYOUT_LOCALE=<code> boots the app in that language; `longest`
@@ -49,13 +50,18 @@ function walk(node: Json, path: string, visit: (path: string, value: string) => 
   }
 }
 
+// Match the locale loader used by the web build, which omits game-only plugins.
+function webLocale(code: string): string {
+  return dropGameText(readFileSync(join(ROOT, 'src/locales', `${code}.json`), 'utf8'));
+}
+
 /** Builds the longest-per-key bundle from the locale JSON the build produces (src/locales/<code>.json, which already holds the plugin strings). */
 export function buildLongestBundle(): { bundle: Json; keys: number; changed: number } {
   const longest = new Map<string, string>();
   const english = new Map<string, string>();
 
   for (const code of SHIPPED) {
-    const data = JSON.parse(readFileSync(join(ROOT, 'src/locales', `${code}.json`), 'utf8')) as Json;
+    const data = JSON.parse(webLocale(code)) as Json;
 
     walk(data, '', (path, value) => {
       if (code === 'en') {
@@ -87,9 +93,9 @@ export function buildLongestBundle(): { bundle: Json; keys: number; changed: num
   return { bundle, keys: longest.size, changed };
 }
 
-/** Finds the German chunk by its content: the chunk whose JSON equals src/locales/de.json. */
+/** Finds the German chunk by its content: the chunk whose JSON equals the web build of src/locales/de.json. */
 function findCarrierChunk(): string {
-  const de = JSON.stringify(JSON.parse(readFileSync(join(ROOT, 'src/locales/de.json'), 'utf8')));
+  const de = webLocale(CARRIER);
 
   for (const f of readdirSync(DIST_JS).filter((n) => /^\d+\.[0-9a-f]+\.js$/u.test(n))) {
     const text = readFileSync(join(DIST_JS, f), 'utf8');

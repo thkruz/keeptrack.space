@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import { HELP_ICON_CLASS, STASH_ATTR, syncPhoneHelpIcons } from '../phone-help-icons';
 
 /** Pro issue #464: on phones the label tooltip moves to a help icon so read-only rows can be 30px. */
@@ -58,18 +56,5 @@ describe('phone help icons (#464)', () => {
     syncPhoneHelpIcons(box, false);
 
     expect(box.innerHTML).toBe(before);
-  });
-});
-
-describe('phone help icon CSS (#464)', () => {
-  const css = readFileSync(resolve(__dirname, '../sat-info-box.css'), 'utf8');
-
-  it('sizes the icon 44px wide and a full 30px row high', () => {
-    expect(css).toMatch(/\.sat-info-key \.sat-info-help-icon \{[^}]*width: 44px[^}]*height: 30px/u);
-  });
-
-  it('keeps copyable and circle rows at 44px and lets only read-only rows drop to 30px', () => {
-    expect(css).toMatch(/\.sat-info-row:has\([^)]*\.sat-info-copyable\) \{\s*min-height: 44px/u);
-    expect(css).toMatch(/\.sat-info-row:not\(:has\([^)]*\.sat-info-copyable\)\) \{\s*min-height: 30px/u);
   });
 });

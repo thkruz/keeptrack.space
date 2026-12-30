@@ -2,9 +2,7 @@ import { type BrowserContextOptions } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 /**
- * The one definition of the viewport sizes browser tests run at (#614). The Pro QA harness keeps its own copy
- * in `src/plugins-pro/scripts/browser-agent/viewport.js` (VIEWPORT_PRESETS, MOBILE_USER_AGENTS); point it here
- * when that file next changes.
+ * Browser tests and QA sessions share the viewport presets in viewports.json.
  *
  * Phone sizes carry a mobile user agent because the app decides mobile mode from a navigator.userAgent regex
  * (src/app/ui/mobileManager.ts checkIfMobileDevice); `isMobile` and touch alone do not switch it on.

@@ -6,6 +6,7 @@ import { expect, prepareBrowserContext, test } from '@test/e2e/coverage';
 import { isProBuild } from '@test/e2e/keeptrack-fixtures';
 import { collectChromeViolations, collectViolations, type LayoutRule, type LayoutViolation } from '@test/e2e/layout-invariants';
 import { bootExtendedScene, prepareExtendedMenu } from '@test/e2e/layout-scene';
+import { collectStyleViolations } from '@test/e2e/layout-styles';
 import { allowKey, assertLocaleActive, installLocale } from '@test/e2e/locale-mode';
 import { closeMenu, listMenus, loadSkipList, type MenuEntry, openMenu, proOnlyPluginIds, waitForTransitionsSettled } from '@test/e2e/menu-catalog';
 import { MENU_LIMIT_MS, reloadScene, withLimit } from '@test/e2e/menu-loop';
@@ -189,6 +190,7 @@ test.describe('Layout invariants @viewports @layout', () => {
           }
           const violations = await collectViolations(page, `#${menu.sideMenuId}`);
 
+          violations.push(...(await collectStyleViolations(page, `#${menu.sideMenuId}`)));
           found[menu.plugin] = violations;
           const allow = new Set((allowed[menu.plugin] ?? []).map(keyOf));
 
@@ -245,6 +247,8 @@ test.describe('Layout invariants @viewports @layout', () => {
     // One menu every build and viewport has: Settings when loaded, else the first that opens.
     const menu = menus.find((m) => m.plugin === 'SettingsMenuPlugin') ?? menus.find((m) => !skips.has(m.plugin));
     const violations = await collectChromeViolations(page);
+
+    violations.push(...(await collectStyleViolations(page, '#sat-infobox')));
 
     if (menu) {
       await openMenu(page, menu);
@@ -345,6 +349,7 @@ test.describe('Layout invariants, narrow phone @narrow', () => {
     await page.locator('#drawer-hamburger').tap();
     await page.locator('#plugin-drawer.open').waitFor({ state: 'visible', timeout: 5_000 });
     await waitForTransitionsSettled(page);
+    all.push(...(await collectStyleViolations(page, '#plugin-drawer')));
     await sweep('drawer open', '#plugin-drawer', '#plugin-drawer');
     await page.locator('#drawer-hamburger').dispatchEvent('click');
     await page

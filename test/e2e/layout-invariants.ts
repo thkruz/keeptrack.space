@@ -8,6 +8,7 @@ import { type Page } from '@playwright/test';
  */
 
 export type LayoutRule =
+  | 'computed-style'
   | 'h-overflow'
   | 'clipped-text'
   | 'outside-viewport'

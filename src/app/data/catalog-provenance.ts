@@ -19,10 +19,8 @@ const SNAPSHOT_ID_LENGTH = 12;
 
 let current: CatalogProvenance | null = null;
 
-/** The received time belongs to one element set, so its epoch is kept to notice when the satellite gets another. */
-let receivedTimes = new WeakMap<Satellite, { epoch: string; ms: number }>();
-
-const epochOf = (sat: Satellite): string => sat.tle1?.substring(18, 32) ?? '';
+/** The received time belongs to one element set, so both lines are kept to notice when the satellite gets another or is edited. */
+let receivedTimes = new WeakMap<Satellite, { tle1: string; tle2: string; ms: number }>();
 
 const timeOf = (header: string | null | undefined): number | null => {
   const ms = header ? Date.parse(header) : Number.NaN;
@@ -47,7 +45,7 @@ export const provenanceOf = (response: Pick<Response, 'headers'>, isBundledCopy:
 /** Keeps when the satellite's current element set was received, in Unix seconds as the catalog server sends it. */
 export const setElsetReceivedAt = (sat: Satellite, unixSeconds: unknown): void => {
   if (typeof unixSeconds === 'number' && Number.isFinite(unixSeconds) && unixSeconds > 0) {
-    receivedTimes.set(sat, { epoch: epochOf(sat), ms: unixSeconds * 1000 });
+    receivedTimes.set(sat, { tle1: sat.tle1, tle2: sat.tle2, ms: unixSeconds * 1000 });
   }
 };
 
@@ -55,7 +53,7 @@ export const setElsetReceivedAt = (sat: Satellite, unixSeconds: unknown): void =
 export const getElsetReceivedAt = (sat: Satellite): Date | null => {
   const received = receivedTimes.get(sat);
 
-  return received && received.epoch === epochOf(sat) ? new Date(received.ms) : null;
+  return received && received.tle1 === sat.tle1 && received.tle2 === sat.tle2 ? new Date(received.ms) : null;
 };
 
 /** Forgets everything; for tests. */

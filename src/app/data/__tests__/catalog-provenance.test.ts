@@ -2,8 +2,9 @@ import { getCatalogProvenance, getElsetReceivedAt, provenanceOf, resetCatalogPro
 import type { Satellite } from '@ootk/src/main';
 
 const TLE1 = '1 25544U 98067A   26364.51782528  .00016717  00000-0  30000-3 0  9990';
+const TLE2 = '2 25544  51.6400 208.9163 0006317  69.9862 290.2100 15.49815000    13';
 const withHeaders = (headers: Record<string, string>) => ({ headers: new Headers(headers) });
-const satOf = (tle1 = TLE1) => ({ tle1 }) as unknown as Satellite;
+const satOf = (tle1 = TLE1) => ({ tle1, tle2: TLE2 }) as unknown as Satellite;
 
 describe('catalog provenance', () => {
   beforeEach(() => {
@@ -38,6 +39,14 @@ describe('catalog provenance', () => {
     expect(getElsetReceivedAt(sat)?.getTime()).toBe(1767099600000);
 
     sat.tle1 = TLE1.replace('26364.51782528', '26365.51782528') as Satellite['tle1'];
+    expect(getElsetReceivedAt(sat)).toBeNull();
+  });
+
+  it('drops the received time when an orbit is edited without a new epoch', () => {
+    const sat = satOf();
+
+    setElsetReceivedAt(sat, 1767099600);
+    sat.tle2 = TLE2.replace(' 51.6400', ' 52.6400') as Satellite['tle2'];
     expect(getElsetReceivedAt(sat)).toBeNull();
   });
 

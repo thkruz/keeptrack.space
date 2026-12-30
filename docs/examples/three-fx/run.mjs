@@ -3,7 +3,8 @@
  * Draws an example page of a three.js effect without a window, on WebGPU and on WebGL2, and checks it.
  *   node docs/examples/three-fx/run.mjs <page.ts> --out <folder> [--query "view=low&t=3"] [--quality low] [--size 1280x720]
  *   node docs/examples/three-fx/run.mjs <page.ts> --serve <port>
- * --static <folder> serves files of a folder at /files/. Exit code 1: page error, blank picture, wrong graphics API, or a leak.
+ * --static <folder> serves files of a folder at /files/. If it has an index.html, --serve opens that first.
+ * Exit code 1: page error, blank picture, wrong graphics API, or a leak.
  */
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
@@ -70,7 +71,10 @@ const serve = (code, port, files) =>
       const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       const file = root && path.startsWith('/files/') ? resolve(root, path.slice(7)) : null;
 
-      if (path === '/') {
+      if (path === '/' && !request.url.includes('?') && root && existsSync(join(root, 'index.html'))) {
+        // The files bring their own list of what there is to see.
+        response.writeHead(302, { location: '/files/index.html' }).end();
+      } else if (path === '/') {
         response.setHeader('content-type', 'text/html');
         response.end('<!doctype html><title>three.js effect</title><style>body{background:#000;overflow:hidden}</style><script type="module" src="/page.js"></script>');
       } else if (path === '/page.js') {

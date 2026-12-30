@@ -1893,6 +1893,13 @@ body.is-mobile-mode {
     display: none;
   }
 
+  /* #1019: beside the open search box there is no room for the time and the LIVE label in one row at 360 px. */
+  body.drawer-mode.kt-search-focused #datetime#datetime {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
   body.drawer-mode #search-holder:focus-within input[type='search'] {
     width: 100% !important;
     padding: 0 10px !important;

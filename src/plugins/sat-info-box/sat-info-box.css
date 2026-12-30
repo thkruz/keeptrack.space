@@ -412,6 +412,11 @@
     margin: -13px;
   }
 
+  /* Pro shows two of these side by side; the negative margins made their hit areas overlap by 22 px (#1019). */
+  #sat-infobox .sat-watchlist-icon + .sat-watchlist-icon {
+    margin-left: 10px;
+  }
+
   #sat-infobox .sat-info-copy-values {
     box-sizing: border-box;
     min-width: 44px;

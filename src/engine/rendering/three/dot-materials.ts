@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { BodyGlyph } from '@app/engine/rendering/body-glyph';
 import { DotStatus } from '@app/engine/rendering/dot-style';
 import type { PickBox } from '@app/engine/rendering/dots-manager';
@@ -87,6 +88,8 @@ export class DotUniforms {
   readonly hidden = uniform(-1, 'int');
   /** Size of the picture in pixels */
   readonly picture = uniform(new THREE.Vector2(1, 1));
+  /** Below 1 when the picture has fewer pixels than the screen, so that dots keep their size on the screen */
+  readonly pixelScale = uniform(1);
   /** Enlarges the square around the pointer to the whole picture: factor x and y, offset x and y. */
   readonly crop = uniform(new THREE.Vector4(1, 1, 0, 0));
 
@@ -115,6 +118,8 @@ export class DotUniforms {
     this.firstStar.value = view.firstStar;
     this.lastStar.value = view.lastStar;
     this.hidden.value = view.hidden;
+    // 0 is automatic, which is never below 1
+    this.pixelScale.value = Math.max(0.5, Math.min(1, settingsManager.canvasPixelRatio || 1));
     if (square) {
       const { x0, y0, size } = square;
 
@@ -421,7 +426,10 @@ export class DotMaterials {
   /** Moves the center of the dot to one corner of its square. Points are never smaller than a pixel, so squares are not either. */
   private toCorner_(clip: Vec4Node, pixels: FloatNode): Vec4Node {
     const center = this.withLogDepth_(this.cropped_(clip)).toVar();
-    const reach = positionGeometry.xy.mul(max(pixels, 1)).div(this.uniforms.picture).mul(center.w);
+    const reach = positionGeometry.xy
+      .mul(max(pixels.mul(this.uniforms.pixelScale), 1))
+      .div(this.uniforms.picture)
+      .mul(center.w);
 
     return vec4(center.xy.add(reach), center.zw);
   }

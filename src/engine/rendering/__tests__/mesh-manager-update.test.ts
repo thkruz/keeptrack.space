@@ -87,6 +87,14 @@ describe('MeshManager.update', () => {
     expect(mm.mvMatrix_[14]).toBeCloseTo(33, 6);
   });
 
+  it('lights a craft far from Earth from the Sun as seen from the craft', () => {
+    // As far out as the Sun and level with it: seen from here the Sun is to the left, seen from Earth it is ahead.
+    renderedPos = [1e8, 1e8, 0];
+    mm.update(new Date(), makeSat() as never);
+
+    expect(Array.from(mm.lightDirection!)).toEqual([0, -1, 0]);
+  });
+
   it('uses the generic model and no flag while no model provider is registered', () => {
     FeatureProviders.setMeshModel(null);
     mm.update(new Date(), makeSat({ country: 'US' }) as never);

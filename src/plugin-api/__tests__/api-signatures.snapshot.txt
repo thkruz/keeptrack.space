@@ -218,6 +218,7 @@
 @keeptrack/plugin-api CameraStateView.camYawTarget :: readonly Radians
 @keeptrack/plugin-api CameraStateView.earthCenteredPitch :: readonly Radians
 @keeptrack/plugin-api CameraStateView.earthCenteredYaw :: readonly Radians
+@keeptrack/plugin-api CameraStateView.effectiveMinDistanceFromTarget :: readonly Kilometers
 @keeptrack/plugin-api CameraStateView.fpsPitch :: readonly Degrees
 @keeptrack/plugin-api CameraStateView.fpsYaw :: readonly Degrees
 @keeptrack/plugin-api CameraStateView.isAutoPitchYawToTarget :: readonly boolean
@@ -919,6 +920,7 @@
 @keeptrack/plugin-api GraphicsSettings.isThreeEnabled :: boolean
 @keeptrack/plugin-api GraphicsSettings.isUseSunTexture :: boolean
 @keeptrack/plugin-api GraphicsSettings.meshEarthshineStrength :: number
+@keeptrack/plugin-api GraphicsSettings.meshLightFloor :: number
 @keeptrack/plugin-api GraphicsSettings.meshListOverride :: Array<string>
 @keeptrack/plugin-api GraphicsSettings.meshOverride :: string
 @keeptrack/plugin-api GraphicsSettings.meshRotation :: { x: number; y: number; z: number; }
@@ -2872,6 +2874,7 @@
 @keeptrack/plugin-api isSquareScreenshotRequested :: value () => boolean
 @keeptrack/plugin-api isThisNode :: value () => boolean
 @keeptrack/plugin-api isUpdatableSettingKey :: value (key: string) => key is UpdatableSettingKey
+@keeptrack/plugin-api jumpToFollowDistance :: value () => void
 @keeptrack/plugin-api jumpToNow :: value () => void
 @keeptrack/plugin-api jumpToTime :: value (time: Date | number) => void
 @keeptrack/plugin-api keepTrackApi :: value KeepTrackApi
@@ -3025,6 +3028,7 @@
 @keeptrack/plugin-api setCameraLookDirection :: value (pitch: Degrees, yaw: Degrees) => void
 @keeptrack/plugin-api setCameraMode :: value (type: CameraType) => void
 @keeptrack/plugin-api setCameraOrientation :: value (pitch: Radians, yaw: Radians) => void
+@keeptrack/plugin-api setCameraViewShift :: value (x: number, y: number) => void
 @keeptrack/plugin-api setCameraZoom :: value (zoom: number) => void
 @keeptrack/plugin-api setCatalogReferenceTime :: value (time: Date | number | null) => void
 @keeptrack/plugin-api setColorThemeEntry :: value (key: string, color: RgbaColor, options?: { scheme?: { colorTheme: Record<string, unknown>; }; }) => void

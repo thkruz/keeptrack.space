@@ -1,7 +1,9 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { DotEditLog } from '@app/engine/rendering/dot-edits';
 import type { PickBox } from '@app/engine/rendering/dots-manager';
 import type { DepthNodes } from '@app/engine/rendering/three/depth-nodes';
 import { DotLayer } from '@app/engine/rendering/three/dot-layer';
+import { DotUniforms } from '@app/engine/rendering/three/dot-materials';
 import type { DotData, DotExtension, DotMode, DotShape, DotView } from '@app/engine/rendering/three/dot-types';
 import { registerDotExtension } from '@app/engine/rendering/three/dots';
 import type { ThreeHost } from '@app/engine/rendering/three/three-host';
@@ -38,6 +40,20 @@ const view = (change: Partial<DotView> = {}): DotView => ({
   hidden: -1,
   count: COUNT,
   ...change,
+});
+
+it.each([
+  [0, 1],
+  [0.5, 0.5],
+  [2, 1],
+])('at %s canvas pixels per screen pixel, dots are drawn at %s times their size in the canvas', (ratio, scale) => {
+  const uniforms = new DotUniforms();
+  const before = settingsManager.canvasPixelRatio;
+
+  settingsManager.canvasPixelRatio = ratio;
+  uniforms.set(view(), { x: 0, y: 0, width: 800, height: 600 }, null);
+  settingsManager.canvasPixelRatio = before;
+  expect(uniforms.pixelScale.value).toBe(scale);
 });
 
 describe.each([true, false])('DotLayer, WebGPU %s', (isWebGpu) => {

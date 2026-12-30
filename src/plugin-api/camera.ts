@@ -50,6 +50,8 @@ export interface CameraStateView {
   readonly fpsYaw: Degrees;
   /** Distance kept from a snapped-to satellite, km. */
   readonly camDistBuffer: Kilometers;
+  /** The closest the camera may get to the followed object, km: grows with the size of its 3D model. */
+  readonly effectiveMinDistanceFromTarget: Kilometers;
   readonly isAutoRotate: boolean;
   /** True while the camera eases toward camPitchTarget/camYawTarget. */
   readonly isAutoPitchYawToTarget: boolean;
@@ -152,6 +154,9 @@ const stateView_: CameraStateView = Object.freeze({
   },
   get camDistBuffer() {
     return manager_().state.camDistBuffer;
+  },
+  get effectiveMinDistanceFromTarget() {
+    return manager_().state.effectiveMinDistanceFromTarget;
   },
   get isAutoRotate() {
     return manager_().state.isAutoRotate;

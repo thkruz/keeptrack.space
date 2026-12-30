@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { GLB_VERTEX_FLOATS, GLB_VERTEX_LAYOUT } from '@app/engine/rendering/mesh/mesh-layout';
 import type { MeshModel } from '@app/engine/rendering/mesh-manager';
 import type { DepthNodes } from '@app/engine/rendering/three/depth-nodes';
@@ -117,6 +118,21 @@ describe.each([true, false])('ModelLayer, WebGPU %s', (isWebGpu) => {
     expect(remove).toHaveBeenCalledWith(layer);
     expect(run).not.toHaveBeenCalled();
     expect(effect.update).not.toHaveBeenCalled();
+  });
+
+  it('uses the light floor of the settings, from 0 to 1', async () => {
+    const f = frame(model([material(false)]));
+    const floor = () => (layer as unknown as { materials_: ModelMaterials }).materials_.uniforms.lightFloor.value;
+
+    await warmUp(f);
+    expect(floor()).toBe(0.1);
+    settingsManager.meshLightFloor = 0.4;
+    layer.draw(f, view);
+    expect(floor()).toBe(0.4);
+    settingsManager.meshLightFloor = 7;
+    layer.draw(f, view);
+    expect(floor()).toBe(1);
+    settingsManager.meshLightFloor = 0.1;
   });
 
   it('refuses models without vertices', () => {

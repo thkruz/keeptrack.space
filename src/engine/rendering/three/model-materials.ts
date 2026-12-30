@@ -116,6 +116,8 @@ export class ModelMaterials {
     viewToWorld: perFrame<Mat3, THREE.Matrix3>(new THREE.Matrix3()),
     sun: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3(0, 0, 1)),
     inSun: perFrame<Float, number>(1),
+    /** `settingsManager.meshLightFloor` */
+    lightFloor: perFrame<Float, number>(0.1),
     /** Zero length without earthshine */
     earth: perFrame<Vec3, THREE.Vector3>(new THREE.Vector3()),
     /** Mean radiance of the Earth */
@@ -239,7 +241,7 @@ export class ModelMaterials {
     const sunAmount = min(u.inSun, 1);
     const direct = sunAmount.mul(0.65);
     // In eclipse the floor rises, with a faint fill toward the light, so the model stays readable.
-    const color = base.mul(mix(light.mul(0.1).add(0.32), 0.1, sunAmount).mul(shadow.sky)).toVar();
+    const color = base.mul(mix(light.mul(0.1).add(0.32), u.lightFloor, sunAmount).mul(shadow.sky)).toVar();
 
     color.addAssign(base.mul(tint).mul(light.mul(direct).mul(shadow.sun)));
     color.addAssign(base.mul(shadow.bounce.mul(direct)));

@@ -1,3 +1,4 @@
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat3, vec3 } from 'gl-matrix';
 import * as THREE from 'three/webgpu';
@@ -284,6 +285,7 @@ export class ModelLayer {
     u.viewToWorld.value.fromArray(mat3.transpose(this.toView_, toView) as unknown as number[]);
     u.sun.value.fromArray(direction(frame.sun)).normalize();
     u.inSun.value = Math.min(1, Math.max(0, frame.inSun));
+    u.lightFloor.value = Math.min(1, Math.max(0, settingsManager.meshLightFloor));
     const earth = u.earth.value.fromArray(direction(earthshine.direction));
 
     earth.divideScalar(Math.max(earth.length(), 0.0001));

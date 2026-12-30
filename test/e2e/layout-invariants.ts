@@ -236,7 +236,8 @@ function layoutProbe(args: ProbeArgs): LayoutViolation[] {
   // Read whole labels, including the text shown by native controls. Ignore editable data values.
   const labelOf = (el: HTMLElement): string => {
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-      if (el.matches('[type=button], [type=submit], [type=reset]')) {
+      // A closed material select shows its choice in a read-only input.
+      if (el.matches('[type=button], [type=submit], [type=reset], input.select-dropdown[readonly]')) {
         return el.value;
       }
 

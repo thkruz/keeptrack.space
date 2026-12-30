@@ -313,11 +313,12 @@ test.describe('Layout invariants @viewports @layout', () => {
       <label><span id="cancel">Cancel</span></label><span>Cancel tomorrow's launch</span>
       <span hidden>Cancel</span><span>ISS (ZARYA)</span><span>km</span><span id="sensor-country">United States</span>
       <input value="Cancel" placeholder="Cancel"><input id="empty" placeholder="Cancel">
+      <input id="closed-select" class="select-dropdown" readonly value="Cancel">
     </div>`);
     const localized = await Promise.all(['de', 'ja'].map((locale) => collectViolations(page, '#fx', englishCheck(locale))));
 
     for (const hits of localized) {
-      expect(hits.filter((v) => v.rule === 'english-label').map((v) => v.selector)).toEqual(['#cancel', '#empty']);
+      expect(hits.filter((v) => v.rule === 'english-label').map((v) => v.selector)).toEqual(['#cancel', '#empty', '#closed-select']);
     }
     expect(englishCheck('longest')).toBeUndefined();
     expect(englishCheck('en')).toBeUndefined();

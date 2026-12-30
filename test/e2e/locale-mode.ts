@@ -19,7 +19,7 @@ export const LONGEST = 'longest';
 const CARRIER = 'de';
 const SHIPPED = ['en', 'cs', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'ru', 'uk', 'zh'];
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const DIST_JS = join(ROOT, 'dist/js');
+const DIST_JS = join(ROOT, process.env.KEEPTRACK_SMOKE_DIR || 'dist', 'js');
 
 /** The requested locale (`en` when KT_LAYOUT_LOCALE is unset). */
 export const requestedLocale = (): string => (process.env.KT_LAYOUT_LOCALE ?? '').trim() || DEFAULT_LOCALE;
@@ -148,7 +148,7 @@ export async function installLocale(page: Page): Promise<LocaleState> {
   }
   if (locale === LONGEST) {
     if (!existsSync(DIST_JS)) {
-      throw new Error('dist/js not found');
+      throw new Error(`${DIST_JS} not found`);
     }
     const { bundle, keys, changed } = buildLongestBundle();
     const chunk = findCarrierChunk();
@@ -196,7 +196,6 @@ function labelExceptions(): LabelException[] {
 
   return [
     { selector: '#sensor-country', text: 'United States', reason: '#615: SensorManager displays the fixed sensor’s catalog country.' },
-    { selector: '#kt-near-search', text: 'NORAD ID', reason: '#615: hardcoded near-miss search placeholder.' },
     { selector: '#shortcut-editor-list > div.se-row > div.se-controls > button.se-combo', text: 'Shift', reason: '#615: formatted keyboard binding.' },
     { selector: '#TransponderChannelData-table > thead > tr > td', text: 'en', reason: '#615: language code from a channel record.' },
     ...(existsSync(pro) ? (JSON.parse(readFileSync(pro, 'utf8')) as LabelException[]) : []),

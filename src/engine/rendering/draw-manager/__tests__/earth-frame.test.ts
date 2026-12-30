@@ -22,6 +22,7 @@ import { StaticImages } from '@app/engine/rendering/three/static-images';
 import { WGS84_A_KM, WGS84_B_KM } from '@app/engine/utils/constants';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { mat4 } from 'gl-matrix';
+import { LinearFilter } from 'three/webgpu';
 import { vi } from 'vitest';
 
 type Call = [string, ...unknown[]];
@@ -58,6 +59,21 @@ const recordingGl = () => {
 };
 
 const named = (calls: Call[], name: string) => calls.filter((c) => c[0] === name);
+
+describe('Earth stand-in pictures', () => {
+  it('are smooth, so that a shader built before a map loads gets a sampler for it', () => {
+    const earth = new Earth();
+
+    earth['initPlaceholderTexture_']();
+    const pictures = Object.entries(earth['placeholders_']);
+
+    expect(pictures).toHaveLength(8);
+    for (const [name, picture] of pictures) {
+      expect(picture?.minFilter, name).toBe(LinearFilter);
+      expect(picture?.magFilter, name).toBe(LinearFilter);
+    }
+  });
+});
 
 describe('Earth.update', () => {
   let earth: Earth;

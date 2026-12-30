@@ -1,12 +1,5 @@
 {
   "chromium": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit",
-        "proOnly": true
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -21,12 +14,6 @@
     ]
   },
   "chromium@de": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -41,12 +28,6 @@
     ]
   },
   "chromium@ja": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -67,12 +48,6 @@
         "selector": "#breakup-analysis-live-selected-btn > span.kt-action-label"
       }
     ],
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-mask | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -87,16 +62,6 @@
     ]
   },
   "laptop": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-maxaz | #cs-submit"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-minaz | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -125,16 +90,6 @@
     ]
   },
   "laptop@ja": {
-    "CustomSensorPlugin": [
-      {
-        "rule": "overlap",
-        "selector": "#cs-maxaz | #cs-submit"
-      },
-      {
-        "rule": "overlap",
-        "selector": "#cs-minaz | #cs-submit"
-      }
-    ],
     "KtocNoticesPlugin": [
       {
         "rule": "bare-select",
@@ -182,19 +137,7 @@
       }
     ]
   },
-  "phone-narrow": {
-    "(chrome)": [
-      {
-        "rule": "chrome-topbar-overlap",
-        "selector": "[search results] #datetime-status | #search"
-      },
-      {
-        "rule": "overlap",
-        "selector": "[top bar and info box] #sat-watchlist-toggle | #sat-manage-lists",
-        "proOnly": true
-      }
-    ]
-  },
+  "phone-narrow": {},
   "phone@de": {
     "KtocNoticesPlugin": [
       {

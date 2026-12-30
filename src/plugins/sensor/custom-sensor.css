@@ -158,30 +158,8 @@
   color: var(--color-dark-text-muted);
 }
 
-/*
- * Short screens (1366x768 laptops): the form is taller than the menu, so the primary action
- * sticks to the bottom of the scrolling menu instead of sitting below the fold, and the stacked
- * field spacing tightens so less scrolling is needed.
- */
-#custom-sensor-menu-form > #cs-submit {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  /* Opaque, including the 8px margin gap above the button, so scrolled fields never show through */
-  background: var(--color-dark-background, #1f1f1f) !important;
-  /* #281: the second shadow fills the menu's bottom padding so scrolled fields never show as a strip under the bar */
-  box-shadow:
-    0 -8px 0 0 var(--color-dark-background, #1f1f1f),
-    0 24px 0 0 var(--color-dark-background, #1f1f1f);
-}
-
-/*
- * #369: the sticky Add bar's lower box-shadow (the #281 bottom fill) is 24px tall and painted over Replace's top
- * margin and border, so Replace looked borderless and flush. Draw Replace above the shadow and give it a clear gap.
- */
+/* The buttons follow the last field. A pinned Add button covered fields at every screen size (#154, #281, #1019). */
 #custom-sensor-menu-form > #cs-replace {
-  position: relative;
-  z-index: 3;
   margin-top: 16px;
 }
 
@@ -196,6 +174,7 @@
   color: var(--color-primary-light, #e01a0e);
 }
 
+/* Short screens (1366x768 laptops): tighter fields, so less scrolling is needed. */
 @media (max-height: 800px) {
   #custom-sensor-menu .kt-field-row .input-field.col {
     margin-top: 14px;
@@ -203,15 +182,8 @@
   }
 }
 
-/*
- * Phone widths (issue #154): the menu body already reserves bottom padding for the floating utility
- * pill, and a sticky submit row pinned to the scrollport edge ignores that padding, so it was drawn
- * over the horizon mask textarea and the step bins toggle at scroll top. On phones the submit row is
- * a normal row at the end of the form, so no field can ever sit under it.
- */
 @media (max-width: 639px), (max-height: 500px) and (max-width: 1000px) {
   #custom-sensor-menu-form > #cs-submit {
-    position: static;
     min-height: 44px;
   }
 }
@@ -225,15 +197,11 @@
 
 /*
  * #327: the note under Replace lines up with the button labels (buttons are inset 6px plus the 14px note padding
- * gives 20px; the label sits 7px further in) and is drawn above the sticky Add bar's shadow so its first line is
- * never hidden when the form is scrolled to the bottom.
+ * gives 20px; the label sits 7px further in).
  */
 #custom-sensor-menu-form > #cs-add-replace-note {
-  position: relative;
-  z-index: 3;
   margin-top: 12px;
   padding-left: 21px;
-  background: var(--color-dark-background, #1f1f1f);
 }
 
 /* Toggle rows: label text wraps beside the lever, never under it, at every width (#294 "Step bins"). */

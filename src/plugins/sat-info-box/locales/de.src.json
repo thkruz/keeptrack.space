@@ -24,11 +24,17 @@
     },
     "Confidence": {
       "label": "Vertrauen",
-      "tooltip": "Vertrauensniveau der Daten (je höher, desto besser) auf einer Skala von 1-10. Basierend auf Quelle und Alter der Daten",
+      "tooltip": "Hoch: wahrscheinlich höchstens 1 km von der angezeigten Position entfernt. Mittel: höchstens 10 km. Niedrig: mehr als 10 km. Basierend auf Quelle und Alter der Daten.",
       "high": "Hoch",
       "medium": "Mittel",
       "low": "Niedrig",
       "external": "Extern"
+    },
+    "PositionError": {
+      "label": "Positionsfehler (1σ)",
+      "tooltip": "Wie weit das Objekt von der angezeigten Position entfernt sein kann, als 1-Sigma-Schätzung. Der Wert wächst mit dem Alter der Bahndaten. Gemessen: aus den eigenen aktuellen Bahndaten dieses Objekts. Modelliert: typisch für diese Art von Umlaufbahn. Ein Manöver seit der letzten Aktualisierung kann den Fehler vergrößern.",
+      "measured": "gemessen",
+      "modeled": "modelliert"
     },
     "notAvailable": "N/V",
     "notAvailableJscVimpel": "N/V (JSC Vimpel)",

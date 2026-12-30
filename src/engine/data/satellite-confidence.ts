@@ -4,8 +4,8 @@
  * makes `sat.confidence` available on every Satellite, whichever path created it
  * (TLE, OMM, catalog load, custom object, editTle).
  *
- * Read: an explicit value set by phases 2/3 while the element set is unchanged, else
- * the provenance baseline decoded from TLE line 1 column 65.
+ * Read: an explicit value while the element set is unchanged, else the score of the source,
+ * decoded from TLE line 1 column 65.
  * Write: stores an override tied to the current tle1 and tle2; editTle clears it and any change to either line drops it.
  */
 import { Satellite } from '@ootk/src/main';
@@ -41,9 +41,6 @@ const liveOverride = (sat: Satellite): ConfidenceOverride | undefined => {
 
   return o;
 };
-
-/** True when a phase 2/3 score was set explicitly and still matches the element set. */
-export const hasConfidenceOverride = (sat: Satellite): boolean => !!liveOverride(sat);
 
 if (!Object.hasOwn(Satellite.prototype, 'confidence')) {
   Object.defineProperty(Satellite.prototype, 'confidence', {

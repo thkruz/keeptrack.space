@@ -3,8 +3,8 @@
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
 import { t7e } from '@app/engine/locales/keys';
 import { html } from '@app/engine/utils/development/formatter';
-import { BaseObject, Days, getDayOfYear, Satellite, Star } from '@ootk/src/main';
-import { getCatalogReferenceDate } from '../../utils/catalog-reference-time';
+import { BaseObject, Days, Satellite, Star } from '@ootk/src/main';
+import { getCatalogReferenceDay } from '../../utils/catalog-reference-time';
 import { errorManagerInstance } from '../../utils/errorManager';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
 import { legendLabel } from './legend-label';
@@ -53,12 +53,7 @@ export class GpAgeColorScheme extends ColorScheme {
   }
 
   override calculateParams() {
-    const now = getCatalogReferenceDate();
-
-    return {
-      jday: getDayOfYear(now) + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) / 86400,
-      year: parseInt(now.getUTCFullYear().toString().slice(2, 4), 10),
-    };
+    return getCatalogReferenceDay();
   }
 
   update(
@@ -75,12 +70,7 @@ export class GpAgeColorScheme extends ColorScheme {
 
     if (!params) {
       errorManagerInstance.debug('No params passed to ageOfElset');
-      const now = getCatalogReferenceDate();
-
-      params = {
-        jday: getDayOfYear(now) + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) / 86400,
-        year: parseInt(now.getUTCFullYear().toString().slice(2, 4), 10),
-      };
+      params = getCatalogReferenceDay();
     }
 
     const jday = params?.jday ?? 0;

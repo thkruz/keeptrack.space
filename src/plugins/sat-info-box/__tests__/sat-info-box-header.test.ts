@@ -209,6 +209,7 @@ describe('SatInfoBox updateHeaderData_ branches', () => {
       expect(html(EL.INTL_DES)).toBe(na);
       expect(html(EL.OBJNUM)).toBe(na);
       expect(html(EL.SOURCE)).toBe(na);
+      expect(html(EL.POSITION_ERROR)).toBe(na);
     });
 
     it('resets the confidence colour for a non-Satellite', () => {
@@ -272,10 +273,11 @@ describe('SatInfoBox updateHeaderData_ branches', () => {
       expect(html(EL.INTL_DES)).toBe(na);
     });
 
-    it('computes a confidence label for a catalog satellite', () => {
+    it('shows the confidence and the position error of a catalog satellite', () => {
       render(makeSat());
 
-      expect(html(EL.CONFIDENCE)).toMatch(/\(\d\)$/u);
+      expect(html(EL.CONFIDENCE)).toMatch(/^[A-Z][a-z]+$/u);
+      expect(html(EL.POSITION_ERROR)).toMatch(/^~[\d.,]+ km, modeled$/u);
     });
   });
 });

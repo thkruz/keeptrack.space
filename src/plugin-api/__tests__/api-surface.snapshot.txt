@@ -705,6 +705,8 @@ GroupType value
 JsSat type
 KeepTrackTLEFile type
 LaunchSite value
+MeasuredPositionError type
+MeasuredPositionErrorLookup type
 MissileObject value
 OemCovarianceMatrix type
 OemDataBlock type
@@ -714,8 +716,10 @@ OemSatellite value
 OemSlotAllocator value
 OrbitPhase type
 OrbitPhaseType value
+POSITION_ERROR_BANDS_KM value
 ParsedOem type
 PhasedOrbitSatellite value
+PositionError type
 RfSensor value
 SavedSite type
 ScenarioData type
@@ -751,6 +755,7 @@ fetchJson value
 fetchSensorGroups value
 formatCustomSensorLocation value
 formatInTimeZone value
+formatPositionErrorKm value
 getApiKeyRevision value
 getConfidence value
 getCountryDisplayName value
@@ -760,6 +765,7 @@ getCustomSensorDefaultDisplayName value
 getDisplayTimeZone value
 getDisplayZoneChoices value
 getHostLabel value
+getPositionError value
 getSavedSite value
 getSavedSites value
 getSensorGroupHeader value
@@ -791,6 +797,7 @@ saveSites value
 sensorGroups value
 sensors value
 setDisplayTimeZone value
+setMeasuredPositionErrors value
 stars value
 toCustomSensorRecord value
 tryParseTleText value

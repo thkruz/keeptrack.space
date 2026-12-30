@@ -12,7 +12,8 @@
 /* eslint-disable max-lines */
 
 import { CameraType } from '../engine/camera/camera-type';
-import { CONFIDENCE_KEYS_BY_RANK, CONFIDENCE_THRESHOLDS } from '../engine/data/orbit-confidence';
+import { CONFIDENCE_KEYS_BY_RANK } from '../engine/data/orbit-confidence';
+import { elementSetDay, positionErrorKm, positionErrorRank } from '../engine/data/position-error';
 import { ColorDataArrays, CountryCode, MissionCategory, ObjFlags, SourceCode } from '../engine/rendering/color-worker/color-data-arrays';
 import { ColorWorkerInMsg, ColorWorkerMsgType, FilterState, SettingsFlags } from '../engine/rendering/color-worker/color-worker-messages';
 import { isBufferAllocationFailure } from './shared/buffer-allocation';
@@ -1080,7 +1081,7 @@ function markerSensorMissileColor(cd: Float32Array, pd: Int8Array, i: number, fl
   }
 }
 
-/** Colors objects by their TLE confidence level (high, medium, low). */
+/** Colors objects by how far they can be from the position shown (see satellite-position-error.ts). */
 function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
   if (!catalogData) {
     return;
@@ -1105,8 +1106,29 @@ function confidenceScheme(cd: Float32Array, pd: Int8Array, i: number): void {
     return;
   }
 
-  const conf = catalogData.tle1Confidence[i];
-  const rank = conf >= CONFIDENCE_THRESHOLDS.high ? 2 : conf >= CONFIDENCE_THRESHOLDS.medium ? 1 : 0;
+  const epochDay = catalogData.tle1EpochDay[i];
+  const km =
+    epochDay === 0
+      ? Number.NaN
+      : positionErrorKm(
+          {
+            ageDays: elementSetDay(schemeParams.year, schemeParams.jday) - elementSetDay(catalogData.tle1EpochYear[i], epochDay),
+            perigee: catalogData.perigee[i],
+            apogee: catalogData.apogee[i],
+            bstar: catalogData.bstar[i],
+            isPayload: type === SOT_PAYLOAD,
+          },
+          catalogData.measuredErrorKm[i],
+          catalogData.measuredErrorInterval[i]
+        );
+  const rank = positionErrorRank(km, catalogData.tle1Confidence[i]);
+
+  if (rank === -1) {
+    writeDeselected(cd, pd, i);
+
+    return;
+  }
+
   const key = CONFIDENCE_KEYS_BY_RANK[rank];
 
   if (objectTypeFlags[key] === false) {

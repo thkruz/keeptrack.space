@@ -30,7 +30,7 @@ import {
   writeHtmlIfChanged,
 } from '@keeptrack/plugin-api';
 import { isPlaceholderIntlDes } from '@keeptrack/plugin-api/analysis';
-import { CONFIDENCE_BAND_CSS_COLOR, confidenceBand, country2flagIcon, getConfidence, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
+import { CONFIDENCE_BAND_CSS_COLOR, country2flagIcon, formatPositionErrorKm, getPositionError, isSyntheticVimpel, OemSatellite } from '@keeptrack/plugin-api/catalog';
 import { attachSatInfoBoxHost, HostEventBus } from '@keeptrack/plugin-api/internal';
 import bookmarkAddPng from '@public/img/icons/bookmark-add.png';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -204,6 +204,13 @@ export class SatInfoBox extends KeepTrackPlugin {
       const revision = ++this.selectionRevision_;
 
       this.renderSelection_(obj, revision);
+    });
+
+    // The error grows with the age of the orbit data, so it follows the simulation clock like the age row.
+    EventBus.getInstance().on(EventBusEvent.updateSelectBox, (obj?: BaseObject) => {
+      if (this.isHtmlReady_ && obj instanceof Satellite && SatInfoBox.isCurrentSelection(obj)) {
+        this.updateConfidenceDom_(obj);
+      }
     });
   }
 
@@ -605,6 +612,10 @@ export class SatInfoBox extends KeepTrackPlugin {
           <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.Confidence.tooltip')}">${t7e('satInfoBox.Confidence.label')}</div>
           <div class="sat-info-value" id="${EL.CONFIDENCE}">${t7e('satInfoBox.Confidence.high' as Parameters<typeof t7e>[0])}</div>
         </div>
+        <div class="sat-info-row sat-only-info">
+          <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.PositionError.tooltip')}">${t7e('satInfoBox.PositionError.label')}</div>
+          <div class="sat-info-value" id="${EL.POSITION_ERROR}">0.5 km</div>
+        </div>
       </div>
     `;
   }
@@ -760,6 +771,7 @@ export class SatInfoBox extends KeepTrackPlugin {
   private static resetConfidenceForNonSatellite_(obj: BaseObject, notAvailable: string): void {
     if (!(obj instanceof Satellite)) {
       setInnerHtml(EL.CONFIDENCE, notAvailable);
+      setInnerHtml(EL.POSITION_ERROR, notAvailable);
       const confidence = getEl(EL.CONFIDENCE, true);
 
       if (confidence) {
@@ -816,26 +828,31 @@ export class SatInfoBox extends KeepTrackPlugin {
       return;
     }
 
+    const error = getPositionError(sat, keepTrackApi.getTimeManager().simulationTimeObj);
     let color = '';
-    let text = '';
+    let text = t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0]);
 
-    const confidenceDom = getEl(EL.CONFIDENCE);
+    if (settingsManager.dataSources.externalTLEsOnly) {
+      text = t7e('satInfoBox.Confidence.external' as Parameters<typeof t7e>[0]);
+      color = 'gray';
+    } else if (error) {
+      text = t7e(`satInfoBox.Confidence.${error.band}` as Parameters<typeof t7e>[0]);
+      color = CONFIDENCE_BAND_CSS_COLOR[error.band];
+    }
 
-    if (confidenceDom) {
-      const confidenceScore = getConfidence(sat);
-      const band = confidenceBand(confidenceScore);
+    setInnerHtml(EL.CONFIDENCE, text);
+    const confidenceDom = getEl(EL.CONFIDENCE, true);
 
-      if (settingsManager.dataSources.externalTLEsOnly) {
-        text = t7e('satInfoBox.Confidence.external' as Parameters<typeof t7e>[0]);
-        color = 'gray';
-      } else {
-        text = `${t7e(`satInfoBox.Confidence.${band}` as Parameters<typeof t7e>[0])} (${confidenceScore})`;
-        color = CONFIDENCE_BAND_CSS_COLOR[band];
-      }
-
-      confidenceDom.innerHTML = text;
+    if (confidenceDom && confidenceDom.style.color !== color) {
       confidenceDom.style.color = color;
     }
+
+    setInnerHtml(
+      EL.POSITION_ERROR,
+      error
+        ? `~${formatPositionErrorKm(error.km)}, ${t7e(`satInfoBox.PositionError.${error.basis}` as Parameters<typeof t7e>[0])}`
+        : t7e('satInfoBox.notAvailable' as Parameters<typeof t7e>[0])
+    );
   }
 
   /** Tracks the info box height without reading layout during selection; each size change re-syncs the search box offset. */

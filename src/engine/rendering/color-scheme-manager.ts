@@ -65,6 +65,11 @@ import { VisualMagnitudeColorScheme } from './color-schemes/visual-magnitude-col
 import { buildColorDataArrays } from './color-worker/color-data-builder';
 import { FilterState, SettingsFlags } from './color-worker/color-worker-messages';
 import { WebGLRenderer } from './webgl-renderer';
+
+/** Colors that follow the simulation clock are redone after it moves this far, at most this often. */
+const PARAMS_SIM_STEP_MS = 10 * 60_000;
+const PARAMS_RESEND_MS = 1000;
+
 export class ColorSchemeManager {
   // This is where you confiure addon color schemes
   readonly colorSchemeInstances = {
@@ -144,6 +149,9 @@ export class ColorSchemeManager {
   private workerReady_ = false; // true once worker has received catalog; useWorkerMode_ can be toggled per-scheme
   private catalogSeqNum_ = 0;
   /** The out-of-group color last sent to the worker (NaN = never sent). */
+  /** Simulation time of the params last sent to the worker, and when they were sent. */
+  private paramsSimTimeMs_ = 0;
+  private paramsSentAtMs_ = Number.NEGATIVE_INFINITY;
   private readonly lastSentTransparent_: [number, number, number, number] = [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
 
   /** Scheme IDs the color worker knows how to compute. Plugin schemes not in this set fall back to main-thread. */
@@ -545,6 +553,7 @@ export class ColorSchemeManager {
         // Still need to apply selected/hover overlay each frame for responsiveness
         this.setSelectedAndHoverBuffer_();
         this.sendColorBufferToGpu();
+        this.refreshParamsForClock_();
 
         return;
       }
@@ -1723,7 +1732,19 @@ export class ColorSchemeManager {
 
     const params = this.calculateParams_();
 
+    this.paramsSimTimeMs_ = ServiceLocator.getTimeManager()?.simulationTimeObj?.getTime() ?? 0;
+    this.paramsSentAtMs_ = performance.now();
     this.colorCruncher_.sendParamsUpdate(params);
+  }
+
+  /** The worker only recolors when told to, so a scheme that follows the simulation clock needs its date sent again. */
+  private refreshParamsForClock_(): void {
+    if (!this.currentColorScheme?.followsSimulationTime || performance.now() - this.paramsSentAtMs_ < PARAMS_RESEND_MS) {
+      return;
+    }
+    if (Math.abs(ServiceLocator.getTimeManager().simulationTimeObj.getTime() - this.paramsSimTimeMs_) >= PARAMS_SIM_STEP_MS) {
+      this.forwardParamsToWorker_();
+    }
   }
 
   private forwardGroupToWorker_(): void {

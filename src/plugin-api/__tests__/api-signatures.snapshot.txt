@@ -3729,6 +3729,10 @@
 @keeptrack/plugin-api/catalog LaunchSite.type :: SpaceObjectType
 @keeptrack/plugin-api/catalog LaunchSite.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
 @keeptrack/plugin-api/catalog LaunchSite.wikiUrl :: string
+@keeptrack/plugin-api/catalog MeasuredPositionError :: interface
+@keeptrack/plugin-api/catalog MeasuredPositionError.intervalDays :: number
+@keeptrack/plugin-api/catalog MeasuredPositionError.rss :: number
+@keeptrack/plugin-api/catalog MeasuredPositionErrorLookup :: object type
 @keeptrack/plugin-api/catalog MissileObject :: class
 @keeptrack/plugin-api/catalog MissileObject.active :: boolean
 @keeptrack/plugin-api/catalog MissileObject.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -3947,6 +3951,7 @@
 @keeptrack/plugin-api/catalog OrbitPhase.startTime :: Date
 @keeptrack/plugin-api/catalog OrbitPhase.type :: OrbitPhaseType
 @keeptrack/plugin-api/catalog OrbitPhaseType :: enum {ASCENT = 'ascent', PARKING = 'parking', TRANSFER = 'transfer', ORBIT = 'orbit'}
+@keeptrack/plugin-api/catalog POSITION_ERROR_BANDS_KM :: value Readonly<{ high: 1; medium: 10; }>
 @keeptrack/plugin-api/catalog ParsedOem :: interface
 @keeptrack/plugin-api/catalog ParsedOem.dataBlocks :: Array<OemDataBlock>
 @keeptrack/plugin-api/catalog ParsedOem.header :: OemHeader
@@ -4060,6 +4065,10 @@
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.updatePosAndVel :: (simTime: Seconds) => [number, number, number, number, number, number] | null
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.validateParameter :: <T>(value: T, minValue: T | null, maxValue: T | null, errorMessage: string) => void
 @keeptrack/plugin-api/catalog PhasedOrbitSatellite.velocity :: TemeVec3<KilometersPerSecond>
+@keeptrack/plugin-api/catalog PositionError :: interface
+@keeptrack/plugin-api/catalog PositionError.ageDays :: number
+@keeptrack/plugin-api/catalog PositionError.basis :: PositionErrorBasis
+@keeptrack/plugin-api/catalog PositionError.km :: number
 @keeptrack/plugin-api/catalog RfSensor :: class
 @keeptrack/plugin-api/catalog RfSensor.active :: boolean
 @keeptrack/plugin-api/catalog RfSensor.addCommDevice :: (device: CommunicationDeviceInterface) => void
@@ -4272,6 +4281,7 @@
 @keeptrack/plugin-api/catalog fetchSensorGroups :: value () => Promise<SensorGroup[]>
 @keeptrack/plugin-api/catalog formatCustomSensorLocation :: value (lat: number, lon: number) => string
 @keeptrack/plugin-api/catalog formatInTimeZone :: value (ms: number, zone: string) => { date: string; time: string; }
+@keeptrack/plugin-api/catalog formatPositionErrorKm :: value (km: number) => string
 @keeptrack/plugin-api/catalog getApiKeyRevision :: value () => number
 @keeptrack/plugin-api/catalog getConfidence :: value (sat: { confidence?: number; tle1?: string; } | null | undefined) => number
 @keeptrack/plugin-api/catalog getCountryDisplayName :: value (id: string) => string
@@ -4281,6 +4291,7 @@
 @keeptrack/plugin-api/catalog getDisplayTimeZone :: value () => string
 @keeptrack/plugin-api/catalog getDisplayZoneChoices :: value (current?: string, siteZone?: string | null) => string[]
 @keeptrack/plugin-api/catalog getHostLabel :: value (host: string) => string
+@keeptrack/plugin-api/catalog getPositionError :: value (sat: Satellite, date: Date) => (PositionError & { band: ConfidenceBand; }) | null
 @keeptrack/plugin-api/catalog getSavedSite :: value (id: string | null | undefined) => SavedSite | null
 @keeptrack/plugin-api/catalog getSavedSites :: value () => SavedSite[]
 @keeptrack/plugin-api/catalog getSensorGroupHeader :: value (group: Pick<SensorGroup, "name" | "header">) => string
@@ -4312,6 +4323,7 @@
 @keeptrack/plugin-api/catalog sensorGroups :: value Array<SensorGroup>
 @keeptrack/plugin-api/catalog sensors :: value SensorList
 @keeptrack/plugin-api/catalog setDisplayTimeZone :: value (zone: string) => string
+@keeptrack/plugin-api/catalog setMeasuredPositionErrors :: value (lookup: MeasuredPositionErrorLookup | null) => void
 @keeptrack/plugin-api/catalog stars :: value Array<{ name: string; ra: number; dec: number; vmag: number; }>
 @keeptrack/plugin-api/catalog toCustomSensorRecord :: value (sensor: CustomSensorSource) => CustomSensorRecord
 @keeptrack/plugin-api/catalog tryParseTleText :: value (text: string) => AsciiTleSat[] | null
@@ -4333,6 +4345,7 @@
 @keeptrack/plugin-api/rendering ColorScheme.checkSettingsVisibility_ :: (obj: BaseObject) => ColorInformation | null
 @keeptrack/plugin-api/rendering ColorScheme.colorTheme :: Record<string, rgbaArray>
 @keeptrack/plugin-api/rendering ColorScheme.earlyExitColor_ :: (obj: BaseObject) => ColorInformation | null
+@keeptrack/plugin-api/rendering ColorScheme.followsSimulationTime :: readonly boolean
 @keeptrack/plugin-api/rendering ColorScheme.getMarkerColor_ :: () => ColorInformation
 @keeptrack/plugin-api/rendering ColorScheme.id :: readonly string
 @keeptrack/plugin-api/rendering ColorScheme.invalidateCache :: () => void

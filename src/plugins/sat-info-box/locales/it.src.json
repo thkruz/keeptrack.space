@@ -24,11 +24,17 @@
     },
     "Confidence": {
       "label": "Affidabilità",
-      "tooltip": "Livello di affidabilità dei dati (più alto è meglio) su una scala da 1 a 10. Basato sulla fonte e sull'età dei dati",
+      "tooltip": "Alta: probabilmente entro 1 km dalla posizione mostrata. Media: entro 10 km. Bassa: oltre 10 km. Basato sulla fonte e sull'età dei dati.",
       "high": "Alta",
       "medium": "Media",
       "low": "Bassa",
       "external": "Esterna"
+    },
+    "PositionError": {
+      "label": "Errore di posizione (1σ)",
+      "tooltip": "Quanto può distare l'oggetto dalla posizione mostrata, come stima a 1 sigma. Cresce con l'età dei dati orbitali. Misurato: dai dati orbitali recenti di questo oggetto. Modellato: valore tipico per questo tipo di orbita. Una manovra dopo l'ultimo aggiornamento può aumentarlo.",
+      "measured": "misurato",
+      "modeled": "modellato"
     },
     "notAvailable": "N/D",
     "notAvailableJscVimpel": "N/D (JSC Vimpel)",

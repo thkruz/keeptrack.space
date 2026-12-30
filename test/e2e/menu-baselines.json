@@ -3,7 +3,10 @@
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-status-bar",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-Breakup",
@@ -70,7 +73,10 @@
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-status-bar",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-Breakup",
@@ -137,7 +143,9 @@
     "shots": [
       "chrome-drawer",
       "chrome-infobox",
+      "chrome-infobox-collapsed",
       "chrome-settings-open",
+      "chrome-toast",
       "chrome-topbar",
       "menu-BestPassPlugin",
       "menu-ColorMenu",

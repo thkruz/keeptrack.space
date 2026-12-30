@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Platí od {time} UTC, tedy od posledního zážehu. Předtím byla tato družice ještě na své původní dráze.",
     "orbitPreview": "Náhled dráhy",
     "unknown": "Neznámý",
     "close": "Zavřít",

@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "Gültig ab {time} UTC, dem Zeitpunkt der letzten Zündung. Davor war dieser Satellit noch auf seiner alten Umlaufbahn.",
     "orbitPreview": "Bahnvorschau",
     "unknown": "Unbekannt",
     "close": "Schließen",

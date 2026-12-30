@@ -74,6 +74,8 @@ export interface BestPassOptions {
    * 0 disables refinement, so edges are the coarse samples (the pre-refinement behavior).
    */
   edgeRefineMs?: number;
+  /** The orbit is not valid before this time (ms), such as a maneuvered copy before its burn: the search starts here when it is later. */
+  notBeforeMs?: number | null;
 }
 
 export interface BestPassDeps {
@@ -164,14 +166,18 @@ export const findPassesForSat = (
   deps: BestPassDeps,
   sensorName: string | null = null
 ): BestPassResult => {
-  const { baseTimeMs, getRae, checkIsInView, sunEciKm } = deps;
+  const { getRae, checkIsInView, sunEciKm } = deps;
+  const baseTimeMs = Math.max(deps.baseTimeMs, options.notBeforeMs ?? deps.baseTimeMs);
   const looksInterval = options.intervalSec;
   const looksLength = options.lengthDays;
   const maxResults = options.maxResults ?? DEFAULT_MAX_RESULTS;
 
   const timeAt = (offsetMs: number): Date => new Date(baseTimeMs + offsetMs);
-  const windowSec = looksLength * 24 * 60 * 60;
+  // The window keeps its end when the start moves.
+  const windowSec = looksLength * 24 * 60 * 60 - (baseTimeMs - deps.baseTimeMs) / 1000;
   const clip = options.includeClippedPasses === true;
+  /** The orbit starts at the burn, so a contact under way then starts there, whatever the caller does with window edges. */
+  const startsAtBurn = baseTimeMs > deps.baseTimeMs;
 
   const orbitalPeriod = MINUTES_PER_DAY / ((satrec.no * MINUTES_PER_DAY) / TAU);
 
@@ -232,7 +238,7 @@ export const findPassesForSat = (
       return emptyPassRow();
     }
 
-    const isFirstSample = clip && offsetSec === 0;
+    const isFirstSample = (clip || startsAtBurn) && offsetSec === 0;
     const isLastSample = clip && offsetSec + looksInterval >= windowSec;
     let aer1: PassRae = aer;
     let isInFOV1 = true;

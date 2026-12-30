@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "最後の噴射時刻 {time} UTC から有効です。それより前、この衛星は元の軌道にありました。",
     "orbitPreview": "軌道プレビュー",
     "unknown": "不明",
     "close": "閉じる",

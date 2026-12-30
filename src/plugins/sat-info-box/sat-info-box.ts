@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 
 import {
+  burnStartNote,
   DraggableBox,
   EventBus,
   EventBusEvent,
@@ -620,6 +621,7 @@ export class SatInfoBox extends KeepTrackPlugin {
           <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.Received.tooltip')}">${t7e('satInfoBox.Received.label')}</div>
           <div class="sat-info-value" id="${EL.RECEIVED}">2026-01-01 00:00 UTC</div>
         </div>
+        <p class="sat-info-note" id="${EL.VALID_FROM}" style="display: none;"></p>
         <div class="sat-info-row sat-only-info">
           <div class="sat-info-key" kt-tooltip="${t7e('satInfoBox.Confidence.tooltip')}">${t7e('satInfoBox.Confidence.label')}</div>
           <div class="sat-info-value" id="${EL.CONFIDENCE}">${t7e('satInfoBox.Confidence.high' as Parameters<typeof t7e>[0])}</div>
@@ -803,6 +805,7 @@ export class SatInfoBox extends KeepTrackPlugin {
     } else {
       this.updateCatalogIdentifierRows_(obj as Satellite, notAvailable);
     }
+    SatInfoBox.updateValidFrom_((obj as Satellite).sccNum ?? '');
   }
 
   private static updateOemIdentifierRows_(obj: OemSatellite, notAvailable: string): void {
@@ -812,6 +815,16 @@ export class SatInfoBox extends KeepTrackPlugin {
     setInnerHtml(EL.OBJNUM, oemSat.sccNum ? escapeHtml(oemSat.sccNum) : notAvailable);
     setInnerHtml(EL.SOURCE, oemSat.source ? escapeHtml(oemSat.source) : t7e('satInfoBox.oemFile' as Parameters<typeof t7e>[0]));
     setInnerHtml(EL.RECEIVED, notAvailable);
+  }
+
+  /** Says from when the orbit of a maneuvered copy is valid; hidden for every other object. */
+  private static updateValidFrom_(sccNum: string): void {
+    const el = getEl(EL.VALID_FROM, true);
+
+    if (el) {
+      el.textContent = burnStartNote(sccNum, Number.NEGATIVE_INFINITY);
+      el.style.display = el.textContent ? '' : 'none';
+    }
   }
 
   private updateCatalogIdentifierRows_(sat: Satellite, notAvailable: string): void {

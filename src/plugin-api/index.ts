@@ -435,6 +435,8 @@ export type {
   Satellite,
 } from '@ootk/src/main';
 export { FeatureProviders, FocusTarget, type FocusTargetView, KeyboardShortcutRegistry } from './admin-views';
+/** When the orbit of a maneuvered copy starts to be true (documented in ./burn-start). */
+export { burnStartNote, lastBurnMs } from './burn-start';
 export {
   type AccountCapability,
   type BatchReportsCapability,

@@ -1,5 +1,6 @@
 {
   "Common": {
+    "validFromBurn": "마지막 분사 시각인 {time} UTC부터 유효합니다. 그 전에는 이 위성이 이전 궤도에 있었습니다.",
     "orbitPreview": "궤도 미리보기",
     "unknown": "알 수 없음",
     "close": "닫기",

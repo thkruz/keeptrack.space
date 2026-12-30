@@ -1,5 +1,5 @@
 /** The report lines that say which data a report was made from. */
-import { formatCatalogSourceName } from '@keeptrack/plugin-api';
+import { formatCatalogSourceName, lastBurnMs } from '@keeptrack/plugin-api';
 import type { ConjunctionAnalysisState } from '@keeptrack/plugin-api/analysis';
 import { getCatalogProvenance, getElsetReceivedAt } from '@keeptrack/plugin-api/catalog';
 import { Satellite } from 'ootk';
@@ -36,6 +36,7 @@ export const dataSourceHeaderLines = (target: unknown, tr: typeof doc = doc): st
     return '';
   }
   const catalog = catalogInfo();
+  const burnMs = lastBurnMs(target.sccNum);
 
-  return `${tr('header.dataSource')}: ${dataSourceText(target.source, getElsetReceivedAt(target)?.toISOString(), tr)}\n${catalog ? `${tr('header.catalog')}: ${catalogText(catalog, tr)}\n` : ''}`;
+  return `${burnMs === null ? '' : `${tr('header.validFrom')}: ${new Date(burnMs).toISOString()}\n`}${tr('header.dataSource')}: ${dataSourceText(target.source, getElsetReceivedAt(target)?.toISOString(), tr)}\n${catalog ? `${tr('header.catalog')}: ${catalogText(catalog, tr)}\n` : ''}`;
 };

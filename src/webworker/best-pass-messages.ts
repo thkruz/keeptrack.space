@@ -22,6 +22,8 @@ export interface BpSatData {
   sccNum: string;
   tle1: string;
   tle2: string;
+  /** Time (ms) of the last burn of a maneuvered copy; passes before it are not searched. */
+  notBeforeMs?: number | null;
 }
 
 export interface BpMsgStart {

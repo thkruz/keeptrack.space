@@ -118,6 +118,15 @@ export const standardPluginInit = (Plugin: Constructor<KeepTrackPlugin>) => {
   }
 };
 
+/** Exercise the plugin lifecycle using the services already supplied by the test fixture. */
+export const initPluginUi = (plugin: KeepTrackPlugin) => {
+  BottomMenu.createBottomMenu();
+  plugin.init();
+  EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
+  EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
+  EventBus.getInstance().emit(EventBusEvent.uiManagerOnReady);
+};
+
 export const websiteInit = (plugin: KeepTrackPlugin) => {
   const settingsManager = resetAppSettings();
   const engine = new Engine(KeepTrack.getInstance());
@@ -132,11 +141,7 @@ export const websiteInit = (plugin: KeepTrackPlugin) => {
   ServiceLocator.getColorSchemeManager().init(engine.renderer);
   window.settingsManager = settingsManager;
   (global as unknown as Global).settingsManager = settingsManager;
-  BottomMenu.createBottomMenu();
-  plugin.init();
-  EventBus.getInstance().emit(EventBusEvent.uiManagerInit);
-  EventBus.getInstance().emit(EventBusEvent.uiManagerFinal);
-  EventBus.getInstance().emit(EventBusEvent.uiManagerOnReady);
+  initPluginUi(plugin);
   ServiceLocator.getCatalogManager().satCruncherThread = {
     postMessage: vi.fn(),
     sendSatEdit: vi.fn(),

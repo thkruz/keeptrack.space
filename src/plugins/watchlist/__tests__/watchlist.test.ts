@@ -7,15 +7,14 @@ import { t7e } from '@app/engine/locales/keys';
 import { hasSettingsContribution, ISettingSelectControl, ISettingToggleControl } from '@app/engine/plugins/core/plugin-capabilities';
 import { getEl } from '@app/engine/utils/get-el';
 import { PersistenceManager, StorageKey } from '@app/engine/utils/persistence-manager';
-import { KeepTrack } from '@app/keeptrack';
 import { SatInfoBox } from '@app/plugins/sat-info-box/sat-info-box';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { WatchlistPlugin } from '@app/plugins/watchlist/watchlist';
 import { SatLabelMode } from '@app/settings/ui-settings';
 import { defaultSat } from '@test/environment/apiMocks';
 import { setupFreshPluginHtml } from '@test/environment/fresh-plugin-html';
-import { disableConsoleErrors, enableConsoleErrors, setupStandardEnvironment } from '@test/environment/standard-env';
-import { standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
+import { setupStandardEnvironment } from '@test/environment/standard-env';
+import { initPluginUi, standardClickTests, standardPluginMenuButtonTests, standardPluginSuite, websiteInit } from '@test/generic-tests';
 import { vi } from 'vitest';
 
 vi.mock('file-saver', () => ({ __esModule: true, default: vi.fn(), saveAs: vi.fn() }));
@@ -49,7 +48,7 @@ describe('WatchlistPlugin_form', () => {
   beforeEach(() => {
     setupFreshPluginHtml();
     watchlistPlugin = new WatchlistPlugin();
-    websiteInit(watchlistPlugin);
+    initPluginUi(watchlistPlugin);
   });
 
   it('should be initialized', () => {
@@ -66,55 +65,25 @@ describe('WatchlistPlugin_form', () => {
   });
 
   it('should add satellites to watchlist-new element', () => {
-    // Step 1: Add satellites '1,5,25544' to watchlist-new element
+    const input = getEl('watchlist-new') as HTMLInputElement;
+    const form = getEl('watchlist-submit') as HTMLFormElement;
     const satellites = '1,1,5,5,25544,25544';
-    const watchlistNewElement = <HTMLInputElement>getEl('watchlist-new');
 
-    expect(watchlistNewElement).toBeTruthy();
+    // Only 5 resolves in the fixture catalog. Duplicate entries should collapse.
+    input.value = satellites;
+    getEl('watchlist-add')!.click();
+    expect(watchlistPlugin.watchlistList.map(({ id }) => id)).toEqual([0]);
+    expect(input.value).toBe('');
 
-    if (watchlistNewElement) {
-      watchlistNewElement.value = satellites;
-    }
+    document.querySelector<HTMLElement>('#watchlist-list .watchlist-remove')!.click();
+    expect(watchlistPlugin.watchlistList).toHaveLength(0);
 
-    // Step 2: Click add button
-    const addButton = getEl('watchlist-add');
-
-    if (addButton) {
-      addButton.click();
-    }
-
-    /*
-     * Step 3: Click remove button
-     * get first img by class "watchlist-remove"
-     */
-    const removeButton = <HTMLImageElement>KeepTrack.getInstance().containerRoot.querySelector('img.watchlist-remove');
-
-    if (removeButton) {
-      removeButton.click();
-    }
-
-    // Step 4: Add satellites '1,5,25544' to watchlist-new element
-    if (watchlistNewElement) {
-      watchlistNewElement.value = satellites;
-    }
-
-    // Step 5: Press enter
-    if (watchlistNewElement) {
-      disableConsoleErrors();
-      watchlistNewElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-      enableConsoleErrors();
-    }
-
-    // Step 6: Add satellites '1,5,25544' to watchlist-new element
-    if (watchlistNewElement) {
-      watchlistNewElement.value = satellites;
-    }
-
-    // Step 7: Press enter
-    if (watchlistNewElement) {
-      disableConsoleErrors();
-      watchlistNewElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-      enableConsoleErrors();
+    // jsdom does not submit a form when it receives a synthetic Enter keydown.
+    for (let i = 0; i < 2; i++) {
+      input.value = satellites;
+      form.requestSubmit();
+      expect(input.value).toBe('');
+      expect(watchlistPlugin.watchlistList.map(({ id }) => id)).toEqual([0]);
     }
   });
 });
@@ -125,17 +94,19 @@ describe('WatchlistPlugin_form', () => {
 // manager resolves it via its full equivalence logic.
 describe('WatchlistPlugin_addInputForm_sccNumForms', () => {
   let watchlistPlugin: WatchlistPlugin;
-  let sccNumSpy: ReturnType<typeof vi.fn>;
+  let sccNumSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    PluginRegistry.unregisterAllPlugins();
     setupFreshPluginHtml();
     watchlistPlugin = new WatchlistPlugin();
-    websiteInit(watchlistPlugin);
+    initPluginUi(watchlistPlugin);
     // Return -1 so the handler short-circuits to the "not found" toast without
     // needing a real catalog entry; we only assert what the spy received.
-    sccNumSpy = vi.fn().mockReturnValue(-1);
-    ServiceLocator.getCatalogManager().sccNum2Id = sccNumSpy;
+    sccNumSpy = vi.spyOn(ServiceLocator.getCatalogManager(), 'sccNum2Id').mockReturnValue(-1);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   const addViaForm = (value: string): void => {

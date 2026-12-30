@@ -37,6 +37,9 @@ const MIN_TRIP_RATIO = 5;
 const RAMP = 0.3;
 /** Part of the time in which the camera turns from the old view to its destination. */
 const TURN_END = 0.4;
+/** A sweep that stays below the first angle from the equator is kept level; above the second one it is not. */
+const LEVEL_TO = (60 * Math.PI) / 180;
+const NO_LEVEL_FROM = (80 * Math.PI) / 180;
 /** How much farther out than its start the camera rounds a body that is in the way. */
 const DETOUR_LIFT = 0.2;
 /** How far from its center the path rounds a third body, and how long before and after it the path bends, in radii. */
@@ -100,6 +103,63 @@ const orientation = (pose: FlightPose): quat => {
   quat.fromMat3(out, m);
 
   return quat.normalize(out, out);
+};
+
+const yawOf = (forward: Vec3Like): number => Math.atan2(forward[1], forward[0]);
+const pitchOf = (forward: Vec3Like): number => Math.atan2(forward[2], Math.hypot(forward[0], forward[1]));
+
+/** The view in a direction, rolled around it by `roll`. Without a roll north is up. */
+const viewAt = (yaw: number, pitch: number, roll = 0): FlightPose => {
+  const level = vec(Math.sin(yaw), -Math.cos(yaw), 0);
+  const lift = vec(-Math.sin(pitch) * Math.cos(yaw), -Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch));
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+
+  return {
+    eye: vec(),
+    forward: vec(Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)),
+    right: vec3.scaleAndAdd(vec(), vec3.scale(vec(), level, c), lift, s),
+    up: vec3.scaleAndAdd(vec(), vec3.scale(vec(), lift, c), level, -s),
+  };
+};
+
+/** How far a view is rolled: 0 when north is up. */
+const rollOf = ({ forward, right }: FlightPose): number => {
+  const level = viewAt(yawOf(forward), pitchOf(forward));
+
+  return Math.atan2(vec3.dot(copy(right), copy(level.up)), vec3.dot(copy(right), copy(level.right)));
+};
+
+/**
+ * Turns a view to a direction as a head does: sideways the short way, and up or down. North stays up on the way, and a
+ * view that was rolled becomes level. The shortest rotation would roll the picture, up to upside down.
+ */
+const levelTurn = (from: FlightPose, direction: vec3, part: number): FlightPose => {
+  const yaw = yawOf(from.forward);
+  const pitch = pitchOf(from.forward);
+  const sideways = yawOf(direction) - yaw;
+
+  return viewAt(yaw + Math.atan2(Math.sin(sideways), Math.cos(sideways)) * part, pitch + (pitchOf(direction) - pitch) * part, rollOf(from) * (1 - part));
+};
+
+/**
+ * How well a sweep of the view from one direction to another can stay level: 1, or 0 when it goes near the pole, where a
+ * level view would have to spin around in a moment.
+ */
+const levelPart = (first: vec3, last: vec3): number => {
+  const axis = vec3.cross(vec(), first, last);
+  let height = Math.max(Math.abs(first[2]), Math.abs(last[2]));
+
+  if (vec3.length(axis) > 1e-9) {
+    vec3.normalize(axis, axis);
+    const top = vec3.scaleAndAdd(vec(), vec(0, 0, 1), axis, -axis[2]);
+    const isOnTheWay = (sign: number) => sign * vec3.dot(vec3.cross(vec(), first, top), axis) > 0 && sign * vec3.dot(vec3.cross(vec(), top, last), axis) > 0;
+
+    if (isOnTheWay(1) || isOnTheWay(-1)) {
+      height = vec3.length(top);
+    }
+  }
+
+  return 1 - smooth((Math.asin(Math.min(height, 1)) - LEVEL_TO) / (NO_LEVEL_FROM - LEVEL_TO));
 };
 
 /**
@@ -205,7 +265,6 @@ export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separat
 
   // Look at the destination, then settle on the direction of the last view (the same one unless that view is off center).
   const toDestination = vec3.scaleAndAdd(vec(), side, direction, alongEnd);
-  const fromForward = copy(from.forward);
   const toForward = copy(to.forward);
   const aim = vec3.normalize(vec(), vec3.negate(toDestination, toDestination));
   const settle = quat.slerp(identity(), identity(), rotationBetween(vec3.normalize(vec(), vec3.negate(vec(), end)), toForward, copy(to.up)), smooth((t - 0.85) / 0.15));
@@ -215,20 +274,27 @@ export const flightFrame = (t: number, from: FlightPose, to: FlightPose, separat
   // The camera first turns to the line of travel, which stays put, then by the small angle from there to the aim. In one
   // step, a view that faces the other way would switch sides as the aim moves a little.
   const lastTurn = vec3.cross(vec(), direction, endSide);
-  const fromRotation = orientation(from);
-  const fromTurned = quat.multiply(identity(), rotationBetween(fromForward, direction, copy(from.up)), fromRotation);
   const toTurned = quat.multiply(identity(), rotationBetween(toForward, direction, lastTurn), orientation(to));
   const turn = smooth(t / TURN_END);
-  const rotation = quat.slerp(identity(), fromRotation, fromTurned, turn);
+  const rotation = orientation(levelTurn(from, direction, turn));
 
   // Both of these face along the line of travel, so this step only rolls the picture level.
-  quat.slerp(rotation, rotation, toTurned, smooth((t - TURN_END) / (1 - TURN_END)));
+  const finish = smooth((t - TURN_END) / (1 - TURN_END));
+
+  quat.slerp(rotation, rotation, toTurned, finish);
   quat.multiply(rotation, quat.slerp(identity(), identity(), rotationBetween(direction, aim, lastTurn), turn), rotation);
+
+  // Turning to the aim rolls the picture a little. Take that out, so that north stays up.
+  const forward = vec3.transformQuat(vec(), vec(0, 1, 0), rotation);
+  const extraRoll = rollOf({ eye, forward, right: vec3.transformQuat(vec(), vec(1, 0, 0), rotation), up: forward }) - rollOf(from) * (1 - turn) - rollOf(to) * finish;
+  const wayRound = Math.atan2(Math.sin(extraRoll), Math.cos(extraRoll)) * levelPart(direction, toForward);
+
+  quat.multiply(rotation, quat.setAxisAngle(identity(), forward, wayRound), rotation);
 
   return {
     eye,
     right: vec3.transformQuat(vec(), vec(1, 0, 0), rotation),
-    forward: vec3.transformQuat(vec(), vec(0, 1, 0), rotation),
+    forward,
     up: vec3.transformQuat(vec(), vec(0, 0, 1), rotation),
     isNearStart,
   };

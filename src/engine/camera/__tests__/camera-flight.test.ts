@@ -87,6 +87,42 @@ describe('camera flight between bodies', () => {
     });
   });
 
+  describe('north stays up', () => {
+    /** A view from `km` away that looks at its body along a heading and an angle above or below the equator, in degrees. */
+    const view = (yaw: number, pitch: number, km: number) => {
+      const [y, p] = [yaw, pitch].map((x) => (x * Math.PI) / 180);
+
+      return lookingAtBody([Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), Math.sin(p)].map((x) => -x * km));
+    };
+    const tilt = ({ forward, right }: FlightFrame) => {
+      const level = unit(cross(Array.from(forward), [0, 0, 1]));
+
+      return (Math.acos(Math.min(1, dot(right, level))) * 180) / Math.PI;
+    };
+    const headings = [0, 50, 100, 150, 200, 250, 300, 350];
+
+    // The finish of a flight that ends almost opposite to its line of travel (7 degrees) goes over a pole. That one may roll.
+    it.each(headings.filter((to) => Math.abs(((to - 7 + 540) % 360) - 180) < 130))('also when the camera has to turn around (to a view at %i degrees)', (to) => {
+      for (const from of headings) {
+        for (const t of steps) {
+          expect(tilt(flightFrame(t, view(from, -25, 45000), view(to, -10, 20000), MARS))).toBeLessThan(0.1);
+        }
+      }
+    });
+
+    it('and a flight over a pole rolls instead of spinning around in one frame', () => {
+      const [from, to] = [view(30, -25, 45000), view(187.1, -25, 20000)];
+      let last = flightFrame(0, from, to, MARS);
+
+      for (const t of steps.slice(1)) {
+        const frame = flightFrame(t, from, to, MARS);
+
+        expect(dot(frame.right, last.right)).toBeGreaterThan(Math.cos((9 * Math.PI) / 180));
+        last = frame;
+      }
+    });
+  });
+
   it('looks at the destination for the second half of the trip', () => {
     const from = lookingAtBody([45000, 0, 0]);
     const to = lookingAtBody([20000, 0, 0]);

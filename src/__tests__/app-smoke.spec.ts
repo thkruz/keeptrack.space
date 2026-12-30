@@ -74,7 +74,7 @@ test.describe('App smoke tests', () => {
       document.addEventListener('securitypolicyviolation', (event) => {
         if (event.blockedURI === 'eval') {
           state.cspEvals.push(`${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`);
-        } else if (event.blockedURI.startsWith('http://csp-probe.invalid')) {
+        } else if (event.blockedURI === 'http://csp-probe.invalid/') {
           state.cspPolicies++;
         }
       });

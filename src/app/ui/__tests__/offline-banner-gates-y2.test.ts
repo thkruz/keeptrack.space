@@ -1,4 +1,6 @@
 import { OfflineBanner } from '@app/app/ui/offline-banner';
+import '@app/settings/settings';
+import { settingsManager } from '@app/engine/core/engine-settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@app/engine/locales/keys', () => ({
@@ -55,6 +57,25 @@ describe('OfflineBanner menu yielding (gates y2)', () => {
   });
 
   const banner = () => document.getElementById('kt-offline-banner')!;
+
+  it("shows the app's own text, or no banner for an empty one", () => {
+    const show = (text: string | null) => {
+      settingsManager.offlineBannerText = text;
+      window.dispatchEvent(new Event('offline'));
+
+      return banner().hidden ? null : banner().querySelector('.kt-offline-banner-message')!.textContent;
+    };
+
+    try {
+      expect(show('You are offline.')).toBe('You are offline.');
+      expect(show('')).toBeNull();
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+      expect(show('You are offline.')).toBeNull();
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    } finally {
+      expect(show(null)).toBe('offlineBanner.message');
+    }
+  });
 
   it('steps aside on a phone-width viewport while a side menu is open', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400);

@@ -351,6 +351,7 @@ getDrawerItemPluginId value
 getDrawerItems value
 getEarthScreenPoint value
 getEl value
+getGraphicsQualityLevel value
 getGroups value
 getInput value
 getLanguage value
@@ -506,6 +507,7 @@ setDotSensorFrame value
 setDrawerDefaultOpenGroups value
 setFovCone value
 setFovFrustum value
+setGraphicsQualityLevel value
 setGroupColoring value
 setGroupOverlayHidden value
 setInnerHtml value

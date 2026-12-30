@@ -39,6 +39,12 @@ export class UiSettings {
    * Null shows KeepTrack's own; an empty list of links shows none.
    */
   drawerFooter: { version?: string; links?: { key: string; href: string; label: string }[] } | null = null;
+  /** Own names for groups of the drawer, by group key (`mode-6`), for an app that is built on the engine. */
+  drawerGroupNames: Record<string, string> | null = null;
+  /** Own text of the banner while the browser is offline or the catalog is old. Null shows KeepTrack's own; an empty text shows no banner. */
+  offlineBannerText: string | null = null;
+  /** Ids of commands that the command list leaves out. A `*` at the end stands for any rest: `NightToggle.*`. */
+  hiddenCommands: string[] = [];
 
   // UI Enable/Disable
   /**

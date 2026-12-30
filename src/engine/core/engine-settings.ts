@@ -248,6 +248,9 @@ export interface EngineSettings {
   // ui
   activeMenuMode: MenuMode;
   drawerFooter: { version?: string; links?: { key: string; href: string; label: string }[] } | null;
+  drawerGroupNames: Record<string, string> | null;
+  offlineBannerText: string | null;
+  hiddenCommands: string[];
   disableUI: boolean;
   hiResHeight: number | null;
   hiResWidth: number | null;

@@ -151,6 +151,9 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   // UI
   activeMenuMode: 'ui',
   drawerFooter: 'ui',
+  drawerGroupNames: 'ui',
+  offlineBannerText: 'ui',
+  hiddenCommands: 'ui',
   disableUI: 'ui',
   isMobileModeEnabled: 'ui',
   isDisableBottomMenu: 'ui',

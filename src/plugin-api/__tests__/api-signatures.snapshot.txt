@@ -2297,6 +2297,7 @@
 @keeptrack/plugin-api SettingsView.groundDetail :: readonly "low" | "high" | "off"
 @keeptrack/plugin-api SettingsView.hiResHeight :: readonly number
 @keeptrack/plugin-api SettingsView.hiResWidth :: readonly number
+@keeptrack/plugin-api SettingsView.hiddenCommands :: readonly ReadonlyArray<string>
 @keeptrack/plugin-api SettingsView.hqAtmosphere :: readonly string
 @keeptrack/plugin-api SettingsView.hqCloudAmount :: readonly number
 @keeptrack/plugin-api SettingsView.hqClouds :: readonly string
@@ -2825,6 +2826,7 @@
 @keeptrack/plugin-api getDrawerItems :: value () => DrawerItemsView
 @keeptrack/plugin-api getEarthScreenPoint :: value (x: number, y: number) => Kilometers[]
 @keeptrack/plugin-api getEl :: value (id: string, isExpectedMissing?: boolean) => HTMLElement | null
+@keeptrack/plugin-api getGraphicsQualityLevel :: value () => GraphicsQualityLevel | "custom" | null
 @keeptrack/plugin-api getGroups :: value () => GroupsView
 @keeptrack/plugin-api getInput :: value () => InputView
 @keeptrack/plugin-api getLanguage :: value () => string
@@ -3043,6 +3045,7 @@
 @keeptrack/plugin-api setDrawerDefaultOpenGroups :: value (groupKeys: readonly string[]) => boolean
 @keeptrack/plugin-api setFovCone :: value (sourceId: number, options?: FovConeOptions) => FovMeshView
 @keeptrack/plugin-api setFovFrustum :: value (sourceId: number, options: FovFrustumOptions) => FovMeshView
+@keeptrack/plugin-api setGraphicsQualityLevel :: value (level: GraphicsQualityLevel) => boolean
 @keeptrack/plugin-api setGroupColoring :: value (useGroup: boolean, options?: { recalculate?: boolean; }) => void
 @keeptrack/plugin-api setGroupOverlayHidden :: value (group: ObjectGroupView, isHidden: boolean) => void
 @keeptrack/plugin-api setInnerHtml :: value (id: string, html: string) => void

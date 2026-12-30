@@ -8,6 +8,7 @@ import { KeepTrackPlugin } from '@app/engine/plugins/base-plugin';
 import { ISettingsContribution } from '@app/engine/plugins/core/plugin-capabilities';
 import { getEl } from '@app/engine/utils/get-el';
 import { KeepTrack } from '@app/keeptrack';
+import { getGraphicsQualityLevel, setGraphicsQualityLevel } from '@app/plugin-api/settings-commands';
 import { GraphicsMenuPlugin } from '@app/plugins/graphics-menu/graphics-menu';
 import { GraticuleToggle } from '@app/plugins/graticule-toggle/graticule-toggle';
 import { NightToggle } from '@app/plugins/night-toggle/night-toggle';
@@ -161,6 +162,22 @@ describe('GraphicsMenuPlugin behaviour', () => {
 
     (getEl('gm-quality-low') as HTMLButtonElement).click();
     expect(moduleSettingsManager.isDrawOrbitEclipse).toBe(true);
+  });
+
+  it('lets a plugin read and set the level', () => {
+    expect(setGraphicsQualityLevel('low')).toBe(true);
+    expect(moduleSettingsManager.satelliteShadowQuality).toBe('low');
+    expect(moduleSettingsManager.graphicsQuality).toBe('low');
+    expect(activeLevel()).toBe('low');
+    expect(getGraphicsQualityLevel()).toBe('low');
+
+    flip(toggleEl('graphics-orbits', 'dimOrbitInEclipse'), false);
+    expect(getGraphicsQualityLevel()).toBe('custom');
+    expect(() => setGraphicsQualityLevel('best' as 'low')).toThrow(RangeError);
+
+    PluginRegistry.unregisterAllPlugins();
+    expect(getGraphicsQualityLevel()).toBeNull();
+    expect(setGraphicsQualityLevel('low')).toBe(false);
   });
 
   it('shows the auto-reduced note after a performance downgrade and clears it on a level pick', () => {

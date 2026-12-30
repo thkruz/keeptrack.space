@@ -85,6 +85,21 @@ describe('a maneuvered copy before its burn', () => {
     expect(Math.min(...passes.map((pass) => pass.aos.getTime()))).toBeGreaterThanOrEqual(BURN);
   });
 
+  it('keeps the rest of a contact that is under way at the burn', () => {
+    const burn = CLOCK + 3 * HOUR + 300_000;
+    const search = (options: object) => findPassesForSat('90000', satrec, defaultSensor, { lengthDays: 0.25, intervalSec: 30, notBeforeMs: burn, ...options }, deps).passes;
+
+    for (const options of [{}, { includeClippedPasses: true }]) {
+      const [first, second] = search(options);
+
+      expect(first.START_DTG).toBe(burn);
+      expect(first.TIME_IN_COVERAGE_SECONDS as number).toBeGreaterThan(290);
+      expect(first.TIME_IN_COVERAGE_SECONDS as number).toBeLessThanOrEqual(300);
+      expect(new Date(second.START_DTG as number).getUTCHours()).toBe(4);
+    }
+    expect(findPolarPasses('90000', satrec, defaultSensor, deps, { windowDays: 0.25, maxPasses: 10, notBeforeMs: burn })[0].aos.getTime()).toBe(burn);
+  });
+
   it('report tables start on the next whole minute after the burn, and the header says so', () => {
     const plugin = new ReportsPlugin() as Any;
 

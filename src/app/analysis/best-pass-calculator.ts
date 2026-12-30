@@ -176,6 +176,8 @@ export const findPassesForSat = (
   // The window keeps its end when the start moves.
   const windowSec = looksLength * 24 * 60 * 60 - (baseTimeMs - deps.baseTimeMs) / 1000;
   const clip = options.includeClippedPasses === true;
+  /** The orbit starts at the burn, so a contact under way then starts there, whatever the caller does with window edges. */
+  const startsAtBurn = baseTimeMs > deps.baseTimeMs;
 
   const orbitalPeriod = MINUTES_PER_DAY / ((satrec.no * MINUTES_PER_DAY) / TAU);
 
@@ -236,7 +238,7 @@ export const findPassesForSat = (
       return emptyPassRow();
     }
 
-    const isFirstSample = clip && offsetSec === 0;
+    const isFirstSample = (clip || startsAtBurn) && offsetSec === 0;
     const isLastSample = clip && offsetSec + looksInterval >= windowSec;
     let aer1: PassRae = aer;
     let isInFOV1 = true;

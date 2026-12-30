@@ -40,8 +40,12 @@ export type { ScreeningBoxKm, ScreeningEventInput, ScreeningRunInput } from '@ke
 /** A retained run that may say its start was moved from the clock to the primary's last burn. */
 export type WindowedRun = ScreeningRunInput & { requestedStartTimeMs?: number };
 
-/** A diff that may say it left out what one run found before a burn. */
-export type WindowedDiff = ScreeningDiff & { comparedFromIso?: string };
+/**
+ * A diff that may say it left out what one run found before a burn. A run may keep only the closest approach to each
+ * object. `uncertainSecondaryIds` names the objects shown as introduced or removed whose approach in the other run was
+ * left out: that run may have had this approach too.
+ */
+export type WindowedDiff = ScreeningDiff & { comparedFromIso?: string; uncertainSecondaryIds?: string[] };
 
 export interface ScreeningDiffOptions {
   /** Lowest risk band that counts as "of concern". Default `medium`. */
@@ -300,7 +304,8 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
   const isSameWindow = isSameScreeningWindow(preRun, postRun);
   // A burn moved one start: compare only what both screened, so an approach before the burn is not "removed".
   const span = isSameWindow && (isStartMoved(preRun) || isStartMoved(postRun)) ? commonSpanOf(preRun, postRun) : null;
-  const keep = (row: ScreeningEventInput): boolean => !excluded.has(row.secondaryId) && (!span || (row.tcaMs >= span.from && row.tcaMs <= span.to));
+  const isInSpan = (row: ScreeningEventInput): boolean => !span || (row.tcaMs >= span.from && row.tcaMs <= span.to);
+  const keep = (row: ScreeningEventInput): boolean => !excluded.has(row.secondaryId) && isInSpan(row);
 
   const pre = preRun.rows.filter(keep);
   const post = postRun.rows.filter(keep);
@@ -308,6 +313,10 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
   const paired = pairWithMoved(pre, post, tcaMatchToleranceMs, movedToleranceMs);
   const entries = diffEntriesOf(paired, isConcern, nameOf);
   const counts = countByStatus(entries);
+  const leftOutIds = (rows: readonly ScreeningEventInput[]): Set<string> => new Set(rows.filter((row) => !isInSpan(row)).map((row) => row.secondaryId));
+  const leftOutPre = leftOutIds(preRun.rows);
+  const leftOutPost = leftOutIds(postRun.rows);
+  const uncertain = entries.filter((e) => (e.status === 'introduced' && leftOutPre.has(e.secondaryId)) || (e.status === 'removed' && leftOutPost.has(e.secondaryId)));
 
   return {
     source: options.source ?? 'provided',
@@ -319,6 +328,7 @@ export const diffScreeningRuns = (preRun: ScreeningRunInput, postRun: ScreeningR
     excludedSecondaryIds: [...excluded],
     isWindowMismatch: !isSameWindow,
     ...(span && Number.isFinite(span.from) ? { comparedFromIso: new Date(span.from).toISOString() } : {}),
+    ...(uncertain.length > 0 ? { uncertainSecondaryIds: [...new Set(uncertain.map((e) => e.secondaryId))] } : {}),
     counts,
     entries,
   };

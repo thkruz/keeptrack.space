@@ -354,6 +354,7 @@
           "windowMismatchManeuver": "Screeningi przed i po obejmują różne okna; zdarzenia blisko krawędzi okna mogą być błędnie sklasyfikowane.",
           "windowMismatchCompare": "Oba screeningi obejmują różne okna; zdarzenia blisko krawędzi okna mogą być błędnie sklasyfikowane.",
           "comparedFromBurn": "Porównano tylko zbliżenia po ostatnim odpaleniu, od {time} UTC. Zbliżenia przed odpaleniem pominięto.",
+          "comparedUncertain": "Sprawdź te obiekty: {ids}. Druga analiza zachowała tylko zbliżenie spoza porównywanego czasu, więc mogą nie być naprawdę nowe ani usunięte. Aby się upewnić, przeanalizuj pierwotny obiekt ponownie od chwili odpalenia.",
           "noScreeningRuns": "Brak dostępnych przebiegów screeningu.",
           "noSensor": "Nie wybrano sensora; wybierz sensor, aby wyświetlić okna przelotów.",
           "uncertaintyAssumed": "Niepewność 1-sigma i wiek GP obiektu analitycznego przyjęto od jego rodzica ({parent}), a Pc zbliżenia używa kowariancji rodzica. Błąd wykonania manewru nie jest modelowany."

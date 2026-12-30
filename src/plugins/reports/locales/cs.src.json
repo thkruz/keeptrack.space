@@ -354,6 +354,7 @@
           "windowMismatchManeuver": "Screeningy před a po pokrývají různá okna; události blízko okrajů mohou být klasifikovány chybně.",
           "windowMismatchCompare": "Oba screeningy pokrývají různá okna; události blízko okrajů mohou být klasifikovány chybně.",
           "comparedFromBurn": "Porovnávají se jen přiblížení po posledním zážehu, od {time} UTC. Přiblížení před zážehem nejsou zahrnuta.",
+          "comparedUncertain": "Zkontrolujte tyto objekty: {ids}. Druhé prověření zachovalo jen přiblížení mimo porovnávaný čas, takže nemusí být skutečně nové nebo odstraněné. Pro jistotu prověřte původní objekt znovu od času zážehu.",
           "noScreeningRuns": "Nejsou k dispozici žádné běhy screeningu.",
           "noSensor": "Není vybrán žádný senzor; vyberte senzor pro zobrazení oken přeletů.",
           "uncertaintyAssumed": "Nejistota 1-sigma a stáří GP analytického objektu jsou převzaty od jeho rodiče ({parent}) a Pc nejbližšího přiblížení používá kovarianci rodiče. Chyba provedení manévru není modelována."

@@ -529,9 +529,27 @@ const missionImpactTable = (mi: MissionImpact): ReportTable | null => {
 
 const DIFF_COLUMNS = ['status', 'secondary', 'name', 'preTca', 'preMiss', 'prePc', 'postTca', 'postMiss', 'postPc', 'missChange'];
 
-/** Says that approaches before the burn were left out of the comparison (nothing when none could be). */
-const comparedFromNotes = (diff: WindowedDiff | null): string[] =>
-  diff?.comparedFromIso ? [fillDoc(doc('notes.comparedFromBurn'), { time: diff.comparedFromIso.slice(0, 19).replace('T', ' ') })] : [];
+const MAX_NOTE_IDS = 10;
+
+/**
+ * Says that approaches before the burn were left out of the comparison, and which objects may not really be new or
+ * gone because of it (nothing when neither applies).
+ */
+export const comparedFromNotes = (diff: WindowedDiff | null): string[] => {
+  const notes: string[] = [];
+  const ids = diff?.uncertainSecondaryIds ?? [];
+
+  if (diff?.comparedFromIso) {
+    notes.push(fillDoc(doc('notes.comparedFromBurn'), { time: diff.comparedFromIso.slice(0, 19).replace('T', ' ') }));
+  }
+  if (ids.length > 0) {
+    const more = ids.length > MAX_NOTE_IDS ? ` (+${ids.length - MAX_NOTE_IDS})` : '';
+
+    notes.push(fillDoc(doc('notes.comparedUncertain'), { ids: ids.slice(0, MAX_NOTE_IDS).join(', ') + more }));
+  }
+
+  return notes;
+};
 
 const diffRows = (diff: ScreeningDiff, tr: ReportText): string[][] =>
   diff.entries.map((e) => [

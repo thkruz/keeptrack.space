@@ -354,6 +354,7 @@
           "windowMismatchManeuver": "The pre and post screening runs cover different windows; events near the window edges may be classified wrongly.",
           "windowMismatchCompare": "The two screening runs cover different windows; events near the window edges may be classified wrongly.",
           "comparedFromBurn": "Only approaches after the last burn are compared, from {time} UTC. Approaches before the burn are left out.",
+          "comparedUncertain": "Check these objects: {ids}. The other screening kept only an approach outside the compared time, so they may not really be introduced or removed. To be sure, screen the original object again from the burn time.",
           "noScreeningRuns": "No screening runs available.",
           "noSensor": "No sensor selected; select a sensor to list pass windows.",
           "uncertaintyAssumed": "The analyst object's 1-sigma uncertainty and GP age are assumed from its parent ({parent}), and the close-approach Pc uses the parent's covariance. Burn execution error is not modelled."

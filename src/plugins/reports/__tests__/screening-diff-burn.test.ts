@@ -54,6 +54,24 @@ describe('comparing a parent with a copy whose window moved to the burn', () => 
     expect(diff.entries.map((e) => [e.secondaryId, e.status])).toEqual([['both', 'unchanged']]);
   });
 
+  it('names an object that may not be new, because the other run kept only its approach before the burn', () => {
+    const diff = diffScreeningRuns(run('1', CLOCK, [event('5', CLOCK + HOUR)]), run('90000', BURN, [event('5', BURN + HOUR), event('6', BURN + HOUR)], CLOCK));
+
+    expect(diff.entries.map((e) => [e.secondaryId, e.status])).toEqual([
+      ['5', 'introduced'],
+      ['6', 'introduced'],
+    ]);
+    expect(diff.uncertainSecondaryIds).toEqual(['5']);
+    expect(buildScreeningCompareState({ diff, env }).notes.join(' ')).toContain('Check these objects: 5.');
+  });
+
+  it('names an object that may not be gone, because the copy kept only its approach after the shared time', () => {
+    const diff = diffScreeningRuns(run('1', CLOCK, [event('5', BURN + HOUR)]), run('90000', BURN, [event('5', CLOCK + 25 * HOUR)], CLOCK));
+
+    expect(diff.entries.map((e) => e.status)).toEqual(['removed']);
+    expect(diff.uncertainSecondaryIds).toEqual(['5']);
+  });
+
   it('says from when it compares, and only when a start was moved', () => {
     const moved = diffScreeningRuns(run('1', CLOCK), run('90000', BURN, [], CLOCK));
     const plain = diffScreeningRuns(run('1', BURN), run('90000', BURN));

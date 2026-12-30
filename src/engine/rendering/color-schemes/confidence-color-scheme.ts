@@ -1,11 +1,12 @@
 /* eslint-disable complexity */
 
 import { ColorInformation, Pickable, rgbaArray } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { CONFIDENCE_BAND_KEY } from '@app/engine/data/orbit-confidence';
 import { POSITION_ERROR_BANDS_KM } from '@app/engine/data/position-error';
 import { getPositionError } from '@app/engine/data/satellite-position-error';
 import { t7e } from '@app/engine/locales/keys';
-import { getCatalogReferenceDate, getCatalogReferenceDay } from '@app/engine/utils/catalog-reference-time';
+import { toElementSetDate } from '@app/engine/utils/catalog-reference-time';
 import { html } from '@app/engine/utils/development/formatter';
 import { BaseObject, Satellite } from '@ootk/src/main';
 import { ColorScheme, ColorSchemeColorMap } from './color-scheme';
@@ -44,9 +45,11 @@ export class ConfidenceColorScheme extends ColorScheme {
     };
   }
 
-  /** The date the age of the orbit data is counted to, as the GP age scheme does. */
+  override readonly followsSimulationTime = true;
+
+  /** The error is for the position shown, so it counts to the simulation time, as the info box and hover card do. */
   override calculateParams() {
-    return getCatalogReferenceDay();
+    return toElementSetDate(ServiceLocator.getTimeManager().simulationTimeObj);
   }
 
   update(obj: BaseObject): ColorInformation {
@@ -58,7 +61,7 @@ export class ConfidenceColorScheme extends ColorScheme {
     }
     const sat = obj as Satellite;
 
-    const error = getPositionError(sat, getCatalogReferenceDate());
+    const error = getPositionError(sat, ServiceLocator.getTimeManager().simulationTimeObj);
 
     if (!error) {
       return {

@@ -34,12 +34,11 @@ import { getDayOfYear } from '@ootk/src/main';
  */
 export const getCatalogReferenceDate = (): Date => (typeof settingsManager.catalogReferenceTime === 'number' ? new Date(settingsManager.catalogReferenceTime) : new Date());
 
-/** {@link getCatalogReferenceDate} as element sets write a date: two-digit year and day of the year with its fraction. */
-export const getCatalogReferenceDay = (): { year: number; jday: number } => {
-  const now = getCatalogReferenceDate();
+/** A date as element sets write it: two-digit year and day of the year with its fraction. */
+export const toElementSetDate = (date: Date): { year: number; jday: number } => ({
+  jday: getDayOfYear(date) + (date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds()) / 86400,
+  year: date.getUTCFullYear() % 100,
+});
 
-  return {
-    jday: getDayOfYear(now) + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) / 86400,
-    year: now.getUTCFullYear() % 100,
-  };
-};
+/** {@link getCatalogReferenceDate} as element sets write a date. */
+export const getCatalogReferenceDay = (): { year: number; jday: number } => toElementSetDate(getCatalogReferenceDate());

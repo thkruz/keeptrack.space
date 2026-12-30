@@ -728,7 +728,7 @@ describe('Color Worker Parity', () => {
       initWorker('ConfidenceColorScheme');
       try {
         for (let ageDays = 0.1; ageDays < 6; ageDays += 0.1) {
-          settingsManager.catalogReferenceTime = epochMs + ageDays * 86_400_000;
+          vi.spyOn(ServiceLocator.getTimeManager(), 'simulationTimeObj', 'get').mockReturnValue(new Date(epochMs + ageDays * 86_400_000));
           sendToWorker({ typ: ColorWorkerMsgType.UPDATE_PARAMS, params: scheme.calculateParams() as never });
           const output = forceRecolorAndGetOutput();
           const expected = scheme.update(sat).color;
@@ -737,7 +737,7 @@ describe('Color Worker Parity', () => {
           colors.add(String(expected));
         }
       } finally {
-        settingsManager.catalogReferenceTime = null;
+        vi.restoreAllMocks();
       }
       expect(colors.size).toBe(3);
     });
@@ -906,6 +906,47 @@ describe('ColorSchemeManager worker-mode delegation', () => {
     colorSchemeManager.calculateColorBuffers(false);
     expect(mockCruncher.sendSettingsUpdate).toHaveBeenCalledTimes(2);
     expect(mockCruncher.sendSettingsUpdate.mock.calls[1][0].transparent).toEqual([1, 1, 1, 0.1]);
+  });
+
+  it('sends a new date to the worker when the simulation clock moves, only for colors that follow it', () => {
+    const sendParamsUpdate = vi.fn();
+    const m = colorSchemeManager as unknown as Record<string, unknown> & { refreshParamsForClock_: () => void };
+    let simMs = Date.UTC(2026, 11, 30);
+    let nowMs = 5000;
+
+    m.colorCruncher_ = { isReady: true, sendParamsUpdate, sendObjectTypeFlags: vi.fn() };
+    m.useWorkerMode_ = true;
+    vi.spyOn(ServiceLocator.getTimeManager(), 'simulationTimeObj', 'get').mockImplementation(() => new Date(simMs));
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    try {
+      colorSchemeManager.currentColorScheme = colorSchemeManager.colorSchemeInstances.ConfidenceColorScheme;
+      m.refreshParamsForClock_();
+      expect(sendParamsUpdate).toHaveBeenCalledTimes(1);
+
+      // The clock did not move: nothing to send
+      nowMs += 2000;
+      m.refreshParamsForClock_();
+      expect(sendParamsUpdate).toHaveBeenCalledTimes(1);
+
+      // Five days on: sent, with the simulation date
+      simMs += 5 * 86_400_000;
+      m.refreshParamsForClock_();
+      expect(sendParamsUpdate).toHaveBeenCalledTimes(2);
+      expect(sendParamsUpdate.mock.calls[1][0]).toMatchObject({ year: 27, jday: 4 });
+
+      // A fast clock: at most once a second
+      nowMs += 500;
+      simMs += 86_400_000;
+      m.refreshParamsForClock_();
+      expect(sendParamsUpdate).toHaveBeenCalledTimes(2);
+
+      nowMs += 1000;
+      colorSchemeManager.currentColorScheme = colorSchemeManager.colorSchemeInstances.GpAgeColorScheme;
+      m.refreshParamsForClock_();
+      expect(sendParamsUpdate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('should not call main-thread loop for non-force recolor in worker mode', () => {

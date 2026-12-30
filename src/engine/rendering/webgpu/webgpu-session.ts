@@ -4,6 +4,13 @@ export interface NativeGpu {
   readonly queue: GPUQueue;
 }
 
+/** Frames the GPU may still be working on when the next one starts. */
+const MAX_WAITING_FRAMES = 2;
+/** Two waiting frames are normal on a fast screen; they only count as a queue once the oldest is this old. */
+const QUEUE_AGE_MS = 20;
+/** A frame that takes longer than this no longer holds up the next one: the browser may never report it. */
+const WAITING_FRAME_TIMEOUT_MS = 250;
+
 let isLeaving = false;
 
 /** The browser destroys the device of a page that is closed or left. That is no failure. */
@@ -28,6 +35,8 @@ export class WebGpuSession {
   }
   private isLost_ = false;
   private readonly reported_ = new Set<string>();
+  /** Submit times of the frames the GPU has not finished, oldest first. */
+  private readonly waiting_: number[] = [];
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -53,6 +62,35 @@ export class WebGpuSession {
   isContextLost(): boolean {
     return this.isLost_;
   }
+  /** Call after the last submit of a frame. */
+  frameSubmitted(): void {
+    const submitted = performance.now();
+    const done = (): void => {
+      const i = this.waiting_.indexOf(submitted);
+
+      if (i >= 0) {
+        this.waiting_.splice(i, 1);
+      }
+    };
+
+    this.waiting_.push(submitted);
+    this.device.queue.onSubmittedWorkDone().then(done, done);
+  }
+
+  /**
+   * True while the GPU is still busy with earlier frames. Another frame would only wait behind them: the picture gets
+   * later and the frames come out in bursts. Phones do this when a touch raises the screen to 120 Hz (Pro #1027).
+   */
+  isBehind(): boolean {
+    const now = performance.now();
+
+    while (this.waiting_.length > 0 && now - this.waiting_[0] > WAITING_FRAME_TIMEOUT_MS) {
+      this.waiting_.shift();
+    }
+
+    return this.waiting_.length >= MAX_WAITING_FRAMES && now - this.waiting_[0] > QUEUE_AGE_MS;
+  }
+
   errors(): string[] {
     // Diagnostic strings may contain shader source or asset paths. Keep them local.
     return this.reported_.size ? ['GPU_ERROR'] : [];

@@ -26,7 +26,7 @@ export const createFakeGpu = (width = 8, height = 8): FakeGpu => {
   });
   const device = {
     lost,
-    queue: {},
+    queue: { onSubmittedWorkDone: () => Promise.resolve() },
     createBuffer: vi.fn(),
     createShaderModule: vi.fn(),
     addEventListener: vi.fn(),

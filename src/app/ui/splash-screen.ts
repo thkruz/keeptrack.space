@@ -92,6 +92,8 @@ export abstract class SplashScreen {
         </div>
       </div>`;
 
+    SplashScreen.trackLegalHeight_();
+
     if (!settingsManager.isShowLoadingHints) {
       hideEl('loading-hint');
     }
@@ -117,6 +119,32 @@ export abstract class SplashScreen {
       saveTips();
       ShortcutOverrides.onChange(saveTips);
     });
+  }
+
+  /**
+   * Publishes the height of the legal text as --loading-legal-height, so the band above it (loading-screen.common.css)
+   * can end where the text starts. The text wraps differently per width, language and font. Only the text's own height is
+   * read: its position is wrong until the stylesheet has loaded, and no observer reports a move.
+   */
+  private static trackLegalHeight_(): void {
+    const screen = getEl('loading-screen', true);
+    const notice = getEl('copyright-notice', true);
+
+    if (!screen || !notice) {
+      return;
+    }
+
+    const measure = () => {
+      // Hidden once the app starts; keep the last value then.
+      if (notice.offsetHeight > 0) {
+        screen.style.setProperty('--loading-legal-height', `${notice.offsetHeight}px`);
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(measure).observe(notice);
+    }
   }
 
   /**

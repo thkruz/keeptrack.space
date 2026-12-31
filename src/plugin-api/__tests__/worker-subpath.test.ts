@@ -16,6 +16,7 @@ const ALLOWED_MODULES = new Set([
   'src/plugin-api/worker.ts',
   'src/app/analysis/best-pass-calculator.ts',
   'src/app/sensors/pass-edge.ts',
+  'src/app/sensors/pass-skip.ts',
   'src/engine/conjunction/conjunction-tca.ts',
   'src/engine/math/sun-teme.ts',
   'src/engine/math/tca-search.ts',

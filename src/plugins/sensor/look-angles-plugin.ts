@@ -537,9 +537,10 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
     const timeManagerInstance = keepTrackApi.getTimeManager();
     const looksArray = <LookAngleData[]>[];
     const startOffsetMs = lookStartOffsetMs(sat, timeManagerInstance);
+    const search = SensorMath.planPassSearch(isOemSat ? null : sat.satrec, sensor, lookanglesInterval);
     let isMaxElFound = false;
 
-    for (let i = 0; i < maxSeconds; i += lookanglesInterval) {
+    for (let i = 0; i < maxSeconds; i += search.step) {
       const now = timeManagerInstance.getOffsetTimeObj(startOffsetMs + i * 1000); // Offset in seconds (msec * 1000)
       const tearrData = this.getTearrAt_(sat, isOemSat, now, [sensor], this.isRiseSetOnly_, isMaxElFound);
       const looksPass: LookAngleData = { ...tearrData };
@@ -560,6 +561,12 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
 
           isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, { ...looksPass, type, maskLimited: false }, isMaxElFound);
         }
+      }
+      // Rise and set rows leave the time empty in view as well; nothing is skipped there, because the fan is already reached
+      if (search.isFan && looksPass.time === '') {
+        const rae = isOemSat ? (sat as unknown as OemSatellite).getRae(now, sensor) : SatMath.getRae(now, sat.satrec, sensor, true);
+
+        i += search.skipAfter(rae ?? {});
       }
       if (looksArray.length >= 1500) {
         // Maximum of 1500 lines per sensor in the look angles table

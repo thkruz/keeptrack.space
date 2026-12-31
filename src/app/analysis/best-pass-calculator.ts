@@ -27,6 +27,7 @@
  */
 
 import { refinePassEdgeMs } from '@app/app/sensors/pass-edge';
+import { planPassSearch } from '@app/app/sensors/pass-skip';
 import type { lookanglesRow } from '@app/engine/core/interfaces';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, eci2rae, Kilometers, MINUTES_PER_DAY, SatelliteRecord, TAU } from '@ootk/src/main';
@@ -168,7 +169,8 @@ export const findPassesForSat = (
 ): BestPassResult => {
   const { getRae, checkIsInView, sunEciKm } = deps;
   const baseTimeMs = Math.max(deps.baseTimeMs, options.notBeforeMs ?? deps.baseTimeMs);
-  const looksInterval = options.intervalSec;
+  const search = planPassSearch(satrec, sensor, options.intervalSec);
+  const looksInterval = search.step;
   const looksLength = options.lengthDays;
   const maxResults = options.maxResults ?? DEFAULT_MAX_RESULTS;
 
@@ -206,6 +208,9 @@ export const findPassesForSat = (
   const isMaskEdge = (rae: PassRae): boolean =>
     rae.az !== null && rae.el !== null && typeof sensor.isMaskBlocked === 'function' && sensor.isMaskBlocked(rae.az as Degrees, rae.el as Degrees);
 
+  /** Look angles of the last sample when it was out of view, to skip the time before a thin fan can be reached. */
+  let lastOutOfView: PassRae | null = null;
+
   /** Loop counter in seconds from the window start; the loop variable itself so float drift cannot hide the last sample. */
   let offsetSec = 0;
 
@@ -235,6 +240,8 @@ export const findPassesForSat = (
     const isInFOV = checkIsInView(sensor, aer);
 
     if (!isInFOV) {
+      lastOutOfView = aer;
+
       return emptyPassRow();
     }
 
@@ -277,8 +284,8 @@ export const findPassesForSat = (
       srng = (rise.rae.rng as number).toFixed(0);
     }
 
-    // A rising sample can only close the pass at once when it is the last one in the window.
-    if (!isRising || isLastSample) {
+    // A rising sample can only close the pass at once when it is the last one in the window, or in a thin fan.
+    if (!isRising || isLastSample || search.isFan) {
       const now2 = timeAt(clip ? Math.min(offset + looksInterval * 1000, windowSec * 1000) : offset + looksInterval * 1000);
 
       aer1 = getRae(now2, satrec, sensor);
@@ -287,12 +294,12 @@ export const findPassesForSat = (
       const endClipped = isLastSample && isInFOV1;
 
       // A contact seen only at the last sample is dropped, as single-sample contacts are elsewhere.
-      if (isRising && !endClipped) {
+      if (isRising && !endClipped && !search.isFan) {
         return emptyPassRow();
       }
 
       if (!isInFOV1 || isLastSample) {
-        if (clip) {
+        if (clip || search.isFan) {
           if (passMaxEl < aer.el) {
             passMaxEl = aer.el;
             passMaxElTime = now;
@@ -326,7 +333,8 @@ export const findPassesForSat = (
 
         score = scorePass(durationMs, passMaxEl, passMinrng, start3 && stop3);
 
-        const tic = durationMs / 1000 || 0;
+        // Edges are whole seconds in view, so a crossing of a fan that holds only one of them lasts one second
+        const tic = durationMs / 1000 || (search.isFan ? 1 : 0);
         const sunRae = eci2rae(stopTime, sunEciKm(stopTime), sensor);
 
         lastStopMasked = endClipped ? false : isMaskEdge(aer1);
@@ -394,6 +402,8 @@ export const findPassesForSat = (
     offsetSec = i;
     offset = i * 1000;
     const now = timeAt(offset);
+
+    lastOutOfView = null;
     const row = propagateBestPass(now);
 
     if (row.PASS_SCORE !== null) {
@@ -407,6 +417,8 @@ export const findPassesForSat = (
       if (!lastStopMasked && !sensor.fovParams) {
         i += orbitalPeriod * 60 * 0.75; // NOSONAR
       }
+    } else if (search.isFan && lastOutOfView) {
+      i += search.skipAfter(lastOutOfView);
     }
   }
 

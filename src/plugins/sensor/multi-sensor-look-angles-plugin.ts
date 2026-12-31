@@ -385,9 +385,11 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
 
     updateSensorUiStyling([sensor]);
     const startOffsetMs = lookStartOffsetMs(sat, timeManagerInstance);
+    const search = SensorMath.planPassSearch(satrec, sensor, this.angleCalculationInterval_);
     let offset = 0;
+    let isInListedPass = false;
 
-    for (let i = 0; i < maxSeconds; i += this.angleCalculationInterval_) {
+    for (let i = 0; i < maxSeconds; i += search.step) {
       offset = startOffsetMs + i * 1000; // Offset in seconds (msec * 1000)
       const now = timeManagerInstance.getOffsetTimeObj(offset);
 
@@ -399,7 +401,17 @@ export class MultiSensorLookAnglesPlugin extends KeepTrackPlugin {
         continue; // outside ephemeris range
       }
 
-      if (multiSitePass.time !== '') {
+      if (search.isFan) {
+        // One overflight can cross a thin fan, or a second fan of the same radar, again minutes later
+        if (multiSitePass.time === '') {
+          i += search.skipAfter(isOemSat ? ((sat as unknown as OemSatellite).getRae(now, sensor) ?? {}) : SatMath.getRae(now, satrec!, sensor));
+          isInListedPass = false;
+        } else if (!isInListedPass) {
+          MultiSensorLookAnglesPlugin.annotatePass_(multiSitePass, sat, isOemSat, now, sensor);
+          multiSiteArray.push(multiSitePass);
+          isInListedPass = true;
+        }
+      } else if (multiSitePass.time !== '') {
         MultiSensorLookAnglesPlugin.annotatePass_(multiSitePass, sat, isOemSat, now, sensor);
         multiSiteArray.push(multiSitePass);
 

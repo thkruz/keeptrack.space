@@ -293,8 +293,9 @@ describe('WatchlistOverlay behavior', () => {
   describe('lifecycle + misc', () => {
     it('computeExitTime_ returns a Date or null and caches the result', () => {
       ServiceLocator.getSensorManager().currentSensors = [defaultSensor] as never;
-      const first = p().computeExitTime_(defaultSat, Date.now());
-      const cached = p().computeExitTime_(defaultSat, Date.now());
+      const now = Date.now(); // One reading: an end that has passed, even by a millisecond, is searched for again
+      const first = p().computeExitTime_(defaultSat, now);
+      const cached = p().computeExitTime_(defaultSat, now);
 
       expect(first === null || first instanceof Date).toBe(true);
       expect(cached).toBe(first);

@@ -9,6 +9,7 @@ import { WatchlistOverlay } from '@app/plugins/watchlist/watchlist-overlay';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSmokeSuite, websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const MIN = 60 * 1000;
@@ -195,6 +196,31 @@ describe('WatchlistOverlay behavior', () => {
       expect(rows().map((r) => [r.querySelector('.wl-sensor')?.textContent, r.classList.contains('wl-tier-active')])).toEqual([
         ['SEES', true],
         ['<b>BLIND', false],
+      ]);
+    });
+
+    it('does not call a satellite in shadow "in view" of an optical sensor', () => {
+      const optical = Object.assign(seesIt(), { objName: 'SCOPE', shortName: 'SCOPE', type: SpaceObjectType.OPTICAL });
+      const time = new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN);
+      const lighting = vi.spyOn(SensorMath, 'getLightingState').mockReturnValue({ sunlit: false, siteDark: true, sunElDeg: -30 });
+      const active = () => rows().map((r) => [r.querySelector('.wl-sensor')?.textContent, r.classList.contains('wl-tier-active')]);
+
+      ServiceLocator.getSensorManager().currentSensors = [seesIt(), optical] as never;
+      p().nextPassArray_ = [
+        { sat: defaultSat, time, sensor: seesIt() },
+        { sat: defaultSat, time, sensor: optical },
+      ];
+      p().updateNextPassOverlay_(true);
+      expect(active()).toEqual([
+        ['SEES', true],
+        ['SCOPE', false],
+      ]);
+
+      lighting.mockReturnValue({ sunlit: true, siteDark: true, sunElDeg: -30 });
+      p().updateNextPassOverlay_(true);
+      expect(active()).toEqual([
+        ['SEES', true],
+        ['SCOPE', true],
       ]);
     });
 

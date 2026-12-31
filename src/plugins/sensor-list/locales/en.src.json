@@ -13,7 +13,11 @@
         "savedSites": "Saved Custom Sites",
         "savedSite_current": "Current",
         "savedSite_active": "Active",
-        "savedSite_saved": "Saved"
+        "savedSite_saved": "Saved",
+        "myNetworks": "My Networks",
+        "networkName": "Network Name",
+        "networkSites": "Sites in This Network",
+        "networkSiteCount": "Sites: {count}"
       },
       "buttons": {
         "markAll": "Mark {name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Show All Sensors with FOV...",
         "removeSavedSite": "Remove saved site {name}",
         "activateSavedSite": "Also use saved site {name}",
-        "deactivateSavedSite": "Stop using saved site {name}"
+        "deactivateSavedSite": "Stop using saved site {name}",
+        "newNetwork": "New Network",
+        "saveNetwork": "Save Network",
+        "cancelNetwork": "Cancel",
+        "editNetwork": "Change network {name}",
+        "removeNetwork": "Remove network {name}"
       },
       "commands": {
         "category": "Sensors",
@@ -42,7 +51,8 @@
         "tip3": "Sensor parameters come from publicly available data; you can review them in the Sensor Info menu. Corrections are welcome at admin@keeptrack.space.",
         "tipGroundStations": "Ground Stations are cited presets (source link and retrieval date in Sensor Info). Their coordinates are site reference points, not antenna phase centres, and the minimum elevation is a network convention: 10° for deep-space complexes, 5° for LEO stations.",
         "shortcutToggle": "Toggle the Sensors menu",
-        "shortcutCamera": "Snap the camera to the current sensor"
+        "shortcutCamera": "Snap the camera to the current sensor",
+        "tipNetworks": "To use several of your own sites together, create them in the Custom Sensor menu, then choose New Network here. The network is selected like a built-in one."
       },
       "rmbMenu": {
         "useThisSensor": "Use This Sensor"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Could not move the camera to the sensor: {error}",
         "sensorNotInCatalog": "Sensor {sensor} listed in sensorGroups was not found in sensors catalog!",
-        "groupRenderFailed": "Could not display the sensor group."
+        "groupRenderFailed": "Could not display the sensor group.",
+        "networkNeedsName": "Enter a name for the network.",
+        "networkNeedsSites": "Choose at least one site.",
+        "networkHasNoSites": "None of the sites in this network are saved any more."
       }
     }
   }

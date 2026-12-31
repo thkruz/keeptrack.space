@@ -198,6 +198,8 @@ export interface SensorView {
   /** Sensors with a space-tracking-fence flag, as a frozen copy of the list. */
   readonly stfSensors: readonly DetailedSensor[];
   readonly sensorTitle: string;
+  /** Id of the user's own sensor network when one is selected, else null. */
+  readonly selectedNetworkId: string | null;
   readonly whichRadar: string;
   isSensorSelected(): boolean;
   /** The primary selected sensor, or null. */
@@ -225,6 +227,9 @@ const sensorView_: SensorView = Object.freeze({
   },
   get sensorTitle() {
     return sensors_().sensorTitle;
+  },
+  get selectedNetworkId() {
+    return sensors_().selectedNetworkId;
   },
   get whichRadar() {
     return sensors_().whichRadar;

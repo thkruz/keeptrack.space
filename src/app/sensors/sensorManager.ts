@@ -47,6 +47,7 @@ import { waitForCruncher } from '@app/engine/utils/waitForCruncher';
 import { PositionCruncherOutgoingMsg } from '@app/webworker/constants';
 import { calcGmst, DEG2RAD, GreenwichMeanSiderealTime, Kilometers, llaRad2eci, Radians, SpaceObjectType, spaceObjType2Str, ZoomValue } from '@ootk/src/main';
 import { sensorGroups } from '../data/catalogs/sensor-groups';
+import { isSensorNetworkSelection, resolveSensorNetwork } from './sensor-network-registry';
 
 type BottomIconPlugin_ = { setBottomIconToUnselected: () => void; setBottomIconToDisabled: () => void } | null | undefined;
 
@@ -81,6 +82,10 @@ export class SensorManager {
   }
 
   getSensorList(list: string) {
+    if (isSensorNetworkSelection(list)) {
+      return resolveSensorNetwork(list)?.sensors ?? [];
+    }
+
     for (const sensorGroup in sensorGroups) {
       if (sensorGroups[sensorGroup].name === list) {
         return sensorGroups[sensorGroup].list.map((sensor) => sensors[sensor]);
@@ -162,6 +167,8 @@ export class SensorManager {
   secondarySensors = <DetailedSensor[]>[];
 
   sensorTitle = '';
+  /** Id of the user's own network that is selected (its sites are then `currentSensors`), or null. */
+  selectedNetworkId: string | null = null;
   /**
    * List of STF sensors
    * This is used for STFs and other "sensors" that are not actually sensors
@@ -376,6 +383,11 @@ export class SensorManager {
       this.resetTimeoutId_ = null;
     }
 
+    this.selectedNetworkId = null;
+    if (isSensorNetworkSelection(selectedSensor) && !resolveSensorNetwork(selectedSensor)) {
+      // The network, or every site in it, was removed: nothing is selected, and nothing unknown is stored
+      selectedSensor = null;
+    }
     selectedSensor ??= SensorManager.getSensorFromsensorId(sensorId);
 
     if (selectedSensor === null && sensorId === null) {
@@ -457,12 +469,30 @@ export class SensorManager {
   }
 
   private selectSensorByGroupOrName_(selectedSensor: DetailedSensor | string | null, sensorId: number | null): void {
-    const isSensorFound = this.selectSensorGroup_(selectedSensor);
+    const isSensorFound = this.selectSensorNetwork_(selectedSensor) || this.selectSensorGroup_(selectedSensor);
 
     // Look through all known sensors
     if (!isSensorFound) {
       this.selectMatchingSensors_(selectedSensor, sensorId);
     }
+  }
+
+  /** Select one of the user's own networks: its sites become the current sensors, as with a built-in network. */
+  private selectSensorNetwork_(selectedSensor: DetailedSensor | string | null): boolean {
+    const resolved = isSensorNetworkSelection(selectedSensor) ? resolveSensorNetwork(selectedSensor) : null;
+
+    if (!resolved) {
+      return false;
+    }
+    const siteIds = new Set(resolved.sensors.map((sensor) => sensor.objName));
+
+    this.selectedNetworkId = resolved.network.id;
+    this.sensorTitle = resolved.network.name;
+    this.currentSensors = [...resolved.sensors];
+    // A site that was also used on its own must not be counted twice
+    this.secondarySensors = this.secondarySensors.filter((sensor) => !siteIds.has(sensor.objName));
+
+    return true;
   }
 
   private selectSensorGroup_(selectedSensor: DetailedSensor | string | null): boolean {

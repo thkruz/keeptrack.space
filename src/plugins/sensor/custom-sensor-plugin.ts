@@ -498,10 +498,17 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.restoreCustomSensors(raw);
   };
 
+  /** The custom sites in use on their own. A selected network is stored by its name with the sensor selection instead. */
+  private static buildStore_(): ReturnType<typeof buildCustomSensorStore> {
+    const sm = getSensors();
+
+    return buildCustomSensorStore(sm.selectedNetworkId === null ? sm.currentSensors[0] : null, [...sm.secondarySensors]);
+  }
+
   /** Take every custom sensor out of the sensor manager (the previous profile's), leaving catalog sensors alone. */
   private static removeCustomSensorsFromManager_(): void {
     const sensorManagerInstance = getSensors();
-    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
+    const store = CustomSensorPlugin.buildStore_();
     const customNames = new Set(store.sensors.map((record) => record.objName));
     const active = [...sensorManagerInstance.secondarySensors, ...sensorManagerInstance.currentSensors];
 
@@ -523,9 +530,8 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     if (!CustomSensorPlugin.isStoreRestored_) {
       return;
     }
-    const sensorManagerInstance = getSensors();
     const persistence = PersistenceManager.getInstance();
-    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
+    const store = CustomSensorPlugin.buildStore_();
 
     // Every active custom site is also kept in the saved registry; Clear / Reset leave the registry alone
     saveSites(store.sensors);
@@ -888,8 +894,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   static updateCustomSensorListDom() {
     const l = (key: string) => CustomSensorPlugin.t_(`sensorList.${key}`);
     const sensorManagerInstance = getSensors();
-    const primarySensor = isCustomSensor(sensorManagerInstance.currentSensors[0]) ? [sensorManagerInstance.currentSensors[0]] : ([] as DetailedSensor[]);
-    const sensors = primarySensor.concat(sensorManagerInstance.secondarySensors);
+    const sensors = sensorManagerInstance.currentSensors.filter((sensor) => isCustomSensor(sensor)).concat(sensorManagerInstance.secondarySensors);
 
     setInnerHtml('custom-sensors-sensor-list', renderCustomSensorList(sensors, l, bookmarkRemovePng));
   }

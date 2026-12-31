@@ -55,6 +55,7 @@ describe('storage-scope registry', () => {
         StorageKey.DISPLAY_TIME_ZONE,
         StorageKey.CUSTOM_SENSORS,
         StorageKey.CUSTOM_SITE_REGISTRY,
+        StorageKey.CUSTOM_SENSOR_NETWORKS,
         StorageKey.WATCHLIST_LIST,
         StorageKey.SATELLITE_LISTS,
         StorageKey.FAVORITES_LIST,

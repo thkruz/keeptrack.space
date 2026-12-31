@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Radiale Sigma",
-      "tooltip": "1-Sigma-Positionsunsicherheit radiale (RIC-System). Ein mit (Standard) markierter Wert ist ein angenommener Standardwert der App und keine Messung; andernfalls wird er aus dem TLE zur GP-Epoche abgeleitet. Pc und der Konjunktionsbericht nutzen dieselben Werte. Um eine Annäherung zu beurteilen, öffnen Sie den Konjunktionsbericht; eine Kollisionswahrscheinlichkeit benötigt außerdem die Kovarianz des anderen Objekts und beide Objektgrößen."
+      "tooltip": "Wahrscheinlicher radialer Positionsfehler (1σ). Standard bedeutet ein angenommener Wert."
     },
     "InTrackSigma": {
       "label": "In-Track Sigma",
-      "tooltip": "1-Sigma-Positionsunsicherheit in Flugrichtung (RIC-System). Ein mit (Standard) markierter Wert ist ein angenommener Standardwert der App und keine Messung; andernfalls wird er aus dem TLE zur GP-Epoche abgeleitet. Pc und der Konjunktionsbericht nutzen dieselben Werte. Um eine Annäherung zu beurteilen, öffnen Sie den Konjunktionsbericht; eine Kollisionswahrscheinlichkeit benötigt außerdem die Kovarianz des anderen Objekts und beide Objektgrößen."
+      "tooltip": "Wahrscheinlicher Positionsfehler in Bahnrichtung (1σ). Standard bedeutet ein angenommener Wert."
     },
     "CrossTrackSigma": {
       "label": "Cross-Track Sigma",
-      "tooltip": "1-Sigma-Positionsunsicherheit quer zur Flugrichtung (RIC-System). Ein mit (Standard) markierter Wert ist ein angenommener Standardwert der App und keine Messung; andernfalls wird er aus dem TLE zur GP-Epoche abgeleitet. Pc und der Konjunktionsbericht nutzen dieselben Werte. Um eine Annäherung zu beurteilen, öffnen Sie den Konjunktionsbericht; eine Kollisionswahrscheinlichkeit benötigt außerdem die Kovarianz des anderen Objekts und beide Objektgrößen."
+      "tooltip": "Wahrscheinlicher Positionsfehler quer zur Bahn (1σ). Standard bedeutet ein angenommener Wert."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "k. A.",
     "CenterBody": {
       "label": "Zentralkörper",
-      "tooltip": "Körper, von dem aus die Ephemeridenpositionen gemessen werden (OEM CENTER_NAME)"
+      "tooltip": "Körper, von dem aus die Ephemeridenpositionen gemessen werden"
     },
     "RefFrame": {
       "label": "Bezugssys.",
-      "tooltip": "Koordinatensystem der Ephemeride (OEM REF_FRAME)",
+      "tooltip": "Koordinatensystem der Ephemeride",
       "teme": "TEME",
       "temeInfo": "aus dem GP-Elementsatz"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Breitenreichweite",
-      "tooltip": "Höchste Breite, die die Bodenspur nach Norden und Süden erreicht. Sie entspricht der Inklination, bei einer rückläufigen Bahn 180 Grad minus Inklination. Außerhalb dieses Bandes steht der Satellit nie über einem Ort."
+      "tooltip": "Nördlichste und südlichste Breite, die die Bodenspur erreicht"
     },
     "Sigma": {
       "defaultTag": "Standard",

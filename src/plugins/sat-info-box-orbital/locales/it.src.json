@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Sigma radiale",
-      "tooltip": "Incertezza di posizione 1-sigma radiale (sistema RIC). Un valore contrassegnato (predefinito) è un valore predefinito assunto dall'app, non una misura; altrimenti deriva dal TLE all'epoca GP. Pc e il Rapporto di congiunzione usano gli stessi valori. Per valutare un avvicinamento apri il Rapporto di congiunzione; una probabilità di collisione richiede anche la covarianza dell'altro oggetto e le dimensioni di entrambi gli oggetti."
+      "tooltip": "Errore di posizione radiale probabile (1σ). Predefinito indica un valore presunto."
     },
     "InTrackSigma": {
       "label": "Sigma lungo traccia",
-      "tooltip": "Incertezza di posizione 1-sigma lungo l'orbita (sistema RIC). Un valore contrassegnato (predefinito) è un valore predefinito assunto dall'app, non una misura; altrimenti deriva dal TLE all'epoca GP. Pc e il Rapporto di congiunzione usano gli stessi valori. Per valutare un avvicinamento apri il Rapporto di congiunzione; una probabilità di collisione richiede anche la covarianza dell'altro oggetto e le dimensioni di entrambi gli oggetti."
+      "tooltip": "Errore di posizione probabile lungo la traiettoria (1σ). Predefinito indica un valore presunto."
     },
     "CrossTrackSigma": {
       "label": "Sigma trasversale",
-      "tooltip": "Incertezza di posizione 1-sigma trasversale (sistema RIC). Un valore contrassegnato (predefinito) è un valore predefinito assunto dall'app, non una misura; altrimenti deriva dal TLE all'epoca GP. Pc e il Rapporto di congiunzione usano gli stessi valori. Per valutare un avvicinamento apri il Rapporto di congiunzione; una probabilità di collisione richiede anche la covarianza dell'altro oggetto e le dimensioni di entrambi gli oggetti."
+      "tooltip": "Errore di posizione probabile trasversale alla traiettoria (1σ). Predefinito indica un valore presunto."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "N/D",
     "CenterBody": {
       "label": "Corpo centrale",
-      "tooltip": "Corpo da cui sono misurate le posizioni dell'effemeride (OEM CENTER_NAME)"
+      "tooltip": "Corpo da cui sono misurate le posizioni dell'effemeride"
     },
     "RefFrame": {
       "label": "Rif. coord.",
-      "tooltip": "Sistema di coordinate dell'effemeride (OEM REF_FRAME)",
+      "tooltip": "Sistema di coordinate dell'effemeride",
       "teme": "TEME",
       "temeInfo": "dal set di elementi GP"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Estensione in latitudine",
-      "tooltip": "Latitudine massima raggiunta dalla traccia a terra, a nord e a sud. Coincide con l’inclinazione, oppure con 180 gradi meno l’inclinazione per un’orbita retrograda. Fuori da questa fascia il satellite non passa mai allo zenit."
+      "tooltip": "Latitudini massime a nord e a sud raggiunte dalla traccia a terra"
     },
     "Sigma": {
       "defaultTag": "predefinito",

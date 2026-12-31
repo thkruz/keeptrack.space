@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Sigma Radial",
-      "tooltip": "Incertitude de position 1-sigma radiale (repère RIC). Une valeur marquée (par défaut) est une valeur par défaut supposée par l'application, pas une mesure ; sinon elle est dérivée du TLE à l'époque GP. Pc et le rapport de conjonction utilisent les mêmes valeurs. Pour juger un rapprochement, ouvrez le rapport de conjonction ; une probabilité de collision exige aussi la covariance de l'autre objet et la taille des deux objets."
+      "tooltip": "Erreur de position radiale probable (1σ). Par défaut indique une valeur supposée."
     },
     "InTrackSigma": {
       "label": "Sigma Sur Piste",
-      "tooltip": "Incertitude de position 1-sigma le long de la trajectoire (repère RIC). Une valeur marquée (par défaut) est une valeur par défaut supposée par l'application, pas une mesure ; sinon elle est dérivée du TLE à l'époque GP. Pc et le rapport de conjonction utilisent les mêmes valeurs. Pour juger un rapprochement, ouvrez le rapport de conjonction ; une probabilité de collision exige aussi la covariance de l'autre objet et la taille des deux objets."
+      "tooltip": "Erreur de position probable le long de la trajectoire (1σ). Par défaut indique une valeur supposée."
     },
     "CrossTrackSigma": {
       "label": "Sigma Hors Piste",
-      "tooltip": "Incertitude de position 1-sigma transversale (repère RIC). Une valeur marquée (par défaut) est une valeur par défaut supposée par l'application, pas une mesure ; sinon elle est dérivée du TLE à l'époque GP. Pc et le rapport de conjonction utilisent les mêmes valeurs. Pour juger un rapprochement, ouvrez le rapport de conjonction ; une probabilité de collision exige aussi la covariance de l'autre objet et la taille des deux objets."
+      "tooltip": "Erreur de position probable perpendiculaire à la trajectoire (1σ). Par défaut indique une valeur supposée."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "N/D",
     "CenterBody": {
       "label": "Corps central",
-      "tooltip": "Corps à partir duquel les positions de l'éphéméride sont mesurées (OEM CENTER_NAME)"
+      "tooltip": "Corps à partir duquel les positions de l'éphéméride sont mesurées"
     },
     "RefFrame": {
       "label": "Repère",
-      "tooltip": "Repère de coordonnées de l'éphéméride (OEM REF_FRAME)",
+      "tooltip": "Repère de coordonnées de l'éphéméride",
       "teme": "TEME",
       "temeInfo": "issu du jeu d’éléments GP"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Portée en latitude",
-      "tooltip": "Latitude la plus haute que la trace au sol atteint, au nord et au sud. Elle égale l’inclinaison, ou 180 degrés moins l’inclinaison pour une orbite rétrograde. Le satellite ne passe jamais à la verticale hors de cette bande."
+      "tooltip": "Latitudes extrêmes au nord et au sud atteintes par la trace au sol"
     },
     "Sigma": {
       "defaultTag": "par défaut",

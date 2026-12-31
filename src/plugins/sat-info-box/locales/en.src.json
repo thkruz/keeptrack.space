@@ -28,7 +28,7 @@
     },
     "Confidence": {
       "label": "Confidence",
-      "tooltip": "High: likely within 1 km of the position shown. Medium: within 10 km. Low: more than 10 km. Based on the source and age of the data.",
+      "tooltip": "Likely distance from the position shown. High is within 1 km, Medium within 10 km.",
       "high": "High",
       "medium": "Medium",
       "low": "Low",
@@ -36,7 +36,7 @@
     },
     "PositionError": {
       "label": "Position Error (1σ)",
-      "tooltip": "How far the object can be from the position shown, as a 1-sigma estimate. It grows with the age of the orbit data. Measured: from this object's own recent orbit data. Modeled: typical for this kind of orbit. A maneuver since the last update can make it larger.",
+      "tooltip": "Likely error in the position shown. It grows as the orbit data gets older.",
       "measured": "measured",
       "modeled": "modeled"
     },

@@ -28,7 +28,7 @@
     },
     "Confidence": {
       "label": "Spolehlivost",
-      "tooltip": "Vysoká: pravděpodobně do 1 km od zobrazené polohy. Střední: do 10 km. Nízká: více než 10 km. Na základě zdroje a stáří dat.",
+      "tooltip": "Pravděpodobná vzdálenost od zobrazené polohy. Vysoká znamená do 1 km, Střední do 10 km.",
       "high": "Vysoká",
       "medium": "Střední",
       "low": "Nízká",
@@ -36,7 +36,7 @@
     },
     "PositionError": {
       "label": "Chyba polohy (1σ)",
-      "tooltip": "Jak daleko může být objekt od zobrazené polohy, jako odhad 1 sigma. Roste se stářím orbitálních dat. Měřená: z nedávných orbitálních dat tohoto objektu. Modelovaná: typická pro tento druh oběžné dráhy. Manévr po poslední aktualizaci ji může zvětšit.",
+      "tooltip": "Pravděpodobná chyba zobrazené polohy. Roste, jak orbitální data stárnou.",
       "measured": "měřená",
       "modeled": "modelovaná"
     },

@@ -20,7 +20,7 @@ import {
 import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
 import { LineColors } from '@keeptrack/plugin-api/rendering';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
-import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
+import { MILLISECONDS_PER_DAY, Satellite, SpaceObjectType } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
 import { getCatalog, getSensors } from '@keeptrack/plugin-api';
@@ -541,7 +541,14 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       return 0;
     }
 
-    return SatMath.checkIsInView(pass.sensor, SatMath.getRae(new Date(propTime), pass.sat.satrec, pass.sensor, true)) ? 1 : 0;
+    const now = new Date(propTime);
+
+    if (!SatMath.checkIsInView(pass.sensor, SatMath.getRae(now, pass.sat.satrec, pass.sensor, true))) {
+      return 0;
+    }
+
+    // Like the live view flag: an optical sensor does not see a satellite in Earth's shadow
+    return pass.sensor.type === SpaceObjectType.OPTICAL && SensorMath.getLightingState(pass.sat.eci(now)?.position, pass.sensor, now).sunlit === false ? 0 : 1;
   }
 
   /** Build the HTML for a single overlay pass entry. */

@@ -260,6 +260,34 @@ describe('WatchlistOverlay behavior', () => {
       expect(p().computeExitTime_(defaultSat, now, a)).toBeNull();
       expect(p().computeExitTime_(defaultSat, now, b)?.getTime()).toBe(now);
     });
+
+    it('looks for the end of view again when the known one has passed', () => {
+      const b = seesNothing();
+      const now = Date.now();
+
+      p().computeExitTime_(defaultSat, now, b);
+      expect(
+        p()
+          .computeExitTime_(defaultSat, now + MIN, b)
+          ?.getTime()
+      ).toBe(now + MIN);
+    });
+
+    it('marks only one of several contacts with the same sensor as active', () => {
+      const a = seesIt();
+      const now = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      const contacts = (...minutes: number[]) => minutes.map((m) => ({ ...pass(defaultSat, m * MIN), time: new Date(now + m * MIN), sensor: a }));
+      const activeOf = (list: { time: Date }[]) => [...(WatchlistOverlay as any).currentContacts_(list, now)].map(({ time }: { time: Date }) => (time.getTime() - now) / MIN);
+
+      expect(activeOf(contacts(-1, 3))).toEqual([-1]);
+      expect(activeOf(contacts(-6, -1, 4))).toEqual([-1]);
+      expect(activeOf(contacts(4, 2))).toEqual([2]);
+
+      ServiceLocator.getSensorManager().currentSensors = [a, seesNothing()] as never;
+      p().nextPassArray_ = contacts(-1, 3);
+      p().updateNextPassOverlay_(true);
+      expect(rows().filter((row: Element) => row.classList.contains('wl-tier-active'))).toHaveLength(1);
+    });
   });
 
   describe('lifecycle + misc', () => {

@@ -110,7 +110,9 @@ describe('SensorMath multi-sensor review fixes', () => {
 
     expect(SensorMath.selectionKey([high, low])).toBe(key);
     expect(SensorMath.selectionKey([high])).not.toBe(key);
-    expect(SensorMath.selectionKey([high, { ...low, maxRng: 1 } as never])).not.toBe(key);
+    for (const change of [{ maxRng: 1 }, { alt: 2 }, { maxAz2: 90 }, { elevationMasks: [{ az: 0, el: 20 }] }, { interpolateMask: true }, { fovParams: { halfAngle: 3 } }]) {
+      expect(SensorMath.selectionKey([high, { ...low, ...change } as never]), JSON.stringify(change)).not.toBe(key);
+    }
   });
 
   it('nextNpasses searches only the first sensor', () => {

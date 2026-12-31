@@ -6,6 +6,14 @@
 import { AnalystSlotReservations as HostAnalystSlotReservations } from '@app/app/data/analyst-slot-reservations';
 import { ScenarioWindow as HostScenarioWindow } from '@app/app/data/scenario-window';
 import { WatchlistStore as HostWatchlistStore, type WatchlistEntry } from '@app/app/data/watchlist-store';
+import {
+  getSensorNetworks,
+  notifySensorNetworksReloaded,
+  onSensorNetworksChanged,
+  removeSensorNetwork,
+  saveSensorNetwork,
+  sensorNetworkSelection,
+} from '@app/app/sensors/sensor-network-registry';
 import { DeepSpaceDesignators as HostDeepSpaceDesignators } from '@app/engine/data/deep-space-designators';
 import { PersistenceManager as HostPersistenceManager } from '@app/engine/persistence/persistence-manager';
 import { memberView } from './member-views';
@@ -40,6 +48,34 @@ export const DeepSpaceDesignators: Readonly<Pick<typeof HostDeepSpaceDesignators
   () => HostDeepSpaceDesignators,
   ['register', 'registerSeed', 'lookupSccNum', 'lookupIntlDes', 'sccNumForBody'] as const
 );
+
+/** One of the user's own sensor networks: a name and the ids of its saved custom sites. */
+export interface SensorNetworkView {
+  id: string;
+  name: string;
+  siteIds: string[];
+}
+
+/** The user's own sensor networks. Select one with `selectSensor(SensorNetworks.selectionName(id))`. */
+export const SensorNetworks: Readonly<{
+  getAll(): SensorNetworkView[];
+  /** Adds a network (no `id`) or changes one; null without a name, a site or a known id. */
+  save(source: { id?: string; name: string; siteIds: readonly string[] }): SensorNetworkView | null;
+  remove(id: string): boolean;
+  /** Returns the function that stops the calls. */
+  onChanged(listener: () => void): () => void;
+  /** Tell the listeners that the stored networks were replaced from outside (account sync). */
+  notifyReloaded(): void;
+  /** The name a network is selected by, where a built-in network uses its own name. */
+  selectionName(id: string): string;
+}> = Object.freeze({
+  getAll: getSensorNetworks,
+  save: saveSensorNetwork,
+  remove: removeSensorNetwork,
+  onChanged: onSensorNetworksChanged,
+  notifyReloaded: notifySensorNetworksReloaded,
+  selectionName: sensorNetworkSelection,
+});
 
 const persistenceKeys_ = [
   'checkIfEnabled',

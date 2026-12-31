@@ -734,6 +734,8 @@ ScenarioWindowView type
 SearchResult type
 SearchResultType value
 SensorGroup type
+SensorNetworkView type
+SensorNetworks value
 StringExtractor value
 UiGeolocation value
 WatchlistDelegate type

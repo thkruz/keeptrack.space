@@ -44,6 +44,7 @@ describe('account key table (drift guard)', () => {
         StorageKey.ACHIEVEMENT_COUNTERS,
         StorageKey.CUSTOM_SENSORS,
         StorageKey.CUSTOM_SITE_REGISTRY,
+        StorageKey.CUSTOM_SENSOR_NETWORKS,
         StorageKey.FAVORITES_LIST,
         StorageKey.FIND_SAT_PRO_SAVED_SEARCHES,
         StorageKey.NEIGHBORHOOD_WATCH_LIST,

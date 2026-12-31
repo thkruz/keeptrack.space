@@ -233,6 +233,9 @@ export enum StorageKey {
   // Saved custom-site registry (every custom site the user kept, active or not, keyed by stable id)
   CUSTOM_SITE_REGISTRY = 'v2-keepTrack-customSiteRegistry',
 
+  // The user's own sensor networks (named sets of saved custom sites, by site id)
+  CUSTOM_SENSOR_NETWORKS = 'v2-keepTrack-customSensorNetworks',
+
   // Reset to Start (saved starting time, play state, selection and camera view)
   START_POINT = 'v2-keepTrack-startPoint',
 

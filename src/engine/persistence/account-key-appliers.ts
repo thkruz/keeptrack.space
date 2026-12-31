@@ -101,6 +101,7 @@ export const ACCOUNT_KEY_TABLE: readonly AccountKeyEntry[] = [
   { key: StorageKey.CURRENT_SENSOR, kind: 'setting', owner: 'oss', defaultSource: 'sensor manager: no sensor selected' },
   { key: StorageKey.CUSTOM_SENSORS, kind: 'content', owner: 'oss', defaultSource: 'custom sensor plugin: no custom sensors' },
   { key: StorageKey.CUSTOM_SITE_REGISTRY, kind: 'content', owner: 'oss', defaultSource: 'custom site registry: no saved sites' },
+  { key: StorageKey.CUSTOM_SENSOR_NETWORKS, kind: 'content', owner: 'oss', defaultSource: 'sensor network registry: no networks' },
   { key: StorageKey.WATCHLIST_LIST, kind: 'content', owner: 'oss', defaultSource: 'watchlist plugin: empty list' },
 
   // Pro-owned: appliers register from the Pro plugins (later package)

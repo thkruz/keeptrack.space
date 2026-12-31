@@ -39,6 +39,7 @@ import {
   onSavedSitesChanged,
   removeSavedSite,
   type SensorGroup,
+  SensorNetworks,
   sensorGroups,
   sensors,
 } from '@keeptrack/plugin-api/catalog';
@@ -46,6 +47,7 @@ import { registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/sto
 import sensorPng from '@public/img/icons/sensor.png';
 import { BaseObject, Satellite, ZoomValue } from 'ootk';
 import { activateSavedSite, deactivateSavedSite, getSavedSiteRows, makeSavedSiteCurrent } from '../sensor/public-api';
+import { SensorNetworksSection, useSensorNetwork } from './sensor-networks-section';
 import './sensor-list.css';
 import { getCatalog, getSensors, type SensorView } from '@keeptrack/plugin-api';
 
@@ -95,6 +97,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
             </button>
           </section>
           <section id="saved-sites-section" class="kt-section" style="display:none"></section>
+          <section id="sensor-networks-section" class="kt-section" style="display:none"></section>
           <div id="list-of-sensors">` +
     this.renderSensorCategories_() +
     html`
@@ -131,6 +134,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
         t7e('plugins.SensorListPlugin.help.tip1'),
         t7e('plugins.SensorListPlugin.help.tip2'),
         t7e('plugins.SensorListPlugin.help.tip3'),
+        t7e('plugins.SensorListPlugin.help.tipNetworks' as Parameters<typeof t7e>[0]),
         t7e('plugins.SensorListPlugin.help.tipGroundStations' as Parameters<typeof t7e>[0]),
       ],
       shortcuts: [
@@ -235,6 +239,19 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       },
     }));
 
+    const networkCommands: ICommandPaletteCommand[] = SensorNetworks.getAll().map((network) => ({
+      id: `SensorListPlugin.setSensorNetwork.${network.id}`,
+      label: t7e('plugins.SensorListPlugin.commands.setSensorGroup' as Parameters<typeof t7e>[0]).replace('{name}', () => network.name),
+      category,
+      keywords: [network.name, t7e('plugins.SensorListPlugin.labels.myNetworks' as Parameters<typeof t7e>[0])],
+      isAvailable: () => SensorNetworks.getAll().some((n) => n.id === network.id),
+      callback: () => {
+        if (useSensorNetwork(network.id)) {
+          SensorListPlugin.lookAtCurrentSensorIfNoSelection_(getSensors());
+        }
+      },
+    }));
+
     const savedSiteCommands: ICommandPaletteCommand[] = getSavedSiteRows().map((row) => ({
       id: `SensorListPlugin.setSavedSite.${row.id}`,
       label: t7e('plugins.SensorListPlugin.commands.setSavedSite' as Parameters<typeof t7e>[0]).replace('{name}', row.name),
@@ -268,7 +285,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       callback: () => clearSelectedSensors(),
     };
 
-    return [resetCommand, ...groupCommands, ...sensorCommands, ...savedSiteCommands, ...savedSiteAddCommands];
+    return [resetCommand, ...networkCommands, ...groupCommands, ...sensorCommands, ...savedSiteCommands, ...savedSiteAddCommands];
   }
 
   addHtml(): void {
@@ -291,6 +308,7 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       onSavedSitesChanged(() => this.renderSavedSites_());
       EventBus.getInstance().on(EventBusEvent.setSensor, () => this.renderSavedSites_());
       EventBus.getInstance().on(EventBusEvent.resetSensor, () => this.renderSavedSites_());
+      new SensorNetworksSection(() => SensorListPlugin.lookAtCurrentSensorIfNoSelection_(getSensors())).init();
       getEl('sensor-selected-container')?.addEventListener('click', () => {
         this.bottomMenuClicked();
       });
@@ -371,6 +389,8 @@ export class SensorListPlugin extends KeepTrackPlugin implements ICommandPalette
       }
     });
 
+    // A profile switch or account sync replaced the user's own networks
+    registerAccountKeyApplier(StorageKey.CUSTOM_SENSOR_NETWORKS, () => SensorNetworks.notifyReloaded());
     // A profile switch or account sync replaced the sensor selection: re-apply it (null: no sensor selected)
     registerAccountKeyApplier(StorageKey.CURRENT_SENSOR, (raw) => {
       // The reset below fires the sensor events; the custom-sensor saves stay off until its deferred restore has run

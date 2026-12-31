@@ -1,4 +1,4 @@
-# Plugin API compatibility (plugin API 3.0.0)
+# Plugin API compatibility (plugin API 3.1.0)
 
 This page says which parts of KeepTrack a community plugin can rely on across releases, which parts may change in a
 minor release, and which parts are not a contract at all. It applies to plugins in `src/plugins-external/` that
@@ -28,7 +28,7 @@ needs a version bump under these rules.
 
 ### Version, stability per entry point and the checks that enforce them
 
-The host publishes `PLUGIN_API_VERSION` (`3.0.0`) from `@keeptrack/plugin-api`. Declare the supported range in
+The host publishes `PLUGIN_API_VERSION` (`3.1.0`) from `@keeptrack/plugin-api`. Declare the supported range in
 `keeptrack-plugin.json` with `"pluginApi": "^3.0.0"`. The plugin CLI checks compatibility at installation and update. A community plugin must declare a compatible range to load.
 
 | Entry point | Stability |
@@ -61,6 +61,11 @@ Two checks enforce the version rules for the stable entry points:
 
 The example plugin in `docs/examples/plugin-api-tour` compiles against emitted declaration files of the stable entry
 points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
+
+### Changes for 3.1.0
+
+`SensorNetworks` (from `@keeptrack/plugin-api/catalog`) reads, saves and removes the user's own sensor networks.
+`getSensors().selectedNetworkId` is the id of the one that is selected, or `null`.
 
 ### Changes for 3.0.0
 

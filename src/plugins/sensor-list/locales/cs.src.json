@@ -13,7 +13,11 @@
         "savedSites": "Uložená vlastní stanoviště",
         "savedSite_current": "Aktuální",
         "savedSite_active": "Aktivní",
-        "savedSite_saved": "Uloženo"
+        "savedSite_saved": "Uloženo",
+        "myNetworks": "Moje sítě",
+        "networkName": "Název sítě",
+        "networkSites": "Stanoviště v této síti",
+        "networkSiteCount": "Stanoviště: {count}"
       },
       "buttons": {
         "markAll": "Označit {name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Zobrazit všechny senzory se zorným polem...",
         "removeSavedSite": "Odebrat uložené stanoviště {name}",
         "activateSavedSite": "Použít také uložené stanoviště {name}",
-        "deactivateSavedSite": "Přestat používat uložené stanoviště {name}"
+        "deactivateSavedSite": "Přestat používat uložené stanoviště {name}",
+        "newNetwork": "Nová síť",
+        "saveNetwork": "Uložit síť",
+        "cancelNetwork": "Zrušit",
+        "editNetwork": "Změnit síť {name}",
+        "removeNetwork": "Odebrat síť {name}"
       },
       "commands": {
         "category": "Senzory",
@@ -42,7 +51,8 @@
         "tip3": "Parametry senzorů pocházejí z veřejně dostupných dat; můžete si je prohlédnout v menu Info o senzoru. Opravy jsou vítány na admin@keeptrack.space.",
         "tipGroundStations": "Pozemní stanice jsou citované předvolby (odkaz na zdroj a datum načtení najdete v Informacích o senzoru). Souřadnice jsou referenční body lokality, nikoli fázová centra antén, a minimální elevace je konvence sítě: 10° pro komplexy hlubokého vesmíru, 5° pro stanice LEO.",
         "shortcutToggle": "Přepnout menu senzorů",
-        "shortcutCamera": "Přesunout kameru na aktuální senzor"
+        "shortcutCamera": "Přesunout kameru na aktuální senzor",
+        "tipNetworks": "Chcete-li používat více vlastních stanovišť najednou, vytvořte je v nabídce vlastního senzoru a zde zvolte Nová síť. Síť se vybírá stejně jako vestavěná."
       },
       "rmbMenu": {
         "useThisSensor": "Použít tento senzor"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Kameru se nepodařilo přesunout na senzor: {error}",
         "sensorNotInCatalog": "Senzor {sensor} uvedený ve skupinách senzorů nebyl nalezen v katalogu senzorů!",
-        "groupRenderFailed": "Skupinu senzorů se nepodařilo zobrazit."
+        "groupRenderFailed": "Skupinu senzorů se nepodařilo zobrazit.",
+        "networkNeedsName": "Zadejte název sítě.",
+        "networkNeedsSites": "Vyberte alespoň jedno stanoviště.",
+        "networkHasNoSites": "Žádné ze stanovišť této sítě už není uložené."
       }
     }
   }

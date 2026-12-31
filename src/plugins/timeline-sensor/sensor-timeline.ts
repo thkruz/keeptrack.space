@@ -23,7 +23,7 @@ import {
   t7e,
 } from '@keeptrack/plugin-api';
 import { SatMath, SensorMath, SunStatus, sunTeme } from '@keeptrack/plugin-api/analysis';
-import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
+import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone, isCustomSensor } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
@@ -122,6 +122,8 @@ export class SensorTimeline extends KeepTrackPlugin {
 
   private readonly allSensorLists_ = [] as DetailedSensor[];
   private enabledSensors_: DetailedSensor[] = [];
+  /** The custom sites in use (alone or in one of the user's networks), listed after the built-in sensors. */
+  private customSites_: DetailedSensor[] = [];
 
   private lengthOfBadPass_ = 120 as Seconds;
   private lengthOfAvgPass_ = 240 as Seconds;
@@ -294,7 +296,7 @@ export class SensorTimeline extends KeepTrackPlugin {
           const end = displayZoneColumns(pass.end.getTime(), zone);
           const extra = start && end ? `,${start.local},${start.offset},${end.local},${end.offset}` : '';
 
-          return `${sensorPass.sensor.sensorId},${SensorTimeline.csvField_(SensorTimeline.sensorDisplayName_(sensorPass.sensor))},${formattedStart},${formattedEnd}${extra}`;
+          return `${sensorPass.sensor.sensorId ?? ''},${SensorTimeline.csvField_(SensorTimeline.sensorDisplayName_(sensorPass.sensor))},${formattedStart},${formattedEnd}${extra}`;
         })
       )
       .join('\n');
@@ -407,6 +409,8 @@ export class SensorTimeline extends KeepTrackPlugin {
       }
 
       if (enabledSensors.length > 0) {
+        // The custom sites in use are not in the stored list; the next draw adds them again
+        this.customSites_ = [];
         this.enabledSensors_ = this.allSensorLists_.filter((s: DetailedSensor) => enabledSensors.includes(s.sensorId!));
 
         if (this.enabledSensors_.length === 0) {
@@ -414,6 +418,18 @@ export class SensorTimeline extends KeepTrackPlugin {
         }
       }
     });
+
+    // Custom sites are listed while they are in use, so an open timeline follows the sensor selection
+    const onSensorsChanged = () => {
+      if (this.isMenuButtonActive) {
+        this.ctxStatic_?.reset();
+        this.updateTimeline();
+      }
+    };
+
+    EventBus.getInstance().on(EventBusEvent.setSensor, onSensorsChanged);
+    EventBus.getInstance().on(EventBusEvent.resetSensor, onSensorsChanged);
+    EventBus.getInstance().on(EventBusEvent.activeSensorsChanged, onSensorsChanged);
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (sat: BaseObject) => {
       if (!this.isMenuButtonActive) {
@@ -466,7 +482,8 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     sensorListDom.innerHTML = '';
 
-    for (const sensor of this.allSensorLists_) {
+    this.syncCustomSites_();
+    for (const sensor of [...this.allSensorLists_, ...this.customSites_]) {
       if (!sensor.objName) {
         continue;
       }
@@ -483,6 +500,25 @@ export class SensorTimeline extends KeepTrackPlugin {
     }
   }
 
+  /** Take over the custom sites in use now: one that was just added starts switched on, as in Multi-Site Looks. */
+  private syncCustomSites_(): void {
+    const sm = getSensors();
+    const seen = new Set<string>();
+    const active = [...(sm.currentSensors ?? []), ...(sm.secondarySensors ?? [])].filter((sensor) => {
+      if (!isCustomSensor(sensor) || !sensor.objName || seen.has(sensor.objName)) {
+        return false;
+      }
+      seen.add(sensor.objName);
+
+      return true;
+    });
+
+    this.enabledSensors_ = this.enabledSensors_
+      .filter((sensor) => !this.customSites_.includes(sensor) || active.includes(sensor))
+      .concat(active.filter((sensor) => !this.customSites_.includes(sensor)));
+    this.customSites_ = active;
+  }
+
   private onSensorToggleClick_(sensorButton: HTMLButtonElement, sensor: DetailedSensor): void {
     if (sensorButton.classList.contains('is-off')) {
       sensorButton.classList.replace('is-off', 'is-on');
@@ -497,7 +533,10 @@ export class SensorTimeline extends KeepTrackPlugin {
     this.ctxStatic_.reset();
     this.updateTimeline();
 
-    PersistenceManager.getInstance().saveItem(StorageKey.SENSOR_TIMELINE_ENABLED_SENSORS, JSON.stringify(this.enabledSensors_.map((s) => s.sensorId!)));
+    PersistenceManager.getInstance().saveItem(
+      StorageKey.SENSOR_TIMELINE_ENABLED_SENSORS,
+      JSON.stringify(this.enabledSensors_.filter((s) => !this.customSites_.includes(s)).map((s) => s.sensorId!))
+    );
   }
 
   //
@@ -565,10 +604,13 @@ export class SensorTimeline extends KeepTrackPlugin {
     return records;
   }
 
-  /** Get the optical sensors that need weather data, no reason to fetch weather for other sensors. */
+  /**
+   * Get the optical sensors that need weather data, no reason to fetch weather for other sensors. The user's own sites
+   * are left out: their coordinates can be a home address and must not go to the weather service.
+   */
   private buildWeatherInput_(): WeatherDataInput {
     return this.enabledSensors_
-      .filter((sensor) => sensor.type === SpaceObjectType.OPTICAL)
+      .filter((sensor) => sensor.type === SpaceObjectType.OPTICAL && !this.customSites_.includes(sensor))
       .map((sensor) => ({
         id: sensor.sensorId,
         lat: sensor.lat,
@@ -639,6 +681,8 @@ export class SensorTimeline extends KeepTrackPlugin {
     clear: Passes
   ): void {
     const isOptical = sensor.type === SpaceObjectType.OPTICAL;
+    // No forecast is ever requested for the user's own sites, so their passes do not wait for clear skies
+    const isWeatherUsed = this.useWeather && isOptical && !this.customSites_.includes(sensor);
     const durationInSeconds = ((endDate.getTime() - startDate.getTime()) / 1000) as Seconds;
     const interval = this.angleCalculationInterval_;
     const trackObservable = SensorTimeline.createIntervalTracker_(observable.passes);
@@ -658,7 +702,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       const isLastSample = i + interval >= durationInSeconds;
       const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
       const isSatInFov = now.getTime() >= validFromMs && SensorTimeline.isRaeInFov_(rae, sensor);
-      const weather = this.weatherAt_(isSatInFov, isOptical, weatherReport, now);
+      const weather = SensorTimeline.weatherAt_(isSatInFov, isWeatherUsed, weatherReport, now);
 
       const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);
 
@@ -669,7 +713,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       if (isOptical && this.detailedPlot) {
         trackNight(SensorTimeline.checkStationInNight(now, sensor), now, isLastSample);
 
-        if (this.useWeather) {
+        if (isWeatherUsed) {
           trackClear(weather === WeatherStatus.CLEAR, now, isLastSample);
         }
       }
@@ -693,11 +737,11 @@ export class SensorTimeline extends KeepTrackPlugin {
   }
 
   /** Weather only matters while the satellite is in view. */
-  private weatherAt_(isSatInFov: boolean, isOptical: boolean, weatherReport: weatherReport | null, now: Date): WeatherStatus {
+  private static weatherAt_(isSatInFov: boolean, isWeatherUsed: boolean, weatherReport: weatherReport | null, now: Date): WeatherStatus {
     let weather = WeatherStatus.UNKOWN;
 
     if (isSatInFov) {
-      if (isOptical && this.useWeather) {
+      if (isWeatherUsed) {
         if (weatherReport) {
           weather = SensorTimeline.checkWeatherIsGood(weatherReport, now) ? WeatherStatus.CLEAR : WeatherStatus.CLOUDY;
         }

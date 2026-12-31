@@ -13,7 +13,11 @@
         "savedSites": "Gespeicherte benutzerdefinierte Standorte",
         "savedSite_current": "Aktuell",
         "savedSite_active": "Aktiv",
-        "savedSite_saved": "Gespeichert"
+        "savedSite_saved": "Gespeichert",
+        "myNetworks": "Meine Netzwerke",
+        "networkName": "Netzwerkname",
+        "networkSites": "Standorte in diesem Netzwerk",
+        "networkSiteCount": "Standorte: {count}"
       },
       "buttons": {
         "markAll": "{name} markieren",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Alle Sensoren mit Sichtfeld anzeigen...",
         "removeSavedSite": "Gespeicherten Standort {name} entfernen",
         "activateSavedSite": "Gespeicherten Standort {name} zusätzlich verwenden",
-        "deactivateSavedSite": "Gespeicherten Standort {name} nicht mehr verwenden"
+        "deactivateSavedSite": "Gespeicherten Standort {name} nicht mehr verwenden",
+        "newNetwork": "Neues Netzwerk",
+        "saveNetwork": "Netzwerk speichern",
+        "cancelNetwork": "Abbrechen",
+        "editNetwork": "Netzwerk {name} ändern",
+        "removeNetwork": "Netzwerk {name} entfernen"
       },
       "commands": {
         "category": "Sensoren",
@@ -42,7 +51,8 @@
         "tip3": "Die Sensorparameter stammen aus öffentlich zugänglichen Daten; Sie können sie im Sensorinfo-Menü überprüfen. Korrekturen sind unter admin@keeptrack.space willkommen.",
         "tipGroundStations": "Bodenstationen sind belegte Voreinstellungen (Quellenlink und Abrufdatum in der Sensorinfo). Ihre Koordinaten sind Standortbezugspunkte, keine Antennenphasenzentren, und die Mindestelevation ist eine Netzkonvention: 10° für Deep-Space-Komplexe, 5° für LEO-Stationen.",
         "shortcutToggle": "Sensorenmenü umschalten",
-        "shortcutCamera": "Kamera auf den aktuellen Sensor ausrichten"
+        "shortcutCamera": "Kamera auf den aktuellen Sensor ausrichten",
+        "tipNetworks": "Um mehrere eigene Standorte gemeinsam zu verwenden, legen Sie sie im Menü „Benutzerdefinierter Sensor“ an und wählen Sie hier „Neues Netzwerk“. Das Netzwerk wird wie ein integriertes ausgewählt."
       },
       "rmbMenu": {
         "useThisSensor": "Diesen Sensor verwenden"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Die Kamera konnte nicht zum Sensor bewegt werden: {error}",
         "sensorNotInCatalog": "Der in den Sensorgruppen aufgeführte Sensor {sensor} wurde im Sensorkatalog nicht gefunden!",
-        "groupRenderFailed": "Die Sensorgruppe konnte nicht angezeigt werden."
+        "groupRenderFailed": "Die Sensorgruppe konnte nicht angezeigt werden.",
+        "networkNeedsName": "Geben Sie einen Namen für das Netzwerk ein.",
+        "networkNeedsSites": "Wählen Sie mindestens einen Standort aus.",
+        "networkHasNoSites": "Keiner der Standorte dieses Netzwerks ist noch gespeichert."
       }
     }
   }

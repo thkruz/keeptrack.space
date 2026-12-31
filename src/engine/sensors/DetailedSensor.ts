@@ -32,6 +32,7 @@ import {
   ZoomValue,
 } from '@ootk/src/main';
 import { catalogSiteTimeZone } from './catalog-site-time-zones';
+import { isInSectorFace } from './sector-face';
 
 /**
  * Parameters for constructing a DetailedSensor (legacy format).
@@ -650,7 +651,7 @@ export class DetailedSensor extends GroundStation {
 
   /**
    * Why a look angle is outside the field of view, or null when it is inside.
-   * Mirrors the order of {@link checkFovBounds_} (range, then elevation, then
+   * Mirrors the order of {@link isInSectorFace} (range, then elevation, then
    * azimuth) against the primary face; a secondary face that also fails is
    * not reported separately. Cone-model sensors can only say "outside cone".
    */
@@ -708,21 +709,11 @@ export class DetailedSensor extends GroundStation {
    */
   private checkFovBoundsLegacy_(az: Degrees, el: Degrees, rng: Kilometers): boolean {
     // Primary FOV check
-    let inBox = this.checkFovBounds_(az, el, rng, this.minAz, this.maxAz, this.minEl, this.maxEl, this.minRng, this.maxRng);
+    let inBox = isInSectorFace(az, el, rng, this.minAz, this.maxAz, this.minEl, this.maxEl, this.minRng, this.maxRng);
 
     // Secondary FOV check if defined
     if (!inBox && this.minAz2 !== undefined && this.maxAz2 !== undefined) {
-      inBox = this.checkFovBounds_(
-        az,
-        el,
-        rng,
-        this.minAz2,
-        this.maxAz2,
-        this.minEl2 ?? this.minEl,
-        this.maxEl2 ?? this.maxEl,
-        this.minRng2 ?? this.minRng,
-        this.maxRng2 ?? this.maxRng
-      );
+      inBox = isInSectorFace(az, el, rng, this.minAz2, this.maxAz2, this.minEl2 ?? this.minEl, this.maxEl2 ?? this.maxEl, this.minRng2 ?? this.minRng, this.maxRng2 ?? this.maxRng);
     }
 
     /*
@@ -735,42 +726,6 @@ export class DetailedSensor extends GroundStation {
     }
 
     return el >= maskMinElevation(this.maskSorted_, az, this.interpolateMask ?? false, -90);
-  }
-
-  /**
-   * Check if coordinates are within FOV bounds.
-   * Handles azimuth wraparound (e.g., minAz=350, maxAz=10).
-   */
-  // biome-ignore lint/complexity/useMaxParams: 9 cohesive frustum bounds (az/el/rng + min/max each); bundling would allocate per call on a hot path
-  private checkFovBounds_(
-    az: Degrees,
-    el: Degrees,
-    rng: Kilometers,
-    minAz: Degrees,
-    maxAz: Degrees,
-    minEl: Degrees,
-    maxEl: Degrees,
-    minRng: Kilometers,
-    maxRng: Kilometers
-  ): boolean {
-    // Range check
-    if (rng < minRng || rng > maxRng) {
-      return false;
-    }
-
-    // Elevation check
-    if (el < minEl || el > maxEl) {
-      return false;
-    }
-
-    // Azimuth check (handles wraparound)
-    if (minAz > maxAz) {
-      // Wraparound case (e.g., 350° to 10°)
-      return az >= minAz || az <= maxAz;
-    }
-
-    // Normal case
-    return az >= minAz && az <= maxAz;
   }
 
   /**

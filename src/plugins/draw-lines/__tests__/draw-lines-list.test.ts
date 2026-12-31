@@ -22,6 +22,7 @@ describe('DrawLinesPlugin active-lines list', () => {
     setupStandardEnvironment();
     plugin = new DrawLinesPlugin();
     p = plugin as unknown as Priv;
+    plugin.isMenuButtonActive = true;
     vi.spyOn(p, 't_').mockImplementation((key: string) => (key === 'lineTypes.unknown' ? '' : `T(${key})`));
     lineManagerInstance.lines = [];
     document.body.innerHTML = '<div id="draw-lines-active-list"><span>stale</span></div>';
@@ -97,14 +98,25 @@ describe('DrawLinesPlugin active-lines list', () => {
     expect(p.isListRefreshPending_).toBe(true);
     expect(refresh).not.toHaveBeenCalled();
 
-    // A second call while pending refreshes immediately instead of queueing another frame.
+    // Calls while one is pending add nothing: a network of sensors adds hundreds of lines a second
+    p.scheduleListRefresh_();
     p.scheduleListRefresh_();
     expect(raf).toHaveBeenCalledTimes(1);
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
 
     (frame as unknown as FrameRequestCallback)(0);
     expect(p.isListRefreshPending_).toBe(false);
-    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('scheduleListRefresh_ does nothing while the menu is closed', () => {
+    const raf = vi.fn();
+
+    vi.stubGlobal('requestAnimationFrame', raf);
+    plugin.isMenuButtonActive = false;
+    p.scheduleListRefresh_();
+    expect(raf).not.toHaveBeenCalled();
+    expect(p.isListRefreshPending_).toBe(false);
   });
 
   it('scheduleListRefresh_ refreshes synchronously without requestAnimationFrame', () => {

@@ -440,8 +440,15 @@ export class DrawLinesPlugin extends KeepTrackPlugin {
 
   private isListRefreshPending_ = false;
 
+  /**
+   * At most one refresh a frame, and none while the menu is closed (opening it refreshes the list). A sensor network adds
+   * hundreds of lines a second, and a refresh for each took two thirds of every frame.
+   */
   private scheduleListRefresh_(): void {
-    if (this.isListRefreshPending_ || typeof requestAnimationFrame !== 'function') {
+    if (this.isListRefreshPending_ || !this.isMenuButtonActive) {
+      return;
+    }
+    if (typeof requestAnimationFrame !== 'function') {
       this.refreshActiveList_();
 
       return;

@@ -267,6 +267,24 @@ describe('SensorInfoPlugin line toggles', () => {
     expect(label('sensor-moon-btn')).toBe(removeMoon);
   });
 
+  it('looks at the buttons only when the menu is open and a sun or moon line came or went', () => {
+    const check = vi.spyOn(plugin, 'checkIfLinesVisible_');
+    const added = (lines: unknown[]) => EventBus.getInstance().emit(EventBusEvent.onLineAdded, { lines } as never);
+
+    plugin.isMenuButtonActive = false;
+    added([sunLine()]);
+    expect(check).not.toHaveBeenCalled();
+
+    plugin.isMenuButtonActive = true;
+    added([{}, {}]);
+    expect(check).not.toHaveBeenCalled();
+    added([{}, sunLine()]);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(plugin.isSunLineVisible_).toBe(true);
+    added([{}, sunLine(), {}]);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['sensor-sun-btn', 'createSensorToSun', 'isSunLineVisible_', sunLine],
     ['sensor-moon-btn', 'createSensorToMoon', 'isMoonLineVisible_', moonLine],

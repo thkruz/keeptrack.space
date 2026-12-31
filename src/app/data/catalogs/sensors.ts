@@ -113,9 +113,7 @@ export const sensors = <SensorList>{
     maxAz: <Degrees>240,
     boresightAz: [180 as Degrees],
     minEl: <Degrees>3, // Should this be 0 for "horizon"?
-    // TODO: Incorporate boresight into rae2ecf calculations for inclined sensors
-    maxEl: <Degrees>90, // https://en.wikipedia.org/wiki/Eglin_AFB_Site_C-6 (an elevation range from the horizon to 15° past the zenith)
-    // maxEl: <Degrees>105, // https://en.wikipedia.org/wiki/Eglin_AFB_Site_C-6 (an elevation range from the horizon to 15° past the zenith)
+    maxEl: <Degrees>105, // 15 degrees past the zenith: 20th Space Surveillance Squadron fact sheet, spaceforce.mil
     boresightEl: [45 as Degrees],
     minRng: <Kilometers>200,
     maxRng: <Kilometers>50000,
@@ -168,11 +166,7 @@ export const sensors = <SensorList>{
     maxAz: <Degrees>78,
     boresightAz: [8 as Degrees],
     minEl: <Degrees>1.9,
-    maxEl: <Degrees>90,
-    /*
-     * TODO: incorporate boresight into rae2ecf calculations for inclined sensors
-     * maxEl: <Degrees>95,
-     */
+    maxEl: <Degrees>95, // 93 degree elevation scan: https://www.globalsecurity.org/space/library/report/1999/nssrm/initiatives/parcs.htm
     boresightEl: [25 as Degrees], // https://satelliteobservation.files.wordpress.com/2018/11/missile-warning-systems.pdf
     minRng: <Kilometers>200,
     maxRng: <Kilometers>3300, // 1,780 Nm http://www.fortwiki.com/Cavalier_Air_Force_Station
@@ -651,10 +645,6 @@ export const sensors = <SensorList>{
     maxAz: <Degrees>125,
     minEl: <Degrees>5,
     maxEl: <Degrees>90,
-    /*
-     * TODO: incorporate boresight into rae2ecf calculations for inclined sensors
-     * maxEl: <Degrees>95,
-     */
     minRng: <Kilometers>0,
     maxRng: <Kilometers>3000, // https://missilethreat.csis.org/defsys/tpy-2/
     zoom: ZoomValue.LEO,

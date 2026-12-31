@@ -18,7 +18,7 @@ import {
   t7e,
   updateSearchSettings,
 } from '@keeptrack/plugin-api';
-import { jday, RADIUS_OF_EARTH } from '@keeptrack/plugin-api/analysis';
+import { jday, RADIUS_OF_EARTH, SatMath } from '@keeptrack/plugin-api/analysis';
 import { fetchJson, MissileObject, ScenarioWindow } from '@keeptrack/plugin-api/catalog';
 import {
   DEG2RAD,
@@ -825,7 +825,7 @@ export const getMissileTEARR = (missile: MissileObject, sensors?: DetailedSensor
   }
 
   fillMissileLookAngles_(currentTEARR, missile, curMissileTime, gmst, sensor);
-  currentTEARR.inView = isMissileTearrInFov(sensor, currentTEARR);
+  currentTEARR.inView = SatMath.checkIsInView(sensor, currentTEARR);
 
   return publishTearr_(currentTEARR);
 };
@@ -841,8 +841,6 @@ type MissileTearr = {
   rng: Kilometers;
   inView: boolean;
 };
-
-type TearrFovSensor = Pick<DetailedSensor, 'minAz' | 'maxAz' | 'minEl' | 'maxEl' | 'minRng' | 'maxRng' | 'minAz2' | 'maxAz2' | 'minEl2' | 'maxEl2' | 'minRng2' | 'maxRng2'>;
 
 /** The sensors passed in, or the currently selected ones. */
 const resolveTearrSensors_ = (sensors?: DetailedSensor[]): DetailedSensor[] => {
@@ -908,30 +906,6 @@ const fillMissileLookAngles_ = (tearr: MissileTearr, missile: MissileObject, t: 
     tearr.el = 0 as Degrees;
     tearr.rng = 0 as Kilometers;
   }
-};
-
-/** Azimuth window test; a wrapping window (min > max) passes north. */
-const inAzWindow_ = (az: number, min: number, max: number, wraps: boolean): boolean => (wraps ? az >= min || az <= max : az >= min && az <= max);
-
-const inElRngWindow_ = (tearr: MissileTearr, minEl: number, maxEl: number, minRng: number, maxRng: number): boolean =>
-  tearr.el >= minEl && tearr.el <= maxEl && tearr.rng <= maxRng && tearr.rng >= minRng;
-
-const hasSecondaryFov_ = (s: TearrFovSensor): boolean => [s.minAz2, s.maxAz2, s.minEl2, s.maxEl2, s.minRng2, s.maxRng2].every((v) => v !== undefined);
-
-/**
- * True when the TEARR az/el/rng lies in the sensor's primary or secondary field of view. Whether the azimuth windows
- * wrap through north is decided by the primary window for both, as before.
- */
-export const isMissileTearrInFov = (sensor: TearrFovSensor, tearr: MissileTearr): boolean => {
-  const wraps = sensor.minAz > sensor.maxAz;
-  const inPrimaryFov = inAzWindow_(tearr.az, sensor.minAz, sensor.maxAz, wraps) && inElRngWindow_(tearr, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng);
-
-  return (
-    inPrimaryFov ||
-    (hasSecondaryFov_(sensor) &&
-      inAzWindow_(tearr.az, sensor.minAz2!, sensor.maxAz2!, wraps) &&
-      inElRngWindow_(tearr, sensor.minEl2!, sensor.maxEl2!, sensor.minRng2!, sensor.maxRng2!))
-  );
 };
 
 export type MissileManager = typeof missileManager;

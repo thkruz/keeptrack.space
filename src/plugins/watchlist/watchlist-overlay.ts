@@ -87,14 +87,14 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   /** Cooldown to prevent rapid-fire recalcs when list empties during time warp */
   private static readonly RECALC_COOLDOWN_MS_ = 30 * 1000;
 
-  private lastSensorId_: number;
+  private lastSensorKey_ = '';
   private lastSimTimeWhenCalc_: number;
   private nextPassArray_: SatPassTimes[] = [];
   private recalcTimer_: ReturnType<typeof setInterval> | null = null;
   private lastRecalcTime_ = 0;
 
-  /** Cached FOV exit times keyed by satellite ID. Cleared on each recalc. */
-  private readonly exitTimeCache_ = new Map<number, Date | null>();
+  /** Cached FOV exit times keyed by satellite ID and sensor. Cleared on each recalc. */
+  private readonly exitTimeCache_ = new Map<string, Date | null>();
 
   /** Departed rotation state - avoids index jumps when departed count changes */
   private departedRotationOffset_ = 0;
@@ -104,12 +104,13 @@ export class WatchlistOverlay extends KeepTrackPlugin {
    * Search forward from current sim time to find when a satellite leaves the sensor FOV.
    * Returns null if exit not found within 30 minutes.
    */
-  private computeExitTime_(sat: Satellite, propTime: number): Date | null {
-    if (this.exitTimeCache_.has(sat.id)) {
-      return this.exitTimeCache_.get(sat.id) ?? null;
+  private computeExitTime_(sat: Satellite, propTime: number, sensor = getSensors().currentSensors[0]): Date | null {
+    const key = `${sat.id}|${SensorMath.selectionKey([sensor])}`;
+
+    if (this.exitTimeCache_.has(key)) {
+      return this.exitTimeCache_.get(key) ?? null;
     }
 
-    const sensor = getSensors().currentSensors[0];
     const stepMs = 10000; // 10-second steps
     const maxSearchMs = 30 * 60 * 1000; // 30 minutes
 
@@ -118,13 +119,13 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       const aer = SatMath.getRae(checkTime, sat.satrec, sensor, true);
 
       if (!SatMath.checkIsInView(sensor, aer)) {
-        this.exitTimeCache_.set(sat.id, checkTime);
+        this.exitTimeCache_.set(key, checkTime);
 
         return checkTime;
       }
     }
 
-    this.exitTimeCache_.set(sat.id, null);
+    this.exitTimeCache_.set(key, null);
 
     return null;
   }
@@ -351,7 +352,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       this.lastSimTimeWhenCalc_ > timeManager.simulationTimeObj.getTime() ||
       new Date(this.lastSimTimeWhenCalc_ * 1 + (MILLISECONDS_PER_DAY * this.OVERLAY_CALC_LENGTH_IN_DAYS_) / 2).getTime() < timeManager.simulationTimeObj.getTime() ||
       this.watchlistPlugin_.isWatchlistChanged ||
-      this.lastSensorId_ !== sensorManagerInstance.currentSensors[0].id
+      this.lastSensorKey_ !== SensorMath.selectionKey(sensorManagerInstance.currentSensors)
     ) {
       showLoading(() => {
         const catalogManagerInstance = getCatalog();
@@ -371,7 +372,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
         this.nextPassArray_.sort((a: { time: string | number | Date }, b: { time: string | number | Date }) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
         this.lastSimTimeWhenCalc_ = timeManager.simulationTimeObj.getTime();
-        this.lastSensorId_ = sensorManagerInstance.currentSensors[0].id;
+        this.lastSensorKey_ = SensorMath.selectionKey(sensorManagerInstance.currentSensors);
 
         this.exitTimeCache_.clear();
         this.lastOverlayUpdateTime = 0;
@@ -516,10 +517,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     }
 
     let visibleCount = 0;
+    const isSeveralSensors = getSensors().currentSensors.length > 1;
 
     for (const pass of this.nextPassArray_) {
       const deltaMs = pass.time.getTime() - propTime;
-      const isSatInView = dotsManager.inViewData?.[pass.sat.id];
+      const isSatInView = isSeveralSensors ? WatchlistOverlay.isInViewOf_(pass, propTime, deltaMs) : dotsManager.inViewData?.[pass.sat.id];
       const tier = this.classifyTier_(deltaMs, isSatInView);
 
       if (tier === null) {
@@ -533,6 +535,15 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     return { buckets, visibleCount };
   }
 
+  /** The live view flag says "seen by any selected sensor", so with several sensors each pass asks its own. */
+  private static isInViewOf_(pass: SatPassTimes, propTime: number, deltaMs: number): number {
+    if (!pass.sensor || deltaMs >= WatchlistOverlay.IMMINENT_MS_) {
+      return 0;
+    }
+
+    return SatMath.checkIsInView(pass.sensor, SatMath.getRae(new Date(propTime), pass.sat.satrec, pass.sensor, true)) ? 1 : 0;
+  }
+
   /** Build the HTML for a single overlay pass entry. */
   private buildEntryHtml_(pass: SatPassTimes, propTime: number, tier: Exclude<TierClass, null>): string {
     const name = pass.sat.sccNum ? pass.sat.sccNum : pass.sat.name;
@@ -542,7 +553,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
     if (tier === 'wl-tier-active') {
       try {
-        exitTime = this.computeExitTime_(pass.sat, propTime);
+        exitTime = this.computeExitTime_(pass.sat, propTime, pass.sensor);
       } catch {
         // Bad satrec or sensor - fall back to pass-start countdown
       }
@@ -566,7 +577,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const listColor = this.watchlistPlugin_.getListColor();
     const dotHtml = listColor ? `<span class="wl-list-dot" style="background:${listColor}"></span>` : '';
 
-    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
+    // The sensor is only news when there is more than one
+    const sensorName = getSensors().currentSensors.length > 1 ? (pass.sensor?.shortName ?? pass.sensor?.uiName ?? pass.sensor?.name) : null;
+    const sensorHtml = sensorName ? `<span class="wl-sensor" title="${escapeHtml(sensorName)}">${escapeHtml(sensorName)}</span>` : '';
+
+    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}${sensorHtml}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
   }
 
   /** Rotate departed entries in place: show up to 5, advancing offset every 10 seconds. */

@@ -488,7 +488,7 @@ describe('WatchlistOverlay gaps', () => {
 
       overlay.nextPassArray_ = [{}];
       overlay.lastSimTimeWhenCalc_ = time;
-      overlay.lastSensorId_ = defaultSensor.id;
+      overlay.lastSensorKey_ = SensorMath.selectionKey(ServiceLocator.getSensorManager().currentSensors);
       watchlist.isWatchlistChanged = false;
       overlay.openOverlayMenu_();
       expect(update).toHaveBeenCalledWith();
@@ -510,7 +510,7 @@ describe('WatchlistOverlay gaps', () => {
       vi.advanceTimersByTime(500);
       expect(calc).toHaveBeenCalledTimes(1);
       expect(overlay.nextPassArray_).toEqual([earlier, later]);
-      expect(overlay.lastSensorId_).toBe(defaultSensor.id);
+      expect(overlay.lastSensorKey_).toBe(SensorMath.selectionKey(ServiceLocator.getSensorManager().currentSensors));
       expect(update).toHaveBeenCalledWith(true);
       expect(watchlist.isWatchlistChanged).toBe(false);
     });

@@ -22,17 +22,15 @@ import {
   selectSensor,
   t7e,
 } from '@keeptrack/plugin-api';
-import { RADIUS_OF_EARTH, SatMath, SunStatus, sunTeme } from '@keeptrack/plugin-api/analysis';
+import { SatMath, SensorMath, SunStatus, sunTeme } from '@keeptrack/plugin-api/analysis';
 import { displayZoneColumns, displayZoneHeaders, getDisplayTimeZone } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, StorageKey } from '@keeptrack/plugin-api/storage';
 import viewTimelinePng from '@public/img/icons/view_timeline.png';
 import {
-  angularVelocityOfEarth,
   BaseObject,
   calcGmst,
   DEG2RAD,
   Degrees,
-  earthGravityParam,
   Hours,
   Kilometers,
   llaRad2eci,
@@ -649,7 +647,6 @@ export class SensorTimeline extends KeepTrackPlugin {
     const trackClear = SensorTimeline.createIntervalTracker_(clear.passes);
     // Detailed Plot also tracks night and clear skies, which change while the satellite is out of view
     const canSkip = !this.detailedPlot;
-    const reach = SensorTimeline.visibilityReach_(satellite, sensor);
 
     // A maneuvered copy has no passes before its last burn.
     const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
@@ -679,7 +676,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
       // Jump over samples the satellite cannot reach the sensor's view in; whole intervals keep the sample grid
       if (canSkip && !isSatInFov) {
-        i += Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, reach) / interval) * interval;
+        i += Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, satellite) / interval) * interval;
       }
     }
   }
@@ -712,42 +709,9 @@ export class SensorTimeline extends KeepTrackPlugin {
     return weather;
   }
 
-  /**
-   * Bounds for the pass search jump. maxAngle: the largest Earth-central angle between site and satellite at which the
-   * satellite can be above the sensor's lowest elevation (taken at apogee, where that angle is widest). maxRate: the
-   * fastest that angle can shrink (satellite angular rate at perigee plus Earth rotation, with a 10% margin).
-   */
-  private static visibilityReach_(satellite: Satellite, sensor: DetailedSensor): { maxAngle: Radians; maxRate: number } {
-    const siteRadius = RADIUS_OF_EARTH + sensor.alt;
-    const lowestEl = Math.min(sensor.minEl, sensor.minEl2 ?? sensor.minEl) * DEG2RAD;
-    const a = satellite.semiMajorAxis;
-    const e = satellite.eccentricity;
-    const apogeeRadius = a * (1 + e);
-    const perigeeRadius = a * (1 - e);
-    const maxAngle = Math.acos(Math.min(1, (siteRadius * Math.cos(lowestEl)) / apogeeRadius)) - lowestEl;
-    const angularMomentum = Math.sqrt(earthGravityParam * a * (1 - e * e));
-    const maxRate = (angularMomentum / (perigeeRadius * perigeeRadius) + angularVelocityOfEarth) * 1.1;
-
-    return { maxAngle: maxAngle as Radians, maxRate };
-  }
-
-  /**
-   * Lower bound on the seconds before an out-of-view satellite could enter the sensor's view: the Earth-central angle
-   * it must still close (less a 2 degree margin for the spherical Earth used here) divided by the fastest closing rate.
-   * Azimuth and range limits only shrink the view, so ignoring them keeps the bound safe for every FOV shape.
-   */
-  private static secondsUntilPossibleView_(rae: { rng: Kilometers; el: Degrees }, sensor: DetailedSensor, reach: { maxAngle: Radians; maxRate: number }): number {
-    if (!rae.rng) {
-      return 0;
-    }
-    const siteRadius = RADIUS_OF_EARTH + sensor.alt;
-    const elRad = rae.el * DEG2RAD;
-    const up = siteRadius + rae.rng * Math.sin(elRad);
-    const satRadius = Math.sqrt(siteRadius * siteRadius + rae.rng * rae.rng + 2 * siteRadius * rae.rng * Math.sin(elRad));
-    const centralAngle = Math.acos(Math.max(-1, Math.min(1, up / satRadius)));
-    const angleToClose = centralAngle - reach.maxAngle - 2 * DEG2RAD;
-
-    return angleToClose > 0 ? angleToClose / reach.maxRate : 0;
+  /** Lower bound on the seconds before an out-of-view satellite could enter the sensor's view. */
+  private static secondsUntilPossibleView_(...args: Parameters<typeof SensorMath.secondsUntilPossibleView>): number {
+    return SensorMath.secondsUntilPossibleView(...args);
   }
 
   /**

@@ -1,3 +1,4 @@
+import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -167,6 +168,71 @@ describe('WatchlistOverlay behavior', () => {
 
       // Only 5 of the 7 departed entries render at once (the rest rotate in).
       expect(getEl('info-overlay-content')!.querySelectorAll('.wl-entry').length).toBe(5);
+    });
+  });
+
+  describe('several selected sensors', () => {
+    const makeSensor = (shortName: string, maxEl: number) =>
+      Object.assign(Object.create(Object.getPrototypeOf(defaultSensor)), defaultSensor, { objName: shortName, shortName, uiName: undefined, fovParams: undefined, maxEl });
+    // One face sees everything above the horizon and below, the other sees nothing
+    const seesIt = () => Object.assign(makeSensor('SEES', 90), { minAz: 0, maxAz: 360, minEl: -90, minRng: 0, maxRng: 1e9 });
+    const seesNothing = () => Object.assign(makeSensor('<b>BLIND', 90), { minAz: 0, maxAz: 360, minEl: 90, minRng: 1, maxRng: 2 });
+    const rows = () => [...document.querySelectorAll('#info-overlay-content .wl-entry')];
+
+    it('names the sensor of each pass, and judges "in view" by that sensor', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+
+      ServiceLocator.getSensorManager().currentSensors = [a, b] as never;
+      ServiceLocator.getDotsManager().inViewData = new Int8Array(100).fill(1) as never;
+      const time = new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN);
+
+      p().nextPassArray_ = [
+        { sat: defaultSat, time, sensor: a },
+        { sat: defaultSat, time, sensor: b },
+      ];
+      p().updateNextPassOverlay_(true);
+
+      expect(rows().map((r) => [r.querySelector('.wl-sensor')?.textContent, r.classList.contains('wl-tier-active')])).toEqual([
+        ['SEES', true],
+        ['<b>BLIND', false],
+      ]);
+    });
+
+    it('shows no sensor name when only one sensor is selected', () => {
+      p().nextPassArray_ = [{ ...pass(defaultSat, MIN), time: new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN), sensor: defaultSensor }];
+      p().updateNextPassOverlay_(true);
+
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0].querySelector('.wl-sensor')).toBeNull();
+    });
+
+    it('searches again when a sensor other than the first changes', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+      const refresh = vi.spyOn(p(), 'updateNextPassOverlay_').mockImplementation(() => undefined);
+      const calc = vi.spyOn(SensorMath, 'nextpassList').mockReturnValue([]);
+
+      p().nextPassArray_ = [pass()];
+      p().lastSimTimeWhenCalc_ = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      p().lastSensorKey_ = SensorMath.selectionKey([a]);
+      p().watchlistPlugin_.isWatchlistChanged = false;
+      ServiceLocator.getSensorManager().currentSensors = [a] as never;
+      p().openOverlayMenu_();
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      ServiceLocator.getSensorManager().currentSensors = [a, b] as never;
+      vi.useFakeTimers();
+      p().openOverlayMenu_();
+      vi.advanceTimersByTime(500);
+      vi.useRealTimers();
+      expect(calc).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the end of view of each sensor apart', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+      const now = Date.now();
+
+      expect(p().computeExitTime_(defaultSat, now, a)).toBeNull();
+      expect(p().computeExitTime_(defaultSat, now, b)?.getTime()).toBe(now);
     });
   });
 

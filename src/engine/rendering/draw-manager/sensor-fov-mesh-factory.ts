@@ -136,6 +136,9 @@ export class SensorFovMeshFactory extends CustomMeshFactory<SensorFovMesh> {
       return;
     }
 
+    // Meshes are drawn by the name of their sensor: the ones of an earlier version of this sensor would stay in view.
+    this.meshes = this.meshes.filter((mesh) => !sensor.objName || mesh.sensor.objName !== sensor.objName);
+    this.renumber_();
     this.create_(sensor);
 
     // Explicit fovParams render all faces in one FieldOfViewMesh - the legacy

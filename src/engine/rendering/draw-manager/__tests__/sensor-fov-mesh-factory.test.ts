@@ -119,6 +119,24 @@ describe('SensorFovMeshFactory.drawAll with nothing drawable', () => {
     expect(toastSpy).not.toHaveBeenCalled();
   });
 
+  it('drops the coverage of a site as it was before an edit, and keeps the other sites', () => {
+    const before = defaultSensor.clone();
+    const after = defaultSensor.clone();
+    const other = defaultSensor.clone();
+
+    before.objName = 'SITE-1';
+    after.objName = 'SITE-1';
+    other.objName = 'SITE-2';
+    factory.generateSensorFovMesh(before);
+    factory.generateSensorFovMesh(other);
+    factory.generateSensorFovMesh(after);
+    factory.generateSensorFovMesh(other);
+
+    expect(factory.meshes.map((mesh) => mesh.sensor)).toEqual([other, after]);
+    expect(factory.meshes[1].sensor).toBe(after);
+    expect(factory.meshes.map((mesh) => mesh.id)).toEqual([0, 1]);
+  });
+
   it('warns exactly once when two deep-space sensors cannot be drawn, even over several frames', () => {
     const a = meshFor('GEO-A', 400000);
     const b = meshFor('GEO-B', 400000);

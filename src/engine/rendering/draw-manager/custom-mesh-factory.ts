@@ -6,6 +6,14 @@ export abstract class CustomMeshFactory<T extends SurfaceMesh> {
 
   remove(id: number) {
     this.meshes.splice(id, 1);
+    this.renumber_();
+  }
+
+  /** {@link remove} takes the place in the list as the id, so both have to stay the same. */
+  protected renumber_() {
+    this.meshes.forEach((mesh, i) => {
+      mesh.id = i;
+    });
   }
 
   clear() {

@@ -14,7 +14,7 @@ import { PersistenceManager } from '@app/engine/persistence/persistence-manager'
 import { StorageKey } from '@app/engine/persistence/storage-key';
 import { makeSiteSource, mockPersistence } from '@app/plugins/sensor/__tests__/saved-site-test-utils';
 import { CustomSensorPlugin } from '@app/plugins/sensor/custom-sensor-plugin';
-import { getSavedSiteState, makeSavedSiteCurrent } from '@app/plugins/sensor/saved-site-activation';
+import { deactivateSavedSite, getSavedSiteState, makeSavedSiteCurrent } from '@app/plugins/sensor/saved-site-activation';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -148,6 +148,26 @@ describe('own sensor networks', () => {
       expect(sm.getAllActiveSensors().map((s) => s.objName)).toEqual([A]);
       expect(getSavedSiteState(A)).toBe('current');
       expect(getSavedSiteState(B)).toBe('saved');
+    });
+
+    it('is no longer the selection once one of its sites is taken out, and the rest come back after a reload', () => {
+      const C = 'Custom Sensor-ccc';
+
+      saveSites([makeSiteSource(C, 'Charlie', 60)]);
+      saveSensorNetwork({ id, name: 'Mine', siteIds: [A, B, C] });
+      CustomSensorPlugin.restoreCustomSensors();
+      sm.setSensor(selection);
+      expect(deactivateSavedSite(A)).toBe(true);
+
+      expect(sm.selectedNetworkId).toBeNull();
+      expect(sm.getAllActiveSensors().map((s) => s.objName)).toEqual([B, C]);
+      expect(store.get(StorageKey.CURRENT_SENSOR)).not.toContain(id);
+      expect(JSON.parse(store.get(StorageKey.CUSTOM_SENSORS)!).sensors.map((s: { objName: string }) => s.objName)).toEqual([B, C]);
+      expect(getSensorNetworks()[0].siteIds).toEqual([A, B, C]);
+      Object.assign(ServiceLocator.getCatalogManager().satCruncherThread, { sendSensorUpdate: vi.fn() });
+      deactivateSavedSite(B);
+      deactivateSavedSite(C);
+      expect(sm.getAllActiveSensors()).toEqual([]);
     });
 
     it('is not also stored as single custom sites', () => {

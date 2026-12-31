@@ -680,6 +680,8 @@ export class SensorTimeline extends KeepTrackPlugin {
     clear: Passes
   ): void {
     const isOptical = sensor.type === SpaceObjectType.OPTICAL;
+    // No forecast is ever requested for the user's own sites, so their passes do not wait for clear skies
+    const isWeatherUsed = this.useWeather && isOptical && !this.customSites_.includes(sensor);
     const durationInSeconds = ((endDate.getTime() - startDate.getTime()) / 1000) as Seconds;
     const interval = this.angleCalculationInterval_;
     const trackObservable = SensorTimeline.createIntervalTracker_(observable.passes);
@@ -699,7 +701,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       const isLastSample = i + interval >= durationInSeconds;
       const rae = SatMath.getRae(now, satellite.satrec!, sensor) as { rng: Kilometers; el: Degrees; az: Degrees };
       const isSatInFov = now.getTime() >= validFromMs && SensorTimeline.isRaeInFov_(rae, sensor);
-      const weather = this.weatherAt_(isSatInFov, isOptical, weatherReport, now);
+      const weather = SensorTimeline.weatherAt_(isSatInFov, isWeatherUsed, weatherReport, now);
 
       const canObserve = isSatInFov && SensorTimeline.checkObservable(now, satellite, sensor);
 
@@ -710,7 +712,7 @@ export class SensorTimeline extends KeepTrackPlugin {
       if (isOptical && this.detailedPlot) {
         trackNight(SensorTimeline.checkStationInNight(now, sensor), now, isLastSample);
 
-        if (this.useWeather) {
+        if (isWeatherUsed) {
           trackClear(weather === WeatherStatus.CLEAR, now, isLastSample);
         }
       }
@@ -734,11 +736,11 @@ export class SensorTimeline extends KeepTrackPlugin {
   }
 
   /** Weather only matters while the satellite is in view. */
-  private weatherAt_(isSatInFov: boolean, isOptical: boolean, weatherReport: weatherReport | null, now: Date): WeatherStatus {
+  private static weatherAt_(isSatInFov: boolean, isWeatherUsed: boolean, weatherReport: weatherReport | null, now: Date): WeatherStatus {
     let weather = WeatherStatus.UNKOWN;
 
     if (isSatInFov) {
-      if (isOptical && this.useWeather) {
+      if (isWeatherUsed) {
         if (weatherReport) {
           weather = SensorTimeline.checkWeatherIsGood(weatherReport, now) ? WeatherStatus.CLEAR : WeatherStatus.CLOUDY;
         }

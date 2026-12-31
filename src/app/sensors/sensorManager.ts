@@ -236,6 +236,11 @@ export class SensorManager {
   }
 
   removeSensor(sensor: DetailedSensor | null) {
+    if (this.selectedNetworkId !== null && this.currentSensors.some((s) => s === sensor)) {
+      this.removeNetworkMember_(sensor);
+
+      return;
+    }
     this.currentSensors = this.currentSensors.filter((s) => s !== sensor);
 
     if (this.currentSensors.length === 0) {
@@ -255,6 +260,23 @@ export class SensorManager {
     this.secondarySensors = this.secondarySensors.filter((s) => s !== sensor);
     this.stfSensors = this.stfSensors.filter((s) => s !== sensor);
     this.updatePositionCruncher_();
+  }
+
+  /**
+   * Takes one site out of the selected network. The saved network keeps the site, so the network is no longer what is
+   * selected: the sites that are left stay in use on their own, and that is also what is stored for the next start.
+   */
+  private removeNetworkMember_(sensor: DetailedSensor | null): void {
+    const [primary, ...others] = this.getAllActiveSensors().filter((s) => s !== sensor);
+
+    if (!primary) {
+      this.resetSensorSelected();
+
+      return;
+    }
+    // Before the sensor change is announced, so listeners and the stored sites already include them
+    this.secondarySensors = others.filter((s) => !this.stfSensors.includes(s));
+    this.setSensor(primary);
   }
 
   removePrimarySensor(sensor?: DetailedSensor) {

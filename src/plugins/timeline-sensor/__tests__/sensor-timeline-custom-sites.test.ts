@@ -1,4 +1,5 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
+import { SatMath } from '@app/engine/math/sat-math';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { SelectSatManager } from '@app/plugins/select-sat-manager/select-sat-manager';
 import { SensorTimeline } from '@app/plugins/timeline-sensor/sensor-timeline';
@@ -58,6 +59,29 @@ describe('SensorTimeline with custom sites', () => {
     sm.currentSensors = [];
     t.syncCustomSites_();
     expect(names()).toEqual(['Custom Sensor-2', 'Custom Sensor-3'].slice(1));
+  });
+
+  it('shows the passes of a custom telescope although it has no forecast, but not those of a built-in one', () => {
+    const builtIn = Object.assign(site(9), { objName: 'GEODSS', sensorId: 7, isCustomSensor: false }) as DetailedSensor;
+
+    sm.currentSensors = [site(1)];
+    t.syncCustomSites_();
+    t.useWeather = true;
+    t.detailedPlot = false;
+    vi.spyOn(SatMath, 'getRae').mockReturnValue({ rng: 1000, el: 45, az: 90 } as never);
+    vi.spyOn(SensorTimeline as never, 'isRaeInFov_').mockReturnValue(true as never);
+    vi.spyOn(SensorTimeline, 'checkObservable').mockReturnValue(true);
+    const start = new Date('2026-12-30T00:00:00Z');
+    const passesOf = (sensor: DetailedSensor) => {
+      const [observable, inFov, night, clear] = [0, 1, 2, 3].map(() => ({ sensor, type: '', passes: [] as unknown[] }));
+
+      t.scanSensorWindow_(sensor, { sccNum: '5', satrec: {} }, start, new Date(start.getTime() + 3600_000), null, observable, inFov, night, clear);
+
+      return [observable.passes.length, inFov.passes.length];
+    };
+
+    expect(passesOf(t.customSites_[0])).toEqual([1, 1]);
+    expect(passesOf(builtIn)).toEqual([0, 1]);
   });
 
   it('never sends the location of a custom site to the weather service', () => {

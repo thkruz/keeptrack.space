@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Sigma Radial",
-      "tooltip": "Incertidumbre de posición 1-sigma radial (sistema RIC). Un valor marcado (predeterminado) es un valor predeterminado supuesto por la app, no una medición; de lo contrario se deriva del TLE en la época GP. Pc y el Informe de conjunciones usan los mismos valores. Para juzgar una aproximación, abra el Informe de conjunciones; una probabilidad de colisión también requiere la covarianza del otro objeto y el tamaño de ambos objetos."
+      "tooltip": "Error radial probable de la posición (1σ). Predeterminado indica un valor supuesto."
     },
     "InTrackSigma": {
       "label": "Sigma en Trayectoria",
-      "tooltip": "Incertidumbre de posición 1-sigma a lo largo de la órbita (sistema RIC). Un valor marcado (predeterminado) es un valor predeterminado supuesto por la app, no una medición; de lo contrario se deriva del TLE en la época GP. Pc y el Informe de conjunciones usan los mismos valores. Para juzgar una aproximación, abra el Informe de conjunciones; una probabilidad de colisión también requiere la covarianza del otro objeto y el tamaño de ambos objetos."
+      "tooltip": "Error probable de la posición a lo largo de la trayectoria (1σ). Predeterminado indica un valor supuesto."
     },
     "CrossTrackSigma": {
       "label": "Sigma Cruzada",
-      "tooltip": "Incertidumbre de posición 1-sigma transversal (sistema RIC). Un valor marcado (predeterminado) es un valor predeterminado supuesto por la app, no una medición; de lo contrario se deriva del TLE en la época GP. Pc y el Informe de conjunciones usan los mismos valores. Para juzgar una aproximación, abra el Informe de conjunciones; una probabilidad de colisión también requiere la covarianza del otro objeto y el tamaño de ambos objetos."
+      "tooltip": "Error probable de la posición transversal a la trayectoria (1σ). Predeterminado indica un valor supuesto."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "N/D",
     "CenterBody": {
       "label": "Cuerpo central",
-      "tooltip": "Cuerpo desde el que se miden las posiciones de la efeméride (OEM CENTER_NAME)"
+      "tooltip": "Cuerpo desde el que se miden las posiciones de la efeméride"
     },
     "RefFrame": {
       "label": "Sist. ref.",
-      "tooltip": "Sistema de coordenadas de la efeméride (OEM REF_FRAME)",
+      "tooltip": "Sistema de coordenadas de la efeméride",
       "teme": "TEME",
       "temeInfo": "del conjunto de elementos GP"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Alcance de latitud",
-      "tooltip": "Latitud más alta que alcanza la traza en el suelo, al norte y al sur. Es igual a la inclinación, o a 180 grados menos la inclinación en una órbita retrógrada. El satélite nunca pasa por el cenit fuera de esta banda."
+      "tooltip": "Latitudes máximas al norte y al sur que alcanza la traza terrestre"
     },
     "Sigma": {
       "defaultTag": "predeterminado",

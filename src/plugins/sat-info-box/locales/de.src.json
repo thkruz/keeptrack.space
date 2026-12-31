@@ -28,7 +28,7 @@
     },
     "Confidence": {
       "label": "Vertrauen",
-      "tooltip": "Hoch: wahrscheinlich höchstens 1 km von der angezeigten Position entfernt. Mittel: höchstens 10 km. Niedrig: mehr als 10 km. Basierend auf Quelle und Alter der Daten.",
+      "tooltip": "Wahrscheinlicher Abstand von der angezeigten Position. Hoch heißt höchstens 1 km, Mittel höchstens 10 km.",
       "high": "Hoch",
       "medium": "Mittel",
       "low": "Niedrig",
@@ -36,7 +36,7 @@
     },
     "PositionError": {
       "label": "Positionsfehler (1σ)",
-      "tooltip": "Wie weit das Objekt von der angezeigten Position entfernt sein kann, als 1-Sigma-Schätzung. Der Wert wächst mit dem Alter der Bahndaten. Gemessen: aus den eigenen aktuellen Bahndaten dieses Objekts. Modelliert: typisch für diese Art von Umlaufbahn. Ein Manöver seit der letzten Aktualisierung kann den Fehler vergrößern.",
+      "tooltip": "Wahrscheinlicher Fehler der angezeigten Position. Er wächst mit dem Alter der Bahndaten.",
       "measured": "gemessen",
       "modeled": "modelliert"
     },

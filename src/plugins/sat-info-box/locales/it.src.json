@@ -28,7 +28,7 @@
     },
     "Confidence": {
       "label": "Affidabilità",
-      "tooltip": "Alta: probabilmente entro 1 km dalla posizione mostrata. Media: entro 10 km. Bassa: oltre 10 km. Basato sulla fonte e sull'età dei dati.",
+      "tooltip": "Distanza probabile dalla posizione mostrata. Alta significa entro 1 km, Media entro 10 km.",
       "high": "Alta",
       "medium": "Media",
       "low": "Bassa",
@@ -36,7 +36,7 @@
     },
     "PositionError": {
       "label": "Errore di posizione (1σ)",
-      "tooltip": "Quanto può distare l'oggetto dalla posizione mostrata, come stima a 1 sigma. Cresce con l'età dei dati orbitali. Misurato: dai dati orbitali recenti di questo oggetto. Modellato: valore tipico per questo tipo di orbita. Una manovra dopo l'ultimo aggiornamento può aumentarlo.",
+      "tooltip": "Errore probabile della posizione mostrata. Cresce quando i dati orbitali invecchiano.",
       "measured": "misurato",
       "modeled": "modellato"
     },

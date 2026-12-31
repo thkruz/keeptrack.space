@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Radial Sigma",
-      "tooltip": "1-sigma radial position uncertainty (RIC frame). A value marked (default) is an assumed app default, not a measurement; otherwise it is derived from the TLE at the GP epoch. Pc and the Conjunction Report use the same values. To judge a close approach, open the Conjunction Report; a collision probability also needs the other object's covariance and both object sizes."
+      "tooltip": "Likely radial position error (1σ). Default means an assumed value."
     },
     "InTrackSigma": {
       "label": "In Track Sigma",
-      "tooltip": "1-sigma in-track position uncertainty (RIC frame). A value marked (default) is an assumed app default, not a measurement; otherwise it is derived from the TLE at the GP epoch. Pc and the Conjunction Report use the same values. To judge a close approach, open the Conjunction Report; a collision probability also needs the other object's covariance and both object sizes."
+      "tooltip": "Likely in-track position error (1σ). Default means an assumed value."
     },
     "CrossTrackSigma": {
       "label": "Cross Track Sigma",
-      "tooltip": "1-sigma cross-track position uncertainty (RIC frame). A value marked (default) is an assumed app default, not a measurement; otherwise it is derived from the TLE at the GP epoch. Pc and the Conjunction Report use the same values. To judge a close approach, open the Conjunction Report; a collision probability also needs the other object's covariance and both object sizes."
+      "tooltip": "Likely cross-track position error (1σ). Default means an assumed value."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "N/A",
     "CenterBody": {
       "label": "Center Body",
-      "tooltip": "Body the ephemeris positions are measured from (OEM CENTER_NAME)"
+      "tooltip": "Body the ephemeris positions are measured from"
     },
     "RefFrame": {
       "label": "Ref. Frame",
-      "tooltip": "Coordinate frame of the ephemeris (OEM REF_FRAME)",
+      "tooltip": "Coordinate frame of the ephemeris",
       "teme": "TEME",
       "temeInfo": "from the GP element set"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Latitude Reach",
-      "tooltip": "Highest latitude the ground track reaches, north and south. It equals the inclination, or 180 degrees minus the inclination for a retrograde orbit. The satellite is never overhead outside this band."
+      "tooltip": "Farthest north and south the ground track reaches"
     },
     "Sigma": {
       "defaultTag": "default",

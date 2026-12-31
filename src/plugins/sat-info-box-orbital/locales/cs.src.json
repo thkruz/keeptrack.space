@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Radiální sigma",
-      "tooltip": "1-sigma radiální nejistota polohy (soustava RIC). Hodnota označená (výchozí) je předpokládaná výchozí hodnota aplikace, nikoli měření; jinak je odvozena z TLE v epoše GP. Pc a Zpráva o konjunkcích používají stejné hodnoty. Pro posouzení přiblížení otevřete Zprávu o konjunkcích; pravděpodobnost srážky navíc vyžaduje kovarianci druhého objektu a velikosti obou objektů."
+      "tooltip": "Pravděpodobná radiální chyba polohy (1σ). Výchozí znamená předpokládanou hodnotu."
     },
     "InTrackSigma": {
       "label": "Podélná sigma",
-      "tooltip": "1-sigma ve směru dráhy nejistota polohy (soustava RIC). Hodnota označená (výchozí) je předpokládaná výchozí hodnota aplikace, nikoli měření; jinak je odvozena z TLE v epoše GP. Pc a Zpráva o konjunkcích používají stejné hodnoty. Pro posouzení přiblížení otevřete Zprávu o konjunkcích; pravděpodobnost srážky navíc vyžaduje kovarianci druhého objektu a velikosti obou objektů."
+      "tooltip": "Pravděpodobná chyba polohy podél dráhy (1σ). Výchozí znamená předpokládanou hodnotu."
     },
     "CrossTrackSigma": {
       "label": "Příčná sigma",
-      "tooltip": "1-sigma kolmá na směr dráhy nejistota polohy (soustava RIC). Hodnota označená (výchozí) je předpokládaná výchozí hodnota aplikace, nikoli měření; jinak je odvozena z TLE v epoše GP. Pc a Zpráva o konjunkcích používají stejné hodnoty. Pro posouzení přiblížení otevřete Zprávu o konjunkcích; pravděpodobnost srážky navíc vyžaduje kovarianci druhého objektu a velikosti obou objektů."
+      "tooltip": "Pravděpodobná chyba polohy napříč dráhou (1σ). Výchozí znamená předpokládanou hodnotu."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "Není k dispozici",
     "CenterBody": {
       "label": "Centrální těleso",
-      "tooltip": "Těleso, od kterého se měří polohy efemeridy (OEM CENTER_NAME)"
+      "tooltip": "Těleso, od kterého se měří polohy efemeridy"
     },
     "RefFrame": {
       "label": "Souřadnice",
-      "tooltip": "Souřadnicová soustava efemeridy (OEM REF_FRAME)",
+      "tooltip": "Souřadnicová soustava efemeridy",
       "teme": "TEME",
       "temeInfo": "ze sady GP elementů"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Dosah šířky",
-      "tooltip": "Nejvyšší zeměpisná šířka, kam stopa na zemi dosáhne, na sever i na jih. Rovná se sklonu, u retrográdní dráhy 180 stupňů minus sklon. Mimo toto pásmo družice nikdy není nad hlavou."
+      "tooltip": "Nejsevernější a nejjižnější šířka, které dosáhne pozemní stopa"
     },
     "Sigma": {
       "defaultTag": "výchozí",

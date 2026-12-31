@@ -97,15 +97,15 @@
     },
     "RadialSigma": {
       "label": "Sigma radialna",
-      "tooltip": "Niepewność położenia 1-sigma radialna (układ RIC). Wartość oznaczona (domyślne) to założona wartość domyślna aplikacji, a nie pomiar; w przeciwnym razie wynika z TLE w epoce GP. Pc i Raport zbliżeń używają tych samych wartości. Aby ocenić zbliżenie, otwórz Raport zbliżeń; prawdopodobieństwo kolizji wymaga też kowariancji drugiego obiektu i rozmiarów obu obiektów."
+      "tooltip": "Prawdopodobny radialny błąd pozycji (1σ). Domyślne oznacza wartość przyjętą."
     },
     "InTrackSigma": {
       "label": "Sigma wzdłuż toru",
-      "tooltip": "Niepewność położenia 1-sigma wzdłuż toru (układ RIC). Wartość oznaczona (domyślne) to założona wartość domyślna aplikacji, a nie pomiar; w przeciwnym razie wynika z TLE w epoce GP. Pc i Raport zbliżeń używają tych samych wartości. Aby ocenić zbliżenie, otwórz Raport zbliżeń; prawdopodobieństwo kolizji wymaga też kowariancji drugiego obiektu i rozmiarów obu obiektów."
+      "tooltip": "Prawdopodobny błąd pozycji wzdłuż toru (1σ). Domyślne oznacza wartość przyjętą."
     },
     "CrossTrackSigma": {
       "label": "Sigma poprzeczna",
-      "tooltip": "Niepewność położenia 1-sigma poprzeczna (układ RIC). Wartość oznaczona (domyślne) to założona wartość domyślna aplikacji, a nie pomiar; w przeciwnym razie wynika z TLE w epoce GP. Pc i Raport zbliżeń używają tych samych wartości. Aby ocenić zbliżenie, otwórz Raport zbliżeń; prawdopodobieństwo kolizji wymaga też kowariancji drugiego obiektu i rozmiarów obu obiektów."
+      "tooltip": "Prawdopodobny błąd pozycji w poprzek toru (1σ). Domyślne oznacza wartość przyjętą."
     },
     "meter": "m",
     "kilometer": "km",
@@ -114,11 +114,11 @@
     "notAvailable": "Brak",
     "CenterBody": {
       "label": "Ciało centralne",
-      "tooltip": "Ciało, względem którego mierzone są pozycje efemerydy (OEM CENTER_NAME)"
+      "tooltip": "Ciało, względem którego mierzone są pozycje efemerydy"
     },
     "RefFrame": {
       "label": "Układ",
-      "tooltip": "Układ współrzędnych efemerydy (OEM REF_FRAME)",
+      "tooltip": "Układ współrzędnych efemerydy",
       "teme": "TEME",
       "temeInfo": "z zestawu elementów GP"
     },
@@ -137,7 +137,7 @@
     },
     "LatitudeBand": {
       "label": "Zasięg szerokości",
-      "tooltip": "Najwyższa szerokość geograficzna, do jakiej dochodzi ślad naziemny, na północ i na południe. Równa się inklinacji, a dla orbity wstecznej 180 stopni minus inklinacja. Poza tym pasem satelita nigdy nie jest w zenicie."
+      "tooltip": "Najdalsze szerokości na północy i południu, do których sięga ślad naziemny"
     },
     "Sigma": {
       "defaultTag": "domyślne",

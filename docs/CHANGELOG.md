@@ -2,7 +2,27 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### [v14.8.0](https://github.com/thkruz/keeptrack.space/compare/v14.7.0...v14.8.0)
+
+- Release 14.8.0 [`#1804`](https://github.com/thkruz/keeptrack.space/pull/1804)
+- feat: site outages in Best Pass, and Tip and Cue on the KLGS planner [`#1803`](https://github.com/thkruz/keeptrack.space/pull/1803)
+- feat: show where a custom sensor with limits looks [`#1802`](https://github.com/thkruz/keeptrack.space/pull/1802)
+- fix: clicks hit what is under the pointer at every pixel ratio [`#1801`](https://github.com/thkruz/keeptrack.space/pull/1801)
+- feat: save custom sites as named sensor networks [`#1800`](https://github.com/thkruz/keeptrack.space/pull/1800)
+- feat: use every selected sensor and the real reach of tilted radars [`#1799`](https://github.com/thkruz/keeptrack.space/pull/1799)
+- fix: custom telescopes show passes without a forecast, and a site taken out of a network stays out [`0924668`](https://github.com/thkruz/keeptrack.space/commit/0924668abc59297ab8d8991c46638d606c40876b)
+- fix(watchlist): one active contact per sensor, and new results when a site's altitude or horizon changes [`5350a7e`](https://github.com/thkruz/keeptrack.space/commit/5350a7e8beec3e0b44c11a8cf4d41f1563b0a40b)
+- fix: optical sensors do not show a satellite in shadow as in view [`c36809f`](https://github.com/thkruz/keeptrack.space/commit/c36809f3835910bb1b0e3f10e3baba0242e7e76d)
+- fix: an open sensor timeline follows sites added next to the one in use [`83433eb`](https://github.com/thkruz/keeptrack.space/commit/83433eb51c45f549c7dfa0fd33e6ff7fac9b7963)
+- fix: a site that was edited leaves no old coverage behind [`5394c31`](https://github.com/thkruz/keeptrack.space/commit/5394c3167a1929c4e0e9491c46106727d584de03)
+- chore(release): prepare 14.8.0 [`25e3a36`](https://github.com/thkruz/keeptrack.space/commit/25e3a36f9c234724210ac226e3759e6f11089fc7)
+- fix: keep the pointer helper out of the public types [`a526f5b`](https://github.com/thkruz/keeptrack.space/commit/a526f5bed578f61534d385c919993734069fb21d)
+- test: Cavalier reaches 95 degrees in the weather snapshot [`3f537cb`](https://github.com/thkruz/keeptrack.space/commit/3f537cb8fe2be5fb8b18fe153d634e99232643d3)
+- test: run the scenery target test in Vitest, Bun has no vi.hoisted [`032187c`](https://github.com/thkruz/keeptrack.space/commit/032187c70258d77e46af78812342fbc82ad20b6b)
+
 #### [v14.7.0](https://github.com/thkruz/keeptrack.space/compare/v14.6.0...v14.7.0)
+
+>  
 
 - Release 14.7.0 [`#1798`](https://github.com/thkruz/keeptrack.space/pull/1798)
 - Keep the ad card's look whichever stylesheet loads last [`#1797`](https://github.com/thkruz/keeptrack.space/pull/1797)
@@ -35,6 +55,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - test(e2e): click greyed-out footer icons now that they are buttons [`e6721e5`](https://github.com/thkruz/keeptrack.space/commit/e6721e525be5ef19c8d135e020ae32adb4117190)
 - fix(input): count a click on a model only for the selected satellite [`12cb5cb`](https://github.com/thkruz/keeptrack.space/commit/12cb5cb5960d49142e1fe53d814c00e35930d431)
 - fix(catalog): drop the received time when an orbit is edited [`8155821`](https://github.com/thkruz/keeptrack.space/commit/8155821ec3964c214270ad54042cfd983dfbf639)
+- chore(release): :bookmark: 14.7.0 [skip ci] [`f8932f7`](https://github.com/thkruz/keeptrack.space/commit/f8932f7fb83a71a0b73441cef16c6ed235c40946)
 - fix(three-fx): count the colors of detailed pictures without a stack overflow [`2144f09`](https://github.com/thkruz/keeptrack.space/commit/2144f096ef8e77cec1ab3c7206eaa49e6f190613)
 - feat(three-fx): open the start page of a served folder first [`7f29977`](https://github.com/thkruz/keeptrack.space/commit/7f29977321629ba48c53d48d2c246c49cb1ff979)
 - docs(reports): describe the data source lines [`44ff3ab`](https://github.com/thkruz/keeptrack.space/commit/44ff3ab38caab23de9690a1ffd313f4a6d49a3ce)

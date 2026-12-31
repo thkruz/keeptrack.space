@@ -107,8 +107,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   private computeExitTime_(sat: Satellite, propTime: number, sensor = getSensors().currentSensors[0]): Date | null {
     const key = `${sat.id}|${SensorMath.selectionKey([sensor])}`;
 
-    if (this.exitTimeCache_.has(key)) {
-      return this.exitTimeCache_.get(key) ?? null;
+    const known = this.exitTimeCache_.get(key);
+
+    // An end that has passed belongs to an earlier contact
+    if (known === null || (known && known.getTime() >= propTime)) {
+      return known;
     }
 
     const stepMs = 10000; // 10-second steps
@@ -518,10 +521,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
     let visibleCount = 0;
     const isSeveralSensors = getSensors().currentSensors.length > 1;
+    const current = WatchlistOverlay.currentContacts_(this.nextPassArray_, propTime);
 
     for (const pass of this.nextPassArray_) {
       const deltaMs = pass.time.getTime() - propTime;
-      const isSatInView = isSeveralSensors ? WatchlistOverlay.isInViewOf_(pass, propTime, deltaMs) : dotsManager.inViewData?.[pass.sat.id];
+      const isSatInView = !current.has(pass) ? 0 : isSeveralSensors ? WatchlistOverlay.isInViewOf_(pass, propTime, deltaMs) : dotsManager.inViewData?.[pass.sat.id];
       const tier = this.classifyTier_(deltaMs, isSatInView);
 
       if (tier === null) {
@@ -533,6 +537,27 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     }
 
     return { buckets, visibleCount };
+  }
+
+  /**
+   * A fan radar sees one satellite several times within minutes. The satellite can only be in one of these contacts: the
+   * last that has begun, or the first one to come when none has.
+   */
+  private static currentContacts_(passes: readonly SatPassTimes[], propTime: number): Set<SatPassTimes> {
+    const current = new Map<string, SatPassTimes>();
+
+    for (const pass of passes) {
+      const key = `${pass.sat.id}|${pass.sensor?.objName ?? ''}|${pass.sensor?.id ?? ''}`;
+      const other = current.get(key);
+      const [time, otherTime] = [pass.time.getTime(), other?.time.getTime() ?? Infinity];
+      const isBetter = time <= propTime ? otherTime > propTime || time > otherTime : time < otherTime;
+
+      if (!other || isBetter) {
+        current.set(key, pass);
+      }
+    }
+
+    return new Set(current.values());
   }
 
   /** The live view flag says "seen by any selected sensor", so with several sensors each pass asks its own. */

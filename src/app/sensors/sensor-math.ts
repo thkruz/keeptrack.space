@@ -431,10 +431,17 @@ export class SensorMath {
 
   /**
    * Text that changes when a sensor is added, removed or given other limits, to tell whether results found for one
-   * selection still hold.
+   * selection still hold. Covers everything that decides whether a sensor sees an object.
    */
   static selectionKey(sensors: readonly DetailedSensor[]): string {
-    return sensors.map((s) => [s.objName ?? s.name, s.id, s.lat, s.lon, s.minAz, s.maxAz, s.minEl, s.maxEl, s.minRng, s.maxRng].join(',')).join(';');
+    return JSON.stringify(
+      sensors.map((s) => [
+        [s.objName ?? s.name, s.id, s.type, s.lat, s.lon, s.alt],
+        [s.minAz, s.maxAz, s.minEl, s.maxEl, s.minRng, s.maxRng],
+        [s.minAz2, s.maxAz2, s.minEl2, s.maxEl2, s.minRng2, s.maxRng2],
+        [s.fovParams, s.elevationMasks, s.interpolateMask],
+      ])
+    );
   }
 
   static nextNpasses(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[] {

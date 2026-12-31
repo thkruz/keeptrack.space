@@ -76,6 +76,23 @@ describe('tools over the fan radars', () => {
     expect(row.passes.map((p) => secondsOf(p.start))).toEqual(reference.get(name)!.map((c) => c.start));
   });
 
+  // No built-in fan radar gets a step that does not divide the window, but an interval typed by hand can be one
+  it.each([7, 11, 13])('the satellite timeline keeps a pass that is in view when the window ends (interval %s s)', (interval) => {
+    const windowSec = 6 * 3600;
+    const sensor = sensors.CODSFS;
+    const contact = contactsOf(sensor).find((c) => c.start > windowSec && c.end - c.start > 200)!;
+    const base = START.getTime() + (contact.start + 100 - windowSec) * 1000; // The window ends 100 seconds into the contact
+    const row = { passes: [] as { start: Date; end: Date }[] };
+
+    expect(windowSec % interval).not.toBe(0);
+    vi.spyOn(ServiceLocator.getTimeManager(), 'getOffsetTimeObj').mockImplementation((ms: number) => new Date(base + ms));
+    call(SatelliteTimeline, 'findPasses_', { lengthOfLookAngles_: 6, angleCalculationInterval_: interval }, makeSat(), sensor, row);
+    const last = row.passes[row.passes.length - 1];
+
+    expect(Math.abs(secondsOf(last.start) - contact.start)).toBeLessThanOrEqual(interval);
+    expect(contact.start + 100 - secondsOf(last.end)).toBeLessThanOrEqual(interval);
+  });
+
   it.each([false, true].flatMap((detailed) => fans.map(([name, sensor]) => [name, detailed, sensor] as const)))(
     'the sensor timeline (%s, detailed plot %s)',
     (name, detailedPlot, sensor) => {

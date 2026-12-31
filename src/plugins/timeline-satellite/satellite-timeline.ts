@@ -384,7 +384,7 @@ export class SatelliteTimeline extends KeepTrackPlugin {
         i += search.skipAfter(SatMath.getRae(now, satellite.satrec, sensor));
       }
 
-      if (SatelliteTimeline.isPassComplete_(isEnterView, isExitView, i, durationInSeconds - search.step)) {
+      if (SatelliteTimeline.isPassComplete_(isEnterView, isExitView, i + search.step >= durationInSeconds)) {
         sensorPass.passes.push({
           start: startTime!,
           end: now,
@@ -395,8 +395,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     }
   }
 
-  private static isPassComplete_(isEnterView: boolean, isExitView: boolean, i: number, lastStart: number): boolean {
-    return (isEnterView && isExitView) || (isEnterView && i === lastStart);
+  private static isPassComplete_(isEnterView: boolean, isExitView: boolean, isLastSample: boolean): boolean {
+    return isEnterView && (isExitView || isLastSample);
   }
 
   private calculatePasses_(): SatellitePasses[] {

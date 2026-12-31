@@ -52,6 +52,7 @@ import {
   saveSites,
   UiGeolocation,
   validateCustomSensor,
+  windowCenter,
 } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -831,12 +832,12 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
     CustomSensorPlugin.updateCustomSensorListDom();
     CustomSensorPlugin.saveCustomSensors();
-    CustomSensorPlugin.showFovLayerForLimitedSensor_(values);
+    const hint = CustomSensorPlugin.windowHint_(values, CustomSensorPlugin.showFovLayerForLimitedSensor_(values));
 
     const toastKey = CustomSensorPlugin.addedToastKey_(isReplaceSensor, isPrimary);
     keepTrackApi
       .getUiManager()
-      .toast(t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }), ToastMsgType.normal);
+      .toast(`${t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name })}${hint}`, ToastMsgType.normal);
 
     return 'added';
   }
@@ -844,20 +845,36 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   /**
    * A sensor with a narrow az/el window (a camera frame) is only checkable by eye when the
    * Sensor FOV layer is on, and nothing told the user to switch it on. Turn it on for those
-   * sensors; a full-sky sensor keeps the layer as the user left it.
+   * sensors; a full-sky sensor keeps the layer as the user left it. Returns whether the globe shows the window.
    */
-  private static showFovLayerForLimitedSensor_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }): void {
+  private static showFovLayerForLimitedSensor_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }): boolean {
     const isFullSky = values.maxAz - values.minAz >= 360 && values.minEl <= 0 && values.maxEl >= 90;
 
     if (isFullSky) {
-      return;
+      return false;
     }
 
     const fovMenu = getCapability('menu', 'SensorFov');
 
-    if (fovMenu && !fovMenu.isIconDisabled && !fovMenu.isOpen) {
+    if (!fovMenu || fovMenu.isIconDisabled) {
+      return false;
+    }
+    if (!fovMenu.isOpen) {
       getCapability('sensorFov')?.enableFovView();
     }
+
+    return true;
+  }
+
+  /** What to say after the "added" message when the globe shows the sensor's window: where its middle is. */
+  private static windowHint_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }, isShown: boolean): string {
+    const center = isShown ? windowCenter(values) : null;
+
+    if (!center) {
+      return '';
+    }
+
+    return ` ${t7e('plugins.CustomSensorPlugin.toasts.windowShown' as Parameters<typeof t7e>[0], { az: center.az.toFixed(1), el: center.el.toFixed(1) })}`;
   }
 
   /**

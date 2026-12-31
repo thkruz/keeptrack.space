@@ -294,6 +294,20 @@ export function buildCustomSensorParams(values: CustomSensorFormValues, objNameS
 }
 
 /**
+ * The middle of an azimuth and elevation window, in degrees, or null when the window goes all the way around (then no
+ * single direction is its middle). The window may cross north: 350 to 10 has its middle at 0.
+ */
+export function windowCenter(limits: { minAz: number; maxAz: number; minEl: number; maxEl: number }): { az: number; el: number } | null {
+  const width = limits.maxAz - limits.minAz;
+
+  if (width === 0 || Math.abs(width) >= 360) {
+    return null;
+  }
+
+  return { az: (((limits.minAz + (width < 0 ? width + 360 : width) / 2) % 360) + 360) % 360, el: (limits.minEl + limits.maxEl) / 2 };
+}
+
+/**
  * Map an ootk {@link SpaceObjectType} back to the menu's type option. Catalog sensors can carry
  * types the menu does not offer (e.g. a bistatic radar); those fall back to Observer, the same
  * default {@link mapSensorType} uses in the other direction.

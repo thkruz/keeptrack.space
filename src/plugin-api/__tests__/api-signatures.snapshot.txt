@@ -4350,6 +4350,7 @@
 @keeptrack/plugin-api/catalog tryParseTleText :: value (text: string) => AsciiTleSat[] | null
 @keeptrack/plugin-api/catalog unwrapApiDetail :: value (data: unknown) => unknown
 @keeptrack/plugin-api/catalog validateCustomSensor :: value (values: CustomSensorFormValues) => string | null
+@keeptrack/plugin-api/catalog windowCenter :: value (limits: { minAz: number; maxAz: number; minEl: number; maxEl: number; }) => { az: number; el: number; } | null
 @keeptrack/plugin-api/rendering AtmosphereSettings :: enum {OFF = 0, ON = 1}
 @keeptrack/plugin-api/rendering BodyGlyph :: enum {None = 0, Terrestrial = 1, GasGiant = 2, IceGiant = 3, Ringed = 4, DwarfPlanet = 5, Moon = 6, Asteroid = 7, Spacecraft = 8}
 @keeptrack/plugin-api/rendering CLOUD_MAX_OPACITY :: value { readonly default: 0.95; readonly min: 0.3; readonly max: 1; readonly step: 0.05; }
@@ -4493,7 +4494,7 @@
 @keeptrack/plugin-api/rendering LineService.createSatToRef :: (sat: BaseObject | null, ref: PluginVec3, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorMarkers :: (sensors: DetailedSensor[], detail?: string, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorToMoon :: (sensor: DetailedSensor | null) => void
-@keeptrack/plugin-api/rendering LineService.createSensorToRae :: (sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4) => void
+@keeptrack/plugin-api/rendering LineService.createSensorToRae :: (sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4) => Line | null
 @keeptrack/plugin-api/rendering LineService.createSensorToSat :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorToSatFovOnly :: (sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4) => void
 @keeptrack/plugin-api/rendering LineService.createSensorToSun :: (sensor: DetailedSensor | null) => void

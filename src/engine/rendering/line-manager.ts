@@ -220,12 +220,16 @@ export class LineManager {
     this.add(new SensorScanHorizonLine(sensor, face, faces, color));
   }
 
-  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: vec4): void {
+  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: vec4): Line | null {
     if (!sensor) {
-      return;
+      return null;
     }
 
-    this.add(new SensorToRaeLine(sensor, rae, color));
+    const line = new SensorToRaeLine(sensor, rae, color);
+
+    this.add(line);
+
+    return line;
   }
 
   createSensorToSat(sensor: DetailedSensor | null, sat: Satellite | MissileObject | OemObject | null, color?: vec4): void {

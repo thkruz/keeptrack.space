@@ -81,6 +81,23 @@ describe('CustomSensorPlugin.processCustomSensorSubmit_', () => {
     expect(toastSpy.mock.calls.length).toBeGreaterThan(afterFirst);
   });
 
+  it('says where the center of a limited window is, but only when the globe shows it', () => {
+    const toastSpy = vi.spyOn(ServiceLocator.getUiManager(), 'toast').mockImplementation(() => undefined);
+    const show = vi.spyOn(C, 'showFovLayerForLimitedSensor_').mockReturnValue(true);
+    const submit = (over: object) => {
+      setForm(over);
+      C.lastSubmit_ = null;
+      C.processCustomSensorSubmit_();
+
+      return String(toastSpy.mock.calls.at(-1)?.[0]);
+    };
+
+    expect(submit({ 'cs-minaz': '160', 'cs-maxaz': '200', 'cs-minel': '30', 'cs-maxel': '60' })).toContain('azimuth 180.0°, elevation 45.0°');
+    expect(submit({ 'cs-minaz': '0', 'cs-maxaz': '360', 'cs-minel': '30', 'cs-maxel': '60' })).not.toContain('azimuth');
+    show.mockReturnValue(false);
+    expect(submit({ 'cs-minaz': '160', 'cs-maxaz': '200', 'cs-minel': '30', 'cs-maxel': '60' })).not.toContain('azimuth');
+  });
+
   it('warns and does not add when a field is out of range', () => {
     setForm({ 'cs-lat': '95' });
     C.processCustomSensorSubmit_();

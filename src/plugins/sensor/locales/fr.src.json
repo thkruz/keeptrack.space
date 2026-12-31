@@ -155,7 +155,8 @@
         "addedSecondary": "Capteur personnalisé « {{name}} » ajouté comme capteur secondaire.",
         "duplicate": "Un capteur personnalisé « {{name}} » est déjà actif à cet endroit. Changez le nom ou la position pour en ajouter un autre.",
         "cleared": "Capteurs personnalisés effacés.",
-        "replaced": "Capteur principal remplacé par « {{name}} »."
+        "replaced": "Capteur principal remplacé par « {{name}} ».",
+        "windowShown": "Le globe affiche son champ de vision. La ligne jaune marque le centre : azimut {{az}}°, élévation {{el}}°."
       }
     },
     "LookAnglesPlugin": {

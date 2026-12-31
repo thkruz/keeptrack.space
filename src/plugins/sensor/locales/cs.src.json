@@ -155,7 +155,8 @@
         "addedSecondary": "Vlastní senzor „{{name}}“ byl přidán jako sekundární senzor.",
         "duplicate": "Vlastní senzor „{{name}}“ je na tomto místě již aktivní. Změňte název nebo polohu a přidejte další.",
         "cleared": "Vlastní senzory byly vymazány.",
-        "replaced": "Primární senzor byl nahrazen senzorem „{{name}}“."
+        "replaced": "Primární senzor byl nahrazen senzorem „{{name}}“.",
+        "windowShown": "Glóbus zobrazuje jeho zorné pole. Žlutá čára označuje střed: azimut {{az}}°, elevace {{el}}°."
       }
     },
     "LookAnglesPlugin": {

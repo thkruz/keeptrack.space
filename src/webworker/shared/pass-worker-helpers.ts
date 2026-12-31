@@ -8,6 +8,7 @@
 
 import { PassRae } from '@app/app/analysis/best-pass-calculator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { isInSectorFace } from '@app/engine/sensors/sector-face';
 import { Degrees, ecefRad2rae, eci2ecef, Kilometers, MILLISECONDS_TO_DAYS, MINUTES_PER_DAY, RaeVec3, SatelliteRecord, Sgp4, TemeVec3 } from '@ootk/src/main';
 import { jday } from '../../engine/utils/transforms';
 
@@ -48,28 +49,25 @@ export function workerCheckIsInView(sensor: DetailedSensor, rae: PassRae): boole
     return false;
   }
 
-  const inPrimary = az >= sensor.minAz && az <= sensor.maxAz && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng;
-  const inSecondary =
-    az >= (sensor.minAz2 as number) &&
-    az <= (sensor.maxAz2 as number) &&
-    el >= (sensor.minEl2 as number) &&
-    el <= (sensor.maxEl2 as number) &&
-    rng <= (sensor.maxRng2 as number) &&
-    rng >= (sensor.minRng2 as number);
-
-  if (sensor.minAz > sensor.maxAz) {
-    const inPrimaryWrap = (az >= sensor.minAz || az <= sensor.maxAz) && el >= sensor.minEl && el <= sensor.maxEl && rng <= sensor.maxRng && rng >= sensor.minRng;
-    const inSecondaryWrap =
-      (az >= (sensor.minAz2 as number) || az <= (sensor.maxAz2 as number)) &&
-      el >= (sensor.minEl2 as number) &&
-      el <= (sensor.maxEl2 as number) &&
-      rng <= (sensor.maxRng2 as number) &&
-      rng >= (sensor.minRng2 as number);
-
-    return inPrimaryWrap || inSecondaryWrap;
+  // A fan or cone radar is not a box: its azimuth and elevation limits are for display only
+  if (sensor.fovParams && typeof sensor.isRaeInFov === 'function') {
+    return sensor.isRaeInFov(az as Degrees, el as Degrees, rng as Kilometers);
   }
 
-  return inPrimary || inSecondary;
+  return (
+    isInSectorFace(az, el, rng, sensor.minAz, sensor.maxAz, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng) ||
+    isInSectorFace(
+      az,
+      el,
+      rng,
+      sensor.minAz2 as number,
+      sensor.maxAz2 as number,
+      sensor.minEl2 as number,
+      sensor.maxEl2 as number,
+      sensor.minRng2 as number,
+      sensor.maxRng2 as number
+    )
+  );
 }
 
 /**

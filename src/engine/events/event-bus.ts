@@ -43,6 +43,7 @@ export interface EngineEventMap {
   [EventBusEvent.propRateChanged]: [number];
   [EventBusEvent.uiManagerFinal]: [];
   [EventBusEvent.resetSensor]: [];
+  [EventBusEvent.activeSensorsChanged]: [];
   [EventBusEvent.setSensor]: [DetailedSensor | string | null, number | null];
   [EventBusEvent.resize]: [];
   [EventBusEvent.altCanvasResize]: [];

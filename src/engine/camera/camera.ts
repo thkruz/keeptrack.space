@@ -1,6 +1,7 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
+import { toDrawingBuffer } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface, DrawingSize } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */
@@ -345,14 +346,15 @@ export class Camera {
   }
 
   /**
-   * Converts canvas-relative mouse coordinates (y from TOP) to this camera's
+   * Converts canvas-relative mouse coordinates (CSS pixels, y from TOP) to this camera's
    * viewport-local normalized device coordinates.
    */
-  getViewportNdc(surface: DrawingSize, mouseX: number, mouseY: number): { x: number; y: number } {
+  getViewportNdc(surface: CanvasSurface, mouseX: number, mouseY: number): { x: number; y: number } {
+    const point = toDrawingBuffer(surface, mouseX, mouseY);
     const rect = this.getViewportRect(surface);
     const topOffset = surface.drawingBufferHeight - (rect.y + rect.height);
-    const x = ((mouseX - rect.x) / rect.width) * 2 - 1;
-    const y = -(((mouseY - topOffset) / rect.height) * 2 - 1);
+    const x = ((point.x - rect.x) / rect.width) * 2 - 1;
+    const y = -(((point.y - topOffset) / rect.height) * 2 - 1);
 
     return { x, y };
   }

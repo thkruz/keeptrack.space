@@ -25,6 +25,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
+import { isInSectorFace } from '@app/engine/sensors/sector-face';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { jday, lon2yaw } from '@app/engine/utils/transforms';
 import {
@@ -401,6 +402,11 @@ export abstract class SatMath {
       return false;
     }
 
+    // A fan or cone radar is not a box: its azimuth and elevation limits are for display only
+    if (sensor.fovParams && typeof sensor.isRaeInFov === 'function') {
+      return sensor.isRaeInFov(az, el, rng);
+    }
+
     if (!SatMath.isInSectorBox_(sensor, az, el, rng)) {
       return false;
     }
@@ -419,11 +425,11 @@ export abstract class SatMath {
 
   /** Legacy az/el/range box test (primary and secondary face), without the horizon mask. */
   private static isInSectorBox_(sensor: DetailedSensor, az: Degrees, el: Degrees, rng: Kilometers): boolean {
-    if (SatMath.isInFace_(az, el, rng, sensor.minAz, sensor.maxAz, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng)) {
+    if (isInSectorFace(az, el, rng, sensor.minAz, sensor.maxAz, sensor.minEl, sensor.maxEl, sensor.minRng, sensor.maxRng)) {
       return true;
     }
 
-    return SatMath.isInFace_(
+    return isInSectorFace(
       az,
       el,
       rng,
@@ -434,17 +440,6 @@ export abstract class SatMath {
       sensor.minRng2 as number,
       sensor.maxRng2 as number
     );
-  }
-
-  /** Azimuth window test; a window whose min is above its max runs through north. */
-  private static isAzInWindow_(az: number, min: number, max: number): boolean {
-    return min > max ? az >= min || az <= max : az >= min && az <= max;
-  }
-
-  /** One face of the az/el/range box. A face whose azimuth min is above its max runs through north. */
-  // biome-ignore lint/complexity/useMaxParams: plain numbers keep this allocation free; it runs inside pass-prediction loops
-  private static isInFace_(az: number, el: number, rng: number, minAz: number, maxAz: number, minEl: number, maxEl: number, minRng: number, maxRng: number): boolean {
-    return SatMath.isAzInWindow_(az, minAz, maxAz) && el >= minEl && el <= maxEl && rng <= maxRng && rng >= minRng;
   }
 
   /**

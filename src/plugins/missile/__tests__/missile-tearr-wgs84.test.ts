@@ -1,7 +1,7 @@
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { MissileObject } from '@app/engine/objects/MissileObject';
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
-import { getMissileTEARR, isMissileTearrInFov } from '@app/plugins/missile/missile-manager';
+import { getMissileTEARR } from '@app/plugins/missile/missile-manager';
 import { Degrees, Kilometers, SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
@@ -87,39 +87,27 @@ describe('getMissileTEARR (WGS84, row MM1)', () => {
     expect(east.az).toBeGreaterThan(60);
     expect(east.az).toBeLessThan(120);
   });
-});
 
-describe('isMissileTearrInFov (split out of getMissileTEARR, behaviour unchanged)', () => {
-  const tearr = (az: number, el: number, rng: number) =>
-    ({ objName: '', time: '', alt: 0, lon: 0, lat: 0, az, el, rng, inView: false }) as unknown as Parameters<typeof isMissileTearrInFov>[1];
-  const base = { minAz: 10, maxAz: 50, minEl: 5, maxEl: 80, minRng: 100, maxRng: 3000 } as Parameters<typeof isMissileTearrInFov>[0];
-  const secondary = { ...base, minAz2: 200, maxAz2: 220, minEl2: 1, maxEl2: 10, minRng2: 0, maxRng2: 500 };
+  describe('in view', () => {
+    const east = () => missileAt(45, 25, 500);
+    const seenBy = (changes: Partial<DetailedSensor>) => getMissileTEARR(east(), [Object.assign(sensorAt(45, 20), changes)]).inView;
 
-  it('tests a plain primary window on az, el and range', () => {
-    expect(isMissileTearrInFov(base, tearr(30, 20, 1000))).toBe(true);
-    expect(isMissileTearrInFov(base, tearr(60, 20, 1000))).toBe(false);
-    expect(isMissileTearrInFov(base, tearr(30, 2, 1000))).toBe(false);
-    expect(isMissileTearrInFov(base, tearr(30, 20, 5000))).toBe(false);
-  });
+    it("uses each face's own azimuth window", () => {
+      expect(seenBy({})).toBe(true);
+      expect(seenBy({ minAz: 200 as Degrees, maxAz: 300 as Degrees })).toBe(false);
+      // The first face runs through north and misses the missile; the second does not run through north and sees it
+      const second = { minAz2: 60 as Degrees, maxAz2: 120 as Degrees, minEl2: 0 as Degrees, maxEl2: 90 as Degrees, minRng2: 0 as Kilometers, maxRng2: 5000 as Kilometers };
 
-  it('wraps the primary window through north when minAz > maxAz', () => {
-    const wrap = { ...base, minAz: 340, maxAz: 20 };
+      expect(seenBy({ minAz: 300 as Degrees, maxAz: 20 as Degrees, ...second })).toBe(true);
+      expect(seenBy({ minAz: 300 as Degrees, maxAz: 20 as Degrees, ...second, minAz2: 130 as Degrees, maxAz2: 180 as Degrees })).toBe(false);
+    });
 
-    expect(isMissileTearrInFov(wrap, tearr(350, 20, 1000))).toBe(true);
-    expect(isMissileTearrInFov(wrap, tearr(10, 20, 1000))).toBe(true);
-    expect(isMissileTearrInFov(wrap, tearr(180, 20, 1000))).toBe(false);
-  });
+    it('respects the hills around the site, as satellites do', () => {
+      const behindHills = (minEl: number) =>
+        new DetailedSensor({ ...sensorAt(45, 20), elevationMasks: [{ startAz: 0 as Degrees, stopAz: 359.99 as Degrees, minEl: minEl as Degrees }] } as never);
 
-  it('uses the secondary window only when all six limits are set', () => {
-    expect(isMissileTearrInFov(secondary, tearr(210, 5, 300))).toBe(true);
-    expect(isMissileTearrInFov({ ...secondary, maxRng2: undefined }, tearr(210, 5, 300))).toBe(false);
-    expect(isMissileTearrInFov(secondary, tearr(210, 5, 900))).toBe(false);
-  });
-
-  it('decides wrapping of the secondary window from the primary window', () => {
-    const wrap = { ...secondary, minAz: 340, maxAz: 20, minAz2: 300, maxAz2: 310 };
-
-    // Wrapping test: az >= 300 or az <= 310 accepts any azimuth in the secondary el/rng band.
-    expect(isMissileTearrInFov(wrap, tearr(100, 5, 300))).toBe(true);
+      expect(getMissileTEARR(east(), [behindHills(80)]).inView).toBe(false);
+      expect(getMissileTEARR(east(), [behindHills(1)]).inView).toBe(true);
+    });
   });
 });

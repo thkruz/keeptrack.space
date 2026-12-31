@@ -13,7 +13,11 @@
         "savedSites": "保存済みカスタムサイト",
         "savedSite_current": "現在",
         "savedSite_active": "有効",
-        "savedSite_saved": "保存済み"
+        "savedSite_saved": "保存済み",
+        "myNetworks": "マイネットワーク",
+        "networkName": "ネットワーク名",
+        "networkSites": "このネットワークのサイト",
+        "networkSiteCount": "サイト数: {count}"
       },
       "buttons": {
         "markAll": "{name}をマーク",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "すべてのセンサーを視野付きで表示...",
         "removeSavedSite": "保存済みサイト {name} を削除",
         "activateSavedSite": "保存済みサイト {name} も使用",
-        "deactivateSavedSite": "保存済みサイト {name} の使用を停止"
+        "deactivateSavedSite": "保存済みサイト {name} の使用を停止",
+        "newNetwork": "新しいネットワーク",
+        "saveNetwork": "ネットワークを保存",
+        "cancelNetwork": "キャンセル",
+        "editNetwork": "ネットワーク {name} を変更",
+        "removeNetwork": "ネットワーク {name} を削除"
       },
       "commands": {
         "category": "センサー",
@@ -42,7 +51,8 @@
         "tip3": "センサーのパラメータは公開データに基づいています。センサー情報メニューで確認できます。修正は admin@keeptrack.space までお寄せください。",
         "tipGroundStations": "地上局は出典付きのプリセットです（出典リンクと取得日はセンサー情報に表示）。座標はサイトの基準点でありアンテナ位相中心ではありません。最小仰角はネットワークの慣例で、深宇宙局は10°、LEO局は5°です。",
         "shortcutToggle": "センサーメニューの表示を切り替える",
-        "shortcutCamera": "カメラを現在のセンサーに合わせる"
+        "shortcutCamera": "カメラを現在のセンサーに合わせる",
+        "tipNetworks": "自分のサイトを複数まとめて使うには、カスタムセンサーメニューでサイトを作成し、ここで「新しいネットワーク」を選びます。ネットワークは組み込みのものと同じように選択できます。"
       },
       "rmbMenu": {
         "useThisSensor": "このセンサーを使用"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "カメラをセンサーへ移動できませんでした: {error}",
         "sensorNotInCatalog": "センサーグループに含まれるセンサー {sensor} がセンサーカタログに見つかりません!",
-        "groupRenderFailed": "センサーグループを表示できませんでした。"
+        "groupRenderFailed": "センサーグループを表示できませんでした。",
+        "networkNeedsName": "ネットワーク名を入力してください。",
+        "networkNeedsSites": "サイトを 1 つ以上選択してください。",
+        "networkHasNoSites": "このネットワークのサイトはもう保存されていません。"
       }
     }
   }

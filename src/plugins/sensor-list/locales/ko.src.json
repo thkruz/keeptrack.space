@@ -13,7 +13,11 @@
         "savedSites": "저장된 사용자 지정 사이트",
         "savedSite_current": "현재",
         "savedSite_active": "활성",
-        "savedSite_saved": "저장됨"
+        "savedSite_saved": "저장됨",
+        "myNetworks": "내 네트워크",
+        "networkName": "네트워크 이름",
+        "networkSites": "이 네트워크의 사이트",
+        "networkSiteCount": "사이트: {count}"
       },
       "buttons": {
         "markAll": "{name} 표시",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "모든 센서를 FOV와 함께 표시...",
         "removeSavedSite": "저장된 사이트 {name} 제거",
         "activateSavedSite": "저장된 사이트 {name}도 사용",
-        "deactivateSavedSite": "저장된 사이트 {name} 사용 중지"
+        "deactivateSavedSite": "저장된 사이트 {name} 사용 중지",
+        "newNetwork": "새 네트워크",
+        "saveNetwork": "네트워크 저장",
+        "cancelNetwork": "취소",
+        "editNetwork": "네트워크 {name} 변경",
+        "removeNetwork": "네트워크 {name} 제거"
       },
       "commands": {
         "category": "센서",
@@ -42,7 +51,8 @@
         "tip3": "센서 매개변수는 공개적으로 사용 가능한 데이터를 기반으로 하며 센서 정보 메뉴에서 확인할 수 있습니다. 수정 사항은 admin@keeptrack.space로 보내주세요.",
         "tipGroundStations": "지상국은 출처가 있는 프리셋입니다(출처 링크와 확인 날짜는 센서 정보에 표시). 좌표는 안테나 위상 중심이 아닌 사이트 기준점이며, 최소 고각은 네트워크 관례로 심우주 단지는 10°, LEO 지상국은 5°입니다.",
         "shortcutToggle": "센서 메뉴 전환",
-        "shortcutCamera": "카메라를 현재 센서로 이동"
+        "shortcutCamera": "카메라를 현재 센서로 이동",
+        "tipNetworks": "여러 사용자 지정 사이트를 함께 사용하려면 사용자 지정 센서 메뉴에서 사이트를 만든 다음 여기에서 새 네트워크를 선택하세요. 네트워크는 기본 제공 네트워크처럼 선택됩니다."
       },
       "rmbMenu": {
         "useThisSensor": "이 센서 사용"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "카메라를 센서로 이동하지 못했습니다: {error}",
         "sensorNotInCatalog": "센서 그룹에 있는 센서 {sensor}을(를) 센서 카탈로그에서 찾을 수 없습니다!",
-        "groupRenderFailed": "센서 그룹을 표시하지 못했습니다."
+        "groupRenderFailed": "센서 그룹을 표시하지 못했습니다.",
+        "networkNeedsName": "네트워크 이름을 입력하세요.",
+        "networkNeedsSites": "사이트를 하나 이상 선택하세요.",
+        "networkHasNoSites": "이 네트워크의 사이트가 더 이상 저장되어 있지 않습니다."
       }
     }
   }

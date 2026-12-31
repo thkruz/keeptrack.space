@@ -1,4 +1,5 @@
 import { OemSatellite } from '@app/app/objects/oem-satellite';
+import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath, SunStatus } from '@app/engine/math/sat-math';
 import { RfSensor } from '@app/engine/sensors/DetailedSensor';
@@ -214,12 +215,12 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
   });
 
   describe('runNextPassSearch_', () => {
-    const job = { satId: 5, sensorName: 'Sensor A' };
+    const job = { satId: 5, sensorName: SensorMath.selectionKey([{ objName: 'Sensor A' } as never]) };
 
     it('ignores a job that is no longer the pending one', () => {
       const calc = vi.spyOn(p(), 'calculateNextPassText_');
 
-      p().nextPassPending_ = { satId: 5, sensorName: 'Sensor A' };
+      p().nextPassPending_ = { ...job };
       p().runNextPassSearch_(job, defaultSat);
 
       expect(calc).not.toHaveBeenCalled();
@@ -248,9 +249,31 @@ describe('SatInfoBoxSensor TEARR helpers', () => {
       p().nextPassPending_ = job;
       p().runNextPassSearch_(job, defaultSat);
 
-      expect(p().nextPassCache_).toMatchObject({ satId: 5, sensorName: 'Sensor A', resultMs: Date.UTC(2021, 4, 6, 7, 8, 9) });
+      expect(p().nextPassCache_).toMatchObject({ ...job, resultMs: Date.UTC(2021, 4, 6, 7, 8, 9) });
       expect(p().nextPassText_).toBe('2021-05-06 07:08:09 UTC');
       expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the job when another of the selected sensors changed', () => {
+      const calc = vi.spyOn(p(), 'calculateNextPassText_');
+
+      vi.spyOn(ServiceLocator.getSensorManager(), 'isSensorSelected').mockReturnValue(true);
+      ServiceLocator.getSensorManager().currentSensors = [{ objName: 'Sensor A' }, { objName: 'Sensor B' }] as never;
+      mockSelection({ selectedSat: 5 });
+      p().nextPassPending_ = job;
+      p().runNextPassSearch_(job, defaultSat);
+
+      expect(calc).not.toHaveBeenCalled();
+    });
+
+    it('searches when any selected sensor can reach the satellite', () => {
+      const search = vi.spyOn(SensorMath, 'nextpass').mockReturnValue('2021-05-06 07:08:09');
+      const sat = { perigee: 20000 };
+
+      expect(p().calculateNextPassText_(sat, { currentSensors: [{ maxRng: 5000 }, { maxRng: 50000 }] })).toBe('2021-05-06 07:08:09');
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(p().calculateNextPassText_(sat, { currentSensors: [{ maxRng: 5000 }, { maxRng: 6000 }] })).not.toBe('2021-05-06 07:08:09');
+      expect(search).toHaveBeenCalledTimes(1);
     });
 
     it('keeps a non-time answer as plain text', () => {

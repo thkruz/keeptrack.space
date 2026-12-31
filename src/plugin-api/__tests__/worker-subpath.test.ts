@@ -22,6 +22,7 @@ const ALLOWED_MODULES = new Set([
   'src/engine/rendering/shaders/wgs84-ellipsoid.ts',
   'src/engine/sensors/DetailedSensor.ts',
   'src/engine/sensors/catalog-site-time-zones.ts',
+  'src/engine/sensors/sector-face.ts',
   'src/engine/threads/sgp4-wasm-backend-messages.ts',
   'src/engine/utils/constants.ts',
   'src/engine/utils/transforms.ts',

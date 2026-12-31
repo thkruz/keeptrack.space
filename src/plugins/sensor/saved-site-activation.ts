@@ -35,7 +35,7 @@ export function findActiveSiteSensor(id: string): DetailedSensor | null {
 export function getSavedSiteState(id: string): SavedSiteState {
   const sm = getSensors();
 
-  if (sm.currentSensors[0]?.objName === id) {
+  if (sm.selectedNetworkId === null && sm.currentSensors[0]?.objName === id) {
     return 'current';
   }
 
@@ -69,12 +69,13 @@ export function makeSavedSiteCurrent(id: string): DetailedSensor | null {
   }
   const sm = getSensors();
 
-  if (sm.currentSensors[0]?.objName === id) {
+  if (sm.selectedNetworkId === null && sm.currentSensors[0]?.objName === id) {
     return sm.currentSensors[0];
   }
 
   const sensor = findActiveSiteSensor(id) ?? buildSensor(site);
-  const oldPrimary = sm.currentSensors[0];
+  // A selected network is replaced as a whole; none of its sites stays behind on its own
+  const oldPrimary = sm.selectedNetworkId === null ? sm.currentSensors[0] : undefined;
   const keptSecondaries = sm.secondarySensors.filter((s) => s !== sensor && s.objName !== id);
 
   if (oldPrimary && isCustomSensor(oldPrimary) && !keptSecondaries.includes(oldPrimary)) {

@@ -19,7 +19,22 @@
  * /////////////////////////////////////////////////////////////////////////////
  */
 
-import { EventBus, EventBusEvent, FeatureProviders, type IBottomIconConfig, IconPlacement, KeepTrackPlugin, MenuMode, t7e, UtilityGroup } from '@keeptrack/plugin-api';
+import {
+  type DetailedSensor,
+  EventBus,
+  EventBusEvent,
+  FeatureProviders,
+  getSensors,
+  type IBottomIconConfig,
+  IconPlacement,
+  KeepTrackPlugin,
+  keepTrackApi,
+  MenuMode,
+  t7e,
+  UtilityGroup,
+} from '@keeptrack/plugin-api';
+import { isCustomSensor, windowCenter } from '@keeptrack/plugin-api/catalog';
+import { type Line, LineColors } from '@keeptrack/plugin-api/rendering';
 import fovPng from '@public/img/icons/fov.png';
 
 export class SensorFov extends KeepTrackPlugin {
@@ -33,6 +48,9 @@ export class SensorFov extends KeepTrackPlugin {
   isIconDisabledOnLoad = true;
   isIconDisabled = true;
   isRequireSensorSelected = true;
+
+  /** A line through the middle of the window of each limited custom sensor, while the layer is on. */
+  private readonly centerLines_ = new Map<DetailedSensor, Line | null>();
 
   bottomIconCallback = (): void => {
     this.onBottomIconClick();
@@ -58,6 +76,8 @@ export class SensorFov extends KeepTrackPlugin {
       disable: () => this.disableFovView(),
     });
 
+    EventBus.getInstance().on(EventBusEvent.update, () => this.updateCenterLines_());
+
     EventBus.getInstance().on(EventBusEvent.sensorDotSelected, (sensor): void => {
       if (sensor) {
         this.setBottomIconToEnabled();
@@ -78,6 +98,36 @@ export class SensorFov extends KeepTrackPlugin {
       this.disableFovView();
     } else {
       this.enableFovView();
+    }
+  }
+
+  /**
+   * Keeps one center line for each selected custom sensor with a limited window. Checked on each frame, because the layer
+   * and the sensors change from many places. A line that the user removes stays away until the layer goes off and on.
+   */
+  private updateCenterLines_(): void {
+    if (!this.isMenuButtonActive && this.centerLines_.size === 0) {
+      return;
+    }
+
+    const sensors = this.isMenuButtonActive ? getSensors().getAllActiveSensors() : [];
+
+    for (const [sensor, line] of this.centerLines_) {
+      if (!sensors.includes(sensor)) {
+        this.centerLines_.delete(sensor);
+        if (line) {
+          keepTrackApi.getLineManager().removeLine(line);
+        }
+      }
+    }
+
+    for (const sensor of sensors) {
+      if (this.centerLines_.has(sensor)) {
+        continue;
+      }
+      const center = isCustomSensor(sensor) ? windowCenter(sensor) : null;
+
+      this.centerLines_.set(sensor, center ? keepTrackApi.getLineManager().createSensorToRae(sensor, { rng: sensor.maxRng, ...center } as never, LineColors.YELLOW) : null);
     }
   }
 

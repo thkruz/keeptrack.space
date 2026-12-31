@@ -485,13 +485,10 @@ describe('line-manager subclasses', () => {
   });
 
   describe('SensorToRaeLine', () => {
-    it('draws from the rae-derived eci point to the sensor catalog position', () => {
-      const posData = ServiceLocator.getDotsManager().positionData;
+    const lla = () => ({ lat: 0, lon: 0, alt: 0 });
 
-      posData[0] = 100;
-      posData[1] = 200;
-      posData[2] = 300;
-      const sensor = { id: 0, lla: () => ({ lat: 0, lon: 0, alt: 0 }) } as never;
+    it('draws from the rae-derived eci point to the sensor, also for a custom sensor without a dot', () => {
+      const sensor = { id: undefined, lla, eci: () => ({ x: 100, y: 200, z: 300 }) } as never;
       const line = new SensorToRaeLine(sensor, { az: 0, el: 90, rng: 100 } as never);
       const calls = capture(line);
 
@@ -499,18 +496,18 @@ describe('line-manager subclasses', () => {
 
       expect(calls).toHaveLength(1);
       expect(calls[0][0]).toHaveLength(3);
+      expect(calls[0][0].every(Number.isFinite)).toBe(true);
       expect(calls[0][1]).toEqual([100, 200, 300]);
     });
 
-    it('does not draw when position data has been nulled', () => {
+    it('does not need the dot positions, which are gone during a catalog swap', () => {
       ServiceLocator.getDotsManager().positionData = null as never;
-      const sensor = { id: 0, lla: () => ({ lat: 0, lon: 0, alt: 0 }) } as never;
-      const line = new SensorToRaeLine(sensor, { az: 0, el: 90, rng: 100 } as never);
+      const line = new SensorToRaeLine({ id: 0, lla, eci: () => ({ x: 1, y: 2, z: 3 }) } as never, { az: 0, el: 90, rng: 100 } as never);
       const calls = capture(line);
 
       line.update();
 
-      expect(calls).toHaveLength(0);
+      expect(calls).toHaveLength(1);
     });
   });
 

@@ -186,10 +186,11 @@ export class SensorFovMesh extends SurfaceMesh {
 
   private createHorzVertices_({ azSegments, azStart, azEnd, elSegments, elStart, elEnd, rngStart, rngEnd, startIndex }) {
     for (let i = 0; i <= azSegments; i++) {
-      let az = (azStart + (i / azSegments) * (azEnd - azStart)) as Degrees;
+      const faceAz = (azStart + (i / azSegments) * (azEnd - azStart)) as Degrees;
 
       for (let j = 0; j <= elSegments; j++) {
         let el = (elStart + (j / elSegments) * (elEnd - elStart)) as Degrees;
+        let az = faceAz;
         const rng = rngStart + (j / elSegments) * (rngEnd - rngStart);
 
         // Handle elevations above 90 degrees
@@ -286,25 +287,23 @@ export class SensorFovMesh extends SurfaceMesh {
   initGeometry_() {
     const { maxEl, minAz, maxAz, azRange, minEl, minRange, maxRange } = this.getSensorFovParams_();
 
-    if (maxEl <= 90) {
-      // 1. Bottom surface
-      this.createHorzGeometry({
-        azStart: minAz,
-        azEnd: maxAz,
-        elStart: minEl,
-        elEnd: minEl,
-        rngStart: minRange,
-        rngEnd: maxRange,
-        azSegments: this.azimuthSegments,
-        elSegments: this.rangeSegments,
-      });
+    // 1. Bottom surface
+    this.createHorzGeometry({
+      azStart: minAz,
+      azEnd: maxAz,
+      elStart: minEl,
+      elEnd: minEl,
+      rngStart: minRange,
+      rngEnd: maxRange,
+      azSegments: this.azimuthSegments,
+      elSegments: this.rangeSegments,
+    });
 
-      this.indiciesBottom_ = new Uint16Array(this.indicesTmp_);
+    this.indiciesBottom_ = new Uint16Array(this.indicesTmp_);
 
-      // Steep minimum elevations leave the bottom surface hovering, so skirt it down to the sensor
-      if (minEl > 20 && azRange >= 360) {
-        this.createBottomCone_(0, this.azimuthSegments + 1, this.rangeSegments + 1);
-      }
+    // Steep minimum elevations leave the bottom surface hovering, so skirt it down to the sensor
+    if (minEl > 20 && azRange >= 360) {
+      this.createBottomCone_(0, this.azimuthSegments + 1, this.rangeSegments + 1);
     }
 
     // 2. Left side (if not 360 degrees)
@@ -317,49 +316,42 @@ export class SensorFovMesh extends SurfaceMesh {
       this.createVertGeometry_(maxAz, minEl, maxEl, minRange, maxRange, this.elevationSegments);
     }
 
-    /*
-     * Beyond 90 degrees elevation the mesh criss-crosses itself, this will
-     * be fixed with an update to ootk where the elevation is ajusted to
-     * a reference boresight elevation
-     */
-    if (maxEl <= 90) {
-      // 4. Back side
-      this.createHorzGeometry({
-        azStart: minAz,
-        azEnd: maxAz,
-        elStart: minEl,
-        elEnd: maxEl,
-        rngStart: minRange,
-        rngEnd: minRange,
-        azSegments: this.azimuthSegments,
-        elSegments: this.elevationSegments,
-        reverse: true,
-      });
+    // 4. Back side
+    this.createHorzGeometry({
+      azStart: minAz,
+      azEnd: maxAz,
+      elStart: minEl,
+      elEnd: maxEl,
+      rngStart: minRange,
+      rngEnd: minRange,
+      azSegments: this.azimuthSegments,
+      elSegments: this.elevationSegments,
+      reverse: true,
+    });
 
-      // 5. Front side
-      this.createHorzGeometry({
-        azStart: minAz,
-        azEnd: maxAz,
-        elStart: minEl,
-        elEnd: maxEl,
-        rngStart: maxRange,
-        rngEnd: maxRange,
-        azSegments: this.azimuthSegments,
-        elSegments: this.elevationSegments,
-      });
+    // 5. Front side
+    this.createHorzGeometry({
+      azStart: minAz,
+      azEnd: maxAz,
+      elStart: minEl,
+      elEnd: maxEl,
+      rngStart: maxRange,
+      rngEnd: maxRange,
+      azSegments: this.azimuthSegments,
+      elSegments: this.elevationSegments,
+    });
 
-      // 6. Top surface
-      this.createHorzGeometry({
-        azStart: minAz,
-        azEnd: maxAz,
-        elStart: maxEl,
-        elEnd: maxEl,
-        rngStart: minRange,
-        rngEnd: maxRange,
-        azSegments: this.azimuthSegments,
-        elSegments: this.rangeSegments,
-      });
-    }
+    // 6. Top surface
+    this.createHorzGeometry({
+      azStart: minAz,
+      azEnd: maxAz,
+      elStart: maxEl,
+      elEnd: maxEl,
+      rngStart: minRange,
+      rngEnd: maxRange,
+      azSegments: this.azimuthSegments,
+      elSegments: this.rangeSegments,
+    });
 
     this.vertices_ = new Float32Array(this.verticesTmp_);
     this.indices_ = new Uint16Array(this.indicesTmp_);

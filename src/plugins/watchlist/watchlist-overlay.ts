@@ -20,7 +20,7 @@ import {
 import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
 import { LineColors } from '@keeptrack/plugin-api/rendering';
 import pictureInPicturePng from '@public/img/icons/picture-in-picture.png';
-import { MILLISECONDS_PER_DAY, Satellite } from 'ootk';
+import { MILLISECONDS_PER_DAY, Satellite, SpaceObjectType } from 'ootk';
 import { WatchlistPlugin } from './watchlist';
 import './watchlist-overlay.css';
 import { getCatalog, getSensors } from '@keeptrack/plugin-api';
@@ -87,14 +87,14 @@ export class WatchlistOverlay extends KeepTrackPlugin {
   /** Cooldown to prevent rapid-fire recalcs when list empties during time warp */
   private static readonly RECALC_COOLDOWN_MS_ = 30 * 1000;
 
-  private lastSensorId_: number;
+  private lastSensorKey_ = '';
   private lastSimTimeWhenCalc_: number;
   private nextPassArray_: SatPassTimes[] = [];
   private recalcTimer_: ReturnType<typeof setInterval> | null = null;
   private lastRecalcTime_ = 0;
 
-  /** Cached FOV exit times keyed by satellite ID. Cleared on each recalc. */
-  private readonly exitTimeCache_ = new Map<number, Date | null>();
+  /** Cached FOV exit times keyed by satellite ID and sensor. Cleared on each recalc. */
+  private readonly exitTimeCache_ = new Map<string, Date | null>();
 
   /** Departed rotation state - avoids index jumps when departed count changes */
   private departedRotationOffset_ = 0;
@@ -104,12 +104,16 @@ export class WatchlistOverlay extends KeepTrackPlugin {
    * Search forward from current sim time to find when a satellite leaves the sensor FOV.
    * Returns null if exit not found within 30 minutes.
    */
-  private computeExitTime_(sat: Satellite, propTime: number): Date | null {
-    if (this.exitTimeCache_.has(sat.id)) {
-      return this.exitTimeCache_.get(sat.id) ?? null;
+  private computeExitTime_(sat: Satellite, propTime: number, sensor = getSensors().currentSensors[0]): Date | null {
+    const key = `${sat.id}|${SensorMath.selectionKey([sensor])}`;
+
+    const known = this.exitTimeCache_.get(key);
+
+    // An end that has passed belongs to an earlier contact
+    if (known === null || (known && known.getTime() >= propTime)) {
+      return known;
     }
 
-    const sensor = getSensors().currentSensors[0];
     const stepMs = 10000; // 10-second steps
     const maxSearchMs = 30 * 60 * 1000; // 30 minutes
 
@@ -118,13 +122,13 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       const aer = SatMath.getRae(checkTime, sat.satrec, sensor, true);
 
       if (!SatMath.checkIsInView(sensor, aer)) {
-        this.exitTimeCache_.set(sat.id, checkTime);
+        this.exitTimeCache_.set(key, checkTime);
 
         return checkTime;
       }
     }
 
-    this.exitTimeCache_.set(sat.id, null);
+    this.exitTimeCache_.set(key, null);
 
     return null;
   }
@@ -351,7 +355,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
       this.lastSimTimeWhenCalc_ > timeManager.simulationTimeObj.getTime() ||
       new Date(this.lastSimTimeWhenCalc_ * 1 + (MILLISECONDS_PER_DAY * this.OVERLAY_CALC_LENGTH_IN_DAYS_) / 2).getTime() < timeManager.simulationTimeObj.getTime() ||
       this.watchlistPlugin_.isWatchlistChanged ||
-      this.lastSensorId_ !== sensorManagerInstance.currentSensors[0].id
+      this.lastSensorKey_ !== SensorMath.selectionKey(sensorManagerInstance.currentSensors)
     ) {
       showLoading(() => {
         const catalogManagerInstance = getCatalog();
@@ -371,7 +375,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
         this.nextPassArray_.sort((a: { time: string | number | Date }, b: { time: string | number | Date }) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
         this.lastSimTimeWhenCalc_ = timeManager.simulationTimeObj.getTime();
-        this.lastSensorId_ = sensorManagerInstance.currentSensors[0].id;
+        this.lastSensorKey_ = SensorMath.selectionKey(sensorManagerInstance.currentSensors);
 
         this.exitTimeCache_.clear();
         this.lastOverlayUpdateTime = 0;
@@ -516,10 +520,12 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     }
 
     let visibleCount = 0;
+    const isSeveralSensors = getSensors().currentSensors.length > 1;
+    const current = WatchlistOverlay.currentContacts_(this.nextPassArray_, propTime);
 
     for (const pass of this.nextPassArray_) {
       const deltaMs = pass.time.getTime() - propTime;
-      const isSatInView = dotsManager.inViewData?.[pass.sat.id];
+      const isSatInView = !current.has(pass) ? 0 : isSeveralSensors ? WatchlistOverlay.isInViewOf_(pass, propTime, deltaMs) : dotsManager.inViewData?.[pass.sat.id];
       const tier = this.classifyTier_(deltaMs, isSatInView);
 
       if (tier === null) {
@@ -533,6 +539,43 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     return { buckets, visibleCount };
   }
 
+  /**
+   * A fan radar sees one satellite several times within minutes. The satellite can only be in one of these contacts: the
+   * last that has begun, or the first one to come when none has.
+   */
+  private static currentContacts_(passes: readonly SatPassTimes[], propTime: number): Set<SatPassTimes> {
+    const current = new Map<string, SatPassTimes>();
+
+    for (const pass of passes) {
+      const key = `${pass.sat.id}|${pass.sensor?.objName ?? ''}|${pass.sensor?.id ?? ''}`;
+      const other = current.get(key);
+      const [time, otherTime] = [pass.time.getTime(), other?.time.getTime() ?? Infinity];
+      const isBetter = time <= propTime ? otherTime > propTime || time > otherTime : time < otherTime;
+
+      if (!other || isBetter) {
+        current.set(key, pass);
+      }
+    }
+
+    return new Set(current.values());
+  }
+
+  /** The live view flag says "seen by any selected sensor", so with several sensors each pass asks its own. */
+  private static isInViewOf_(pass: SatPassTimes, propTime: number, deltaMs: number): number {
+    if (!pass.sensor || deltaMs >= WatchlistOverlay.IMMINENT_MS_) {
+      return 0;
+    }
+
+    const now = new Date(propTime);
+
+    if (!SatMath.checkIsInView(pass.sensor, SatMath.getRae(now, pass.sat.satrec, pass.sensor, true))) {
+      return 0;
+    }
+
+    // Like the live view flag: an optical sensor does not see a satellite in Earth's shadow
+    return pass.sensor.type === SpaceObjectType.OPTICAL && SensorMath.getLightingState(pass.sat.eci(now)?.position, pass.sensor, now).sunlit === false ? 0 : 1;
+  }
+
   /** Build the HTML for a single overlay pass entry. */
   private buildEntryHtml_(pass: SatPassTimes, propTime: number, tier: Exclude<TierClass, null>): string {
     const name = pass.sat.sccNum ? pass.sat.sccNum : pass.sat.name;
@@ -542,7 +585,7 @@ export class WatchlistOverlay extends KeepTrackPlugin {
 
     if (tier === 'wl-tier-active') {
       try {
-        exitTime = this.computeExitTime_(pass.sat, propTime);
+        exitTime = this.computeExitTime_(pass.sat, propTime, pass.sensor);
       } catch {
         // Bad satrec or sensor - fall back to pass-start countdown
       }
@@ -566,7 +609,11 @@ export class WatchlistOverlay extends KeepTrackPlugin {
     const listColor = this.watchlistPlugin_.getListColor();
     const dotHtml = listColor ? `<span class="wl-list-dot" style="background:${listColor}"></span>` : '';
 
-    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
+    // The sensor is only news when there is more than one
+    const sensorName = getSensors().currentSensors.length > 1 ? (pass.sensor?.shortName ?? pass.sensor?.uiName ?? pass.sensor?.name) : null;
+    const sensorHtml = sensorName ? `<span class="wl-sensor" title="${escapeHtml(sensorName)}">${escapeHtml(sensorName)}</span>` : '';
+
+    return `<div class="wl-entry ${tier}" data-sat-id="${pass.sat.id}">${dotHtml}<span class="wl-name">${escapeHtml(String(name))}${sensorHtml}</span>${countdownHtml}<span class="wl-time">${clockHtml}</span></div>`;
   }
 
   /** Rotate departed entries in place: show up to 5, advancing offset every 10 seconds. */

@@ -13,7 +13,11 @@
         "savedSites": "Zapisane lokalizacje niestandardowe",
         "savedSite_current": "Bieżąca",
         "savedSite_active": "Aktywna",
-        "savedSite_saved": "Zapisana"
+        "savedSite_saved": "Zapisana",
+        "myNetworks": "Moje sieci",
+        "networkName": "Nazwa sieci",
+        "networkSites": "Lokalizacje w tej sieci",
+        "networkSiteCount": "Lokalizacje: {count}"
       },
       "buttons": {
         "markAll": "Oznacz {name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Pokaż wszystkie czujniki z FOV...",
         "removeSavedSite": "Usuń zapisaną lokalizację {name}",
         "activateSavedSite": "Użyj także zapisanej lokalizacji {name}",
-        "deactivateSavedSite": "Przestań używać zapisanej lokalizacji {name}"
+        "deactivateSavedSite": "Przestań używać zapisanej lokalizacji {name}",
+        "newNetwork": "Nowa sieć",
+        "saveNetwork": "Zapisz sieć",
+        "cancelNetwork": "Anuluj",
+        "editNetwork": "Zmień sieć {name}",
+        "removeNetwork": "Usuń sieć {name}"
       },
       "commands": {
         "category": "Czujniki",
@@ -42,7 +51,8 @@
         "tip3": "Parametry czujników pochodzą z publicznie dostępnych danych; możesz je przejrzeć w menu informacji o czujniku. Poprawki są mile widziane pod adresem admin@keeptrack.space.",
         "tipGroundStations": "Stacje naziemne to ustawienia z podanym źródłem (link i data pobrania w Informacjach o sensorze). Współrzędne to punkty odniesienia lokalizacji, a nie centra fazowe anten, a minimalna elewacja to konwencja sieci: 10° dla kompleksów dalekiego kosmosu, 5° dla stacji LEO.",
         "shortcutToggle": "Przełącz menu czujników",
-        "shortcutCamera": "Skieruj kamerę na bieżący czujnik"
+        "shortcutCamera": "Skieruj kamerę na bieżący czujnik",
+        "tipNetworks": "Aby używać razem kilku własnych lokalizacji, utwórz je w menu czujnika niestandardowego, a potem wybierz tutaj Nowa sieć. Sieć wybiera się tak samo jak wbudowaną."
       },
       "rmbMenu": {
         "useThisSensor": "Użyj tego czujnika"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Nie udało się przenieść kamery do czujnika: {error}",
         "sensorNotInCatalog": "Czujnik {sensor} z grup czujników nie został znaleziony w katalogu czujników!",
-        "groupRenderFailed": "Nie udało się wyświetlić grupy czujników."
+        "groupRenderFailed": "Nie udało się wyświetlić grupy czujników.",
+        "networkNeedsName": "Podaj nazwę sieci.",
+        "networkNeedsSites": "Wybierz co najmniej jedną lokalizację.",
+        "networkHasNoSites": "Żadna z lokalizacji tej sieci nie jest już zapisana."
       }
     }
   }

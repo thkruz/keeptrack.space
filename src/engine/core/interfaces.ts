@@ -1,3 +1,4 @@
+import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { BaseObject, Degrees, Kilometers, Meters, Milliseconds, Radians, Satellite, SpaceObjectType, Vec3Flat, ZoomValue } from '@ootk/src/main';
 import type { ColorSchemeParams } from '../rendering/color-schemes/color-scheme';
 
@@ -156,6 +157,8 @@ export type lookanglesRow = {
 export type SatPassTimes = {
   sat: Satellite;
   time: Date;
+  /** The sensor that sees the pass */
+  sensor?: DetailedSensor;
 };
 
 export enum ToastMsgType {

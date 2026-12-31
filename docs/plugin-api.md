@@ -19,7 +19,7 @@ A plugin's files may import only:
 | Specifier | Use |
 | --- | --- |
 | `@keeptrack/plugin-api` | everything app-related (below) |
-| `@keeptrack/plugin-api/catalog` | the object catalog types, orbit confidence helpers (`getConfidence`, `confidenceBand`, `CONFIDENCE_THRESHOLDS`, `CONFIDENCE_BAND_CSS_COLOR` since 2.1.0), the sensor catalog, `GroupType`, `WatchlistStore`, `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
+| `@keeptrack/plugin-api/catalog` | the object catalog types, orbit confidence helpers (`getConfidence`, `confidenceBand`, `CONFIDENCE_THRESHOLDS`, `CONFIDENCE_BAND_CSS_COLOR` since 2.1.0), the sensor catalog, `GroupType`, `WatchlistStore`, `SensorNetworks` (the user's own sensor networks, since 3.1.0), `OemSatellite`, `MissileObject`, country, launch-site and time-zone data |
 | `@keeptrack/plugin-api/analysis` | orbital maths and analysis: `SatMath`, `SunStatus`, `SensorMath`, DOP, magnitude and RCS estimates, the position of the Sun in TEME (`sunTeme`), pass edges, conjunction results |
 | `@keeptrack/plugin-api/rendering` | EXPERIMENTAL drawing handles and constants: the line classes (`SurfaceLine`, `SatToRefLine`, `RefToRefLine`, `LineColors`), celestial-body registration. No WebGL context, mesh, buffer or program types: those are first-party only. Tracks the renderer and may change in a minor release |
 | `@keeptrack/plugin-api/three` | EXPERIMENTAL, since 2.9.0. Connects three.js graphics: `registerThreeEffect`, `registerSceneryLook`, `registerWorldLook` (since 3.0.0, changes how a planet, moon or asteroid is drawn), `registerDotExtension`, the layers that draw them, and their types |

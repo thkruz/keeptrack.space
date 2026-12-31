@@ -115,27 +115,24 @@ describe('SensorTimeline drawing helpers', () => {
   describe('weatherAt_', () => {
     const report = { hourly: [new Date(0)], cloudCover: [10] };
 
+    const weatherAt = (isSatInFov: boolean, isWeatherUsed: boolean, forecast: unknown) =>
+      (SensorTimeline as never as { weatherAt_: (v: boolean, u: boolean, f: unknown, now: Date) => number }).weatherAt_(isSatInFov, isWeatherUsed, forecast, new Date(0));
+
     it('is unknown while the satellite is out of view', () => {
-      p().useWeather = true;
-      expect(p().weatherAt_(false, true, report, new Date(0))).toBe(2);
+      expect(weatherAt(false, true, report)).toBe(2);
     });
 
-    it('is clear for non-optical sensors and when weather is off', () => {
-      p().useWeather = false;
-      expect(p().weatherAt_(true, true, report, new Date(0))).toBe(1);
-      p().useWeather = true;
-      expect(p().weatherAt_(true, false, report, new Date(0))).toBe(1);
+    it('is clear where weather is not used', () => {
+      expect(weatherAt(true, false, report)).toBe(1);
     });
 
-    it('is unknown for an optical sensor whose weather report is missing', () => {
-      p().useWeather = true;
-      expect(p().weatherAt_(true, true, null, new Date(0))).toBe(2);
+    it('is unknown when the forecast is missing', () => {
+      expect(weatherAt(true, true, null)).toBe(2);
     });
 
-    it('follows the forecast for an optical sensor', () => {
-      p().useWeather = true;
-      expect(p().weatherAt_(true, true, report, new Date(0))).toBe(1);
-      expect(p().weatherAt_(true, true, { hourly: [new Date(0)], cloudCover: [90] }, new Date(0))).toBe(0);
+    it('follows the forecast', () => {
+      expect(weatherAt(true, true, report)).toBe(1);
+      expect(weatherAt(true, true, { hourly: [new Date(0)], cloudCover: [90] })).toBe(0);
     });
   });
 

@@ -91,6 +91,30 @@ describe('SensorMath multi-sensor review fixes', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('nextpassList lists the passes of every sensor and says whose they are', () => {
+    useSensors([high, low]);
+    vi.spyOn(SensorMath as unknown as Record<string, (...args: unknown[]) => unknown>, 'nextNpassesForSensor_').mockImplementation((_sat, sensor) =>
+      sensor === high ? [now] : [now, later]
+    );
+    const later = new Date(now.getTime() + 60_000);
+
+    expect(SensorMath.nextpassList([sat], [high, low], 30, 1).map((p) => [p.sensor?.objName, p.time])).toEqual([
+      ['HIGH', now],
+      ['LOW', now],
+      ['LOW', later],
+    ]);
+  });
+
+  it('selectionKey changes with the sensors, their order and their limits', () => {
+    const key = SensorMath.selectionKey([high, low]);
+
+    expect(SensorMath.selectionKey([high, low])).toBe(key);
+    expect(SensorMath.selectionKey([high])).not.toBe(key);
+    for (const change of [{ maxRng: 1 }, { alt: 2 }, { maxAz2: 90 }, { elevationMasks: [{ az: 0, el: 20 }] }, { interpolateMask: true }, { fovParams: { halfAngle: 3 } }]) {
+      expect(SensorMath.selectionKey([high, { ...low, ...change } as never]), JSON.stringify(change)).not.toBe(key);
+    }
+  });
+
   it('nextNpasses searches only the first sensor', () => {
     useSensors([high, low]);
     const spy = vi.spyOn(SensorMath as unknown as Record<string, () => unknown>, 'nextNpassesForSensor_').mockReturnValue([now]);

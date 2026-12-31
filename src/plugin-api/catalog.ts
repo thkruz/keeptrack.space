@@ -51,6 +51,7 @@ export {
   isStepBinMask,
   parseMask,
   validateCustomSensor,
+  windowCenter,
 } from '@app/app/sensors/custom-sensor-core';
 export {
   CUSTOM_SENSOR_DEFAULT_NAME,
@@ -105,4 +106,13 @@ export { MissileObject } from '@app/engine/objects/MissileObject';
 export { type DetailedSensorParams, RfSensor } from '@app/engine/sensors/DetailedSensor';
 /** Catalog loading: TLE parsers for every plugin, and whole-catalog replacement for first-party catalog sources. */
 export { type AsciiTleSat, type CatalogReplacement, canonicalSccKey, isTleText, parseTleText, replaceCatalog, tryParseTleText } from './catalog-loading';
-export { AnalystSlotReservations, DeepSpaceDesignators, ScenarioWindow, type ScenarioWindowView, WatchlistStore, type WatchlistStoreView } from './catalog-views';
+export {
+  AnalystSlotReservations,
+  DeepSpaceDesignators,
+  ScenarioWindow,
+  type ScenarioWindowView,
+  SensorNetworks,
+  type SensorNetworkView,
+  WatchlistStore,
+  type WatchlistStoreView,
+} from './catalog-views';

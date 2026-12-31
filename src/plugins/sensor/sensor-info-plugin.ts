@@ -171,6 +171,10 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     });
 
     EventBus.getInstance().on(EventBusEvent.onLineAdded, (lineOverlay: LineOverlayState) => {
+      // A sensor network adds hundreds of lines a second. Opening the menu checks the lines, so a closed one can wait
+      if (!this.isMenuButtonActive || !this.isSunOrMoonLineChanged_(lineOverlay)) {
+        return;
+      }
       this.checkIfLinesVisible_(lineOverlay);
     });
   }
@@ -185,6 +189,13 @@ export class SensorInfoPlugin extends KeepTrackPlugin {
     if (labelElement) {
       labelElement.textContent = text;
     }
+  }
+
+  private isSunOrMoonLineChanged_(lineOverlay: LineOverlayState): boolean {
+    return (
+      lineOverlay.lines.some((line) => line instanceof SensorToSunLine) !== this.isSunLineVisible_ ||
+      lineOverlay.lines.some((line) => line instanceof SensorToMoonLine) !== this.isMoonLineVisible_
+    );
   }
 
   private checkIfLinesVisible_(lineOverlay: LineOverlayState) {

@@ -52,6 +52,7 @@ import {
   saveSites,
   UiGeolocation,
   validateCustomSensor,
+  windowCenter,
 } from '@keeptrack/plugin-api/catalog';
 import { PersistenceManager, registerAccountKeyApplier, StorageKey } from '@keeptrack/plugin-api/storage';
 import bookmarkRemovePng from '@public/img/icons/bookmark-remove.png';
@@ -498,10 +499,17 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     CustomSensorPlugin.restoreCustomSensors(raw);
   };
 
+  /** The custom sites in use on their own. A selected network is stored by its name with the sensor selection instead. */
+  private static buildStore_(): ReturnType<typeof buildCustomSensorStore> {
+    const sm = getSensors();
+
+    return buildCustomSensorStore(sm.selectedNetworkId === null ? sm.currentSensors[0] : null, [...sm.secondarySensors]);
+  }
+
   /** Take every custom sensor out of the sensor manager (the previous profile's), leaving catalog sensors alone. */
   private static removeCustomSensorsFromManager_(): void {
     const sensorManagerInstance = getSensors();
-    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
+    const store = CustomSensorPlugin.buildStore_();
     const customNames = new Set(store.sensors.map((record) => record.objName));
     const active = [...sensorManagerInstance.secondarySensors, ...sensorManagerInstance.currentSensors];
 
@@ -523,9 +531,8 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
     if (!CustomSensorPlugin.isStoreRestored_) {
       return;
     }
-    const sensorManagerInstance = getSensors();
     const persistence = PersistenceManager.getInstance();
-    const store = buildCustomSensorStore(sensorManagerInstance.currentSensors[0], [...sensorManagerInstance.secondarySensors]);
+    const store = CustomSensorPlugin.buildStore_();
 
     // Every active custom site is also kept in the saved registry; Clear / Reset leave the registry alone
     saveSites(store.sensors);
@@ -831,12 +838,12 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
 
     CustomSensorPlugin.updateCustomSensorListDom();
     CustomSensorPlugin.saveCustomSensors();
-    CustomSensorPlugin.showFovLayerForLimitedSensor_(values);
+    const hint = CustomSensorPlugin.windowHint_(values, CustomSensorPlugin.showFovLayerForLimitedSensor_(values));
 
     const toastKey = CustomSensorPlugin.addedToastKey_(isReplaceSensor, isPrimary);
     keepTrackApi
       .getUiManager()
-      .toast(t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name }), ToastMsgType.normal);
+      .toast(`${t7e(`plugins.CustomSensorPlugin.toasts.${toastKey}` as Parameters<typeof t7e>[0], { name: sensor.uiName ?? sensor.name })}${hint}`, ToastMsgType.normal);
 
     return 'added';
   }
@@ -844,20 +851,36 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   /**
    * A sensor with a narrow az/el window (a camera frame) is only checkable by eye when the
    * Sensor FOV layer is on, and nothing told the user to switch it on. Turn it on for those
-   * sensors; a full-sky sensor keeps the layer as the user left it.
+   * sensors; a full-sky sensor keeps the layer as the user left it. Returns whether the globe shows the window.
    */
-  private static showFovLayerForLimitedSensor_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }): void {
+  private static showFovLayerForLimitedSensor_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }): boolean {
     const isFullSky = values.maxAz - values.minAz >= 360 && values.minEl <= 0 && values.maxEl >= 90;
 
     if (isFullSky) {
-      return;
+      return false;
     }
 
     const fovMenu = getCapability('menu', 'SensorFov');
 
-    if (fovMenu && !fovMenu.isIconDisabled && !fovMenu.isOpen) {
+    if (!fovMenu || fovMenu.isIconDisabled) {
+      return false;
+    }
+    if (!fovMenu.isOpen) {
       getCapability('sensorFov')?.enableFovView();
     }
+
+    return true;
+  }
+
+  /** What to say after the "added" message when the globe shows the sensor's window: where its middle is. */
+  private static windowHint_(values: { minAz: number; maxAz: number; minEl: number; maxEl: number }, isShown: boolean): string {
+    const center = isShown ? windowCenter(values) : null;
+
+    if (!center) {
+      return '';
+    }
+
+    return ` ${t7e('plugins.CustomSensorPlugin.toasts.windowShown' as Parameters<typeof t7e>[0], { az: center.az.toFixed(1), el: center.el.toFixed(1) })}`;
   }
 
   /**
@@ -888,8 +911,7 @@ export class CustomSensorPlugin extends KeepTrackPlugin {
   static updateCustomSensorListDom() {
     const l = (key: string) => CustomSensorPlugin.t_(`sensorList.${key}`);
     const sensorManagerInstance = getSensors();
-    const primarySensor = isCustomSensor(sensorManagerInstance.currentSensors[0]) ? [sensorManagerInstance.currentSensors[0]] : ([] as DetailedSensor[]);
-    const sensors = primarySensor.concat(sensorManagerInstance.secondarySensors);
+    const sensors = sensorManagerInstance.currentSensors.filter((sensor) => isCustomSensor(sensor)).concat(sensorManagerInstance.secondarySensors);
 
     setInnerHtml('custom-sensors-sensor-list', renderCustomSensorList(sensors, l, bookmarkRemovePng));
   }

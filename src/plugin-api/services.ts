@@ -171,7 +171,8 @@ export interface LineService {
   createSensorToSat(sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4): void;
   createSensorToSatFovOnly(sensor: DetailedSensor | null, sat: BaseObject | null, color?: PluginVec4): void;
   createSensorsToSatFovOnly(sat: BaseObject, color?: PluginVec4): void;
-  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4): void;
+  /** Draws a line from the sensor to a range, azimuth and elevation. Returns the line, to remove it later. */
+  createSensorToRae(sensor: DetailedSensor | null, rae: RaeVec3, color?: PluginVec4): Line | null;
   createSensorToSun(sensor: DetailedSensor | null): void;
   createSensorToMoon(sensor: DetailedSensor | null): void;
   createSensorMarkers(sensors: DetailedSensor[], detail?: string, color?: PluginVec4): void;

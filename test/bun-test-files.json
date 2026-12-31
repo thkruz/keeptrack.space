@@ -62,7 +62,6 @@
   "src/engine/rendering/__tests__/irregular-body-shape-degenerate.test.ts",
   "src/engine/rendering/__tests__/irregular-body-shape.test.ts",
   "src/engine/rendering/__tests__/mesh-frag-headers.test.ts",
-  "src/engine/rendering/__tests__/scenery-target-gl.test.ts",
   "src/engine/rendering/__tests__/scenery-target.test.ts",
   "src/engine/rendering/draw-manager/__tests__/cloud-evolution.test.ts",
   "src/engine/rendering/draw-manager/__tests__/cloud-visibility.mutants-k10.test.ts",

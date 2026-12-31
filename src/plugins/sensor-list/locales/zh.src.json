@@ -13,7 +13,11 @@
         "savedSites": "已保存的自定义站点",
         "savedSite_current": "当前",
         "savedSite_active": "已启用",
-        "savedSite_saved": "已保存"
+        "savedSite_saved": "已保存",
+        "myNetworks": "我的网络",
+        "networkName": "网络名称",
+        "networkSites": "此网络中的站点",
+        "networkSiteCount": "站点：{count}"
       },
       "buttons": {
         "markAll": "标记{name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "显示所有传感器及其视场...",
         "removeSavedSite": "移除已保存站点 {name}",
         "activateSavedSite": "同时使用已保存站点 {name}",
-        "deactivateSavedSite": "停止使用已保存站点 {name}"
+        "deactivateSavedSite": "停止使用已保存站点 {name}",
+        "newNetwork": "新建网络",
+        "saveNetwork": "保存网络",
+        "cancelNetwork": "取消",
+        "editNetwork": "更改网络 {name}",
+        "removeNetwork": "移除网络 {name}"
       },
       "commands": {
         "category": "传感器",
@@ -42,7 +51,8 @@
         "tip3": "传感器参数来自公开数据；您可以在传感器信息菜单中查看。欢迎将修正建议发送至admin@keeptrack.space。",
         "tipGroundStations": "地面站是带出处的预设（来源链接和获取日期见传感器信息）。其坐标是站址参考点而非天线相位中心，最小仰角是网络惯例：深空站为 10°，近地轨道站为 5°。",
         "shortcutToggle": "切换传感器菜单",
-        "shortcutCamera": "将相机对准当前传感器"
+        "shortcutCamera": "将相机对准当前传感器",
+        "tipNetworks": "要同时使用多个自己的站点，请先在自定义传感器菜单中创建站点，然后在此处选择“新建网络”。该网络的选择方式与内置网络相同。"
       },
       "rmbMenu": {
         "useThisSensor": "使用此传感器"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "无法将相机移动到传感器: {error}",
         "sensorNotInCatalog": "传感器组中列出的传感器 {sensor} 未在传感器目录中找到!",
-        "groupRenderFailed": "无法显示传感器组。"
+        "groupRenderFailed": "无法显示传感器组。",
+        "networkNeedsName": "请输入网络名称。",
+        "networkNeedsSites": "请至少选择一个站点。",
+        "networkHasNoSites": "此网络中的站点均已不再保存。"
       }
     }
   }

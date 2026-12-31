@@ -33,6 +33,7 @@ const COLLECTION_KEYS_: ReadonlySet<StorageKey> = new Set([
   StorageKey.SCENARIO_LIBRARY,
   StorageKey.CUSTOM_SENSORS,
   StorageKey.CUSTOM_SITE_REGISTRY,
+  StorageKey.CUSTOM_SENSOR_NETWORKS,
   StorageKey.SAVED_LAYOUTS,
   StorageKey.COLOR_SCHEME_OVERRIDES,
   StorageKey.SHORTCUT_OVERRIDES,

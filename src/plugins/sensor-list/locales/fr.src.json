@@ -13,7 +13,11 @@
         "savedSites": "Sites personnalisés enregistrés",
         "savedSite_current": "Actuel",
         "savedSite_active": "Actif",
-        "savedSite_saved": "Enregistré"
+        "savedSite_saved": "Enregistré",
+        "myNetworks": "Mes réseaux",
+        "networkName": "Nom du réseau",
+        "networkSites": "Sites de ce réseau",
+        "networkSiteCount": "Sites : {count}"
       },
       "buttons": {
         "markAll": "Marquer {name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Afficher tous les capteurs avec leur champ de vision...",
         "removeSavedSite": "Supprimer le site enregistré {name}",
         "activateSavedSite": "Utiliser aussi le site enregistré {name}",
-        "deactivateSavedSite": "Ne plus utiliser le site enregistré {name}"
+        "deactivateSavedSite": "Ne plus utiliser le site enregistré {name}",
+        "newNetwork": "Nouveau réseau",
+        "saveNetwork": "Enregistrer le réseau",
+        "cancelNetwork": "Annuler",
+        "editNetwork": "Modifier le réseau {name}",
+        "removeNetwork": "Supprimer le réseau {name}"
       },
       "commands": {
         "category": "Capteurs",
@@ -42,7 +51,8 @@
         "tip3": "Les paramètres des capteurs proviennent de données publiques ; vous pouvez les consulter dans le menu Info Capteur. Les corrections sont les bienvenues à admin@keeptrack.space.",
         "tipGroundStations": "Les stations sol sont des préréglages sourcés (lien et date de consultation dans Infos capteur). Leurs coordonnées sont des points de référence du site, pas des centres de phase d'antenne, et l'élévation minimale est une convention du réseau : 10° pour les complexes d'espace lointain, 5° pour les stations LEO.",
         "shortcutToggle": "Basculer le menu Capteurs",
-        "shortcutCamera": "Pointer la caméra sur le capteur actuel"
+        "shortcutCamera": "Pointer la caméra sur le capteur actuel",
+        "tipNetworks": "Pour utiliser plusieurs de vos sites ensemble, créez-les dans le menu de capteur personnalisé, puis choisissez ici Nouveau réseau. Le réseau se sélectionne comme un réseau intégré."
       },
       "rmbMenu": {
         "useThisSensor": "Utiliser ce capteur"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Impossible de déplacer la caméra vers le capteur : {error}",
         "sensorNotInCatalog": "Le capteur {sensor} listé dans les groupes de capteurs est introuvable dans le catalogue des capteurs !",
-        "groupRenderFailed": "Impossible d'afficher le groupe de capteurs."
+        "groupRenderFailed": "Impossible d'afficher le groupe de capteurs.",
+        "networkNeedsName": "Saisissez un nom pour le réseau.",
+        "networkNeedsSites": "Choisissez au moins un site.",
+        "networkHasNoSites": "Aucun des sites de ce réseau n'est encore enregistré."
       }
     }
   }

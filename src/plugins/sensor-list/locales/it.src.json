@@ -13,7 +13,11 @@
         "savedSites": "Siti personalizzati salvati",
         "savedSite_current": "Corrente",
         "savedSite_active": "Attivo",
-        "savedSite_saved": "Salvato"
+        "savedSite_saved": "Salvato",
+        "myNetworks": "Le mie reti",
+        "networkName": "Nome della rete",
+        "networkSites": "Siti di questa rete",
+        "networkSiteCount": "Siti: {count}"
       },
       "buttons": {
         "markAll": "Contrassegna {name}",
@@ -21,7 +25,12 @@
         "showSensorsWithFov": "Mostra tutti i sensori con campo visivo...",
         "removeSavedSite": "Rimuovi il sito salvato {name}",
         "activateSavedSite": "Usa anche il sito salvato {name}",
-        "deactivateSavedSite": "Smetti di usare il sito salvato {name}"
+        "deactivateSavedSite": "Smetti di usare il sito salvato {name}",
+        "newNetwork": "Nuova rete",
+        "saveNetwork": "Salva rete",
+        "cancelNetwork": "Annulla",
+        "editNetwork": "Modifica la rete {name}",
+        "removeNetwork": "Rimuovi la rete {name}"
       },
       "commands": {
         "category": "Sensori",
@@ -42,7 +51,8 @@
         "tip3": "I parametri dei sensori provengono da dati pubblicamente disponibili; puoi esaminarli nel menu Info sensore. Le correzioni sono benvenute all'indirizzo admin@keeptrack.space.",
         "tipGroundStations": "Le stazioni di terra sono preimpostazioni citate (link alla fonte e data di consultazione in Info sensore). Le coordinate sono punti di riferimento del sito, non centri di fase dell'antenna, e l'elevazione minima è una convenzione di rete: 10° per i complessi di spazio profondo, 5° per le stazioni LEO.",
         "shortcutToggle": "Attiva/disattiva il menu Sensori",
-        "shortcutCamera": "Punta la telecamera sul sensore corrente"
+        "shortcutCamera": "Punta la telecamera sul sensore corrente",
+        "tipNetworks": "Per usare insieme più siti personali, creali nel menu del sensore personalizzato, poi scegli qui Nuova rete. La rete si seleziona come una integrata."
       },
       "rmbMenu": {
         "useThisSensor": "Usa questo sensore"
@@ -50,7 +60,10 @@
       "errorMsgs": {
         "cameraMoveFailed": "Impossibile spostare la telecamera sul sensore: {error}",
         "sensorNotInCatalog": "Il sensore {sensor} elencato nei gruppi di sensori non è stato trovato nel catalogo dei sensori!",
-        "groupRenderFailed": "Impossibile visualizzare il gruppo di sensori."
+        "groupRenderFailed": "Impossibile visualizzare il gruppo di sensori.",
+        "networkNeedsName": "Inserisci un nome per la rete.",
+        "networkNeedsSites": "Scegli almeno un sito.",
+        "networkHasNoSites": "Nessuno dei siti di questa rete è ancora salvato."
       }
     }
   }

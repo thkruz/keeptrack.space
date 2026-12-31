@@ -1,3 +1,4 @@
+import { SensorMath } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
@@ -8,6 +9,7 @@ import { WatchlistOverlay } from '@app/plugins/watchlist/watchlist-overlay';
 import { defaultSat, defaultSensor } from '@test/environment/apiMocks';
 import { setupStandardEnvironment } from '@test/environment/standard-env';
 import { standardPluginSmokeSuite, websiteInit } from '@test/generic-tests';
+import { SpaceObjectType } from 'ootk';
 import { vi } from 'vitest';
 
 const MIN = 60 * 1000;
@@ -167,6 +169,124 @@ describe('WatchlistOverlay behavior', () => {
 
       // Only 5 of the 7 departed entries render at once (the rest rotate in).
       expect(getEl('info-overlay-content')!.querySelectorAll('.wl-entry').length).toBe(5);
+    });
+  });
+
+  describe('several selected sensors', () => {
+    const makeSensor = (shortName: string, maxEl: number) =>
+      Object.assign(Object.create(Object.getPrototypeOf(defaultSensor)), defaultSensor, { objName: shortName, shortName, uiName: undefined, fovParams: undefined, maxEl });
+    // One face sees everything above the horizon and below, the other sees nothing
+    const seesIt = () => Object.assign(makeSensor('SEES', 90), { minAz: 0, maxAz: 360, minEl: -90, minRng: 0, maxRng: 1e9 });
+    const seesNothing = () => Object.assign(makeSensor('<b>BLIND', 90), { minAz: 0, maxAz: 360, minEl: 90, minRng: 1, maxRng: 2 });
+    const rows = () => [...document.querySelectorAll('#info-overlay-content .wl-entry')];
+
+    it('names the sensor of each pass, and judges "in view" by that sensor', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+
+      ServiceLocator.getSensorManager().currentSensors = [a, b] as never;
+      ServiceLocator.getDotsManager().inViewData = new Int8Array(100).fill(1) as never;
+      const time = new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN);
+
+      p().nextPassArray_ = [
+        { sat: defaultSat, time, sensor: a },
+        { sat: defaultSat, time, sensor: b },
+      ];
+      p().updateNextPassOverlay_(true);
+
+      expect(rows().map((r) => [r.querySelector('.wl-sensor')?.textContent, r.classList.contains('wl-tier-active')])).toEqual([
+        ['SEES', true],
+        ['<b>BLIND', false],
+      ]);
+    });
+
+    it('does not call a satellite in shadow "in view" of an optical sensor', () => {
+      const optical = Object.assign(seesIt(), { objName: 'SCOPE', shortName: 'SCOPE', type: SpaceObjectType.OPTICAL });
+      const time = new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN);
+      const lighting = vi.spyOn(SensorMath, 'getLightingState').mockReturnValue({ sunlit: false, siteDark: true, sunElDeg: -30 });
+      const active = () => rows().map((r) => [r.querySelector('.wl-sensor')?.textContent, r.classList.contains('wl-tier-active')]);
+
+      ServiceLocator.getSensorManager().currentSensors = [seesIt(), optical] as never;
+      p().nextPassArray_ = [
+        { sat: defaultSat, time, sensor: seesIt() },
+        { sat: defaultSat, time, sensor: optical },
+      ];
+      p().updateNextPassOverlay_(true);
+      expect(active()).toEqual([
+        ['SEES', true],
+        ['SCOPE', false],
+      ]);
+
+      lighting.mockReturnValue({ sunlit: true, siteDark: true, sunElDeg: -30 });
+      p().updateNextPassOverlay_(true);
+      expect(active()).toEqual([
+        ['SEES', true],
+        ['SCOPE', true],
+      ]);
+    });
+
+    it('shows no sensor name when only one sensor is selected', () => {
+      p().nextPassArray_ = [{ ...pass(defaultSat, MIN), time: new Date(ServiceLocator.getTimeManager().simulationTimeObj.getTime() + MIN), sensor: defaultSensor }];
+      p().updateNextPassOverlay_(true);
+
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0].querySelector('.wl-sensor')).toBeNull();
+    });
+
+    it('searches again when a sensor other than the first changes', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+      const refresh = vi.spyOn(p(), 'updateNextPassOverlay_').mockImplementation(() => undefined);
+      const calc = vi.spyOn(SensorMath, 'nextpassList').mockReturnValue([]);
+
+      p().nextPassArray_ = [pass()];
+      p().lastSimTimeWhenCalc_ = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      p().lastSensorKey_ = SensorMath.selectionKey([a]);
+      p().watchlistPlugin_.isWatchlistChanged = false;
+      ServiceLocator.getSensorManager().currentSensors = [a] as never;
+      p().openOverlayMenu_();
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      ServiceLocator.getSensorManager().currentSensors = [a, b] as never;
+      vi.useFakeTimers();
+      p().openOverlayMenu_();
+      vi.advanceTimersByTime(500);
+      vi.useRealTimers();
+      expect(calc).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the end of view of each sensor apart', () => {
+      const [a, b] = [seesIt(), seesNothing()];
+      const now = Date.now();
+
+      expect(p().computeExitTime_(defaultSat, now, a)).toBeNull();
+      expect(p().computeExitTime_(defaultSat, now, b)?.getTime()).toBe(now);
+    });
+
+    it('looks for the end of view again when the known one has passed', () => {
+      const b = seesNothing();
+      const now = Date.now();
+
+      p().computeExitTime_(defaultSat, now, b);
+      expect(
+        p()
+          .computeExitTime_(defaultSat, now + MIN, b)
+          ?.getTime()
+      ).toBe(now + MIN);
+    });
+
+    it('marks only one of several contacts with the same sensor as active', () => {
+      const a = seesIt();
+      const now = ServiceLocator.getTimeManager().simulationTimeObj.getTime();
+      const contacts = (...minutes: number[]) => minutes.map((m) => ({ ...pass(defaultSat, m * MIN), time: new Date(now + m * MIN), sensor: a }));
+      const activeOf = (list: { time: Date }[]) => [...(WatchlistOverlay as any).currentContacts_(list, now)].map(({ time }: { time: Date }) => (time.getTime() - now) / MIN);
+
+      expect(activeOf(contacts(-1, 3))).toEqual([-1]);
+      expect(activeOf(contacts(-6, -1, 4))).toEqual([-1]);
+      expect(activeOf(contacts(4, 2))).toEqual([2]);
+
+      ServiceLocator.getSensorManager().currentSensors = [a, seesNothing()] as never;
+      p().nextPassArray_ = contacts(-1, 3);
+      p().updateNextPassOverlay_(true);
+      expect(rows().filter((row: Element) => row.classList.contains('wl-tier-active'))).toHaveLength(1);
     });
   });
 

@@ -231,3 +231,41 @@
   color: var(--color-dark-text-accent);
   border-color: var(--color-dark-text-accent);
 }
+
+/* The user's own networks: the form that picks the sites. */
+#sensor-network-form {
+  padding: 8px 6px 0;
+}
+
+#sensor-network-form .sensor-network-sites {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+#sensor-network-form .sensor-network-sites legend {
+  padding: 0;
+  color: var(--color-dark-text-muted);
+}
+
+#sensor-network-form .sensor-network-sites label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+#sensor-network-form .sensor-network-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 639px) {
+  #sensor-network-form .sensor-network-sites label {
+    min-height: 44px;
+  }
+}

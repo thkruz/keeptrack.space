@@ -155,7 +155,8 @@
         "addedSecondary": "已将自定义传感器“{{name}}”添加为辅助传感器。",
         "duplicate": "此位置已有名为“{{name}}”的自定义传感器处于启用状态。请更改名称或位置后再添加。",
         "cleared": "已清除自定义传感器。",
-        "replaced": "已将主传感器替换为“{{name}}”。"
+        "replaced": "已将主传感器替换为“{{name}}”。",
+        "windowShown": "地球上会显示其视场。黄线标出中心：方位角 {{az}}°，仰角 {{el}}°。"
       }
     },
     "LookAnglesPlugin": {

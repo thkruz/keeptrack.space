@@ -1,4 +1,5 @@
 import { sensors } from '@app/app/data/catalogs/sensors';
+import { SensorMath, TearrType } from '@app/app/sensors/sensor-math';
 import { ServiceLocator } from '@app/engine/core/service-locator';
 import { SatMath } from '@app/engine/math/sat-math';
 import type { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
@@ -119,6 +120,25 @@ describe('tools over the fan radars', () => {
     const starts = times.filter((t, i) => i === 0 || t - times[i - 1] > 2);
 
     expect(starts).toEqual(reference.get(name)!.map((c) => c.start));
+  });
+
+  it.each(fans)('Look Angles lists the rise and set of every contact without testing every second of the day (%s)', (name, sensor) => {
+    const sampled = vi.spyOn(SensorMath, 'getTearData');
+    const rows: { time: string; type: TearrType }[] = call(
+      LookAnglesPlugin,
+      'getLooksForSensor_',
+      { isRiseSetOnly_: true, addInProgressRow_: () => {} },
+      makeSat(),
+      sensor,
+      false,
+      DAY_S,
+      1
+    );
+    const timesOf = (type: TearrType) => rows.filter((r) => r.type === type).map((r) => secondsOf(r.time));
+
+    expect(timesOf(TearrType.RISE)).toEqual(reference.get(name)!.map((c) => c.start));
+    expect(timesOf(TearrType.SET)).toEqual(reference.get(name)!.map((c) => c.end));
+    expect(sampled.mock.calls.length).toBeLessThan(DAY_S / 10);
   });
 
   it.each(fans)('the field of view prediction has the first contact, watched or not (%s)', async (name, sensor) => {

@@ -562,7 +562,8 @@ export class LookAnglesPlugin extends KeepTrackPlugin {
           isMaxElFound = LookAnglesPlugin.pushLookByType_(looksArray, { ...looksPass, type, maskLimited: false }, isMaxElFound);
         }
       }
-      if (search.isFan && looksPass.time === '' && !this.isRiseSetOnly_) {
+      // Rise and set rows leave the time empty in view as well; nothing is skipped there, because the fan is already reached
+      if (search.isFan && looksPass.time === '') {
         const rae = isOemSat ? (sat as unknown as OemSatellite).getRae(now, sensor) : SatMath.getRae(now, sat.satrec, sensor, true);
 
         i += search.skipAfter(rae ?? {});

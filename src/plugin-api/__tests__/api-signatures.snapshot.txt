@@ -1963,6 +1963,7 @@
 @keeptrack/plugin-api SatLabelMode :: enum {OFF = 0, FOV_ONLY = 1, ALL = 2}
 @keeptrack/plugin-api SatPassTimes :: object type
 @keeptrack/plugin-api SatPassTimes.sat :: Satellite
+@keeptrack/plugin-api SatPassTimes.sensor :: DetailedSensor
 @keeptrack/plugin-api SatPassTimes.time :: Date
 @keeptrack/plugin-api SatSelection :: object type & value Readonly<{ getInstance(): SatSelectionView; }>
 @keeptrack/plugin-api SatSelection.getSelectedSat :: readonly (type?: GetSatType) => Satellite | MissileObject
@@ -3478,6 +3479,8 @@
 @keeptrack/plugin-api/analysis SensorMath.static nextNpassesAll :: (sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number) => Date[][]
 @keeptrack/plugin-api/analysis SensorMath.static nextpass :: (sat: Satellite, sensors?: DetailedSensor[], searchLength?: number, interval?: number) => string
 @keeptrack/plugin-api/analysis SensorMath.static nextpassList :: (satArray: Satellite[], sensorArray: DetailedSensor[], interval?: number, days?: number) => SatPassTimes[]
+@keeptrack/plugin-api/analysis SensorMath.static secondsUntilPossibleView :: (rae: { rng: Kilometers; el: Degrees; }, sensor: DetailedSensor, orbit: { semiMajorAxis: number; eccentricity: number; }) => number
+@keeptrack/plugin-api/analysis SensorMath.static selectionKey :: (sensors: readonly DetailedSensor[]) => string
 @keeptrack/plugin-api/analysis SensorMath.static velocityString :: (hoverSat: BaseObject, secondaryObj?: DetailedSensor | Satellite) => string
 @keeptrack/plugin-api/analysis StdMagWithSource :: interface
 @keeptrack/plugin-api/analysis StdMagWithSource.source :: StdMagSource

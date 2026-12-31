@@ -8,6 +8,7 @@ import {
   calcGmst,
   DEG2RAD,
   Degrees,
+  earthGravityParam,
   ecefRad2rae,
   eci2ecef,
   eci2lla,
@@ -31,6 +32,7 @@ import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
 import { refinePassEdgeMs } from './pass-edge';
 import { refinePeakMs } from './pass-peak';
+import { secondsUntilPossibleView, visibilityReach } from './pass-skip';
 
 export enum TearrType {
   RISE,
@@ -427,6 +429,14 @@ export class SensorMath {
     return new Date(refinePassEdgeMs(isInView, outMs, inMs));
   }
 
+  /**
+   * Text that changes when a sensor is added, removed or given other limits, to tell whether results found for one
+   * selection still hold.
+   */
+  static selectionKey(sensors: readonly DetailedSensor[]): string {
+    return sensors.map((s) => [s.objName ?? s.name, s.id, s.lat, s.lon, s.minAz, s.maxAz, s.minEl, s.maxEl, s.minRng, s.maxRng].join(',')).join(';');
+  }
+
   static nextNpasses(sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number): Date[] {
     const [first] = ServiceLocator.getSensorManager().verifySensors(sensors);
 
@@ -440,6 +450,11 @@ export class SensorMath {
     return verified.map((sensor) => SensorMath.nextNpassesForSensor_(sat, sensor, searchLength, interval, numPasses));
   }
 
+  /** How far a pass search may jump ahead while the satellite is out of view, see pass-skip.ts. */
+  static secondsUntilPossibleView(rae: { rng: Kilometers; el: Degrees }, sensor: DetailedSensor, orbit: { semiMajorAxis: number; eccentricity: number }): number {
+    return secondsUntilPossibleView(rae, sensor, visibilityReach(orbit, sensor));
+  }
+
   private static nextNpassesForSensor_(sat: Satellite, sensor: DetailedSensor, searchLength: number, interval: number, numPasses: number): Date[] {
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
@@ -450,8 +465,11 @@ export class SensorMath {
 
     const passTimesArray = [] as Date[]; // Array of pass times in UTC
     let offset = 0;
+    let isInListedPass = false;
 
     const orbitalPeriod = MINUTES_PER_DAY / ((sat.satrec.no * MINUTES_PER_DAY) / TAU); // Seconds in a day divided by mean motion
+    const meanMotion = sat.satrec.no / 60; // rad/s
+    const orbit = { semiMajorAxis: Math.cbrt(earthGravityParam / (meanMotion * meanMotion)), eccentricity: sat.satrec.ecco };
 
     for (let i = 0; i < searchLength * 24 * 60 * 60; i += interval) {
       /*
@@ -468,10 +486,19 @@ export class SensorMath {
 
       const isInFOV = SatMath.checkIsInView(sensor, aer);
 
-      if (isInFOV) {
+      if (isInFOV && !isInListedPass) {
         passTimesArray.push(SensorMath.refineRise_(sat, sensor, now, interval));
-        // Jump 3/4th to the next orbit
-        i += orbitalPeriod * 60 * 0.75; // NOSONAR
+        if (sensor.fovParams) {
+          // One overflight can cross a thin fan, or a second fan of the same radar, again minutes later
+          isInListedPass = true;
+        } else {
+          // Jump 3/4th to the next orbit
+          i += orbitalPeriod * 60 * 0.75; // NOSONAR
+        }
+      } else if (!isInFOV) {
+        isInListedPass = false;
+        // Whole steps, so that the samples stay on the same grid
+        i += Math.floor(SensorMath.secondsUntilPossibleView(aer as { rng: Kilometers; el: Degrees }, sensor, orbit) / interval) * interval;
       }
     }
 
@@ -517,18 +544,19 @@ export class SensorMath {
     return t7e('sensorMath.noPassesInDays').replace('{days}', String(searchLength));
   }
 
+  /** The next passes of every satellite over every sensor, each with the sensor it belongs to. */
   static nextpassList(satArray: Satellite[], sensorArray: DetailedSensor[], interval?: number, days = 7): SatPassTimes[] {
     const nextPassArray: SatPassTimes[] = [];
+    const sensors = ServiceLocator.getSensorManager().verifySensors(sensorArray);
     const nextNPassesCount = settingsManager ? settingsManager.nextNPassesCount : 1;
 
     for (const sat of satArray) {
-      const passes = SensorMath.nextNpasses(sat, sensorArray, days, interval || 30, nextNPassesCount); // Only do 1 day looks
+      const passesBySensor = SensorMath.nextNpassesAll(sat, sensors, days, interval || 30, nextNPassesCount);
 
-      for (const pass of passes) {
-        nextPassArray.push({
-          sat,
-          time: pass,
-        });
+      for (const [i, passes] of passesBySensor.entries()) {
+        for (const time of passes) {
+          nextPassArray.push({ sat, time, sensor: sensors[i] });
+        }
       }
     }
 

@@ -401,9 +401,10 @@ export const findPassesForSat = (
       resetPassState();
       /*
        * Skip most of one orbit to avoid re-detecting this pass, unless the horizon mask
-       * cut it short: then the same overflight re-emerges minutes later as a second contact.
+       * cut it short or the sensor is a thin fan: then the same overflight can come back
+       * minutes later as a second contact (some radars have two fans).
        */
-      if (!lastStopMasked) {
+      if (!lastStopMasked && !sensor.fovParams) {
         i += orbitalPeriod * 60 * 0.75; // NOSONAR
       }
     }

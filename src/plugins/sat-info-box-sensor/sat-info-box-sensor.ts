@@ -559,7 +559,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const { satId, sensorName } = SatInfoBoxSensor.readNextPassKey_(obj, sensorManagerInstance);
     const simNowMs = timeManagerInstance.simulationTimeObj.getTime();
     const realNowMs = Date.now();
-    const isInView = !!getCurrentTearr()?.inView;
+    const isInView = SatInfoBoxSensor.isInViewNow_(obj, sensorManagerInstance);
 
     if (SatInfoBoxSensor.shouldRecalcNextPass_(this.nextPassCache_, { satId, sensorName, simNowMs, realNowMs, isInView })) {
       this.scheduleNextPassSearch_(obj, satId, sensorName);
@@ -587,20 +587,29 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     }
   }
 
-  /** The selected object id and first sensor name a Next Pass result belongs to. */
+  /** True while any selected sensor sees the object. The look angles on screen belong to the first sensor only. */
+  private static isInViewNow_(obj: BaseObject, sensorManagerInstance: SensorView): boolean {
+    if (getCurrentTearr()?.inView) {
+      return true;
+    }
+
+    return sensorManagerInstance.currentSensors.length > 1 && keepTrackApi.getDotsManager().inViewData?.[Number(obj.id)] === 1;
+  }
+
+  /** The selected object id and the selected sensors a Next Pass result belongs to. */
   private static readNextPassKey_(obj: BaseObject, sensorManagerInstance: SensorView): { satId: number; sensorName: string } {
     return {
       satId: FocusTarget.getInstance().primaryId ?? obj.id,
-      sensorName: sensorManagerInstance.currentSensors[0]?.objName ?? '',
+      sensorName: SensorMath.selectionKey(sensorManagerInstance.currentSensors),
     };
   }
 
-  /** True while a sensor is selected and the selected object and first sensor still match the job. */
+  /** True while a sensor is selected and the selected object and sensors still match the job. */
   private static isSelectionCurrent_(obj: BaseObject, sensorManagerInstance: SensorView, job: { satId: number; sensorName: string }): boolean {
     return (
       sensorManagerInstance.isSensorSelected() &&
       (FocusTarget.getInstance().primaryId ?? obj.id) === job.satId &&
-      (sensorManagerInstance.currentSensors[0]?.objName ?? '') === job.sensorName
+      SensorMath.selectionKey(sensorManagerInstance.currentSensors) === job.sensorName
     );
   }
 
@@ -655,7 +664,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
     const nextPassElement = getEl(EL.NEXT_PASS, true);
 
     if (nextPassElement) {
-      this.writeNextPassRow_(nextPassElement, !!getCurrentTearr()?.inView, simNowMs);
+      this.writeNextPassRow_(nextPassElement, SatInfoBoxSensor.isInViewNow_(obj, sensorManagerInstance), simNowMs);
     }
   }
 
@@ -728,7 +737,7 @@ export class SatInfoBoxSensor extends KeepTrackPlugin {
 
     const sat = obj as Satellite;
 
-    if (sat.perigee > sensorManagerInstance.currentSensors[0].maxRng) {
+    if (sensorManagerInstance.currentSensors.every((s) => sat.perigee > Math.max(s.maxRng, s.maxRng2 ?? 0))) {
       return l('values.beyondMaxRange');
     }
 

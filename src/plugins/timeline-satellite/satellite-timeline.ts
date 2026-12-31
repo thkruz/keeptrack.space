@@ -19,7 +19,7 @@ import {
   ToastMsgType,
   t7e,
 } from '@keeptrack/plugin-api';
-import { SatMath } from '@keeptrack/plugin-api/analysis';
+import { SatMath, SensorMath } from '@keeptrack/plugin-api/analysis';
 import { WatchlistStore } from '@keeptrack/plugin-api/catalog';
 import viewTimelinePng from '@public/img/icons/view_timeline2.png';
 import { BaseObject, Degrees, Hours, Kilometers, MILLISECONDS_PER_SECOND, Satellite, SatelliteRecord, Seconds } from 'ootk';
@@ -356,7 +356,9 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     // A maneuvered copy has no passes before its last burn.
     const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
 
-    for (let i = 0; i < durationInSeconds; i += this.angleCalculationInterval_) {
+    const search = SensorMath.planPassSearch(satellite.satrec, sensor, this.angleCalculationInterval_);
+
+    for (let i = 0; i < durationInSeconds; i += search.step) {
       // 5second Looks
       offset = i * 1000; // Offset in seconds (msec * 1000)
       const now = keepTrackApi.getTimeManager().getOffsetTimeObj(offset);
@@ -376,11 +378,13 @@ export class SatelliteTimeline extends KeepTrackPlugin {
       if (!multiSitePass.time && isInView) {
         isExitView = true;
         isInView = false;
-        // Jump 3/4th to the next orbit
-        i += satellite.period * 60 * 0.75;
+        // Jump 3/4th to the next orbit. One overflight can cross a thin fan, or a second fan, again minutes later.
+        i += search.isFan ? 0 : satellite.period * 60 * 0.75;
+      } else if (search.isFan && !multiSitePass.time) {
+        i += search.skipAfter(SatMath.getRae(now, satellite.satrec, sensor));
       }
 
-      if (SatelliteTimeline.isPassComplete_(isEnterView, isExitView, i, durationInSeconds - this.angleCalculationInterval_)) {
+      if (SatelliteTimeline.isPassComplete_(isEnterView, isExitView, i, durationInSeconds - search.step)) {
         sensorPass.passes.push({
           start: startTime!,
           end: now,
@@ -520,7 +524,8 @@ export class SatelliteTimeline extends KeepTrackPlugin {
     const passStart = pass.start.getTime();
     const passEnd = pass.end.getTime();
     const x1 = leftOffset + (passStart - startTime) * xScale;
-    const x2 = leftOffset + (passEnd - startTime) * xScale;
+    // A crossing of a thin fan lasts seconds; keep it visible on a scale of days
+    const x2 = Math.max(leftOffset + (passEnd - startTime) * xScale, x1 + 2);
 
     const passLength = (passEnd - passStart) / MILLISECONDS_PER_SECOND;
 

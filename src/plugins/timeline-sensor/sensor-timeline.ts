@@ -684,13 +684,14 @@ export class SensorTimeline extends KeepTrackPlugin {
     // No forecast is ever requested for the user's own sites, so their passes do not wait for clear skies
     const isWeatherUsed = this.useWeather && isOptical && !this.customSites_.includes(sensor);
     const durationInSeconds = ((endDate.getTime() - startDate.getTime()) / 1000) as Seconds;
-    const interval = this.angleCalculationInterval_;
+    const search = SensorMath.planPassSearch(satellite.satrec, sensor, this.angleCalculationInterval_);
+    const interval = search.step;
     const trackObservable = SensorTimeline.createIntervalTracker_(observable.passes);
     const trackInFov = SensorTimeline.createIntervalTracker_(inFov.passes);
     const trackNight = SensorTimeline.createIntervalTracker_(night.passes);
     const trackClear = SensorTimeline.createIntervalTracker_(clear.passes);
     // Detailed Plot also tracks night and clear skies, which change while the satellite is out of view
-    const canSkip = !this.detailedPlot;
+    const canSkip = !this.detailedPlot || !isOptical;
 
     // A maneuvered copy has no passes before its last burn.
     const validFromMs = lastBurnMs(satellite.sccNum) ?? 0;
@@ -720,7 +721,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
       // Jump over samples the satellite cannot reach the sensor's view in; whole intervals keep the sample grid
       if (canSkip && !isSatInFov) {
-        i += Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, satellite) / interval) * interval;
+        i += search.isFan ? search.skipAfter(rae) : Math.floor(SensorTimeline.secondsUntilPossibleView_(rae, sensor, satellite) / interval) * interval;
       }
     }
   }
@@ -1155,7 +1156,8 @@ export class SensorTimeline extends KeepTrackPlugin {
       const passStart = pass.start.getTime() + startHourOffset;
       const passEnd = pass.end.getTime() + startHourOffset;
       const x1 = this.leftOffset + (passStart - startTime) * this.xScale;
-      const x2 = this.leftOffset + (passEnd - startTime) * this.xScale;
+      // A crossing of a thin fan lasts seconds; keep it visible on a scale of days
+      const x2 = Math.max(this.leftOffset + (passEnd - startTime) * this.xScale, x1 + 2);
 
       const passLength = (passEnd - passStart) / MILLISECONDS_PER_SECOND;
 

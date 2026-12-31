@@ -32,7 +32,7 @@ import { DetailedSensor } from '../../engine/sensors/DetailedSensor';
 import { dateFormat } from '../../engine/utils/dateFormat';
 import { refinePassEdgeMs } from './pass-edge';
 import { refinePeakMs } from './pass-peak';
-import { secondsUntilPossibleView, visibilityReach } from './pass-skip';
+import { planPassSearch, secondsUntilPossibleView, visibilityReach } from './pass-skip';
 
 export enum TearrType {
   RISE,
@@ -455,6 +455,19 @@ export class SensorMath {
     return secondsUntilPossibleView(rae, sensor, visibilityReach(orbit, sensor));
   }
 
+  /**
+   * Plans a pass search over one sensor: seconds between samples, and the whole steps to skip after a sample out of
+   * view. A thin fan (isFan) is crossed in seconds, sometimes twice in one overflight, so it is sampled about once a
+   * second while the satellite can reach it. Pass null for an object without an orbit (an ephemeris).
+   */
+  static planPassSearch(
+    satrec: SatelliteRecord | null,
+    sensor: DetailedSensor,
+    intervalSec: number
+  ): { step: number; isFan: boolean; skipAfter: (rae: { az?: number | null; el?: number | null; rng?: number | null }) => number } {
+    return planPassSearch(satrec, sensor, intervalSec);
+  }
+
   private static nextNpassesForSensor_(sat: Satellite, sensor: DetailedSensor, searchLength: number, interval: number, numPasses: number): Date[] {
     const timeManagerInstance = ServiceLocator.getTimeManager();
 
@@ -470,6 +483,9 @@ export class SensorMath {
     const orbitalPeriod = MINUTES_PER_DAY / ((sat.satrec.no * MINUTES_PER_DAY) / TAU); // Seconds in a day divided by mean motion
     const meanMotion = sat.satrec.no / 60; // rad/s
     const orbit = { semiMajorAxis: Math.cbrt(earthGravityParam / (meanMotion * meanMotion)), eccentricity: sat.satrec.ecco };
+    const search = planPassSearch(sat.satrec, sensor, interval);
+
+    interval = search.step;
 
     for (let i = 0; i < searchLength * 24 * 60 * 60; i += interval) {
       /*
@@ -498,7 +514,7 @@ export class SensorMath {
       } else if (!isInFOV) {
         isInListedPass = false;
         // Whole steps, so that the samples stay on the same grid
-        i += Math.floor(SensorMath.secondsUntilPossibleView(aer as { rng: Kilometers; el: Degrees }, sensor, orbit) / interval) * interval;
+        i += search.isFan ? search.skipAfter(aer) : Math.floor(SensorMath.secondsUntilPossibleView(aer as { rng: Kilometers; el: Degrees }, sensor, orbit) / interval) * interval;
       }
     }
 
@@ -519,8 +535,9 @@ export class SensorMath {
 
     for (const sensor of sensors) {
       let offset = 0;
+      const search = planPassSearch(sat.satrec, sensor, interval);
 
-      for (let i = 0; i < searchLength * 24 * 60 * 60; i += interval) {
+      for (let i = 0; i < searchLength * 24 * 60 * 60; i += search.step) {
         // 5second Looks
         offset = i * 1000; // Offset in seconds (msec * 1000)
         const now = timeManagerInstance.getOffsetTimeObj(offset);
@@ -529,8 +546,11 @@ export class SensorMath {
         const isInFOV = SatMath.checkIsInView(sensor, aer);
 
         if (isInFOV) {
-          inViewTime.push(SensorMath.refineRise_(sat, sensor, now, interval));
+          inViewTime.push(SensorMath.refineRise_(sat, sensor, now, search.step));
           break;
+        }
+        if (search.isFan) {
+          i += search.skipAfter(aer);
         }
       }
     }

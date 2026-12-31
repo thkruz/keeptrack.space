@@ -3482,6 +3482,7 @@
 @keeptrack/plugin-api/analysis SensorMath.static nextNpassesAll :: (sat: Satellite, sensors: DetailedSensor[], searchLength: number, interval: number, numPasses: number) => Date[][]
 @keeptrack/plugin-api/analysis SensorMath.static nextpass :: (sat: Satellite, sensors?: DetailedSensor[], searchLength?: number, interval?: number) => string
 @keeptrack/plugin-api/analysis SensorMath.static nextpassList :: (satArray: Satellite[], sensorArray: DetailedSensor[], interval?: number, days?: number) => SatPassTimes[]
+@keeptrack/plugin-api/analysis SensorMath.static planPassSearch :: (satrec: SatelliteRecord | null, sensor: DetailedSensor, intervalSec: number) => { step: number; isFan: boolean; skipAfter: (rae: { az?: number | null; el?: number | null; rng?: number | null; }) => number; }
 @keeptrack/plugin-api/analysis SensorMath.static secondsUntilPossibleView :: (rae: { rng: Kilometers; el: Degrees; }, sensor: DetailedSensor, orbit: { semiMajorAxis: number; eccentricity: number; }) => number
 @keeptrack/plugin-api/analysis SensorMath.static selectionKey :: (sensors: readonly DetailedSensor[]) => string
 @keeptrack/plugin-api/analysis SensorMath.static velocityString :: (hoverSat: BaseObject, secondaryObj?: DetailedSensor | Satellite) => string

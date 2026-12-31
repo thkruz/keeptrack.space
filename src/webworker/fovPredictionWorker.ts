@@ -13,6 +13,7 @@
 
 import { DetailedSensor } from '@app/engine/sensors/DetailedSensor';
 import { Degrees, EcefVec3, ecefRad2rae, eci2ecef, Kilometers, MILLISECONDS_TO_DAYS, RaeVec3, Sgp4, TemeVec3 } from '@ootk/src/main';
+import { type PassSearch, planPassSearch } from '../app/sensors/pass-skip';
 import { jday } from '../engine/utils/transforms';
 import { type FovPredInMsg, FovPredMsgType, FovPredOutMsgType } from './fov-prediction-messages';
 import { handleSgp4WasmBackendMsg, isSgp4WasmBackendMsg } from './shared/sgp4-wasm-backend-handler';
@@ -56,24 +57,38 @@ function timeToJdayGmst(timeMs: number): { j: number; gmst: number } {
   return { j, gmst };
 }
 
-/** Check if a satellite position (ECI) is in any sensor's FOV. */
-function isInAnyFov(position: TemeVec3, gmst: number): boolean {
+/** Minutes to the next sample, set by {@link isInAnyFov} for a satellite out of view. */
+let nextStepMin = 0;
+
+/**
+ * Check if a satellite position (ECI) is in any sensor's FOV. When it is not, nextStepMin says when to look again: a
+ * thin fan asks for a sample within seconds once the satellite can reach it, and for none before that.
+ */
+function isInAnyFov(position: TemeVec3, gmst: number, searches: PassSearch[], stepMin: number): boolean {
+  nextStepMin = Infinity;
   let positionEcf: EcefVec3;
   let rae: RaeVec3<Kilometers, Degrees>;
 
-  for (const sensor of sensors) {
+  for (let i = 0; i < sensors.length; i++) {
+    const sensor = sensors[i];
+    const search = searches[i];
+
     try {
       positionEcf = eci2ecef(position, gmst);
       rae = ecefRad2rae(sensor.llaRad(), positionEcf);
     } catch {
+      nextStepMin = Math.min(nextStepMin, stepMin);
       continue;
     }
 
     // Skip optical sensors' dark-satellite check for simplicity in prediction
     // (we just want geometric FOV, not observability)
     if (sensor.isRaeInFov(rae.az, rae.el, rae.rng)) {
+      nextStepMin = Math.min(stepMin, search.step / 60);
+
       return true;
     }
+    nextStepMin = Math.min(nextStepMin, search.isFan ? (search.step + search.skipAfter(rae)) / 60 : stepMin);
   }
 
   return false;
@@ -96,8 +111,10 @@ function sweepSatellite(satIndex: number, simTimeMs: number, step?: number): [nu
   let entryMin = Infinity;
   let exitMs = 0;
   let wasInFov = false;
+  const searches = sensors.map((sensor) => planPassSearch(satrec, sensor, effectiveStep * 60));
 
-  for (let stepMin = 0; stepMin <= maxLookaheadMin; stepMin += effectiveStep) {
+  for (let stepMin = 0; stepMin <= maxLookaheadMin; stepMin += nextStepMin) {
+    nextStepMin = effectiveStep;
     const targetMs = simTimeMs + stepMin * 60000;
     const { j, gmst } = timeToJdayGmst(targetMs);
     const m = (j - satrec.jdsatepoch) * 1440.0;
@@ -113,7 +130,7 @@ function sweepSatellite(satIndex: number, simTimeMs: number, step?: number): [nu
       continue;
     }
 
-    const inFov = isInAnyFov(pv.position, gmst);
+    const inFov = isInAnyFov(pv.position, gmst, searches, effectiveStep);
 
     if (inFov && entryMin === Infinity) {
       // Found FOV entry

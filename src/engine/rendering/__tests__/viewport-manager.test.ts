@@ -55,6 +55,16 @@ describe('ViewportManager', () => {
     expect(manager.activePane).toEqual(internal.viewports_[1].rect);
   });
 
+  it.each([0.5, 1, 2])('sends the pointer to the pane under it with %s picture pixels per screen pixel', (ratio) => {
+    Object.assign(gl, { canvas: { clientWidth: GL_WIDTH / ratio, clientHeight: GL_HEIGHT / ratio } });
+    manager.setLayout(ViewportLayout.QUAD);
+    manager.update(16 as never);
+    manager.beginInputCapture(1200 / ratio, 800 / ratio);
+    expect(manager.focusedViewportId).toBe('fourth');
+    manager.endInputCapture();
+    expect(manager.cameraForInput(1200 / ratio, 400 / ratio)).toBe(mainCamera);
+  });
+
   it('tiles four cameras, routes capture, then drops unused panes and focus', () => {
     manager.setLayout(ViewportLayout.QUAD);
     manager.update(16 as never);

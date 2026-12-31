@@ -1,5 +1,6 @@
 import { isOemObject } from '@app/engine/objects/oem-object';
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
+import { canvasScale } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable max-lines */
 
@@ -43,7 +44,7 @@ declare module '@app/engine/core/interfaces' {
   }
 }
 
-type PickSurface = DrawingSize & { readonly canvas?: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'> };
+type PickSurface = CanvasSurface;
 
 /**
  * A square of the GPU picking framebuffer in drawing-buffer pixels, y measured from the
@@ -354,15 +355,12 @@ export class DotsManager {
    */
   private measurePickScale_(surface: PickSurface): void {
     this.pickSurface_ = surface;
-    const canvas = surface.canvas;
-    const cssWidth = canvas?.clientWidth ?? 0;
-    const cssHeight = canvas?.clientHeight ?? 0;
-    const isMeasured = cssWidth > 0 && cssHeight > 0;
+    const scale = canvasScale(surface);
 
-    this.pickScaleX_ = isMeasured ? surface.drawingBufferWidth / cssWidth : 1;
-    this.pickScaleY_ = isMeasured ? surface.drawingBufferHeight / cssHeight : 1;
-    this.pickScaleBufferWidth_ = isMeasured ? surface.drawingBufferWidth : -1;
-    this.pickScaleBufferHeight_ = isMeasured ? surface.drawingBufferHeight : -1;
+    this.pickScaleX_ = scale?.x ?? 1;
+    this.pickScaleY_ = scale?.y ?? 1;
+    this.pickScaleBufferWidth_ = scale ? surface.drawingBufferWidth : -1;
+    this.pickScaleBufferHeight_ = scale ? surface.drawingBufferHeight : -1;
   }
 
   /**

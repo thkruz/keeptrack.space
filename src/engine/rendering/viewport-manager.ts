@@ -1,6 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
+import { toDrawingBuffer } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface, DrawingSize } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';
@@ -87,7 +88,7 @@ export class ViewportManager {
       return this.getMainViewport()?.camera ?? ServiceLocator.getMainCamera();
     }
 
-    this.hoveredViewport_ = this.viewportAt(canvasX, canvasY, surface);
+    this.hoveredViewport_ = this.viewportAtPointer_(canvasX, canvasY, surface);
 
     return this.hoveredViewport_?.camera ?? ServiceLocator.getMainCamera();
   }
@@ -107,7 +108,7 @@ export class ViewportManager {
       return;
     }
 
-    this.capturedViewport_ = this.viewportAt(canvasX, canvasY, surface);
+    this.capturedViewport_ = this.viewportAtPointer_(canvasX, canvasY, surface);
     this.focusedViewportId_ = this.capturedViewport_?.id ?? 'main';
   }
 
@@ -370,7 +371,14 @@ export class ViewportManager {
     return this.isMultiViewActive() && this.viewports_.some((viewport) => viewport.isVisible && viewport.camera.cameraType === type);
   }
 
-  /** Viewport under the given canvas coordinates (y from TOP), topmost first. */
+  /** Viewport under a pointer position in CSS pixels (y from TOP). */
+  private viewportAtPointer_(canvasX: number, canvasY: number, surface: CanvasSurface): Viewport | null {
+    const { x, y } = toDrawingBuffer(surface, canvasX, canvasY);
+
+    return this.viewportAt(x, y, surface);
+  }
+
+  /** Viewport under the given drawing-buffer pixel (y from TOP), topmost first. */
   viewportAt(canvasX: number, canvasY: number, surface: DrawingSize): Viewport | null {
     if (!this.isMultiViewActive()) {
       return this.getMainViewport();

@@ -157,6 +157,44 @@ describe('Scene world shift, update, transparent pass and clear', () => {
       expect(scene.isHeldOnPreviousBody).toBe(true);
     });
 
+    it('stays centered on the satellite it left, not on the body of its orbit', () => {
+      const transition = new CameraTransition();
+      const view = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 5, 0, 1]);
+      const focus = vi.spyOn(FocusTarget.getInstance(), 'primaryId', 'get').mockReturnValue(42);
+      const rendered = vi.spyOn(ServiceLocator.getDotsManager(), 'getRenderedPositionArray').mockReturnValue([7e8, 2, 3] as never);
+
+      vi.spyOn(ServiceLocator, 'getMainCamera').mockReturnValue({ transition } as never);
+      scene.sun.eci = { x: 1.5e8, y: 0, z: 0 };
+      sm.centerBody = SolarBody.Sun;
+      scene.updateWorldShift();
+
+      // The Planets menu clears the selection first.
+      focus.mockReturnValue(-1);
+      expect(scene.centeredSatellite).toBe(42);
+      transition.beginCenterBody(view, scene.worldShift, SolarBody.Sun, false, scene.centeredSatellite);
+      sm.centerBody = SolarBody.Earth;
+      rendered.mockReturnValue([7e8, 40, 60] as never);
+      scene.updateWorldShift();
+      expect(scene.worldShift).toEqual([-7e8, -40, -60]);
+      expect(scene.centeredSatellite).toBeNull();
+
+      // It stays there when the object has no position any more.
+      rendered.mockReturnValue([0, 0, 0] as never);
+      scene.updateWorldShift();
+      expect(scene.worldShift).toEqual([-7e8, -40, -60]);
+    });
+
+    it('goes around the body of the orbit when it leaves a satellite', () => {
+      vi.spyOn(scene, 'getBodyById').mockReturnValue({ position: [4, 5, 6], RADIUS: 3390 });
+      scene.sun.eci = { x: 1, y: 2, z: 3 };
+      sm.centerBody = SolarBody.Saturn;
+      expect(scene.getFlightObstacles(SolarBody.Sun, true)).toEqual([{ position: [1, 2, 3], radius: 695700 }]);
+      expect(scene.getFlightObstacles(SolarBody.Sun)).toEqual([]);
+      expect(scene.getFlightObstacles(SolarBody.Mars, true)).toHaveLength(2);
+      sm.centerBody = SolarBody.Mars;
+      expect(scene.getFlightObstacles(SolarBody.Mars, true)).toHaveLength(1);
+    });
+
     it('goes around the Sun and the planet of a moon, but not around its own two ends', () => {
       const system = registerPlanetSystem(SolarBody.Jupiter, [SolarBody.Io, SolarBody.Europa]);
 

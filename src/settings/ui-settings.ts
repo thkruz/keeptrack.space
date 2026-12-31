@@ -86,6 +86,12 @@ export class UiSettings {
   splashScreenList: string[] | null = null;
   /** Flag to determine if loading hints are shown on splash screen*/
   isShowLoadingHints = true;
+  /**
+   * Copyright and license lines of a product with its own terms, on the loading screen and the error page.
+   * They take the place of the built-in lines, the engine license line included. One entry per line.
+   * `© <year>` always shows the current year.
+   */
+  legalLines: string[] | null = null;
 
   // Logos
   /**

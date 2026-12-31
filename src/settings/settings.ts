@@ -164,6 +164,7 @@ const PROPERTY_CATEGORY_MAP: Record<string, keyof SettingsManager> = {
   isShowSplashScreen: 'ui',
   splashScreenList: 'ui',
   isShowLoadingHints: 'ui',
+  legalLines: 'ui',
   isShowPrimaryLogo: 'ui',
   isShowSecondaryLogo: 'ui',
   navBarLogoUrl: 'ui',

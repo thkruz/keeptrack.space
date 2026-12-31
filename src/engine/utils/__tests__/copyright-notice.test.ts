@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { settingsManager } from '@app/engine/core/engine-settings';
 import * as keys from '@app/engine/locales/keys';
-import { getCopyrightLines, getCopyrightNotice } from '@app/engine/utils/copyright-notice';
+import { getCopyrightLines, getCopyrightNotice, getEngineLegalLines } from '@app/engine/utils/copyright-notice';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const dir = 'src/app/ui/splash-screen/locales';
@@ -12,6 +12,7 @@ describe('getCopyrightNotice', () => {
 
   afterEach(() => {
     settingsManager.isMobileModeEnabled = wasMobile;
+    settingsManager.legalLines = null;
     vi.restoreAllMocks();
   });
 
@@ -34,5 +35,22 @@ describe('getCopyrightNotice', () => {
       expect(lines.join('')).not.toContain('<br');
       expect(lines.at(-1)).toContain('© 2031 Kruczek Labs LLC');
     }
+  });
+
+  it('shows only the lines of a product with its own terms, with the current year', () => {
+    const now = new Date(2031, 5, 1);
+    const own = ['Example App © 2031 Example LLC', 'All rights reserved.'];
+
+    settingsManager.legalLines = ['Example App © 2026 Example LLC', 'All rights reserved.'];
+    for (const isMobile of [false, true]) {
+      settingsManager.isMobileModeEnabled = isMobile;
+      expect(getCopyrightNotice(now)).toBe(own.join('<br>'));
+    }
+    expect(getCopyrightLines(now)).toEqual(own);
+    expect(getEngineLegalLines(now)).toEqual(own);
+  });
+
+  it('adds the license of the engine libraries to the built-in lines', () => {
+    expect(getEngineLegalLines()).toHaveLength(getCopyrightLines().length + 1);
   });
 });

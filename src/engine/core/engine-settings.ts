@@ -261,6 +261,7 @@ export interface EngineSettings {
   isDisableSearchBox: boolean;
   isEmbedMode: boolean;
   isMobileModeEnabled: boolean;
+  legalLines: string[] | null;
   isOrbitOverlayVisible: boolean;
   isPreventColorboxClose: boolean;
   isShowObjectLabels: boolean;

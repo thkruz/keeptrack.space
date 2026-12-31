@@ -429,6 +429,7 @@ export class SensorTimeline extends KeepTrackPlugin {
 
     EventBus.getInstance().on(EventBusEvent.setSensor, onSensorsChanged);
     EventBus.getInstance().on(EventBusEvent.resetSensor, onSensorsChanged);
+    EventBus.getInstance().on(EventBusEvent.activeSensorsChanged, onSensorsChanged);
 
     EventBus.getInstance().on(EventBusEvent.selectSatData, (sat: BaseObject) => {
       if (!this.isMenuButtonActive) {

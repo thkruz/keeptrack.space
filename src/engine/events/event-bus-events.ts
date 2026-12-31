@@ -99,6 +99,8 @@ export enum EventBusEvent {
    * Run in the setSensor method of SensorManager instance with parameters (sensor: DetailedSensor | string, staticId: number)
    */
   setSensor = 'setSensor',
+  /** A sensor was added next to the one in use, or one of several was removed. The other changes raise setSensor or resetSensor. */
+  activeSensorsChanged = 'activeSensorsChanged',
   resize = 'resize',
   altCanvasResize = 'altCanvasResize',
   endOfDraw = 'endOfDraw',

@@ -138,6 +138,7 @@ export class SensorManager {
       // Primary exists — add as secondary
       this.secondarySensors.push(sensor);
       this.updatePositionCruncher_();
+      EventBus.getInstance().emit(EventBusEvent.activeSensorsChanged);
       // Camera to the newly added sensor, not the existing primary
       this.cameraToCurrentSensor_(sensor);
 
@@ -224,6 +225,7 @@ export class SensorManager {
       this.resetSensorSelected();
     }
     this.updatePositionCruncher_();
+    EventBus.getInstance().emit(EventBusEvent.activeSensorsChanged);
   }
 
   clearStf() {
@@ -260,6 +262,9 @@ export class SensorManager {
     this.secondarySensors = this.secondarySensors.filter((s) => s !== sensor);
     this.stfSensors = this.stfSensors.filter((s) => s !== sensor);
     this.updatePositionCruncher_();
+    if (this.currentSensors.length > 0) {
+      EventBus.getInstance().emit(EventBusEvent.activeSensorsChanged);
+    }
   }
 
   /**

@@ -84,6 +84,25 @@ describe('SensorTimeline with custom sites', () => {
     expect(passesOf(builtIn)).toEqual([0, 1]);
   });
 
+  it('redraws an open timeline when a second site is added or removed', () => {
+    const [first, second] = [site(1), site(2)];
+
+    t.addJs();
+    sm.currentSensors = [first];
+    vi.spyOn(sm, 'updatePositionCruncher_').mockImplementation(() => undefined);
+    vi.spyOn(sm, 'cameraToCurrentSensor_').mockImplementation(() => undefined);
+    sm.addSecondarySensor(second);
+    expect(t.updateTimeline).not.toHaveBeenCalled();
+
+    t.isMenuButtonActive = true;
+    sm.removeSensor(second);
+    expect(t.updateTimeline).toHaveBeenCalledTimes(1);
+    sm.addSecondarySensor(second);
+    expect(t.updateTimeline).toHaveBeenCalledTimes(2);
+    sm.clearSecondarySensors();
+    expect(t.updateTimeline.mock.calls.length).toBeGreaterThan(2);
+  });
+
   it('never sends the location of a custom site to the weather service', () => {
     const builtIn = Object.assign(defaultSensor.clone(), { objName: 'GEODSS', sensorId: 7, type: SpaceObjectType.OPTICAL }) as DetailedSensor;
 

@@ -5,7 +5,7 @@ import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { TranslationKey, t7e } from '@app/engine/locales/keys';
 import { hasSignedInState, resetLocalData } from '@app/engine/persistence/local-reset';
 import { WORKER_CACHE_BUST_KEY } from '@app/engine/threads/web-worker-thread';
-import { getCopyrightLines } from '@app/engine/utils/copyright-notice';
+import { getCopyrightLines, getEngineLegalLines } from '@app/engine/utils/copyright-notice';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import logoPng from '@public/img/logo.png';
@@ -88,7 +88,7 @@ export abstract class SplashScreen {
         <div id="loading-engines">
           <div id="loading-engines-lab" role="img" aria-label="Kruczek Labs">${loadingScreenLogos.kruczekLabs}</div>
           <div id="loading-engines-row">${loadingScreenLogos.ootk}${loadingScreenLogos.rftk}${loadingScreenLogos.klgs}</div>
-          <div id="loading-engines-legal">${legalLines([...getCopyrightLines(), t7e('loadingScreen.engineLicense' as TranslationKey)])}</div>
+          <div id="loading-engines-legal">${legalLines(getEngineLegalLines())}</div>
         </div>
       </div>`;
 

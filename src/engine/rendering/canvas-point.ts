@@ -1,7 +1,4 @@
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
-
-/** A drawing buffer and, when it is on the page, the canvas that shows it. */
-export type CanvasSurface = DrawingSize & { readonly canvas?: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'> };
+import type { CanvasSurface } from '@app/engine/rendering/graphics-device';
 
 /**
  * Drawing-buffer pixels per CSS pixel on each axis (settingsManager.canvasPixelRatio, or a high-resolution picture).

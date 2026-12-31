@@ -3,6 +3,9 @@ export interface DrawingSize {
   readonly drawingBufferHeight: number;
 }
 
+/** A drawing buffer and, when it is on the page, the canvas that shows it. */
+export type CanvasSurface = DrawingSize & { readonly canvas?: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'> };
+
 /** The part of a WebGPU session read here. Written out, so the public types that name GraphicsDevice need no WebGPU globals. */
 export interface NativeGraphicsSource extends DrawingSize {
   readonly nativeGpu: object;

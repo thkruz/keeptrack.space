@@ -1,5 +1,6 @@
 import { isOemObject } from '@app/engine/objects/oem-object';
-import { type CanvasSurface, canvasScale } from '@app/engine/rendering/canvas-point';
+import { canvasScale } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable max-lines */
 

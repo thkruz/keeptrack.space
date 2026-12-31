@@ -1,7 +1,7 @@
 import { FocusTarget } from '@app/engine/core/focus-target';
 import { isOemObject, type OemObject } from '@app/engine/objects/oem-object';
-import { type CanvasSurface, toDrawingBuffer } from '@app/engine/rendering/canvas-point';
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
+import { toDrawingBuffer } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface, DrawingSize } from '@app/engine/rendering/graphics-device';
 
 /* eslint-disable complexity */
 /* eslint-disable max-lines */

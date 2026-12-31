@@ -1,7 +1,7 @@
 import { settingsManager } from '@app/engine/core/engine-settings';
 import { FocusTarget } from '@app/engine/core/focus-target';
-import { type CanvasSurface, toDrawingBuffer } from '@app/engine/rendering/canvas-point';
-import type { DrawingSize } from '@app/engine/rendering/graphics-device';
+import { toDrawingBuffer } from '@app/engine/rendering/canvas-point';
+import type { CanvasSurface, DrawingSize } from '@app/engine/rendering/graphics-device';
 import { Kilometers, Milliseconds, Satellite } from '@ootk/src/main';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../camera/camera';

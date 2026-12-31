@@ -155,7 +155,8 @@
         "addedSecondary": "Sensore personalizzato \"{{name}}\" aggiunto come sensore secondario.",
         "duplicate": "Un sensore personalizzato \"{{name}}\" è già attivo in questa posizione. Cambia nome o posizione per aggiungerne un altro.",
         "cleared": "Sensori personalizzati cancellati.",
-        "replaced": "Sensore principale sostituito con \"{{name}}\"."
+        "replaced": "Sensore principale sostituito con \"{{name}}\".",
+        "windowShown": "Il globo mostra il suo campo visivo. La linea gialla indica il centro: azimut {{az}}°, elevazione {{el}}°."
       }
     },
     "LookAnglesPlugin": {

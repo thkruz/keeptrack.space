@@ -155,7 +155,8 @@
         "addedSecondary": "Benutzerdefinierter Sensor „{{name}}“ als sekundärer Sensor hinzugefügt.",
         "duplicate": "Ein benutzerdefinierter Sensor „{{name}}“ ist an diesem Ort bereits aktiv. Ändern Sie Name oder Position, um einen weiteren hinzuzufügen.",
         "cleared": "Benutzerdefinierte Sensoren gelöscht.",
-        "replaced": "Primärer Sensor durch „{{name}}“ ersetzt."
+        "replaced": "Primärer Sensor durch „{{name}}“ ersetzt.",
+        "windowShown": "Der Globus zeigt sein Sichtfeld. Die gelbe Linie markiert die Mitte: Azimut {{az}}°, Elevation {{el}}°."
       }
     },
     "LookAnglesPlugin": {

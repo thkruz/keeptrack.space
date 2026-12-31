@@ -155,7 +155,8 @@
         "addedSecondary": "Dodano własny czujnik „{{name}}” jako czujnik dodatkowy.",
         "duplicate": "Czujnik użytkownika „{{name}}” jest już aktywny w tej lokalizacji. Zmień nazwę lub pozycję, aby dodać kolejny.",
         "cleared": "Usunięto czujniki użytkownika.",
-        "replaced": "Czujnik główny zastąpiono czujnikiem „{{name}}”."
+        "replaced": "Czujnik główny zastąpiono czujnikiem „{{name}}”.",
+        "windowShown": "Na globusie widać jego pole widzenia. Żółta linia oznacza środek: azymut {{az}}°, elewacja {{el}}°."
       }
     },
     "LookAnglesPlugin": {

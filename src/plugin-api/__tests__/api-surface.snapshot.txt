@@ -813,6 +813,7 @@ toCustomSensorRecord value
 tryParseTleText value
 unwrapApiDetail value
 validateCustomSensor value
+windowCenter value
 
 # @keeptrack/plugin-api/internal
 ACCOUNT_API_KEY_MAX_LENGTH value

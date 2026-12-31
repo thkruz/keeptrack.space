@@ -51,6 +51,7 @@ export {
   isStepBinMask,
   parseMask,
   validateCustomSensor,
+  windowCenter,
 } from '@app/app/sensors/custom-sensor-core';
 export {
   CUSTOM_SENSOR_DEFAULT_NAME,

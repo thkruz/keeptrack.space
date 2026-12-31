@@ -155,7 +155,8 @@
         "addedSecondary": "Custom sensor \"{{name}}\" added as a secondary sensor.",
         "duplicate": "A custom sensor named \"{{name}}\" is already active at this location. Change the name or position to add another.",
         "cleared": "Custom sensors cleared.",
-        "replaced": "Primary sensor replaced with \"{{name}}\"."
+        "replaced": "Primary sensor replaced with \"{{name}}\".",
+        "windowShown": "The globe shows its field of view. The yellow line marks the center: azimuth {{az}}°, elevation {{el}}°."
       }
     },
     "LookAnglesPlugin": {

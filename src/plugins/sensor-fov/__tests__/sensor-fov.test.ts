@@ -1,6 +1,7 @@
 import { SensorManager } from '@app/app/sensors/sensorManager';
 import { Container } from '@app/engine/core/container';
 import { Singletons } from '@app/engine/core/interfaces';
+import { ServiceLocator } from '@app/engine/core/service-locator';
 import { EventBus } from '@app/engine/events/event-bus';
 import { EventBusEvent } from '@app/engine/events/event-bus-events';
 import { DateTimeManager } from '@app/plugins/date-time-manager/date-time-manager';
@@ -78,6 +79,46 @@ describe('SensorFov methods', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('marks the center of each limited custom sensor while the layer is on', () => {
+    const custom = (n: number, limits: object) =>
+      Object.assign(defaultSensor.clone(), { objName: `Custom Sensor-${n}`, isCustomSensor: true, minEl: 30, maxEl: 60, maxRng: 1000, ...limits });
+    const limited = custom(1, { minAz: 350, maxAz: 20 });
+    const fullSky = custom(2, { minAz: 0, maxAz: 360 });
+    const lines = ServiceLocator.getLineManager();
+    const sm = ServiceLocator.getSensorManager();
+    const create = vi.spyOn(lines, 'createSensorToRae');
+    const frame = () => EventBus.getInstance().emit(EventBusEvent.update, 0 as never);
+
+    lines.lines.length = 0;
+    sm.currentSensors = [limited, fullSky, defaultSensor];
+    sm.secondarySensors = [];
+    plugin.isMenuButtonActive = false;
+    frame();
+    expect(lines.lines).toHaveLength(0);
+
+    plugin.isMenuButtonActive = true;
+    frame();
+    frame();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][1]).toMatchObject({ az: 5, el: 45, rng: 1000 });
+    expect(lines.lines).toHaveLength(1);
+
+    // A line that the user clears stays away
+    lines.lines.length = 0;
+    frame();
+    expect(lines.lines).toHaveLength(0);
+
+    plugin.isMenuButtonActive = false;
+    frame();
+    plugin.isMenuButtonActive = true;
+    frame();
+    expect(lines.lines).toHaveLength(1);
+
+    sm.currentSensors = [fullSky];
+    frame();
+    expect(lines.lines).toHaveLength(0);
   });
 
   it('exposes the bottom-icon config', () => {

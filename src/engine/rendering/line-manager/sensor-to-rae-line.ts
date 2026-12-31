@@ -17,17 +17,11 @@ export class SensorToRaeLine extends Line {
   }
 
   update(): void {
-    const posData = ServiceLocator.getDotsManager().positionData;
-    const idx = Number(this.sensor.id) * 3;
-
-    // positionData is nulled during catalog swap; resume on next cruncher message
-    if (!posData || idx + 2 >= posData.length) {
-      return;
-    }
-
-    const sensorEciArr = [posData[idx], posData[idx + 1], posData[idx + 2]] as EciArr3;
-
-    const gmst = ServiceLocator.getTimeManager().gmst;
+    const timeManager = ServiceLocator.getTimeManager();
+    const gmst = timeManager.gmst;
+    // Not the dot's position: a custom sensor has no dot
+    const sensorEci = this.sensor.eci(timeManager.simulationTimeObj);
+    const sensorEciArr = [sensorEci.x, sensorEci.y, sensorEci.z] as EciArr3;
 
     const raeInEci = rae2eci(this.rae, this.sensor.lla(), gmst);
     const eciArr = [raeInEci.x, raeInEci.y, raeInEci.z] as EciArr3;

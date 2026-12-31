@@ -4,14 +4,18 @@ All notable changes to this project will be documented in this file. Dates are d
 
 #### [v14.8.0](https://github.com/thkruz/keeptrack.space/compare/v14.7.0...v14.8.0)
 
+- Release 14.8.0 [`#1804`](https://github.com/thkruz/keeptrack.space/pull/1804)
 - feat: site outages in Best Pass, and Tip and Cue on the KLGS planner [`#1803`](https://github.com/thkruz/keeptrack.space/pull/1803)
 - feat: show where a custom sensor with limits looks [`#1802`](https://github.com/thkruz/keeptrack.space/pull/1802)
 - fix: clicks hit what is under the pointer at every pixel ratio [`#1801`](https://github.com/thkruz/keeptrack.space/pull/1801)
 - feat: save custom sites as named sensor networks [`#1800`](https://github.com/thkruz/keeptrack.space/pull/1800)
 - feat: use every selected sensor and the real reach of tilted radars [`#1799`](https://github.com/thkruz/keeptrack.space/pull/1799)
 - fix: custom telescopes show passes without a forecast, and a site taken out of a network stays out [`0924668`](https://github.com/thkruz/keeptrack.space/commit/0924668abc59297ab8d8991c46638d606c40876b)
+- fix(watchlist): one active contact per sensor, and new results when a site's altitude or horizon changes [`5350a7e`](https://github.com/thkruz/keeptrack.space/commit/5350a7e8beec3e0b44c11a8cf4d41f1563b0a40b)
 - fix: optical sensors do not show a satellite in shadow as in view [`c36809f`](https://github.com/thkruz/keeptrack.space/commit/c36809f3835910bb1b0e3f10e3baba0242e7e76d)
 - fix: an open sensor timeline follows sites added next to the one in use [`83433eb`](https://github.com/thkruz/keeptrack.space/commit/83433eb51c45f549c7dfa0fd33e6ff7fac9b7963)
+- fix: a site that was edited leaves no old coverage behind [`5394c31`](https://github.com/thkruz/keeptrack.space/commit/5394c3167a1929c4e0e9491c46106727d584de03)
+- chore(release): prepare 14.8.0 [`25e3a36`](https://github.com/thkruz/keeptrack.space/commit/25e3a36f9c234724210ac226e3759e6f11089fc7)
 - fix: keep the pointer helper out of the public types [`a526f5b`](https://github.com/thkruz/keeptrack.space/commit/a526f5bed578f61534d385c919993734069fb21d)
 - test: Cavalier reaches 95 degrees in the weather snapshot [`3f537cb`](https://github.com/thkruz/keeptrack.space/commit/3f537cb8fe2be5fb8b18fe153d634e99232643d3)
 - test: run the scenery target test in Vitest, Bun has no vi.hoisted [`032187c`](https://github.com/thkruz/keeptrack.space/commit/032187c70258d77e46af78812342fbc82ad20b6b)
@@ -4484,9 +4488,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - docs(readme): :memo: bump version badge to 12.3.0 [`dd43278`](https://github.com/thkruz/keeptrack.space/commit/dd432789a292f115de75932bf2133a83424b8b0c)
 - chore(coverage): :wrench: exclude .d.ts type declarations from coverage [`b88ff86`](https://github.com/thkruz/keeptrack.space/commit/b88ff867609a8cca679666e41968c6f4ccedc7ec)
 
-#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.11...v12.3.0)
-
-#### [v12.2.11](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.2.11)
+#### [v12.3.0](https://github.com/thkruz/keeptrack.space/compare/v12.2.10...v12.3.0)
 
 >  
 
@@ -4815,7 +4817,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - feat(service-worker): :sparkles: add early update check script [`8ee85f5`](https://github.com/thkruz/keeptrack.space/commit/8ee85f50d26d261ed4d2b0b7c2659312753c4144)
 - chore(readme): :wrench: update version to 12.0.14 [`b10b7bc`](https://github.com/thkruz/keeptrack.space/commit/b10b7bca17d7d4b869214a8f2ac30ec18aa80df3)
 
-#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/12.0.12...v12.0.13)
+#### [v12.0.13](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...v12.0.13)
 
 >  
 
@@ -4823,8 +4825,6 @@ All notable changes to this project will be documented in this file. Dates are d
 - chore(readme): :wrench: update version to 12.0.13 [`655daf6`](https://github.com/thkruz/keeptrack.space/commit/655daf65bfacffd18d0de30122e9f9ef6fd49090)
 - chore(env): :wrench: add API key placeholder to .env.example [`b925b77`](https://github.com/thkruz/keeptrack.space/commit/b925b776aa1d7f061bf8a021f70d607e9f88e8fd)
 - chore(data-settings): :wrench: use env variable for API key [`7330e32`](https://github.com/thkruz/keeptrack.space/commit/7330e328a93e5c04477b2d5c9ad99306f99f284a)
-
-#### [12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.12...12.0.12)
 
 #### [v12.0.12](https://github.com/thkruz/keeptrack.space/compare/v12.0.11...v12.0.12)
 

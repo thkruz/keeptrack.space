@@ -4,6 +4,16 @@ KeepTrack is licensed under AGPL-3.0-or-later (see LICENSE). This file lists dat
 from other projects that ships with it, with the notice each licence requires.
 
 -------------------------------------------------------------------------------
+Solar System Scope maps
+-------------------------------------------------------------------------------
+
+Used in: public/textures (clouds, sun, venus, venus-atmosphere, saturn, uranus, neptune)
+Source:  https://www.solarsystemscope.com/textures/
+License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+
+Maps by Solar System Scope. Some are resized or converted.
+
+-------------------------------------------------------------------------------
 SODA ground-station catalog
 -------------------------------------------------------------------------------
 

@@ -313,6 +313,8 @@ export interface SettingsView {
   readonly isFlagDecalsFeatureEnabled: boolean;
   /** Read by plugins (read and written). */
   readonly isFocusOnSatelliteWhenSelected: boolean;
+  /** False when the camera jumps instead of gliding, for example for people who ask for less motion. */
+  readonly isSmoothCameraTransitions: boolean;
   /** Read by plugins (read and written). */
   readonly isGraySkybox: boolean;
   /** Read by plugins. */
@@ -943,6 +945,7 @@ const VIEW_KEYS_ = new Set<string>([
   'isShowStatusBar',
   'isShowVimpelInSearch',
   'isSkipTleInterpolation',
+  'isSmoothCameraTransitions',
   'isUseJdayOnTopMenu',
   'isUseSunTexture',
   'isWatchlistTopMenuNotification',

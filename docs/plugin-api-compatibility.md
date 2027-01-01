@@ -62,6 +62,11 @@ Two checks enforce the version rules for the stable entry points:
 The example plugin in `docs/examples/plugin-api-tour` compiles against emitted declaration files of the stable entry
 points only (`scripts/plugin/__tests__/facade-declaration-compile.test.ts`).
 
+### Changes for 3.2.0
+
+`SettingsView` and `updateCameraSettings` have `isSmoothCameraTransitions`. An app can turn it off for people who ask for
+less motion.
+
 ### Changes for 3.1.0
 
 `SensorNetworks` (from `@keeptrack/plugin-api/catalog`) reads, saves and removes the user's own sensor networks.

@@ -270,6 +270,12 @@ describe('Plugin API 2.0 manager contracts', () => {
       expect(settingsManager.maxZoomDistance).toBe(9000);
     });
 
+    it('smooth camera moves can be turned off', () => {
+      settingsManager.isSmoothCameraTransitions = true;
+      expect(updateCameraSettings({ isSmoothCameraTransitions: false })).toEqual(['isSmoothCameraTransitions']);
+      expect(settingsManager.isSmoothCameraTransitions).toBe(false);
+    });
+
     it('filters, colours and plugin blocks accept only existing keys', () => {
       settingsManager.filter = { debris: true, rocketBodies: true };
       const filterKey = Object.keys(settingsManager.filter)[0] as keyof typeof settingsManager.filter;

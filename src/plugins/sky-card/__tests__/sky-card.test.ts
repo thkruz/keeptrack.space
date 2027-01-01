@@ -116,7 +116,12 @@ describe('SkyCardPlugin', () => {
 
     click({ ...MARS, name: 'Jupiter' } as SkyObject);
     expect(card()!.querySelector('.sky-card-text')?.textContent).toBe('');
-    expect(card()!.querySelectorAll('a')).toHaveLength(0);
+    expect(card()!.querySelector('a')?.textContent).toContain('Cassini');
+
+    for (const name of ['Sun', 'Venus', 'Saturn', 'Uranus', 'Neptune']) {
+      click({ ...MARS, name } as SkyObject);
+      expect([...card()!.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Solar System Scope', 'CC BY 4.0']);
+    }
   });
 
   it('leaves nothing behind when it is destroyed', () => {

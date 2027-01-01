@@ -123,6 +123,7 @@ export const CAMERA_SETTING_KEYS = [
   'isAutoRotateU',
   'isCompensateForEarthRotation',
   'isFocusOnSatelliteWhenSelected',
+  'isSmoothCameraTransitions',
   'maxZoomDistance',
   'minZoomDistance',
   'autoPanSpeed',

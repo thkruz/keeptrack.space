@@ -480,6 +480,28 @@ describe('CameraTransition', () => {
       expect(transition.leftBody).toBeNull();
     });
 
+    it('starts at the satellite it was centered on, not at the body of its orbit', () => {
+      const lucy = [7.9e8, 1e8, 2e7];
+
+      transition.beginCenterBody(fromView, [-lucy[0], -lucy[1], -lucy[2]], 'Sun', false, 42);
+      expect(transition.leftSatellite).toBe(42);
+      expect(transition.heldWorldShift).toEqual([-lucy[0], -lucy[1], -lucy[2]]);
+
+      // Leaving again at once: the scene is centered on the first destination by then, but the camera is still at Lucy.
+      transition.beginCenterBody(fromView, transition.heldWorldShift!, 'Saturn');
+      expect(transition.leftBody).toBe('Sun');
+      expect(transition.leftSatellite).toBe(42);
+      transition.cancel();
+      expect(transition.leftSatellite).toBeNull();
+    });
+
+    it('starts at the Earth from a satellite near it', () => {
+      transition.beginCenterBody(fromView, [-7000, 0, 0], 'Earth', false, 42);
+      expect(transition.leftBody).toBe('Earth');
+      expect(transition.leftSatellite).toBeNull();
+      expect(transition.heldWorldShift!.map(Math.abs)).toEqual([0, 0, 0]);
+    });
+
     it('jumps when only a flight was allowed and the bodies are too close for one', () => {
       transition.beginCenterBody(fromView, [0, 0, 0], 'Mars', true);
       expect(transition.apply(toView, [-100, 0, 0])).toBeNull();

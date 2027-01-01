@@ -945,7 +945,7 @@ export class Camera {
     // the id:-1 sentinel when nothing is focused, which resolves to no anchor.
     const scene = Scene.getInstance();
     const { worldShift, worldShiftBase } = scene;
-    const obstacles = this.transition.leftBody ? scene.getFlightObstacles(this.transition.leftBody) : undefined;
+    const obstacles = this.transition.leftBody ? scene.getFlightObstacles(this.transition.leftBody, this.transition.leftSatellite !== null) : undefined;
     const blendedView = this.transition.apply(
       this.matrixWorldInverse,
       worldShift,
@@ -1033,7 +1033,9 @@ export class Camera {
     }
 
     this.transition.duration = settingsManager.cameraTransitionDuration;
-    this.transition.beginCenterBody(this.matrixWorldInverse, Scene.getInstance().worldShift, settingsManager.centerBody, isOnGround);
+    const scene = Scene.getInstance();
+
+    this.transition.beginCenterBody(this.matrixWorldInverse, scene.worldShift, settingsManager.centerBody, isOnGround, scene.centeredSatellite);
   }
 
   /**

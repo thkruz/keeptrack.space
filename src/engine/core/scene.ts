@@ -165,6 +165,7 @@ export class Scene {
   private worldShiftBase_: [number, number, number] = [0, 0, 0];
   /** The body a flight has just left, while this frame is still centered on it. */
   private heldBody_: string | null = null;
+  private centeredSatellite_: number | null = null;
   private isHeldOnPreviousBody_ = false;
 
   /**
@@ -297,9 +298,21 @@ export class Scene {
     this.applyWorldShiftForCamera(ServiceLocator.getMainCamera());
   }
 
-  /** A flight starts from a body that keeps moving: Mars moves tens of km a second as seen from Earth. */
+  /** A flight starts from a body or satellite that keeps moving: Mars moves tens of km a second as seen from Earth. */
   private followLeftBody_(simulationTime?: Date): void {
     const transition = ServiceLocator.getMainCamera()?.transition;
+    const satellite = transition?.leftSatellite ?? null;
+
+    if (satellite !== null) {
+      const position = ServiceLocator.getDotsManager().getRenderedPositionArray(satellite);
+
+      // An object without a position is at the origin. The flight then starts where the object was last.
+      if (Math.hypot(position[0], position[1], position[2]) > 0) {
+        transition.followLeftBody(position);
+      }
+
+      return;
+    }
     const left = transition?.leftBody ? this.getBodyById(transition.leftBody as SolarBody) : null;
 
     if (!left) {
@@ -320,12 +333,16 @@ export class Scene {
     return body === SolarBody.Earth ? [0, 0, 0] : (this.getBodyById(body)?.position ?? [0, 0, 0]);
   }
 
-  /** The large bodies a flight from `left` to the center body could meet on its way: the Sun, and the planet of a moon. */
-  getFlightObstacles(left: string): FlightObstacle[] {
-    const ends = [left as SolarBody, settingsManager.centerBody];
-    const planets = ends.map((body) => (body === SolarBody.Moon ? SolarBody.Earth : parentPlanetOf(body)));
+  /**
+   * The large bodies a flight from `left` to the center body could meet on its way: the Sun, and the planet of a moon.
+   * A flight that starts at a satellite of `left` could meet `left` too.
+   */
+  getFlightObstacles(left: string, isFromSatellite = false): FlightObstacle[] {
+    const bodies = [left as SolarBody, settingsManager.centerBody];
+    const ends = isFromSatellite ? [settingsManager.centerBody] : bodies;
+    const planets = bodies.map((body) => (body === SolarBody.Moon ? SolarBody.Earth : parentPlanetOf(body)));
 
-    return [...new Set([SolarBody.Sun, ...planets])]
+    return [...new Set([SolarBody.Sun, ...bodies, ...planets])]
       .filter((body): body is SolarBody => body !== null && !ends.includes(body))
       .map((body) => ({ position: this.eciOf_(body), radius: this.radiusOf_(body) }));
   }
@@ -367,6 +384,11 @@ export class Scene {
   /** Whether this frame is drawn around the body a flight has just left. */
   get isHeldOnPreviousBody(): boolean {
     return this.isHeldOnPreviousBody_;
+  }
+
+  /** The satellite the last frame was centered on. Clearing the selection does not change it until the next frame. */
+  get centeredSatellite(): number | null {
+    return this.centeredSatellite_;
   }
 
   /** The spacecraft this frame is centered on, which is drawn as a model instead of a globe. */
@@ -416,6 +438,7 @@ export class Scene {
     // satellite should have changed the centerBody to Earth already
     const primaryFocusId = FocusTarget.getInstance().primaryId;
 
+    this.centeredSatellite_ = primaryFocusId === -1 ? null : primaryFocusId;
     if (primaryFocusId !== -1) {
       // Use the RENDERED dot position (ground rotation applied), not the raw stored
       // positionData. For a low-altitude missile the two differ by the dots shader's

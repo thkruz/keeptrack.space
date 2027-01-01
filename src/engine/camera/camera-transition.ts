@@ -112,6 +112,7 @@ export class CameraTransition {
   private fromPose_: FlightPose | null = null;
   private baseDuration_ = 500;
   private leftBody_: string | null = null;
+  private leftSatellite_: number | null = null;
   /** See {@link heldWorldShift}. */
   private isHeld_ = false;
 
@@ -170,7 +171,12 @@ export class CameraTransition {
     return this.isActive_ && this.isCenterBodyTransition_ ? this.leftBody_ : null;
   }
 
-  /** The body left keeps moving along its orbit. Call before the scene is placed, so that both use the same position. */
+  /** The satellite the view was centered on, when it was not centered on {@link leftBody} itself. */
+  get leftSatellite(): number | null {
+    return this.leftBody === null ? null : this.leftSatellite_;
+  }
+
+  /** What was left keeps moving along its orbit. Call before the scene is placed, so that both use the same position. */
   followLeftBody(eci: ArrayLike<number>): void {
     for (let i = 0; i < 3; i++) {
       this.fromBodyPos_[i] = eci[i];
@@ -232,11 +238,15 @@ export class CameraTransition {
    * anchor at the origin means "decayed, do not follow".
    *
    * Call BEFORE `settingsManager.centerBody` changes, so the world shift still describes the view
-   * that is on screen.
+   * that is on screen. `leftSatellite` is the satellite that view is centered on, if any; `leftBody` is then the body of
+   * its orbit.
    */
-  beginCenterBody(currentViewMatrix: mat4, currentWorldShift: number[], leftBody: string | null = null, isFlightOnly = false): void {
-    // Leaving again before a flight is halfway: the body near the camera is still the first one.
-    this.leftBody_ = this.heldBody ?? leftBody;
+  beginCenterBody(currentViewMatrix: mat4, currentWorldShift: number[], leftBody: string | null = null, isFlightOnly = false, leftSatellite: number | null = null): void {
+    // Leaving again before a flight is halfway: what is near the camera is still the first one.
+    if (this.heldBody === null) {
+      this.leftBody_ = leftBody;
+      this.leftSatellite_ = leftSatellite;
+    }
     mat4.copy(this.fromComposed_, currentViewMatrix);
     vec3.set(this.wsVec3_, currentWorldShift[0], currentWorldShift[1], currentWorldShift[2]);
     mat4.translate(this.fromComposed_, this.fromComposed_, this.wsVec3_);
@@ -253,6 +263,10 @@ export class CameraTransition {
       // Centered on a satellite: Earth is the body to steer clear of.
       this.fromPose_.eye = this.fromBodyPos_.map((v, i) => v + this.fromOffset_[i]);
       this.fromBodyPos_.fill(0);
+      if (this.leftSatellite_ !== null) {
+        this.leftBody_ = 'Earth';
+        this.leftSatellite_ = null;
+      }
       vec3.set(this.fromOffset_, this.fromPose_.eye[0], this.fromPose_.eye[1], this.fromPose_.eye[2]);
     }
     this.isFlightOnly_ = isFlightOnly;
